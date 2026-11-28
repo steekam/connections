@@ -1,0 +1,54 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "react"],
+  "categories": {
+    "correctness": "error"
+  },
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/coverage/**",
+    "**/.cache/**",
+    "**/.astro/**",
+    "**/.wrangler/**"
+  ],
+  "overrides": [
+    {
+      "files": ["apps/api/**"],
+      "rules": {
+        "no-console": [
+          "error",
+          {
+            "allow": ["warn", "error"]
+          }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@connections/crypto", "@connections/crypto/*"],
+                "message": "The API never decrypts. Do not import crypto key handling into apps/api."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/app/**"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "eval",
+            "message": "No eval in the app (CSP blocks it)."
+          },
+          {
+            "name": "Function",
+            "message": "No Function constructor in the app (CSP blocks it)."
+          }
+        ]
+      }
+    }
+  ]
+}

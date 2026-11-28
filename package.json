@@ -1,0 +1,27 @@
+{
+  "name": "tawi",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "lint": "mise run lint",
+    "format": "mise run format",
+    "format:check": "mise run format:check",
+    "typecheck": "mise run typecheck",
+    "test": "mise run test",
+    "test:e2e": "mise run test:e2e",
+    "build": "mise run build",
+    "ci": "mise run ci"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

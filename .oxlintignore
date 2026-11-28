@@ -1,0 +1,2 @@
+# Deliberate lint violations, checked by apps/api/test/lint-rules.test.ts
+**/lint-fixtures/**

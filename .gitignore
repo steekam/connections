@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.cache/
+.astro/
+.wrangler/
+test-results/
+playwright-report/
+dist-manifest.json
+.env
+.env.*
+.dev.vars
+.DS_Store
+*.tsbuildinfo
