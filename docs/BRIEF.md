@@ -1,0 +1,72 @@
+# Connections (working name): product brief and decision log
+
+The orchestration thread owns this file. Workers read it first and must not contradict a decision marked **Decided** without flagging it in their output under "Objections".
+
+## Problem
+
+Large, spread-out families lose track of how people are related. Multiple marriages (including polygamous unions), children born outside marriage, migration and lost contact mean you can live near a second cousin for years without knowing. Elders hold most of the knowledge and it dies with them. Two people who want to marry may want to check that they are not closely related.
+
+## Product in one sentence
+
+People sign up, build their family tree (by tapping or by talking), share it privately with chosen relatives or groups, and discover how they connect to people in other trees shared with them. Nobody, including the platform, can read a tree unless its owner shared it with them.
+
+## Users
+
+- **Keeper**: the family member who builds and maintains a tree. Often 30–55, comfortable with phones.
+- **Elder**: 60+, holds the knowledge, low tech confidence, may have poor eyesight. Must be able to contribute by talking.
+- **Relative/viewer**: receives a shared tree, browses, searches, maybe adds their own branch.
+- **Group member**: church, clan association or friend group where several people share trees with each other.
+- **Couple checking relation**: two people who share trees to see whether and how they are related.
+
+## Decided
+
+1. **End-to-end encryption.** All tree content (names, dates, photos, notes, voice transcripts) is encrypted on the device. The server stores ciphertext plus the minimum metadata needed to route and authorise (account id, tree id, membership, roles, timestamps, blob sizes).
+2. **Private by default.** A tree is visible only to people its owner shared it with. No public trees, no global search across users.
+3. **Cross-tree discovery runs on the device.** The app decrypts all trees the user can access and matches people locally. The server never computes matches.
+4. **PWA first.** Installable on Android and iOS, works offline, syncs when online. No native app stores for v1.
+5. **Elder-friendly is a hard requirement.** Large text and targets, plain words ("Add a child", never "Create node"), one task per screen, undo everywhere, no dead ends.
+6. **The family is a graph, not a binary tree.** A person can have several partnerships at once or over time; children link to one or two parents with a relationship type (biological, adopted, step, foster, guardian, unknown); dates can be partial or approximate.
+7. **Printing happens on the device.** Print templates render to PDF in the browser. Any print-shop integration must be an explicit user export, never a server-side render.
+8. **Stack defaults** (architecture worker may object with reasons): TypeScript end to end; React + Vite PWA; Cloudflare Workers + Durable Objects (sync per tree) + D1 (metadata) + R2 (encrypted blobs); libsodium for crypto; Astro for the marketing site.
+
+9. **Same-person links across trees need approval.** When a user confirms that a person in one tree is the same as a person in another, the app proposes the link to both trees. An editor of each tree must approve it before it is written into that tree. Until then the link stays private to the user who proposed it.
+10. **No business model.** This is a utility app to solve a real family problem. Leave out pricing, plans, paywalls and monetisation from specs and the build.
+11. **Voice entry is deferred.** Keep it out of the MVP. Design the data model so suggestions from any source (voice later) go through the same review step, but build no voice features now.
+
+12. **"How are we related?" ships in the MVP** for trees the user can see (accepted product objection). Cross-tree matching across many trees and groups follow, after a performance test on a 2 GB phone.
+13. **Adopted product defaults (reversible):** any editor of a tree can approve a same-person link, and the first answer decides; the approving editor sees only the proposed person's card; a declined link can be kept private by the proposer; only owners and editors can re-share; viewers see names and relationships of living people but not exact dates or private details unless the owner allows it; "Unknown" placeholders never auto-match, and siblings share one placeholder parent.
+
+14. **Adopted delivery defaults (from docs/delivery):** pnpm workspaces + Node 24 via mise; one Worker serves app and API; dagre + custom SVG for the tree view; @react-pdf/renderer for print; MiniSearch; Dexie with IndexedDB encrypted at rest; Cloudflare Email Service behind an interface; TypeScript 7; Cloudflare Access on preview; Turnstile only on the marketing waitlist; Backblaze B2 for off-Cloudflare ciphertext backups; captions and music in explainer videos, no voiceover. Crypto code gets a review agent pass, then the user, before anything public.
+15. **Sync engine is pending** the architecture worker's comparison (delivery recommends its own record-level CRDT). The orchestrator decides once both are in.
+16. **Public repo, MIT licence.**
+17. **Pilot families are available.** The friend's dad is motivated and will pilot with his own family and others he can reach (WP-19 pilot gate is real, not hypothetical).
+
+18. **Name: Tawi** (Swahili for "branch"); "Connections" is only the internal codename. **Visual direction: Kanga** (docs/brand/identity.md). **Tagline: "Know your people."** Trademark clearance and domain registration (tawi.app, tawi.family) are for the user to do before public launch.
+
+19. **Sync engine: Yjs**, one document per tree, encrypted and signed per update batch; the Durable Object only orders, checks and stores ciphertext; clients compact. Chosen over the delivery worker's own CRDT because the architecture worker prototyped it (5,000 people: 164 KB gzipped, 65 ms load). Keep Yjs behind the `sync` package interface.
+20. **Recovery: all of it in the MVP** (user decision). Passkey for everyday unlock (password optional); printed recovery kit, required before owning a shared tree; add a new phone by QR scan; trusted-relative recovery (3 of 5, Shamir) with a delay the owner chooses (default 72 h) during which the owner can refuse, Bitwarden-style; prompt until every shared tree has two owners. Roadmap packages WP-08 and WP-11 grow to include this.
+21. **Adopted architecture defaults (from docs/architecture):** invites default to join mode (single use, 7-day expiry, owner approves the newcomer); read-only view links that carry the key are opt-in and last 24 h. Accept the timing leak on same-person proposals. A reviewer sees name, birth-year range and parents' names, which the proposer can trim. Unknown living status counts as living unless born over 100 years ago; prints show names only for living people. Keep updates 30 days after a snapshot plus the last three snapshots. No duress mode in v1. Match scoring uses hand-set weights and no telemetry. libsodium sumo build, loaded only on the unlock screen.
+22. **Adopted research ideas (from docs/research):** the relationship finder lists every path, blood and in-law, and handles double relationships through co-wives; the couple check shows a verdict first, then the relatedness percentage, only after both people opt in; every share has a separate "can see living people's details" switch; invites support an optional code read aloud over the phone.
+23. **The couple check also flags "same clan"** from the `clan` fact, shown separately from genetic closeness (Kalenjin and Somali custom forbids marriage within a clan).
+24. **Precedence for builders:** where docs/delivery/roadmap.md disagrees with this brief, the brief wins. Changes since the roadmap was written: the within-tree finder is in the MVP (12), sync uses Yjs (19), full recovery is in the MVP (20).
+
+25. **Encrypted backups to the user's own cloud storage, like WhatsApp** (user idea). The app writes an encrypted backup file that the user saves to Google Drive, iCloud or anywhere else; the cloud provider sees only ciphertext. The backup key comes from the recovery kit (or a separate backup password), never from the server. MVP: "Save a backup" through the share sheet or a file download, plus "Restore from backup" during sign-in and recovery. Later: automatic scheduled backup to Google Drive or iCloud.
+
+## Open decisions
+
+None right now. New questions go here.
+
+## Stages
+
+0. Brief and decisions (this file).
+1. **Specs, in parallel**: product/UX, domain model and data schema, crypto and security, brand, stack and deployment, roadmap.
+2. **Review gate**: orchestrator consolidates, resolves conflicts, lists decisions for the user.
+3. **MVP build**: monorepo, crypto core with tests, account + tree editor, sharing, offline sync, fuzzy search.
+4. **Differentiators**: cross-tree relationship finder ("Wanjiru is your second cousin once removed"), print/flipbook templates. Voice entry comes later (deferred).
+5. **Go-to-market**: marketing site with sign-up, video walkthroughs recorded from the real app.
+
+## Working conventions
+
+- Project root: `/Users/steekam/sandbox/connections`. Each worker writes only to its own folder under `docs/` unless told otherwise.
+- Write plain, clear English. Lead with decisions, then reasons. Mark anything needing a human choice under a heading "Decisions needed".
+- Do not commit; the orchestrator commits.

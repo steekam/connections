@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tawi Brand Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Atkinson+Hyperlegible+Next:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --indigo: #1c1e4a;
+  --paper: #fbfaf5;
+  --saffron: #f4b400;
+  --leaf: #1e7a4c;
+  --red: #c4122f;
+  --mist: #e6e8f5;
+  --muted: #3d3f66;
+  --border: #c9cbe0;
+
+  --bg: var(--paper);
+  --surface: #ffffff;
+  --text: var(--indigo);
+  --text-muted: var(--muted);
+  --frame: var(--saffron);
+  --on-frame: var(--indigo);
+  --field: var(--indigo);
+  --on-field: var(--paper);
+
+  --display: "Archivo", "Arial Narrow", sans-serif;
+  --body: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
+  --shadow: 0 4px 12px rgba(28, 30, 74, 0.10), 0 2px 4px rgba(28, 30, 74, 0.06);
+  --shadow-lg: 0 18px 40px rgba(28, 30, 74, 0.18), 0 4px 10px rgba(28, 30, 74, 0.08);
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11132b;
+    --surface: #1c1f40;
+    --text: #f3f1e8;
+    --text-muted: #a9abc8;
+    --border: #34375e;
+    --frame: #f6c33a;
+    --on-frame: #11132b;
+    --field: #1c1f40;
+    --on-field: #f3f1e8;
+    --shadow: 0 4px 12px rgba(0, 0, 0, 0.45), 0 2px 4px rgba(0, 0, 0, 0.3);
+    --shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.5), 0 4px 10px rgba(0, 0, 0, 0.3);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11132b;
+  --surface: #1c1f40;
+  --text: #f3f1e8;
+  --text-muted: #a9abc8;
+  --border: #34375e;
+  --frame: #f6c33a;
+  --on-frame: #11132b;
+  --field: #1c1f40;
+  --on-field: #f3f1e8;
+  --shadow: 0 4px 12px rgba(0, 0, 0, 0.45), 0 2px 4px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.5), 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--body);
+  font-size: 20px;
+  line-height: 1.55;
+}
+::selection { background: rgba(244, 180, 0, 0.5); color: var(--indigo); }
+:focus-visible { outline: 3px solid #0b5fff; outline-offset: 3px; border-radius: 6px; }
+a { color: inherit; text-underline-offset: 0.2em; }
+
+.display {
+  font-family: var(--display);
+  font-variation-settings: "wdth" 87;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
+section { padding: 88px 0 24px; }
+h2 {
+  font-family: var(--display);
+  font-variation-settings: "wdth" 87;
+  font-weight: 850;
+  font-size: clamp(31px, 4vw, 49px);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  margin: 0 0 12px;
+  text-wrap: balance;
+}
+.lede { max-width: 34em; color: var(--text-muted); margin: 0 0 40px; }
+
+/* ---------- Kanga border (pindo) ---------- */
+.pindo {
+  background-color: var(--frame);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cpath d='M20 4 L36 20 L20 36 L4 20 Z' fill='none' stroke='%231c1e4a' stroke-width='3'/%3E%3Ccircle cx='20' cy='20' r='4' fill='%231c1e4a'/%3E%3Ccircle cx='0' cy='0' r='3' fill='%231c1e4a'/%3E%3Ccircle cx='40' cy='0' r='3' fill='%231c1e4a'/%3E%3Ccircle cx='0' cy='40' r='3' fill='%231c1e4a'/%3E%3Ccircle cx='40' cy='40' r='3' fill='%231c1e4a'/%3E%3C/svg%3E");
+  background-size: 40px 40px;
+}
+
+/* ---------- Hero ---------- */
+.hero { padding: 0; }
+.hero-cloth {
+  padding: 40px;
+  min-height: min(92vh, 860px);
+  display: grid;
+}
+.hero-field {
+  background: var(--indigo);
+  color: var(--paper);
+  border: 6px solid var(--indigo);
+  outline: 4px solid var(--saffron);
+  outline-offset: -16px;
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  align-items: center;
+  gap: 40px;
+  padding: 64px 72px;
+}
+.hero-nav {
+  grid-column: 1 / -1;
+  display: flex; justify-content: space-between; align-items: center;
+  align-self: start;
+}
+.hero-nav .wm { display: flex; align-items: center; gap: 12px; font-size: 31px; }
+.hero-nav a { font-weight: 700; font-size: 18px; }
+.hero h1 {
+  font-size: clamp(49px, 7vw, 96px);
+  margin: 0 0 24px;
+  text-wrap: balance;
+}
+.hero h1 span { color: var(--saffron); }
+.hero p { font-size: 22px; max-width: 26em; margin: 0 0 36px; color: #ecedfb; }
+.cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
+.btn {
+  min-height: 56px; padding: 0 28px;
+  display: inline-flex; align-items: center; gap: 10px;
+  border-radius: 12px; border: 0;
+  font: 700 20px/1 var(--body);
+  text-decoration: none; cursor: pointer;
+  transition: transform 120ms var(--ease), box-shadow 120ms var(--ease);
+}
+.btn:active { transform: translateY(1px); }
+.btn-saffron { background: var(--saffron); color: var(--indigo); box-shadow: 0 6px 16px rgba(0,0,0,0.25); }
+.btn-saffron:hover { box-shadow: 0 10px 22px rgba(0,0,0,0.3); }
+.btn-ghost { background: transparent; color: var(--paper); box-shadow: inset 0 0 0 2px rgba(251,250,245,0.6); }
+.btn-ghost:hover { box-shadow: inset 0 0 0 2px var(--paper); }
+.hero-proverb {
+  grid-column: 1 / -1; align-self: end;
+  font-family: var(--display); font-variation-settings: "wdth" 87; font-weight: 800;
+  text-transform: uppercase; letter-spacing: 0.04em; font-size: 18px;
+  color: var(--saffron);
+  border-top: 2px solid rgba(244,180,0,0.5); padding-top: 16px;
+}
+.hero-proverb em { font-style: normal; color: #ecedfb; font-family: var(--body); text-transform: none; letter-spacing: 0; font-weight: 400; }
+
+/* Reveal card in hero */
+.reveal {
+  background: var(--paper); color: var(--indigo);
+  border-radius: 16px; padding: 28px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35), 0 4px 10px rgba(0, 0, 0, 0.2);
+}
+.hero .reveal .q { font-size: 18px; color: var(--muted); margin: 0 0 8px; }
+.hero .reveal .a { font-size: 39px; margin: 0 0 20px; color: var(--indigo); max-width: none; }
+.path { width: 100%; height: auto; display: block; }
+.path text { font-family: var(--body); font-size: 15px; fill: var(--indigo); }
+.path .who { font-weight: 700; }
+.path .role { fill: var(--muted); }
+.path .line { stroke: var(--indigo); stroke-width: 4; fill: none; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 600; stroke-dashoffset: 600; animation: draw 1.4s var(--ease) 0.4s forwards; }
+.path .shared { fill: var(--saffron); stroke: var(--indigo); stroke-width: 3; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .path .line { animation: none; stroke-dashoffset: 0; } }
+
+/* ---------- Logo ---------- */
+.logo-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 16px; }
+.tile {
+  border-radius: 16px; padding: 40px;
+  display: grid; place-items: center; min-height: 260px;
+  box-shadow: var(--shadow);
+}
+.tile.light { background: #ffffff; color: var(--indigo); }
+.tile.ink { background: var(--indigo); color: var(--paper); }
+.tile.saff { background: var(--saffron); color: var(--indigo); }
+.lockup { display: flex; align-items: center; gap: 20px; }
+.lockup .name { font-size: clamp(56px, 7vw, 88px); }
+.mark { flex: none; }
+.sizes { display: flex; align-items: end; gap: 24px; }
+.caption { font-size: 18px; color: var(--text-muted); margin-top: 14px; }
+.logo-note { max-width: 34em; margin-top: 24px; color: var(--text-muted); }
+
+/* ---------- Palette ---------- */
+.palette { display: grid; grid-template-columns: 2fr 2fr 1.2fr 1fr 1fr 1fr; gap: 12px; }
+.chip { border-radius: 16px; overflow: hidden; box-shadow: var(--shadow); background: var(--surface); }
+.chip .sw { height: 180px; display: flex; align-items: end; padding: 16px; font-weight: 700; font-size: 18px; }
+.chip .meta { padding: 14px 16px 16px; font-size: 16px; line-height: 1.4; color: var(--text-muted); }
+.chip .meta b { color: var(--text); font-size: 18px; display: block; }
+.ratio { font-variant-numeric: tabular-nums; }
+
+/* ---------- Type ---------- */
+.type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.spec { background: var(--surface); border-radius: 16px; padding: 40px; box-shadow: var(--shadow); }
+.spec .big { font-size: 88px; margin: 0 0 8px; }
+.spec .fname { font-weight: 700; margin: 0 0 4px; }
+.spec .why { color: var(--text-muted); margin: 0 0 20px; font-size: 18px; }
+.glyphs { font-size: 34px; line-height: 1.3; margin: 0; word-break: break-word; }
+.scale { margin-top: 16px; background: var(--surface); border-radius: 16px; padding: 32px 40px; box-shadow: var(--shadow); }
+.scale-row { display: grid; grid-template-columns: 110px 1fr; align-items: baseline; gap: 16px; padding: 10px 0; border-top: 1px solid var(--border); }
+.scale-row:first-child { border-top: 0; }
+.scale-row .px { font-size: 16px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.scale-row div:last-child { overflow-wrap: anywhere; }
+
+/* ---------- Phones ---------- */
+.phones { display: flex; gap: 40px; flex-wrap: wrap; justify-content: center; align-items: stretch; }
+.phone {
+  width: 390px; max-width: 100%;
+  background: var(--paper); color: var(--indigo);
+  border-radius: 40px; overflow: hidden;
+  border: 10px solid #0d0e22;
+  box-shadow: var(--shadow-lg);
+  display: flex; flex-direction: column;
+}
+.status { height: 34px; background: var(--saffron); display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font-size: 14px; font-weight: 700; }
+.appbar { background: var(--saffron); padding: 8px 20px 0; }
+.appbar-inner { background: var(--indigo); color: var(--paper); border-radius: 16px 16px 0 0; padding: 20px 20px 22px; }
+.appbar-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+.appbar .wm { display: flex; align-items: center; gap: 8px; font-size: 22px; }
+.iconbtn { width: 56px; height: 56px; border-radius: 12px; display: grid; place-items: center; background: rgba(251,250,245,0.1); color: var(--paper); border: 0; }
+.appbar h3 { font-size: 34px; margin: 0 0 4px; }
+.appbar .sub { font-size: 18px; color: #ecedfb; margin: 0; }
+.screen { padding: 20px; display: grid; gap: 12px; }
+.search {
+  min-height: 60px; border-radius: 12px; background: #ffffff;
+  border: 2px solid var(--indigo); display: flex; align-items: center; gap: 12px; padding: 0 16px;
+  font-size: 20px; color: var(--muted);
+}
+.action {
+  min-height: 72px; border-radius: 16px; background: #ffffff; box-shadow: var(--shadow);
+  display: flex; align-items: center; gap: 16px; padding: 0 18px; font-size: 21px; font-weight: 700;
+}
+.action .ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex: none; }
+.ic.s { background: var(--saffron); color: var(--indigo); }
+.ic.l { background: var(--leaf); color: #fff; }
+.ic.i { background: var(--indigo); color: var(--paper); }
+.person-row { display: flex; gap: 10px; margin-top: 4px; }
+.face {
+  flex: 1; text-align: center; font-size: 16px; font-weight: 700; line-height: 1.25;
+}
+.face .av {
+  width: 64px; height: 64px; margin: 0 auto 6px; border-radius: 50%;
+  display: grid; place-items: center; font-family: var(--display); font-weight: 850; font-size: 24px;
+  border: 3px solid var(--indigo);
+}
+.undo {
+  margin-top: 4px; background: var(--indigo); color: var(--paper); border-radius: 12px; padding: 14px 16px;
+  display: flex; justify-content: space-between; align-items: center; font-size: 18px;
+}
+.undo b { color: var(--saffron); padding: 8px 4px; }
+
+.reveal-screen { background: var(--saffron); padding: 20px; flex: 1; display: flex; flex-direction: column; }
+.reveal-screen .inner { background: var(--paper); border-radius: 16px; padding: 28px 22px; flex: 1; display: flex; flex-direction: column; }
+.reveal-screen .label { font-size: 18px; color: var(--muted); margin: 0 0 8px; }
+.reveal-screen h3 { font-size: 44px; margin: 0 0 14px; }
+.reveal-screen p { margin: 0 0 18px; font-size: 20px; }
+.reveal-screen .btns { margin-top: auto; display: grid; gap: 12px; }
+.btn-ink { background: var(--indigo); color: var(--paper); justify-content: center; }
+.btn-line { background: transparent; color: var(--indigo); box-shadow: inset 0 0 0 2px var(--indigo); justify-content: center; }
+
+/* ---------- Flipbook ---------- */
+.book-wrap { display: grid; place-items: center; }
+.book {
+  width: 100%; max-width: 1040px; aspect-ratio: 420 / 148;
+  display: grid; grid-template-columns: 1fr 1fr;
+  box-shadow: var(--shadow-lg); border-radius: 4px; overflow: hidden;
+  container-type: inline-size;
+}
+.page { padding: 2cqi; position: relative; }
+.page .band {
+  height: 100%; padding: 1cqi;
+  display: grid; grid-template-rows: auto 1fr auto;
+}
+.page .band > .in { background: #ffffff; color: var(--indigo); padding: 1.6cqi 2cqi; display: flex; flex-direction: column; }
+.page .head, .page .foot {
+  font-family: var(--display); font-variation-settings: "wdth" 87; font-weight: 850;
+  text-transform: uppercase; letter-spacing: 0.04em; color: var(--indigo);
+  background: var(--saffron); padding: 0.4cqi 0.8cqi; font-size: 1.4cqi; justify-self: center;
+}
+.page .head { margin-bottom: 0.8cqi; }
+.page .foot { margin-top: 0.8cqi; }
+.page .pname { font-size: 3.4cqi; margin: 0 0 0.4cqi; }
+.page .dates { font-size: 1.4cqi; color: var(--muted); margin: 0 0 1.6cqi; }
+.unions { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6cqi; }
+.union { border-top: 0.4cqi solid var(--saffron); padding-top: 1cqi; display: grid; grid-template-columns: 7cqi 1fr; gap: 0 1cqi; align-items: center; }
+.union .photo { grid-row: span 2; }
+.union .n { font-weight: 700; font-size: 1.9cqi; line-height: 1.2; }
+.union .d { font-size: 1.3cqi; color: var(--muted); }
+.photo {
+  aspect-ratio: 1; background: var(--mist); border: 0.25cqi solid var(--indigo);
+  display: grid; place-items: center;
+  font-family: var(--display); font-weight: 850; font-size: 2.2cqi; color: var(--indigo);
+}
+.kids { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1cqi 1.6cqi; }
+.kids li { font-size: 1.7cqi; line-height: 1.25; font-weight: 700; padding-left: 1.2cqi; position: relative; }
+.kids li span { display: block; font-weight: 400; font-size: 1.25cqi; color: var(--muted); }
+.kids li::before { content: ""; position: absolute; left: 0; top: 0.5cqi; width: 0.6cqi; height: 0.6cqi; background: var(--indigo); transform: rotate(45deg); }
+.kids-group + .kids-group { margin-top: 1.6cqi; }
+.kids-group .kg { font-size: 1.5cqi; margin: 0 0 0.8cqi; color: var(--muted); font-weight: 700; }
+.pageno { position: absolute; bottom: 0.4cqi; font-size: 1.1cqi; color: var(--indigo); font-weight: 700; }
+.page:first-child .pageno { left: 2.2cqi; }
+.page:last-child .pageno { right: 2.2cqi; }
+.page:first-child { border-right: 1px solid rgba(28,30,74,0.25); }
+.book-notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 28px; max-width: 1040px; }
+.book-notes p { margin: 0; font-size: 18px; color: var(--text-muted); }
+.book-notes b { color: var(--text); display: block; }
+
+.sample-note { font-size: 16px; color: var(--text-muted); margin-top: 20px; }
+footer { padding: 72px 0 56px; color: var(--text-muted); font-size: 16px; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 980px) {
+  .hero-field { grid-template-columns: 1fr; padding: 40px 32px; }
+  .logo-grid { grid-template-columns: 1fr 1fr; }
+  .logo-grid .tile:first-child { grid-column: 1 / -1; }
+  .palette { grid-template-columns: repeat(3, 1fr); }
+  .type-grid { grid-template-columns: 1fr; }
+  .book-notes { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  body { font-size: 20px; }
+  section { padding-top: 64px; }
+  .hero-cloth { padding: 16px; }
+  .hero-field { padding: 32px 20px; outline-offset: -10px; gap: 28px; }
+  .hero-nav a { display: none; }
+  .hero p { font-size: 20px; }
+  .reveal .a { font-size: 31px; }
+  .logo-grid { grid-template-columns: 1fr; }
+  .tile { padding: 28px 20px; min-height: 200px; }
+  .lockup { gap: 12px; }
+  .lockup .mark { width: 64px; height: 64px; }
+  .palette { grid-template-columns: 1fr 1fr; }
+  .spec { padding: 28px 20px; }
+  .spec .big { font-size: 64px; }
+  .scale { padding: 20px; }
+  .scale-row { grid-template-columns: 1fr; gap: 2px; }
+  .phone { border-width: 8px; border-radius: 32px; }
+  .book { grid-template-columns: 1fr; aspect-ratio: auto; container-type: normal; }
+  .page { padding: 12px; }
+  .page .band { padding: 10px; }
+  .page .band > .in { padding: 16px; }
+  .page .head, .page .foot { font-size: 13px; padding: 4px 8px; }
+  .page .pname { font-size: 25px; }
+  .page .dates, .union .d, .kids li span, .kids-group .kg { font-size: 15px; }
+  .union .n, .kids li { font-size: 17px; }
+  .photo { font-size: 20px; }
+  .union { grid-template-columns: 64px 1fr; gap: 0 12px; }
+  .unions { grid-template-columns: 1fr; gap: 16px; }
+  .kids { grid-template-columns: 1fr 1fr; }
+  .kids li::before { top: 7px; width: 7px; height: 7px; }
+  .kids li { padding-left: 16px; }
+  .pageno { font-size: 12px; bottom: 2px; }
+  .page:first-child { border-right: 0; border-bottom: 1px solid rgba(28,30,74,0.25); }
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="mark" viewBox="0 0 100 100">
+      <rect x="5" y="5" width="90" height="90" rx="10" fill="none" stroke="currentColor" stroke-width="8"/>
+      <path d="M50 84 V60 M50 60 L28 26 M50 60 L72 26" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M50 47 L61 60 L50 73 L39 60 Z" fill="#f4b400" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><circle cx="9" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="15" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2.4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="2.4"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 18 9 6l5 12M5.8 14h6.4M15 18l3-7 3 7M15.9 16h4.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<!-- Marketing hero -->
+<header class="hero">
+  <div class="hero-cloth pindo">
+    <div class="hero-field">
+      <nav class="hero-nav" aria-label="Site">
+        <div class="wm display"><svg class="mark" width="44" height="44" aria-hidden="true" style="color:var(--paper)"><use href="#mark"/></svg>tawi</div>
+        <a href="#logo">See the brand</a>
+      </nav>
+      <div>
+        <h1 class="display">Know your people. <span>Find how you are related.</span></h1>
+        <p>Build your family tree on your phone and share it only with the relatives you choose. Nobody else can open it, not even us.</p>
+        <div class="cta-row">
+          <a class="btn btn-saffron" href="#app">Start my family</a>
+          <a class="btn btn-ghost" href="#book">See a family book</a>
+        </div>
+      </div>
+      <div class="reveal" role="img" aria-label="Example: Wanjiru is your second cousin. Your grandmother Njeri and her grandfather Mwangi were children of Kamau wa Njoroge, your shared great-grandfather.">
+        <p class="q">Who is Wanjiru to me?</p>
+        <p class="a display">Your second cousin.</p>
+        <svg class="path" viewBox="0 0 320 252" aria-hidden="true">
+          <path class="line" d="M160 42 V58 M160 58 H70 V78 M160 58 H250 V78 M70 124 V148 M250 124 V148 M70 194 V218 M250 194 V218"/>
+          <rect class="shared" x="78" y="8" width="164" height="34" rx="10"/>
+          <text x="160" y="30" text-anchor="middle" class="who">Kamau wa Njoroge</text>
+          <text x="70" y="98" text-anchor="middle" class="who">Njeri</text>
+          <text x="250" y="98" text-anchor="middle" class="who">Mwangi</text>
+          <text x="70" y="116" text-anchor="middle" class="role">your grandmother</text>
+          <text x="250" y="116" text-anchor="middle" class="role">her grandfather</text>
+          <text x="70" y="168" text-anchor="middle" class="who">Wambui</text>
+          <text x="250" y="168" text-anchor="middle" class="who">Gitonga</text>
+          <text x="70" y="186" text-anchor="middle" class="role">your mother</text>
+          <text x="250" y="186" text-anchor="middle" class="role">her father</text>
+          <text x="70" y="242" text-anchor="middle" class="who">You</text>
+          <text x="250" y="242" text-anchor="middle" class="who">Wanjiru</text>
+        </svg>
+      </div>
+      <div class="hero-proverb">Mtu ni watu &nbsp;<em>A person is people.</em></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section id="logo" aria-labelledby="h-logo">
+    <h2 id="h-logo">The mark: one branch, two families</h2>
+    <p class="lede">The square frame is the border of a kanga. Inside it, one stem forks into two branches: two families that grow from the same joint. The saffron diamond at the fork is the relative they share, which is the moment the app exists for.</p>
+    <div class="logo-grid">
+      <div class="tile light">
+        <div class="lockup"><svg class="mark" width="96" height="96" aria-hidden="true"><use href="#mark"/></svg><span class="name display">tawi</span></div>
+      </div>
+      <div class="tile ink">
+        <div class="lockup"><svg class="mark" width="64" height="64" aria-hidden="true"><use href="#mark"/></svg><span class="display" style="font-size:52px">tawi</span></div>
+      </div>
+      <div class="tile saff">
+        <div>
+          <div class="sizes" aria-label="Mark at 96, 48, 32 and 16 pixels">
+            <svg width="96" height="96" aria-hidden="true"><use href="#mark"/></svg>
+            <svg width="48" height="48" aria-hidden="true"><use href="#mark"/></svg>
+            <svg width="32" height="32" aria-hidden="true"><use href="#mark"/></svg>
+            <svg width="16" height="16" aria-hidden="true"><use href="#mark"/></svg>
+          </div>
+          <div class="caption" style="color:var(--indigo)">96 · 48 · 32 · 16 px</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-color">
+    <h2 id="h-color">Colour from the cloth</h2>
+    <p class="lede">Saffron and indigo fill whole regions, the way a kanga does. Leaf green confirms. Red appears only when something could be lost.</p>
+    <div class="palette">
+      <div class="chip"><div class="sw" style="background:#1c1e4a;color:#fbfaf5">Aa</div><div class="meta"><b>Indigo ink</b>#1C1E4A<br><span class="ratio">15.1:1 on paper</span></div></div>
+      <div class="chip"><div class="sw" style="background:#f4b400;color:#1c1e4a">Aa</div><div class="meta"><b>Saffron</b>#F4B400<br><span class="ratio">8.5:1 with ink</span></div></div>
+      <div class="chip"><div class="sw" style="background:#fbfaf5;color:#1c1e4a;box-shadow:inset 0 0 0 1px #c9cbe0">Aa</div><div class="meta"><b>Paper</b>#FBFAF5<br>page ground</div></div>
+      <div class="chip"><div class="sw" style="background:#1e7a4c;color:#fff">Aa</div><div class="meta"><b>Leaf</b>#1E7A4C<br><span class="ratio">5.3:1 white</span></div></div>
+      <div class="chip"><div class="sw" style="background:#c4122f;color:#fff">Aa</div><div class="meta"><b>Kanga red</b>#C4122F<br><span class="ratio">6.0:1 white</span></div></div>
+      <div class="chip"><div class="sw" style="background:#e6e8f5;color:#1c1e4a">Aa</div><div class="meta"><b>Mist</b>#E6E8F5<br><span class="ratio">12.9:1 ink</span></div></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-type">
+    <h2 id="h-type">Type that a grandmother can read</h2>
+    <p class="lede">Archivo speaks in the heavy, plain capitals of a kanga saying. Atkinson Hyperlegible Next does the reading: it was drawn for low vision, so similar letters never blur together. Body text starts at 20px.</p>
+    <div class="type-grid">
+      <div class="spec">
+        <p class="big display">Ukoo</p>
+        <p class="fname">Archivo, width 87, weight 850</p>
+        <p class="why">Headlines, names on the reveal, print borders.</p>
+        <p class="glyphs display">Wanjiru · Ọlá · Ŋ ŋ · Ɛ ɛ<br>AKINA KAMAU 1942</p>
+      </div>
+      <div class="spec">
+        <p class="big" style="font-weight:700">Illah 10</p>
+        <p class="fname">Atkinson Hyperlegible Next, 400 and 700</p>
+        <p class="why">Everything people read and tap.</p>
+        <p class="glyphs">I l 1 | O 0 | rn m<br>Achieng · Ndũta · Ọmọlará</p>
+      </div>
+    </div>
+    <div class="scale" aria-label="Type scale">
+      <div class="scale-row"><span class="px">61 px</span><div class="display" style="font-size:61px">Know your people</div></div>
+      <div class="scale-row"><span class="px">49 px</span><div class="display" style="font-size:49px">Your second cousin</div></div>
+      <div class="scale-row"><span class="px">31 px</span><div class="display" style="font-size:31px">Kamau's family</div></div>
+      <div class="scale-row"><span class="px">25 px</span><div style="font-size:25px;font-weight:700">Add Kamau's second wife</div></div>
+      <div class="scale-row"><span class="px">20 px body</span><div style="font-size:20px">Only the people you share with can open this tree.</div></div>
+      <div class="scale-row"><span class="px">18 px min</span><div style="font-size:18px;color:var(--text-muted)">Born around 1945 · Nyeri</div></div>
+    </div>
+  </section>
+
+  <section id="app" aria-labelledby="h-app">
+    <h2 id="h-app">In the app</h2>
+    <p class="lede">The saffron border stays at the top of every screen, like the edge of the cloth. One task per screen, 56px targets, and undo after every change.</p>
+    <div class="phones">
+      <div class="phone" aria-label="Sample home screen">
+        <div class="status"><span>9:41</span><span>Saved on this phone</span></div>
+        <div class="appbar pindo">
+          <div class="appbar-inner">
+            <div class="appbar-top">
+              <div class="wm display"><svg width="30" height="30" aria-hidden="true" style="color:var(--paper)"><use href="#mark"/></svg>tawi</div>
+              <button class="iconbtn" aria-label="Text size"><svg width="28" height="28"><use href="#i-text"/></svg></button>
+            </div>
+            <h3 class="display">Kamau's family</h3>
+            <p class="sub"><svg width="18" height="18" aria-hidden="true" style="vertical-align:-3px"><use href="#i-lock"/></svg> 48 people · shared with 6 relatives</p>
+          </div>
+        </div>
+        <div class="screen">
+          <div class="search"><svg width="26" height="26" aria-hidden="true"><use href="#i-search"/></svg>Find a relative</div>
+          <div class="action"><span class="ic s"><svg width="26" height="26"><use href="#i-plus"/></svg></span>Add a child</div>
+          <div class="action"><span class="ic l"><svg width="26" height="26"><use href="#i-link"/></svg></span>How am I related to…</div>
+          <div class="action"><span class="ic i"><svg width="24" height="24"><use href="#i-share"/></svg></span>Share this tree</div>
+          <div class="person-row" aria-label="Recently added">
+            <div class="face"><div class="av" style="background:var(--saffron)">WN</div>Wanjiku</div>
+            <div class="face"><div class="av" style="background:var(--mist)">NY</div>Nyokabi</div>
+            <div class="face"><div class="av" style="background:#dff1e7">MW</div>Mwangi</div>
+            <div class="face"><div class="av" style="background:var(--mist)">NJ</div>Njeri</div>
+          </div>
+          <div class="undo"><span>Added Njeri as Kamau's daughter.</span><b>Undo</b></div>
+        </div>
+      </div>
+
+      <div class="phone" aria-label="Sample relationship reveal">
+        <div class="status"><span>9:41</span><span>Saved on this phone</span></div>
+        <div class="reveal-screen pindo">
+          <div class="inner">
+            <p class="label">You and Wanjiru</p>
+            <h3 class="display">Wanjiru is your second cousin.</h3>
+            <p>You share a great-grandfather: <b>Kamau wa Njoroge</b>.</p>
+            <p>Your grandmother Njeri and her grandfather Mwangi were sister and brother.</p>
+            <div class="btns">
+              <a class="btn btn-ink" href="#app">Show me how</a>
+              <a class="btn btn-line" href="#app">Done</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="book" aria-labelledby="h-book">
+    <h2 id="h-book">The family book</h2>
+    <p class="lede">An A5 landscape flipbook, printed from the phone. Each spread is one family. Every wife gets her own column, side by side, as equals.</p>
+    <div class="book-wrap">
+      <div class="book" role="img" aria-label="Sample flipbook spread for the family of Kamau wa Njoroge, with two wives and their children">
+        <div class="page pindo">
+          <div class="band">
+            <div class="head">Akina Kamau</div>
+            <div class="in">
+              <div class="pname display">Kamau wa Njoroge</div>
+              <p class="dates">Born around 1918, Othaya · Died 1991</p>
+              <div class="unions">
+                <div class="union">
+                  <div class="photo">WN</div>
+                  <div class="n">Wanjiku wa Gitau</div>
+                  <div class="d">First wife · married about 1940</div>
+                </div>
+                <div class="union">
+                  <div class="photo">NY</div>
+                  <div class="n">Nyokabi wa Mũrage</div>
+                  <div class="d">Second wife · married 1952</div>
+                </div>
+              </div>
+            </div>
+            <div class="foot">Mtu ni watu</div>
+          </div>
+          <span class="pageno">12</span>
+        </div>
+        <div class="page pindo">
+          <div class="band">
+            <div class="head">Their children</div>
+            <div class="in">
+              <div class="kids-group">
+                <div class="kg">With Wanjiku</div>
+                <ul class="kids">
+                  <li>Njeri<span>b. 1942 · see page 14</span></li>
+                  <li>Gitau<span>b. about 1945</span></li>
+                  <li>Wairimu<span>b. 1949</span></li>
+                </ul>
+              </div>
+              <div class="kids-group">
+                <div class="kg">With Nyokabi</div>
+                <ul class="kids">
+                  <li>Mwangi<span>b. 1954 · see page 18</span></li>
+                  <li>Muthoni<span>b. 1957</span></li>
+                  <li>Kariuki<span>adopted · b. 1960</span></li>
+                </ul>
+              </div>
+            </div>
+            <div class="foot">Damu nzito kuliko maji</div>
+          </div>
+          <span class="pageno">13</span>
+        </div>
+      </div>
+    </div>
+    <div class="book-notes">
+      <p><b>Survives a photocopy</b>Saffron prints as light grey and indigo as near-black, so the border still reads.</p>
+      <p><b>Name in the border</b>The family name sits in the border band, where a kanga prints its saying.</p>
+      <p><b>Built on the phone</b>The PDF is made in the browser. Nothing goes to a print server unless the family exports it.</p>
+    </div>
+    <p class="sample-note">All names, dates and places on this board are samples, not real families.</p>
+  </section>
+
+</main>
+
+<footer class="wrap">Tawi brand board · Direction A, "Kanga" · tokens in tokens.css</footer>
+</body>
+</html>
