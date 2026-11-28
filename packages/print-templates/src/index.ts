@@ -1,1 +1,1 @@
-export const hello = (): string => 'hello from @connections/print-templates'
+export const hello = (): string => 'hello from @tawi/print-templates'

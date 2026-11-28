@@ -8,7 +8,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
-    "@connections/api": "workspace:*",
+    "@tawi/api": "workspace:*",
     "@playwright/test": "1.65.1"
   }
 }

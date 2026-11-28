@@ -12,13 +12,13 @@ Status: early development. See [docs/BRIEF.md](docs/BRIEF.md) for the decisions 
 
 | Path | Package | What it is |
 |---|---|---|
-| `apps/app` | `@connections/app` | React + Vite PWA |
-| `apps/api` | `@connections/api` | Cloudflare Worker: Hono API, sync, and the app's static assets |
-| `apps/site` | `@connections/site` | Astro marketing site |
-| `packages/crypto` | `@connections/crypto` | libsodium wrapper, keys and envelopes |
-| `packages/domain` | `@connections/domain` | Family graph types, validation, relationship finder, name search |
-| `packages/sync` | `@connections/sync` | Yjs document per tree, encrypted updates, protocol types |
-| `packages/print-templates` | `@connections/print-templates` | On-device PDF templates |
+| `apps/app` | `@tawi/app` | React + Vite PWA |
+| `apps/api` | `@tawi/api` | Cloudflare Worker: Hono API, sync, and the app's static assets |
+| `apps/site` | `@tawi/site` | Astro marketing site |
+| `packages/crypto` | `@tawi/crypto` | libsodium wrapper, keys and envelopes |
+| `packages/domain` | `@tawi/domain` | Family graph types, validation, relationship finder, name search |
+| `packages/sync` | `@tawi/sync` | Yjs document per tree, encrypted updates, protocol types |
+| `packages/print-templates` | `@tawi/print-templates` | On-device PDF templates |
 | `e2e` | `e2e` | Playwright tests |
 
 "Connections" is the internal codename, which is why the packages use the `@connections` scope.

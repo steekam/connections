@@ -210,7 +210,7 @@ importers:
       '@cloudflare/workers-types':
         specifier: 5.20261127.1
         version: 5.20261127.1
-      '@connections/app':
+      '@tawi/app':
         specifier: workspace:*
         version: link:../app
       wrangler:
@@ -247,7 +247,7 @@ importers:
 
   e2e:
     devDependencies:
-      '@connections/api':
+      '@tawi/api':
         specifier: workspace:*
         version: link:../apps/api
       '@playwright/test':
@@ -260,16 +260,16 @@ importers:
 
   packages/print-templates:
     dependencies:
-      '@connections/domain':
+      '@tawi/domain':
         specifier: workspace:*
         version: link:../domain
 
   packages/sync:
     dependencies:
-      '@connections/crypto':
+      '@tawi/crypto':
         specifier: workspace:*
         version: link:../crypto
-      '@connections/domain':
+      '@tawi/domain':
         specifier: workspace:*
         version: link:../domain
       yjs:

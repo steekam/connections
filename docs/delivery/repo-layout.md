@@ -16,14 +16,14 @@ connections/
 ├─ .github/workflows/ci.yml  deploy.yml  release.yml
 ├─ docs/                     # specs (this folder)
 ├─ apps/
-│  ├─ app/                   # @connections/app   React + Vite PWA
-│  ├─ api/                   # @connections/api   Worker: Hono API, Durable Objects, static assets of app
-│  └─ site/                  # @connections/site  Astro marketing site + waitlist form
+│  ├─ app/                   # @tawi/app   React + Vite PWA
+│  ├─ api/                   # @tawi/api   Worker: Hono API, Durable Objects, static assets of app
+│  └─ site/                  # @tawi/site  Astro marketing site + waitlist form
 ├─ packages/
-│  ├─ crypto/                # @connections/crypto      libsodium wrapper, key hierarchy, envelopes
-│  ├─ domain/                # @connections/domain      types, validation, relationship calc, name search
-│  ├─ sync/                  # @connections/sync        record CRDT, op log, client + protocol types
-│  └─ print-templates/       # @connections/print-templates  react-pdf templates + layout reuse
+│  ├─ crypto/                # @tawi/crypto      libsodium wrapper, key hierarchy, envelopes
+│  ├─ domain/                # @tawi/domain      types, validation, relationship calc, name search
+│  ├─ sync/                  # @tawi/sync        record CRDT, op log, client + protocol types
+│  └─ print-templates/       # @tawi/print-templates  react-pdf templates + layout reuse
 ├─ e2e/                      # Playwright tests, fixtures, walkthrough scripts
 ├─ videos/                   # HyperFrames projects for explainer videos
 └─ scripts/                  # build-manifest, verify-build, seed fixtures
@@ -43,7 +43,7 @@ The brief names seven packages. Three of them (`app`, `api`, `site`) can be depl
 | `api` | The Hono router (auth, accounts, trees, membership, invites, blobs, same-person link proposals as opaque envelopes, waitlist), the `TreeSync` DO class, D1 migrations, and serving the app's static assets | sync (protocol types only), domain (schemas only) | crypto key material, because the API never decrypts |
 | `site` | Marketing pages, the waitlist form that posts to `api`, and docs pages for security and verification | — | app |
 
-The `api` package must not import key-handling code from `@connections/crypto`. An oxlint `no-restricted-imports` rule enforces this, so a future change cannot quietly decrypt anything on the server.
+The `api` package must not import key-handling code from `@tawi/crypto`. An oxlint `no-restricted-imports` rule enforces this, so a future change cannot quietly decrypt anything on the server.
 
 ## mise.toml
 
@@ -60,10 +60,10 @@ run = "pnpm install --frozen-lockfile"
 
 [tasks.dev]
 description = "App (Vite) + API (wrangler dev with local D1/R2/DO)"
-run = "pnpm --parallel --filter @connections/app --filter @connections/api dev"
+run = "pnpm --parallel --filter @tawi/app --filter @tawi/api dev"
 
 [tasks."dev:site"]
-run = "pnpm --filter @connections/site dev"
+run = "pnpm --filter @tawi/site dev"
 
 [tasks.lint]
 run = "oxlint ."
@@ -82,7 +82,7 @@ description = "Unit + property + worker tests"
 run = "pnpm -r test"
 
 [tasks."test:vectors"]
-run = "pnpm --filter @connections/crypto test -- vectors"
+run = "pnpm --filter @tawi/crypto test -- vectors"
 
 [tasks."test:e2e"]
 depends = ["build"]
@@ -96,13 +96,13 @@ description = "Rebuild from clean and compare asset hashes with the published ma
 run = "node scripts/verify-build.mjs"
 
 [tasks."db:migrate:local"]
-run = "pnpm --filter @connections/api exec wrangler d1 migrations apply connections --local"
+run = "pnpm --filter @tawi/api exec wrangler d1 migrations apply connections --local"
 
 [tasks."db:migrate:preview"]
-run = "pnpm --filter @connections/api exec wrangler d1 migrations apply connections --env preview --remote"
+run = "pnpm --filter @tawi/api exec wrangler d1 migrations apply connections --env preview --remote"
 
 [tasks."db:migrate:prod"]
-run = "pnpm --filter @connections/api exec wrangler d1 migrations apply connections --env production --remote"
+run = "pnpm --filter @tawi/api exec wrangler d1 migrations apply connections --env production --remote"
 
 [tasks."video:walkthroughs"]
 depends = ["build"]

@@ -1,5 +1,5 @@
 {
-  "name": "@connections/sync",
+  "name": "@tawi/sync",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -13,8 +13,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@connections/crypto": "workspace:*",
-    "@connections/domain": "workspace:*",
+    "@tawi/crypto": "workspace:*",
+    "@tawi/domain": "workspace:*",
     "yjs": "13.6.33"
   }
 }

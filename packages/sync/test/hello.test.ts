@@ -3,7 +3,7 @@ import * as Y from 'yjs'
 import { hello } from '../src/index'
 
 test('hello', () => {
-  expect(hello()).toBe('hello from @connections/sync')
+  expect(hello()).toBe('hello from @tawi/sync')
 })
 
 test('yjs is installed and merges updates', () => {

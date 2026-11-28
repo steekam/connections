@@ -1,5 +1,5 @@
 {
-  "name": "@connections/print-templates",
+  "name": "@tawi/print-templates",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -13,6 +13,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@connections/domain": "workspace:*"
+    "@tawi/domain": "workspace:*"
   }
 }

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import app, { hello } from '../src/index'
 
 test('hello', () => {
-  expect(hello()).toBe('hello from @connections/api')
+  expect(hello()).toBe('hello from @tawi/api')
 })
 
 test('GET /api/health returns 200', async () => {

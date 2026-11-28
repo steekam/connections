@@ -1,1 +1,1 @@
-export const hello = (): string => 'hello from @connections/site'
+export const hello = (): string => 'hello from @tawi/site'

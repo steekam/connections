@@ -10,10 +10,10 @@ run = "pnpm install --frozen-lockfile"
 
 [tasks.dev]
 description = "App (Vite) + API (wrangler dev with local D1/R2/DO)"
-run = "pnpm --parallel --filter @connections/app --filter @connections/api dev"
+run = "pnpm --parallel --filter @tawi/app --filter @tawi/api dev"
 
 [tasks."dev:site"]
-run = "pnpm --filter @connections/site dev"
+run = "pnpm --filter @tawi/site dev"
 
 [tasks.lint]
 run = "oxlint --ignore-path=.oxlintignore ."
@@ -32,7 +32,7 @@ description = "Unit + property + worker tests"
 run = "pnpm -r test"
 
 [tasks."test:vectors"]
-run = "pnpm --filter @connections/crypto test -- vectors"
+run = "pnpm --filter @tawi/crypto test -- vectors"
 
 [tasks."test:e2e"]
 depends = ["build"]
@@ -46,13 +46,13 @@ description = "Rebuild from clean and compare asset hashes with the published ma
 run = "node scripts/verify-build.mjs"
 
 [tasks."db:migrate:local"]
-run = "pnpm --filter @connections/api exec wrangler d1 migrations apply connections --local"
+run = "pnpm --filter @tawi/api exec wrangler d1 migrations apply connections --local"
 
 [tasks."db:migrate:preview"]
-run = "pnpm --filter @connections/api exec wrangler d1 migrations apply connections --env preview --remote"
+run = "pnpm --filter @tawi/api exec wrangler d1 migrations apply connections --env preview --remote"
 
 [tasks."db:migrate:prod"]
-run = "pnpm --filter @connections/api exec wrangler d1 migrations apply connections --env production --remote"
+run = "pnpm --filter @tawi/api exec wrangler d1 migrations apply connections --env production --remote"
 
 [tasks."video:walkthroughs"]
 depends = ["build"]

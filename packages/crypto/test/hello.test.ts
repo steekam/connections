@@ -2,5 +2,5 @@ import { expect, test } from 'vitest'
 import { hello } from '../src/index'
 
 test('hello', () => {
-  expect(hello()).toBe('hello from @connections/crypto')
+  expect(hello()).toBe('hello from @tawi/crypto')
 })

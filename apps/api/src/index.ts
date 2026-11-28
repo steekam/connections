@@ -4,7 +4,7 @@ export type Env = {
   ASSETS: Fetcher
 }
 
-export const hello = (): string => 'hello from @connections/api'
+export const hello = (): string => 'hello from @tawi/api'
 
 const app = new Hono<{ Bindings: Env }>()
 
