@@ -1,6 +1,6 @@
 # Visual identity
 
-**Recommendation: Direction A, "Kanga".** It is the one visual world that families across East Africa know by heart, it is a family object that carries words, and its framed layout turns directly into app screens and printed flipbook pages. Tokens for it are in `tokens.css`; the brand board is `brand-board.html`.
+**Chosen: Direction A, "Kanga".** The user picked it on 2026-11-28, with the name Tawi. It is the one visual world that families across East Africa know by heart, it is a family object that carries words, and its framed layout turns directly into app screens and printed flipbook pages. Tokens for it are in `tokens.css`; the brand board is `brand-board.html`.
 
 ## Scene that sets light or dark
 
@@ -10,13 +10,13 @@ An elder sits outside or by a bright window in Nyeri, Kisumu or Mombasa, holding
 
 - Body text at 20px by default, with a "Bigger" setting at 24px and "Biggest" at 28px. Nothing an elder must read goes below 18px.
 - Tap targets at least 56 × 56px, with 12px between them.
-- WCAG AA at minimum: 4.5:1 for body text and 3:1 for large text and icons. Primary text pairs in the recommended palette reach 8:1 or more (AAA).
+- WCAG AA at minimum: 4.5:1 for body text and 3:1 for large text and icons. Primary text pairs in the Kanga palette reach 8:1 or more (AAA).
 - Colour never carries meaning alone. Every relationship type has a label, and line styles differ (solid for biological, dashed for adopted or step, dotted for unknown).
 - Print must survive a black-and-white photocopy, because many families will copy the book at a local shop.
 
 ---
 
-## Direction A: Kanga (recommended)
+## Direction A: Kanga (chosen)
 
 **Concept.** A kanga is the printed cotton cloth East African women wear, gift and pass down. Every kanga has three parts: a bold border (*pindo*), a central motif (*mji*), and a printed saying (*jina*) that speaks for the giver. Relatives give kangas at births, weddings and funerals, so the cloth already marks family moments. The identity borrows that structure: each screen and each printed page is a framed field with one clear centre and one line of words.
 
@@ -125,7 +125,7 @@ The first mark, two overlapping rings, was drawn for Nasaba ("kinship"). Tawi me
 
 ## Decisions needed
 
-1. **Pick the direction:** Kanga (recommended), Studio or Kiondo.
+1. ~~Pick the direction~~. Decided: **Kanga**. Studio and Kiondo stay below as a record.
 2. **Cultural review:** have two or three kanga-wearing elders and one West African family look at the brand board before launch, and confirm the borrowed structure reads as respect, not costume.
 3. **Regional print themes:** approve offering *adire*, *shweshwe* and *kente*-strip border themes for print so the brand does not feel only East African.
 4. **Fonts:** both fonts are under the SIL Open Font License. Approve self-hosting them in the PWA so they work offline.
