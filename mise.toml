@@ -36,7 +36,7 @@ run = "pnpm --filter @tawi/crypto test -- vectors"
 
 [tasks."test:e2e"]
 depends = ["build"]
-run = "pnpm --filter e2e exec playwright test"
+run = "pnpm --filter e2e exec playwright test -c flashwright.config.ts"
 
 [tasks.build]
 run = "pnpm -r build && node scripts/build-manifest.mjs"
@@ -56,7 +56,7 @@ run = "pnpm --filter @tawi/api exec wrangler d1 migrations apply connections --e
 
 [tasks."video:walkthroughs"]
 depends = ["build"]
-run = "pnpm --filter e2e exec playwright test --project=walkthrough"
+run = "pnpm --filter e2e exec playwright test -c flashwright.config.ts --project=walkthrough"
 
 [tasks.ci]
 depends = ["format:check", "lint", "typecheck", "test", "test:e2e"]

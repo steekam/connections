@@ -52,6 +52,12 @@ People sign up, build their family tree (by tapping or by talking), share it pri
 
 25. **Encrypted backups to the user's own cloud storage, like WhatsApp** (user idea). The app writes an encrypted backup file that the user saves to Google Drive, iCloud or anywhere else; the cloud provider sees only ciphertext. The backup key comes from the recovery kit (or a separate backup password), never from the server. MVP: "Save a backup" through the share sheet or a file download, plus "Restore from backup" during sign-in and recovery. Later: automatic scheduled backup to Google Drive or iCloud.
 
+26. **Stack changes from the user (2026-11-28), overriding items 8 and 14 and docs/delivery/stack.md:**
+    - **SolidJS replaces React** for the PWA (`solid-js` 2.x). Routing and state follow Solid's own tools (e.g. @solidjs/router, signals/stores) instead of TanStack Router and Zustand unless a Solid version of those is clearly better.
+    - **Vercel Labs UI SDK** (`@ui-sdk/core` + `@ui-sdk/solid`, https://ui-sdk.dev, Apache-2.0, beta) provides the primitive behaviours (focus, keyboard, selection, popups, dismissal, ARIA). Tawi's design system is built on those primitives with the Kanga tokens.
+    - **Effect** (`effect` 4.x) for backend pieces: the API Worker, the sync Durable Object, server-side validation (Effect Schema) and typed errors. Shared packages (`crypto`, `domain`, `sync`, `print-templates`) stay plain TypeScript so the client bundle stays small.
+    - **Flashwright replaces Playwright** for end-to-end tests and walkthrough recordings (`flashwright`, a drop-in Playwright fork; import from `flashwright/test`, config in `e2e/flashwright.config.ts`).
+
 ## Open decisions
 
 None right now. New questions go here.
