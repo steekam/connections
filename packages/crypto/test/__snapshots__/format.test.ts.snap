@@ -11,6 +11,7 @@ exports[`package surface > runtime exports 1`] = `
   "IDENTITY_CHECK_WORDS",
   "MAX_MEMLIMIT",
   "MAX_OPSLIMIT",
+  "MIN_IDENTITY_CHECKS",
   "MIN_MEMLIMIT",
   "MIN_OPSLIMIT",
   "MIN_PASSWORD_LENGTH",

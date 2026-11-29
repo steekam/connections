@@ -61,6 +61,7 @@ import {
 } from '../src/social-recovery'
 import {
   identityCheckFromText,
+  identityCheckFromWords,
   identityCheckText,
   identityCheckWords,
   identityQrText,
@@ -570,7 +571,10 @@ describe('committed bytes still decode', () => {
     const { social } = vectors.sealed
     const recovered = await combineRecoveryShares(recoveryRequest, {
       accountId: 'account-1',
-      identityCheck: identityCheckFromText(vectors.deterministic.identityCheck.text),
+      identityChecks: [
+        identityCheckFromText(vectors.deterministic.identityCheck.text),
+        identityCheckFromWords(vectors.deterministic.identityCheck.words),
+      ],
       resealedShares: [4, 1, 2].map((i) => unhex(social.resealedShares[i]!)),
       wrappedUmk: unhex(social.wrappedUmk),
       keyBundle: unhex(social.keyBundle),

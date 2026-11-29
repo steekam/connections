@@ -188,14 +188,17 @@ async function recovery(threshold = 3, count = 5) {
       ...override,
     })
   const resealed = trustees.map((_, i) => reseal(i))
+  // One check from each of two helpers.
   const identityCheck = identityCheckFromText(recoveryIdentityCheck(held[0]!).text)
+  const second = identityCheckFromWords(recoveryIdentityCheck(held[1]!).words)
+  const identityChecks = [identityCheck, second]
   const recover = (
     resealedShares: Uint8Array[],
     override: Partial<Parameters<typeof combineRecoveryShares>[1]> = {},
   ) =>
     combineRecoveryShares(request, {
       accountId: 'account-1',
-      identityCheck,
+      identityChecks,
       resealedShares,
       wrappedUmk,
       keyBundle,
@@ -214,6 +217,7 @@ async function recovery(threshold = 3, count = 5) {
     reseal,
     resealed,
     identityCheck,
+    identityChecks,
     recover,
   }
 }
@@ -236,13 +240,15 @@ describe('trusted-relative recovery', () => {
     const { words } = recoveryIdentityCheck(held[1]!)
     expect(words).toHaveLength(8)
     // Typed the way a person might.
-    const identityCheck = identityCheckFromWords(words.map((w) => w.slice(0, 4)).join(', '))
-    const result = await recover(resealed, { identityCheck })
+    const spoken = () => identityCheckFromWords(words.map((w) => w.slice(0, 4)).join(', '))
+    const result = await recover(resealed, { identityChecks: [spoken(), spoken()] })
     expect(reveal(result.userMasterKey)).toEqual(reveal(umk))
     const other = identityCheckWords(generateIdentity().signPublicKey)
     expect(
       await asyncErrorCode(() =>
-        recover(resealed, { identityCheck: identityCheckFromWords(other) }),
+        recover(resealed, {
+          identityChecks: [identityCheckFromWords(other), identityCheckFromWords(other)],
+        }),
       ),
     ).toBe('mismatch')
     expect(errorCode(() => identityCheckFromWords(words.slice(1)))).toBe('malformed')
@@ -266,13 +272,65 @@ describe('trusted-relative recovery', () => {
     const attempt = () =>
       combineRecoveryShares(real.request, {
         accountId: 'account-1',
-        // What the trustee told the person, outside the server.
-        identityCheck: real.identityCheck,
+        // What the trustees told the person, outside the server.
+        identityChecks: real.identityChecks,
         resealedShares: shares,
         wrappedUmk: forged.wrappedUmk,
         keyBundle: forged.keyBundle,
       })
     expect(await asyncErrorCode(attempt)).toBe('mismatch')
+  })
+
+  // Review 2, F3: one helper who lies (or one spoofed message) and the server.
+  test('one false check is not enough, with all the rest forged to match it', async () => {
+    const real = await recovery()
+    const forged = await recovery()
+    const shares = forged.trustees.map((t, i) =>
+      resealShareForRequest(t.identity, {
+        share: forged.held[i]!,
+        sealedShare: forged.social.shares[i]!.sealedShare,
+        requestPublicKey: real.request.publicKey,
+        heardWords: recoveryRequestWords(real.request.publicKey),
+        sighting: observeRecoveryRequest(real.request.publicKey, FIRST_SEEN),
+        now: LATER,
+      }),
+    )
+    const attempt = (identityChecks: Parameters<typeof real.recover>[1] & object) =>
+      asyncErrorCode(() =>
+        combineRecoveryShares(real.request, {
+          accountId: 'account-1',
+          resealedShares: shares,
+          wrappedUmk: forged.wrappedUmk,
+          keyBundle: forged.keyBundle,
+          identityChecks: real.identityChecks,
+          ...identityChecks,
+        }),
+      )
+    const lie = forged.identityCheck
+    expect(await attempt({ identityChecks: [lie] })).toBe('invalid-argument')
+    // The same check handed in twice is one check.
+    expect(await attempt({ identityChecks: [lie, lie] })).toBe('invalid-argument')
+    expect(await attempt({ identityChecks: [lie, real.identityCheck] })).toBe('mismatch')
+    expect(await attempt({ identityChecks: [real.identityCheck, lie] })).toBe('mismatch')
+    // Both helpers lying (or both conversations faked) still succeeds: the stated limit.
+    expect(await attempt({ identityChecks: forged.identityChecks })).toBe('accepted')
+  })
+
+  // The share records and the key bundle are checked separately: each test breaks only one.
+  test('shares signed by another identity are a forgery, even beside the true account', async () => {
+    const real = await recovery()
+    const forged = await recovery()
+    const shares = [0, 1, 2].map((i) =>
+      resealShareForRequest(forged.trustees[i]!.identity, {
+        share: forged.held[i]!,
+        sealedShare: forged.social.shares[i]!.sealedShare,
+        requestPublicKey: real.request.publicKey,
+        heardWords: recoveryRequestWords(real.request.publicKey),
+        sighting: observeRecoveryRequest(real.request.publicKey, FIRST_SEEN),
+        now: LATER,
+      }),
+    )
+    expect(await asyncErrorCode(() => real.recover(shares))).toBe('mismatch')
   })
 
   test('a real share set cannot be paired with another key bundle or master key', async () => {
@@ -380,12 +438,12 @@ describe('trusted-relative recovery', () => {
   })
 
   test('shares for one request cannot be opened by another', async () => {
-    const { resealed, identityCheck, wrappedUmk, keyBundle } = await recovery()
+    const { resealed, identityChecks, wrappedUmk, keyBundle } = await recovery()
     expect(
       await asyncErrorCode(() =>
         combineRecoveryShares(createRecoveryRequest(), {
           accountId: 'account-1',
-          identityCheck,
+          identityChecks,
           resealedShares: resealed,
           wrappedUmk,
           keyBundle,

@@ -394,7 +394,7 @@ warn. `qrTextKind` tells them apart.
 
 **Recovery kit QR.** `TAWI-RK1:` ‖ base32(RK) (RFC 4648, no padding, canonical).
 
-**Identity check.** `TAWI-FP1:` ‖ base32(accountId id | identity fingerprint[32]), as a QR code or
+**Identity check.** (the person recovering needs two that agree, from two helpers) `TAWI-FP1:` ‖ base32(accountId id | identity fingerprint[32]), as a QR code or
 a message, or the first 88 bits of the fingerprint as eight BIP39 words. A trustee passes it to the
 person recovering. It checks keys; it does not create a `VerifiedIdentity`.
 

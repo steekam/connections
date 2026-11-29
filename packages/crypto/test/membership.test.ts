@@ -13,7 +13,13 @@ import {
   mayWrite,
   parseLogEntry,
 } from '../src/log-wire'
-import { type LogAnchor, type NewLogEvent, logHeadOf, replayMembershipLog } from '../src/membership'
+import {
+  type LogAnchor,
+  type LogHead,
+  type NewLogEvent,
+  logHeadOf,
+  replayMembershipLog,
+} from '../src/membership'
 import { init } from '../src/sodium'
 import {
   type TreeKey,
@@ -145,6 +151,7 @@ describe('membership log', () => {
 
   test('every removal and demotion needs its key rotation', async () => {
     const { tree, njeri, juma } = await family()
+    await tree.add(person('asha'), 'viewer')
     const newcomer = person('kamau')
     const reductions: NewLogEvent[] = [
       { type: 'member-removed', accountId: juma.accountId },
@@ -158,34 +165,72 @@ describe('membership log', () => {
       },
       { type: 'identity-changed', identity: verified(generateIdentity(), juma.accountId) },
     ]
+    const rotation = (after: LogHead) =>
+      tree.entry(
+        tree.owner,
+        {
+          type: 'key-rotated',
+          treeKey: generateTreeKey(TREE, 2),
+          detailsKey: generateDetailsKey(TREE, 2),
+          cutoffs: [],
+        },
+        after,
+      )
+    const add: NewLogEvent = {
+      type: 'member-added',
+      member: card(newcomer),
+      role: 'viewer',
+      details: false,
+      treeKey: tree.keys.current,
+      detailsKey: tree.details.current,
+    }
     for (const event of reductions) {
+      // A promotion of someone the reduction does not touch.
+      const promote: NewLogEvent = {
+        type: 'role-changed',
+        accountId: 'asha',
+        role: 'editor',
+        details: false,
+      }
       const entry = tree.entry(tree.owner, event)
       // Cut off before the rotation: incomplete, not a smaller log.
       expect(await code(() => tree.view([...tree.entries, entry]))).toBe('bad-log')
-      // Nothing may slip in before the rotation.
-      const add = tree.entry(
-        tree.owner,
-        {
-          type: 'member-added',
-          member: card(newcomer),
-          role: 'viewer',
-          details: false,
-          treeKey: tree.keys.current,
-          detailsKey: tree.details.current,
-        },
-        await logHeadOf(entry),
+      // With the rotation straight after, it is complete.
+      const after = await logHeadOf(entry)
+      expect(await code(() => tree.view([...tree.entries, entry, rotation(after)]))).toBe(
+        'accepted',
       )
-      expect(await code(() => tree.view([...tree.entries, entry, add]))).toBe('bad-log')
+      // Nothing may be added or promoted in between, even though the rotation then follows.
+      for (const early of [add, promote]) {
+        const slipped = tree.entry(tree.owner, early, after)
+        const then = rotation(await logHeadOf(slipped))
+        expect(await code(() => tree.view([...tree.entries, entry, slipped, then]))).toBe('bad-log')
+      }
     }
+  })
+
+  // The hash chain alone would accept this entry: only the sequence number is wrong.
+  test('an entry that skips a sequence number is refused', async () => {
+    const { tree } = await family()
+    const skipped = tree.entry(
+      tree.owner,
+      { type: 'role-changed', accountId: 'juma', role: 'editor', details: false },
+      { seq: tree.head!.seq + 1, hash: tree.head!.hash },
+    )
+    expect(parseLogEntry(skipped).seq).toBe(tree.entries.length + 1)
+    expect(await code(() => tree.view([...tree.entries, skipped]))).toBe('bad-log')
   })
 
   test('refuses changes that break the rules', async () => {
     const { tree, wanjiru, njeri, juma } = await family()
+    // A second owner, who stays one whatever the first does to themselves, signs the rotation.
+    const asha = person('asha')
+    await tree.add(asha, 'owner')
     const attempt = async (event: NewLogEvent) =>
       code(async () => {
         const entry = tree.entry(tree.owner, event)
         const rotation = tree.entry(
-          tree.owner,
+          asha,
           {
             type: 'key-rotated',
             treeKey: generateTreeKey(TREE, 2),
@@ -197,6 +242,9 @@ describe('membership log', () => {
         return tree.view([...tree.entries, entry, rotation])
       })
     const base = { treeKey: tree.keys.current, detailsKey: tree.details.current }
+    // The same shape of change is fine when it is not about the signer.
+    expect(await attempt({ type: 'member-removed', accountId: asha.accountId })).toBe('bad-log')
+    expect(await attempt({ type: 'member-removed', accountId: juma.accountId })).toBe('accepted')
     for (const event of [
       // An owner cannot remove or demote themselves; another owner must.
       { type: 'member-removed', accountId: wanjiru.accountId },

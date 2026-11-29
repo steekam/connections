@@ -63,6 +63,7 @@ export const DEFAULT_THRESHOLD = 3
 export const MAX_SHARES = 255
 export const DEFAULT_RECOVERY_DELAY_SECONDS = 72 * 60 * 60
 export const REQUEST_WORD_COUNT = 6
+export const MIN_IDENTITY_CHECKS = 2
 const SET_ID_BYTES = 16
 const SHARE_BYTES = KEY_BYTES + 1
 
@@ -416,9 +417,15 @@ interface Candidate {
   record: ShareRecord
 }
 
-// Requester side. Everything but `identityCheck` comes from the server and is checked against it:
-// only share records signed by that identity count, and the keys in the bundle must be its keys.
-// One bad share does not stop recovery while `threshold` good ones remain.
+// Requester side. Everything but `identityChecks` comes from the server and is checked against
+// them: only share records signed by the identity every check names count, and the keys in the
+// bundle must be that identity's. One bad share does not stop recovery while `threshold` good ones
+// remain.
+//
+// The server knows the request key, so it can invent a whole recovery: one helper who lies, or one
+// spoofed message, would then be enough (review 2, F3). Hence at least two checks that agree, from
+// two helpers. The code cannot tell that they came from two people: the screen must ask the person
+// to call a second helper, and must tell them to stop if their old trees do not appear.
 //
 // Afterwards: rotate the master key (rotateMasterKey) and make a new share set
 // (createSocialRecovery).
@@ -426,17 +433,25 @@ export async function combineRecoveryShares(
   request: RecoveryRequest,
   options: {
     accountId: string
-    identityCheck: IdentityCheck
+    // One from each of at least two helpers.
+    identityChecks: readonly IdentityCheck[]
     resealedShares: readonly Uint8Array[]
     // The UMK wrapped under the social unlock key.
     wrappedUmk: Uint8Array
     keyBundle: Uint8Array
   },
 ): Promise<RecoveredAccount> {
-  const { accountId, identityCheck, resealedShares, wrappedUmk, keyBundle } = options
-  if (identityCheck.accountId !== undefined && identityCheck.accountId !== accountId) {
-    fail('mismatch', 'the check is for another account')
+  const { accountId, identityChecks, resealedShares, wrappedUmk, keyBundle } = options
+  if (new Set(identityChecks).size < MIN_IDENTITY_CHECKS) {
+    fail('invalid-argument', 'ask a second helper for the check code')
   }
+  for (const check of identityChecks) {
+    if (check.accountId !== undefined && check.accountId !== accountId) {
+      fail('mismatch', 'the check is for another account')
+    }
+  }
+  const matchesAll = (fingerprint: Uint8Array): boolean =>
+    identityChecks.every((check) => check.matches(fingerprint))
   const sets = new Map<string, Candidate[]>()
   const rejected: number[] = []
   let otherIdentity = 0
@@ -452,7 +467,7 @@ export async function combineRecoveryShares(
       continue
     }
     const fingerprint = identityFingerprint(record.ownerSignPublicKey, record.ownerBoxPublicKey)
-    if (record.accountId !== accountId || !identityCheck.matches(fingerprint)) {
+    if (record.accountId !== accountId || !matchesAll(fingerprint)) {
       otherIdentity++
       rejected.push(index)
       zero(record.share)
@@ -498,9 +513,8 @@ export async function combineRecoveryShares(
         keyBundle,
         accountId,
       )
-      const fingerprint = identityFingerprint(identity.signPublicKey, identity.boxPublicKey)
+      // The records already match every check, so the bundle must hold exactly their keys.
       if (
-        !identityCheck.matches(fingerprint) ||
         !equalBytes(identity.signPublicKey, first.ownerSignPublicKey) ||
         !equalBytes(identity.boxPublicKey, first.ownerBoxPublicKey)
       ) {

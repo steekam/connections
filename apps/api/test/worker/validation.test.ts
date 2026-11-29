@@ -81,3 +81,15 @@ test('a rotation with the longest log entry is not too large', async () => {
   )
   expect(res.status).toBe(501)
 })
+
+// Crypto review 2, F9: signing in sends authKey, never the verifier the server stores.
+test('password sign-in takes authKey', async () => {
+  const app = appFor(await seedAccount())
+  const signIn = async (body: Record<string, string>) =>
+    (await app.fetch(new Request(url('/api/sessions/password'), json(body)))).status
+  const login = 'wanjiru@example.com'
+  const secret = b64url(new Uint8Array(32))
+  expect(await signIn({ login, authKey: secret })).toBe(501)
+  expect(await signIn({ login, authVerifier: secret })).toBe(400)
+  expect(await signIn({ login, authKey: b64url(new Uint8Array(31)) })).toBe(400)
+})
