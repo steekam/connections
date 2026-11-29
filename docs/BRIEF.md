@@ -78,6 +78,12 @@ People sign up, build their family tree (by tapping or by talking), share it pri
     - **F8: editor invites follow the review's suggested design**: the invite carries the inviter's log head; the editor posts a signed inbox attestation with the newcomer's keys (never the link secret); an owner admits after comparing the safety code; the owner caps the newcomer's role and details access at what the editor holds.
     - Everything on review #2's "must fix" lists is fixed in one round (WP-02c) before WP-06, WP-08 and WP-09 start.
 
+32. **Pilot scope after crypto review #3 (user decision, 2026-11-29)**, overriding items 20 and 30 for the pilot only:
+    - **In the pilot:** two owners per tree, editors and viewers, owners invite (join mode with owner approval), the printed recovery kit, passkey/password unlock, add a phone by QR, encrypted backups to the user's own cloud.
+    - **After the pilot:** trusted-relative recovery (item 20), editor invites (item 30), read-only view links that carry the key (item 21), and in-place identity change (remove the member and invite again instead).
+    - **No pruning of old updates in the pilot** (orchestrator): the sync server keeps every encrypted update; snapshots are only a cache. This removes review #3's M4 and lowers the stakes of H1. WP-06 must first make edits produce small updates (see Risks).
+    - The deferred code stays in `@tawi/crypto` with its tests but is not wired into the app or the API for the pilot. A short check of the round-3 fixes (H1, M1, M2, M3) replaces a full fourth review.
+
 ## Open decisions
 
 None right now. New questions go here.
