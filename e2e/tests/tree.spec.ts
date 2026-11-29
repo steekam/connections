@@ -105,6 +105,43 @@ test('dragging moves the chart without opening anyone', async ({ page }) => {
   await expect(page).toHaveURL(/\/family\/tree$/)
 })
 
+// Synthetic events: the test browsers cannot make a two-finger gesture.
+test('two fingers and the wheel zoom the chart', async ({ page }) => {
+  await open(page)
+  const width = async () => (await card(page, 'otieno').boundingBox())!.width
+  const before = await width()
+
+  await page.locator('.tree-canvas').evaluate((canvas) => {
+    const { x, y, width, height } = canvas.getBoundingClientRect()
+    const finger = (type: string, pointerId: number, dx: number) =>
+      canvas.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          pointerId,
+          pointerType: 'touch',
+          button: 0,
+          clientX: x + width / 2 + dx,
+          clientY: y + height / 2,
+        }),
+      )
+    finger('pointerdown', 11, -100)
+    finger('pointerdown', 12, 100)
+    finger('pointermove', 11, -60)
+    finger('pointermove', 12, 60)
+    finger('pointerup', 11, -60)
+    finger('pointerup', 12, 60)
+  })
+  await expect.poll(width).toBeLessThan(before * 0.8)
+  const pinched = await width()
+
+  await page.locator('.tree-canvas').evaluate((canvas) => {
+    const wheel = { bubbles: true, cancelable: true, ctrlKey: true, deltaY: -30 }
+    canvas.dispatchEvent(new WheelEvent('wheel', wheel))
+  })
+  await expect.poll(width).toBeGreaterThan(pinched * 1.2)
+  await expect(page).toHaveURL(/\/family\/tree$/)
+})
+
 test('the arrow keys walk the family and Enter opens a person', async ({ page }) => {
   await open(page, `/family/tree/${id('ochieng')}`)
   await card(page, 'ochieng').focus()
