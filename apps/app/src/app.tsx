@@ -5,7 +5,7 @@ import { AddUnlinked, FirstPerson } from './screens/add-person'
 import { AddSomeone } from './screens/add-someone'
 import { Check } from './screens/check'
 import { EditPerson } from './screens/edit-person'
-import { FamilyTab } from './screens/family'
+import { FamilyTab, TreeScreen } from './screens/family'
 import { Home } from './screens/home'
 import { LinkExisting } from './screens/link-existing'
 import { LinkEdit, Links } from './screens/links'
@@ -33,6 +33,8 @@ const routes: RouteDefinition[] = [
   { path: '/family', component: FamilyTab },
   { path: '/family/list', component: SimpleList },
   { path: '/family/list/:personId', component: SimpleList },
+  { path: '/family/tree', component: TreeScreen },
+  { path: '/family/tree/:personId', component: TreeScreen },
   { path: '/family/add', component: AddSomeone },
   { path: '/family/add/new', component: AddUnlinked },
   { path: '/family/check', component: Check },

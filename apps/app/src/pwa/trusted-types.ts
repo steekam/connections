@@ -1,4 +1,7 @@
 import { setTrustedTypesPolicy } from '@solidjs/web'
+// Vite gives the built worker's address; the import rule cannot see that default export.
+// oxlint-disable-next-line import/default
+import layoutWorker from '../chart/layout.worker?worker&url'
 
 // The returned values are TrustedHTML and TrustedScriptURL; TypeScript's DOM types lack both.
 type Policy = {
@@ -11,11 +14,14 @@ const { trustedTypes } = globalThis as {
 }
 
 // The CSP requires Trusted Types and names this policy (apps/api/src/http/security-headers.ts).
-// Nothing else holds a reference to it: Solid uses it for its compiled templates only.
+// Nothing else holds a reference to it: Solid uses it for its compiled templates, and it signs
+// only the two worker scripts below.
+const SCRIPTS = ['/sw.js', layoutWorker]
+
 const policy = trustedTypes?.createPolicy('tawi', {
   createHTML: (html) => html,
   createScriptURL: (url) => {
-    if (url !== '/sw.js') throw new TypeError(`Refused script URL: ${url}`)
+    if (!SCRIPTS.includes(url)) throw new TypeError(`Refused script URL: ${url}`)
     return url
   },
 })
@@ -23,3 +29,6 @@ const policy = trustedTypes?.createPolicy('tawi', {
 if (policy) setTrustedTypesPolicy(policy)
 
 export const serviceWorkerUrl = (): string => policy?.createScriptURL('/sw.js') ?? '/sw.js'
+
+/** The tree view's layout worker. */
+export const layoutWorkerUrl = (): string => policy?.createScriptURL(layoutWorker) ?? layoutWorker
