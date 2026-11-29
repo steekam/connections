@@ -1,4 +1,4 @@
-import { defineConfig } from '@playwright/test'
+import { defineConfig } from 'flashwright/test'
 
 const baseURL = 'http://localhost:8787'
 
