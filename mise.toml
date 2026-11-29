@@ -83,10 +83,7 @@ run = "pnpm --filter e2e exec playwright test -c flashwright.config.ts --project
 [tasks.check]
 description = "Quick local gate: format, lint, typecheck and tests of packages changed since main"
 depends = ["format:check", "lint"]
-run = [
-  'pnpm --filter "...[main]" typecheck',
-  'pnpm --filter "...[main]" test',
-]
+run = ['pnpm --filter "...[main]" typecheck', 'pnpm --filter "...[main]" test']
 
 [tasks.ci]
 description = "The fast gate that CI runs first: format, lint, typecheck and unit tests"
