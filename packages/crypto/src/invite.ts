@@ -7,6 +7,7 @@ import { fail } from './errors'
 import { Format, KdfContext, label, readPrefix, writePrefix } from './formats'
 import { INTERNAL, SecretHandle, reveal } from './handles'
 import type { Identity } from './identity'
+import type { LogHead } from './membership'
 import { padToBucket, unpadBucket } from './padding'
 import {
   KEY_BYTES,
@@ -24,6 +25,7 @@ import {
 import { randomBelow, randomBytes } from './random'
 import { type TreeKey, treeKeyBytes, treeKeyFromBytes } from './tree-keys'
 import { argon2id } from './unlock'
+import { VerifiedIdentity } from './verified-identity'
 
 export type InviteMode = 'join' | 'view'
 export type InviteRole = 'viewer' | 'editor' | 'owner'
@@ -67,17 +69,24 @@ export class InviteLink extends SecretHandle {
 // Keys derived from the fragment secret (and spoken code, if any).
 export class InviteKeys extends SecretHandle {
   readonly kind = 'invite-keys'
+  // Private, so that printing or serialising the handle does not leak it.
+  readonly #proof: Uint8Array
 
   constructor(
     token: typeof INTERNAL,
     readonly inviteId: string,
     readonly requiresSpokenCode: boolean,
-    // Bearer value the invitee posts to redeem; the server stores only SHA-256(proof).
-    readonly proof: Uint8Array,
+    proof: Uint8Array,
     linkKey: Uint8Array,
     bindKey: Uint8Array,
   ) {
     super(token, [linkKey, bindKey])
+    this.#proof = proof
+  }
+
+  // Bearer value the invitee posts to redeem; the server stores only SHA-256(proof).
+  get proof(): Uint8Array {
+    return this.#proof
   }
 }
 
@@ -108,8 +117,9 @@ export async function unlockInvite(link: InviteLink, spokenCode?: string): Promi
   if (link.requiresSpokenCode !== (spokenCode !== undefined)) {
     fail('invalid-argument', link.requiresSpokenCode ? 'spoken code required' : 'no spoken code')
   }
-  const secret = reveal(link)
-  let effective = secret
+  // A copy, so that disposing the link while Argon2id runs cannot derive keys from zeros.
+  const secret = new Uint8Array(reveal(link))
+  let effective: Uint8Array = secret
   if (spokenCode !== undefined) {
     const salt = hash(16, concat(label('invite-code-salt'), secret))
     const stretched = await argon2id(
@@ -130,7 +140,7 @@ export async function unlockInvite(link: InviteLink, spokenCode?: string): Promi
     kdf(effective, 1, KdfContext.inviteLink),
     kdf(effective, 3, KdfContext.inviteBind),
   )
-  if (effective !== secret) zero(effective)
+  zero(secret, effective)
   return keys
 }
 
@@ -144,6 +154,8 @@ export interface InviteDetails {
   inviterAccountId: string
   inviterSignPublicKey: Uint8Array
   inviterBoxPublicKey: Uint8Array
+  // The tree the invite is for. The newcomer accepts only that tree's log.
+  treeId: string
   inviterName: string
   treeTitleHint: string
 }
@@ -151,6 +163,10 @@ export interface InviteDetails {
 export interface InvitePayload extends InviteDetails {
   // View mode only.
   treeKey?: TreeKey
+  // View mode, when the link may show living people's details.
+  detailsKey?: TreeKey
+  // View mode: the anchor for the tree's log ({ type: 'known', head }).
+  logHead?: LogHead
 }
 
 function payloadHeader(inviteId: string, requiresSpokenCode: boolean): Uint8Array {
@@ -160,7 +176,10 @@ function payloadHeader(inviteId: string, requiresSpokenCode: boolean): Uint8Arra
     .finish()
 }
 
-function encodePayload(details: InviteDetails, treeKey: TreeKey | undefined): Uint8Array {
+function encodePayload(
+  details: InviteDetails,
+  { treeKey, detailsKey, logHead }: Pick<InvitePayload, 'treeKey' | 'detailsKey' | 'logHead'>,
+): Uint8Array {
   assertBytes(details.inviterSignPublicKey, PUBLIC_KEY_BYTES, 'inviterSignPublicKey')
   assertBytes(details.inviterBoxPublicKey, PUBLIC_KEY_BYTES, 'inviterBoxPublicKey')
   const writer = new Writer()
@@ -169,10 +188,14 @@ function encodePayload(details: InviteDetails, treeKey: TreeKey | undefined): Ui
     .id(details.inviterAccountId, 'inviterAccountId')
     .fixed(details.inviterSignPublicKey, PUBLIC_KEY_BYTES)
     .fixed(details.inviterBoxPublicKey, PUBLIC_KEY_BYTES)
+    .id(details.treeId, 'treeId')
     .str(details.inviterName, MAX_TEXT_BYTES)
     .str(details.treeTitleHint, MAX_TEXT_BYTES)
-  if (treeKey !== undefined) {
-    writer.id(treeKey.treeId, 'treeId').u32(treeKey.epoch).fixed(treeKeyBytes(treeKey), KEY_BYTES)
+  if (treeKey !== undefined && logHead !== undefined) {
+    writer.u64(logHead.seq).fixed(logHead.hash, KEY_BYTES)
+    writer.u32(treeKey.epoch).fixed(treeKeyBytes(treeKey), KEY_BYTES)
+    writer.u8(detailsKey === undefined ? 0 : 1)
+    if (detailsKey !== undefined) writer.fixed(treeKeyBytes(detailsKey), KEY_BYTES)
   }
   return writer.finish()
 }
@@ -188,6 +211,7 @@ function decodePayload(plaintext: Uint8Array): InvitePayload {
     inviterAccountId: reader.id(),
     inviterSignPublicKey: reader.fixed(PUBLIC_KEY_BYTES),
     inviterBoxPublicKey: reader.fixed(PUBLIC_KEY_BYTES),
+    treeId: reader.id(),
     inviterName: reader.str(MAX_TEXT_BYTES),
     treeTitleHint: reader.str(MAX_TEXT_BYTES),
   }
@@ -196,11 +220,19 @@ function decodePayload(plaintext: Uint8Array): InvitePayload {
     return details
   }
   if (role !== 'viewer') fail('malformed', 'view links are read-only')
-  const treeId = reader.id()
+  const logHead = { seq: reader.u64(), hash: reader.fixed(KEY_BYTES) }
   const epoch = reader.u32()
-  const key = reader.fixed(KEY_BYTES)
+  const treeKey = treeKeyFromBytes(details.treeId, epoch, reader.fixed(KEY_BYTES))
+  const hasDetails = reader.u8()
+  if (hasDetails > 1) fail('malformed')
+  if (hasDetails === 0) {
+    reader.end()
+    return { ...details, treeKey, logHead }
+  }
+  const detailsBytes = reader.fixed(KEY_BYTES)
   reader.end()
-  return { ...details, treeKey: treeKeyFromBytes(treeId, epoch, key) }
+  const detailsKey = treeKeyFromBytes(details.treeId, epoch, detailsBytes, 'details')
+  return { ...details, treeKey, detailsKey, logHead }
 }
 
 export interface CreateInviteOptions {
@@ -209,10 +241,15 @@ export interface CreateInviteOptions {
   role: InviteRole
   inviter: Identity
   inviterAccountId: string
+  treeId: string
   inviterName: string
   treeTitleHint: string
   // Required in view mode, forbidden in join mode.
   treeKey?: TreeKey
+  // View mode only, and only when the share may show living people's details.
+  detailsKey?: TreeKey
+  // Required in view mode: the head of the inviter's replayed log.
+  logHead?: LogHead
   withSpokenCode?: boolean
 }
 
@@ -230,11 +267,28 @@ export interface CreatedInvite {
 export async function createInvite(options: CreateInviteOptions): Promise<CreatedInvite> {
   const { inviteId, mode, role, treeKey } = options
   assertId(inviteId, 'inviteId')
-  if (mode === 'view' && (treeKey === undefined || role !== 'viewer')) {
-    fail('invalid-argument', 'view invites carry a tree key and the viewer role')
+  const { logHead } = options
+  if (mode === 'view' && (treeKey === undefined || logHead === undefined || role !== 'viewer')) {
+    fail('invalid-argument', 'view invites carry a tree key, a log head and the viewer role')
   }
-  if (mode === 'join' && treeKey !== undefined)
+  const { detailsKey } = options
+  if (
+    mode === 'join' &&
+    (treeKey !== undefined || detailsKey !== undefined || logHead !== undefined)
+  ) {
     fail('invalid-argument', 'join invites carry no key')
+  }
+  if (treeKey !== undefined && (treeKey.treeId !== options.treeId || treeKey.scope !== 'main')) {
+    fail('invalid-argument', 'not the main key of this tree')
+  }
+  if (
+    detailsKey !== undefined &&
+    (detailsKey.treeId !== options.treeId ||
+      detailsKey.scope !== 'details' ||
+      detailsKey.epoch !== treeKey?.epoch)
+  ) {
+    fail('invalid-argument', 'not the details key of this epoch')
+  }
   const withCode = options.withSpokenCode === true
   const secret = randomBytes(KEY_BYTES)
   const fragment = `${FRAGMENT_VERSION}${withCode ? SPOKEN_CODE_FLAG : ''}.${inviteId}.${toBase64Url(secret)}`
@@ -256,10 +310,11 @@ export async function createInvite(options: CreateInviteOptions): Promise<Create
         inviterAccountId: options.inviterAccountId,
         inviterSignPublicKey: options.inviter.signPublicKey,
         inviterBoxPublicKey: options.inviter.boxPublicKey,
+        treeId: options.treeId,
         inviterName: options.inviterName,
         treeTitleHint: options.treeTitleHint,
       },
-      treeKey,
+      { treeKey, detailsKey, logHead },
     ),
   )
   const { nonce, ciphertext } = aeadEncrypt(reveal(keys, 0), plaintext, header)
@@ -313,11 +368,21 @@ export function inviteBindingMac(keys: InviteKeys, invitee: InviteeKeys): Uint8A
   return mac(bindingMessage(keys.inviteId, invitee), reveal(keys, 1))
 }
 
-// Inviter: a server that swapped the invitee's keys cannot produce a valid MAC.
+// Inviter: a server that swapped the invitee's keys cannot produce a valid MAC. The result is the
+// only form of the invitee that wrapTreeKey accepts.
 export function verifyInviteBinding(
   keys: InviteKeys,
   invitee: InviteeKeys,
   bindingMac: Uint8Array,
-): boolean {
-  return verifyMac(bindingMac, bindingMessage(keys.inviteId, invitee), reveal(keys, 1))
+): VerifiedIdentity {
+  if (!verifyMac(bindingMac, bindingMessage(keys.inviteId, invitee), reveal(keys, 1))) {
+    fail('bad-signature', 'invite binding')
+  }
+  return new VerifiedIdentity(
+    INTERNAL,
+    'invite',
+    invitee.accountId,
+    invitee.signPublicKey,
+    invitee.boxPublicKey,
+  )
 }

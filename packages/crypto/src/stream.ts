@@ -8,6 +8,25 @@ import { padTo, padmeLength, unpadMarker } from './padding'
 import { zero } from './primitives'
 import { sodium } from './sodium'
 
+// libsodium.js allocates the secretstream state, which holds key material, and never frees it. Its
+// public API cannot, so we reach into the Emscripten module to wipe and free it.
+interface Emscripten {
+  libsodium: {
+    HEAPU8: Uint8Array
+    _free(address: number): void
+    _crypto_secretstream_xchacha20poly1305_statebytes(): number
+  }
+}
+
+function freeState(state: unknown): void {
+  const { libsodium } = sodium() as unknown as Emscripten
+  // The typings call it a StateAddress object, but the value is the address itself.
+  const address = state as number
+  const size = libsodium._crypto_secretstream_xchacha20poly1305_statebytes()
+  libsodium.HEAPU8.fill(0, address, address + size)
+  libsodium._free(address)
+}
+
 export const CHUNK_BYTES = 64 * 1024
 export const STREAM_HEADER_BYTES = 24
 const CHUNK_OVERHEAD = 17
@@ -61,6 +80,7 @@ export function encryptStream(
     return concat(...parts)
   } finally {
     zero(padded)
+    freeState(state)
   }
 }
 
@@ -103,6 +123,8 @@ export function decryptStream(key: Uint8Array, encrypted: Uint8Array, ad: Uint8A
     zero(...chunks)
     if (error instanceof CryptoError) throw error
     return fail('decrypt-failed')
+  } finally {
+    freeState(state)
   }
   if (!finished) {
     zero(...chunks)

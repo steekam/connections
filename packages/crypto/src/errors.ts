@@ -10,6 +10,16 @@ export type CryptoErrorCode =
   | 'unknown-epoch'
   | 'replay'
   | 'weak-parameters'
+  | 'weak-password'
+  | 'wrong-purpose'
+  | 'stale'
+  | 'gap'
+  | 'mismatch'
+  | 'too-early'
+  | 'expired'
+  | 'bad-log'
+  | 'fork'
+  | 'unauthorised'
   | 'not-enough-shares'
   | 'disposed'
 
@@ -26,6 +36,16 @@ const MESSAGES: Record<CryptoErrorCode, string> = {
   'unknown-epoch': 'No key for this epoch',
   replay: 'Replayed or reordered message',
   'weak-parameters': 'Key derivation parameters are below the minimum',
+  'weak-password': 'This password is too easy to guess',
+  'wrong-purpose': 'This is a code for adding a new phone. Only use it in Settings',
+  stale: 'Older than a version already seen',
+  gap: 'An earlier message from this device is missing',
+  mismatch: 'These values do not match',
+  'too-early': 'The waiting time has not passed',
+  expired: 'This code has expired',
+  'bad-log': 'The membership log breaks its rules',
+  fork: 'The membership log does not match what was seen before',
+  unauthorised: 'The author was not allowed to write this',
   'not-enough-shares': 'Not enough recovery shares',
   disposed: 'Key was disposed',
 }

@@ -202,6 +202,7 @@ const mediaFor = (ids: readonly PersonId[]): fc.Arbitrary<MediaAsset> =>
     id: arbId('media'),
     blobId: text,
     blobKey: bytes,
+    blobHash: bytes,
     mime: fc.constantFrom('image/jpeg', 'image/png', 'audio/ogg'),
     byteLength: fc.integer({ min: 1, max: 10_000_000 }),
     people: entries(pickFrom(ids), fc.constant({}), 2),

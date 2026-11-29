@@ -4,6 +4,25 @@
 import { Reader } from './codec'
 import { fail } from './errors'
 import { Format, ReservedSignPurpose, readPrefix, signingMessage } from './formats'
+import { ENVELOPE_KINDS, type EnvelopeKind } from './log-wire'
+
+export {
+  type Cutoff,
+  type EnvelopeKind,
+  type KeyScope,
+  type LogEntryFields,
+  type LogEvent,
+  type MemberRole,
+  type ParsedLogEntry,
+  type PushRejection,
+  ENVELOPE_KIND_CODES,
+  GENESIS_PREV_HASH,
+  checkEnvelopePush,
+  envelopeScope,
+  logEntryHash,
+  mayWrite,
+  parseLogEntry,
+} from './log-wire'
 
 // The bytes any Ed25519 signature covers, including those made with sign() (for example over
 // membership log events): signingMessage(purpose, message).
@@ -12,22 +31,6 @@ export { signingMessage }
 export const ENVELOPE_NONCE_BYTES = 24
 export const ENVELOPE_SIGNATURE_BYTES = 64
 const AEAD_TAG_BYTES = 16
-
-export type EnvelopeKind = 'update' | 'snapshot' | 'inbox' | 'vault'
-
-export const ENVELOPE_KIND_CODES: Record<EnvelopeKind, number> = {
-  update: 1,
-  snapshot: 2,
-  inbox: 3,
-  vault: 4,
-}
-
-const KIND_BY_CODE = new Map<number, EnvelopeKind>([
-  [1, 'update'],
-  [2, 'snapshot'],
-  [3, 'inbox'],
-  [4, 'vault'],
-])
 
 export interface EnvelopeHeader {
   kind: EnvelopeKind
@@ -49,7 +52,7 @@ export interface ParsedEnvelope {
 export function parseEnvelope(envelope: Uint8Array): ParsedEnvelope {
   const reader = new Reader(envelope)
   readPrefix(reader, Format.envelope)
-  const kind = KIND_BY_CODE.get(reader.u8())
+  const kind = ENVELOPE_KINDS.get(reader.u8())
   if (kind === undefined) return fail('malformed', 'unknown envelope kind')
   if (reader.u8() !== 0) fail('malformed', 'reserved flags set')
   const streamId = reader.id()
@@ -118,4 +121,23 @@ export function parseDeviceCertificate(certificate: Uint8Array): DeviceCertifica
     signingMessage: signingMessage(ReservedSignPurpose.deviceCertificate, body),
     signature: certificate.slice(certificate.length - ENVELOPE_SIGNATURE_BYTES),
   }
+}
+
+// Server side of device registration: parses the certificate and checks that it names the account,
+// device and key in the request. The caller must still verify `signature` over `signingMessage`
+// with the account's identity signing key (WebCrypto Ed25519).
+export function parseDeviceCertificateFor(
+  certificate: Uint8Array,
+  expected: { accountId: string; deviceId: string; devicePublicKey: Uint8Array },
+): DeviceCertificateInfo {
+  const info = parseDeviceCertificate(certificate)
+  if (
+    info.accountId !== expected.accountId ||
+    info.deviceId !== expected.deviceId ||
+    info.devicePublicKey.length !== expected.devicePublicKey.length ||
+    info.devicePublicKey.some((byte, i) => byte !== expected.devicePublicKey[i])
+  ) {
+    fail('wrong-context', 'certificate')
+  }
+  return info
 }

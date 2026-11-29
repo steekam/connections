@@ -1,7 +1,13 @@
 import { createHash } from 'node:crypto'
 import { expect } from 'vitest'
 import { CryptoError, type CryptoErrorCode } from '../src/errors'
+import type { Identity } from '../src/identity'
 import { setRandomSourceForTesting } from '../src/random'
+import {
+  type VerifiedIdentity,
+  identityQrText,
+  verifyScannedIdentity,
+} from '../src/verified-identity'
 
 export const hex = (bytes: Uint8Array): string => Buffer.from(bytes).toString('hex')
 export const unhex = (text: string): Uint8Array => new Uint8Array(Buffer.from(text, 'hex'))
@@ -20,6 +26,27 @@ export function useDeterministicRandom(seed: string): () => void {
     return out
   })
   return () => setRandomSourceForTesting(undefined)
+}
+
+// As if the person's QR code had been scanned.
+export function verified(identity: Identity, accountId: string): VerifiedIdentity {
+  return verifyScannedIdentity(identityQrText(accountId, identity))
+}
+
+// Rewrites a context string inside a header, so that the reader's own comparison passes and only
+// the AEAD or signature can still reject it.
+export function relabel(data: Uint8Array, from: string, to: string): Uint8Array {
+  const at = Buffer.from(data).indexOf(from, 0, 'utf8')
+  if (at < 0 || from.length !== to.length) throw new Error(`cannot relabel ${from}`)
+  const out = new Uint8Array(data)
+  out.set(new TextEncoder().encode(to), at)
+  return out
+}
+
+export function withByte(data: Uint8Array, offset: number, value: number): Uint8Array {
+  const out = new Uint8Array(data)
+  out[offset] = value
+  return out
 }
 
 export function flipBit(data: Uint8Array, bit: number): Uint8Array {

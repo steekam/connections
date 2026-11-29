@@ -5,6 +5,7 @@ import { Reader, Writer, concat } from './codec'
 import { fail } from './errors'
 import { Format, KdfContext, readPrefix, writePrefix } from './formats'
 import { KEY_BYTES, equalBytes, kdf, zero } from './primitives'
+import { assertStrongPassword } from './password'
 import { type RecoveryKit, recoveryKitSecret } from './recovery-kit'
 import { decryptStream, encryptStream } from './stream'
 import {
@@ -73,6 +74,7 @@ export async function encryptBackup(
     writer.u8(SOURCE_KIT).fixed(kitHint(secret.recoveryKit), KIT_HINT_BYTES)
     key = kdf(recoveryKitSecret(secret.recoveryKit), 4, KdfContext.kitBackup)
   } else {
+    assertStrongPassword(secret.password)
     const params = options.passwordParams ?? createPasswordParams()
     assertPasswordParams(params)
     writer.u8(SOURCE_PASSWORD).fixed(params.salt, 16).u32(params.opslimit).u32(params.memlimit)

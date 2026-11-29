@@ -5,10 +5,10 @@ import { fail } from './errors'
 import { Format, KdfContext, label, readPrefix, writePrefix } from './formats'
 import { INTERNAL, SecretHandle, reveal } from './handles'
 import { type Identity, identityBoxSecret } from './identity'
+import type { KeyScope } from './log-wire'
 import {
   KEY_BYTES,
   NONCE_BYTES,
-  PUBLIC_KEY_BYTES,
   aeadDecrypt,
   aeadEncrypt,
   equalBytes,
@@ -19,8 +19,20 @@ import {
   zero,
 } from './primitives'
 import { randomBytes } from './random'
+import { type VerifiedIdentity, assertVerified } from './verified-identity'
 
 export const MAX_EPOCH = 0xffffffff
+
+// A tree has two keys per epoch: `main` for the tree, and `details` for the restricted fields of
+// living people, held only by members allowed to see them (brief 29).
+const SCOPE_CODES: Record<KeyScope, number> = { main: 1, details: 2 }
+
+function readScope(reader: Reader): KeyScope {
+  const code = reader.u8()
+  if (code === SCOPE_CODES.main) return 'main'
+  if (code === SCOPE_CODES.details) return 'details'
+  return fail('malformed', 'unknown key scope')
+}
 
 export class TreeKey extends SecretHandle {
   readonly kind = 'tree-key'
@@ -30,6 +42,7 @@ export class TreeKey extends SecretHandle {
     readonly treeId: string,
     readonly epoch: number,
     key: Uint8Array,
+    readonly scope: KeyScope,
   ) {
     super(token, [key])
   }
@@ -39,11 +52,16 @@ function assertEpoch(epoch: number): void {
   if (!Number.isInteger(epoch) || epoch < 1 || epoch > MAX_EPOCH) fail('invalid-argument', 'epoch')
 }
 
-export function treeKeyFromBytes(treeId: string, epoch: number, key: Uint8Array): TreeKey {
+export function treeKeyFromBytes(
+  treeId: string,
+  epoch: number,
+  key: Uint8Array,
+  scope: KeyScope = 'main',
+): TreeKey {
   assertId(treeId, 'treeId')
   assertEpoch(epoch)
   if (key.length !== KEY_BYTES) fail('malformed')
-  return new TreeKey(INTERNAL, treeId, epoch, key)
+  return new TreeKey(INTERNAL, treeId, epoch, key, scope)
 }
 
 export function treeKeyBytes(key: TreeKey): Uint8Array {
@@ -52,6 +70,10 @@ export function treeKeyBytes(key: TreeKey): Uint8Array {
 
 export function generateTreeKey(treeId: string, epoch = 1): TreeKey {
   return treeKeyFromBytes(treeId, epoch, randomBytes(KEY_BYTES))
+}
+
+export function generateDetailsKey(treeId: string, epoch = 1): TreeKey {
+  return treeKeyFromBytes(treeId, epoch, randomBytes(KEY_BYTES), 'details')
 }
 
 export type TreeSubkey = 'doc' | 'inbox' | 'ref' | 'ring' | 'blob-key'
@@ -75,6 +97,7 @@ export function treeSubkey(key: TreeKey, which: TreeSubkey): Uint8Array {
 export function treeKeyCommitment(key: TreeKey): Uint8Array {
   const message = new Writer()
     .raw(label('tree-key-commitment'))
+    .u8(SCOPE_CODES[key.scope])
     .id(key.treeId, 'treeId')
     .u32(key.epoch)
     .finish()
@@ -83,6 +106,7 @@ export function treeKeyCommitment(key: TreeKey): Uint8Array {
 
 function encodeWrapPlaintext(key: TreeKey): Uint8Array {
   return writePrefix(new Writer(), Format.treeKeyWrap)
+    .u8(SCOPE_CODES[key.scope])
     .id(key.treeId, 'treeId')
     .u32(key.epoch)
     .fixed(reveal(key), KEY_BYTES)
@@ -92,19 +116,20 @@ function encodeWrapPlaintext(key: TreeKey): Uint8Array {
 function decodeWrapPlaintext(plaintext: Uint8Array): TreeKey {
   const reader = new Reader(plaintext)
   readPrefix(reader, Format.treeKeyWrap)
+  const scope = readScope(reader)
   const treeId = reader.id()
   const epoch = reader.u32()
   const key = reader.fixed(KEY_BYTES)
   reader.end()
-  return treeKeyFromBytes(treeId, epoch, key)
+  return treeKeyFromBytes(treeId, epoch, key, scope)
 }
 
-// crypto_box_seal of the tree key, its tree id and epoch to a recipient X25519 key.
-export function wrapTreeKey(key: TreeKey, recipientBoxPublicKey: Uint8Array): Uint8Array {
-  assertBytes(recipientBoxPublicKey, PUBLIC_KEY_BYTES, 'recipientBoxPublicKey')
+// crypto_box_seal of the tree key, its tree id and epoch to a recipient's X25519 key.
+export function wrapTreeKey(key: TreeKey, recipient: VerifiedIdentity): Uint8Array {
+  assertVerified(recipient)
   const plaintext = encodeWrapPlaintext(key)
   try {
-    return seal(plaintext, recipientBoxPublicKey)
+    return seal(plaintext, recipient.boxPublicKey)
   } finally {
     zero(plaintext)
   }
@@ -113,6 +138,7 @@ export function wrapTreeKey(key: TreeKey, recipientBoxPublicKey: Uint8Array): Ui
 export interface UnwrapExpectation {
   treeId: string
   epoch: number
+  scope?: KeyScope
   // From the owner-signed membership log (treeKeyCommitment). Required: a sealed box is anonymous,
   // so without it a server could substitute a tree key that it knows.
   commitment: Uint8Array
@@ -131,7 +157,11 @@ export function unwrapTreeKey(
   } finally {
     zero(plaintext)
   }
-  if (key.treeId !== expected.treeId || key.epoch !== expected.epoch) {
+  if (
+    key.treeId !== expected.treeId ||
+    key.epoch !== expected.epoch ||
+    key.scope !== (expected.scope ?? 'main')
+  ) {
     key.dispose()
     return fail('wrong-context')
   }
@@ -146,7 +176,7 @@ export function unwrapTreeKey(
 // Keyring: the keys of every earlier epoch, encrypted under the current epoch's ring subkey.
 
 function copyTreeKey(key: TreeKey): TreeKey {
-  return treeKeyFromBytes(key.treeId, key.epoch, new Uint8Array(reveal(key)))
+  return treeKeyFromBytes(key.treeId, key.epoch, new Uint8Array(reveal(key)), key.scope)
 }
 
 // A keyring owns copies of its keys, so disposing a keyring never affects the keys or the keyring
@@ -154,6 +184,7 @@ function copyTreeKey(key: TreeKey): TreeKey {
 export class TreeKeyring {
   private readonly keys: Map<number, TreeKey>
   readonly current: TreeKey
+  readonly scope: KeyScope
 
   constructor(
     token: typeof INTERNAL,
@@ -163,9 +194,15 @@ export class TreeKeyring {
   ) {
     if (token !== INTERNAL) fail('invalid-argument', 'keyrings are created by @tawi/crypto only')
     this.current = copyTreeKey(current)
+    this.scope = current.scope
     this.keys = new Map([[current.epoch, this.current]])
     for (const key of older) {
-      if (key.treeId !== treeId || key.epoch >= current.epoch || this.keys.has(key.epoch)) {
+      if (
+        key.treeId !== treeId ||
+        key.scope !== current.scope ||
+        key.epoch >= current.epoch ||
+        this.keys.has(key.epoch)
+      ) {
         fail('malformed', 'bad keyring entry')
       }
       this.keys.set(key.epoch, copyTreeKey(key))
@@ -200,8 +237,12 @@ export function keyringOf(key: TreeKey): TreeKeyring {
   return new TreeKeyring(INTERNAL, key.treeId, key, [])
 }
 
-function keyringHeader(treeId: string, epoch: number): Uint8Array {
-  return writePrefix(new Writer(), Format.keyring).id(treeId, 'treeId').u32(epoch).finish()
+function keyringHeader(scope: KeyScope, treeId: string, epoch: number): Uint8Array {
+  return writePrefix(new Writer(), Format.keyring)
+    .u8(SCOPE_CODES[scope])
+    .id(treeId, 'treeId')
+    .u32(epoch)
+    .finish()
 }
 
 export function sealKeyring(keyring: TreeKeyring): Uint8Array {
@@ -210,7 +251,7 @@ export function sealKeyring(keyring: TreeKeyring): Uint8Array {
   const writer = new Writer().u32(older.length)
   for (const epoch of older) writer.u32(epoch).fixed(reveal(keyring.require(epoch)), KEY_BYTES)
   const plaintext = writer.finish()
-  const header = keyringHeader(keyring.treeId, current.epoch)
+  const header = keyringHeader(keyring.scope, keyring.treeId, current.epoch)
   const ringKey = treeSubkey(current, 'ring')
   try {
     const { nonce, ciphertext } = aeadEncrypt(ringKey, plaintext, header)
@@ -220,12 +261,29 @@ export function sealKeyring(keyring: TreeKeyring): Uint8Array {
   }
 }
 
+// The commitments of the membership log; a MembershipView is one.
+export interface KeyCommitments {
+  commitment(epoch: number, scope: KeyScope): Uint8Array | undefined
+}
+
 // Opens the keyring that belongs to `current` and returns a TreeKeyring holding a copy of
-// `current` and every older key. Disposing the keyring disposes them all, but not `current`.
-export function openKeyring(current: TreeKey, sealed: Uint8Array): TreeKeyring {
+// `current` and every older key. It must hold exactly the epochs before the current one, each
+// matching the log's commitment, so that a member helping the server cannot feed a newcomer false
+// history. Disposing the keyring disposes them all, but not `current`.
+export function openKeyring(
+  current: TreeKey,
+  sealed: Uint8Array,
+  log: KeyCommitments,
+): TreeKeyring {
   const reader = new Reader(sealed)
   readPrefix(reader, Format.keyring)
-  if (reader.id() !== current.treeId || reader.u32() !== current.epoch) fail('wrong-context')
+  if (
+    readScope(reader) !== current.scope ||
+    reader.id() !== current.treeId ||
+    reader.u32() !== current.epoch
+  ) {
+    fail('wrong-context')
+  }
   const header = sealed.slice(0, reader.position)
   const nonce = reader.fixed(NONCE_BYTES)
   const ringKey = treeSubkey(current, 'ring')
@@ -239,10 +297,16 @@ export function openKeyring(current: TreeKey, sealed: Uint8Array): TreeKeyring {
   try {
     const body = new Reader(plaintext)
     const count = body.u32()
-    if (count >= current.epoch) fail('malformed', 'too many keyring entries')
+    if (count !== current.epoch - 1) fail('malformed', 'keyring must hold every earlier epoch')
     for (let i = 0; i < count; i++) {
       const epoch = body.u32()
-      older.push(treeKeyFromBytes(current.treeId, epoch, body.fixed(KEY_BYTES)))
+      if (epoch !== i + 1) fail('malformed', 'keyring epochs')
+      const key = treeKeyFromBytes(current.treeId, epoch, body.fixed(KEY_BYTES), current.scope)
+      older.push(key)
+      const commitment = log.commitment(epoch, current.scope)
+      if (commitment === undefined || !equalBytes(treeKeyCommitment(key), commitment)) {
+        fail('wrong-context', 'key commitment mismatch')
+      }
     }
     body.end()
     return new TreeKeyring(INTERNAL, current.treeId, current, older)
@@ -253,11 +317,6 @@ export function openKeyring(current: TreeKey, sealed: Uint8Array): TreeKeyring {
   }
 }
 
-export interface Recipient {
-  recipientId: string
-  boxPublicKey: Uint8Array
-}
-
 export interface Rotation {
   keyring: TreeKeyring
   sealedKeyring: Uint8Array
@@ -265,18 +324,27 @@ export interface Rotation {
   wraps: { recipientId: string; wrappedKey: Uint8Array }[]
 }
 
-// Starts epoch e+1 (crypto-design §9). `recipients` must be the remaining members and groups,
-// including the rotating owner, and must not include anyone being removed. The old keyring is left
+// Starts epoch e+1 (crypto-design §9) for one scope; rotate the main and details keyrings together.
+// `recipients` must be the remaining members of that scope (view.recipients), including the rotating owner, and must not include anyone being removed. The old keyring is left
 // untouched: dispose it once the server accepts the rotation, or dispose the new one if it does not.
-export function rotateTreeKey(keyring: TreeKeyring, recipients: readonly Recipient[]): Rotation {
+export function rotateTreeKey(
+  keyring: TreeKeyring,
+  recipients: readonly VerifiedIdentity[],
+): Rotation {
   if (keyring.currentEpoch >= MAX_EPOCH) fail('invalid-argument', 'epoch overflow')
   if (recipients.length === 0) fail('invalid-argument', 'no recipients')
   const seen = new Set<string>()
   for (const recipient of recipients) {
-    if (seen.has(recipient.recipientId)) fail('invalid-argument', 'duplicate recipient')
-    seen.add(recipient.recipientId)
+    assertVerified(recipient)
+    if (seen.has(recipient.accountId)) fail('invalid-argument', 'duplicate recipient')
+    seen.add(recipient.accountId)
   }
-  const next = generateTreeKey(keyring.treeId, keyring.currentEpoch + 1)
+  const next = treeKeyFromBytes(
+    keyring.treeId,
+    keyring.currentEpoch + 1,
+    randomBytes(KEY_BYTES),
+    keyring.scope,
+  )
   const older = keyring.epochs.map((epoch) => keyring.require(epoch))
   const rotated = new TreeKeyring(INTERNAL, keyring.treeId, next, older)
   next.dispose()
@@ -285,9 +353,9 @@ export function rotateTreeKey(keyring: TreeKeyring, recipients: readonly Recipie
       keyring: rotated,
       sealedKeyring: sealKeyring(rotated),
       commitment: treeKeyCommitment(rotated.current),
-      wraps: recipients.map(({ recipientId, boxPublicKey }) => ({
-        recipientId,
-        wrappedKey: wrapTreeKey(rotated.current, boxPublicKey),
+      wraps: recipients.map((recipient) => ({
+        recipientId: recipient.accountId,
+        wrappedKey: wrapTreeKey(rotated.current, recipient),
       })),
     }
   } catch (error) {
@@ -312,8 +380,9 @@ export function blobKeyBytes(key: BlobKey): Uint8Array {
   return reveal(key)
 }
 
-function blobKeyHeader(treeId: string, blobId: string, epoch: number): Uint8Array {
+function blobKeyHeader(scope: KeyScope, treeId: string, blobId: string, epoch: number): Uint8Array {
   return writePrefix(new Writer(), Format.blobKey)
+    .u8(SCOPE_CODES[scope])
     .id(treeId, 'treeId')
     .id(blobId, 'blobId')
     .u32(epoch)
@@ -321,7 +390,7 @@ function blobKeyHeader(treeId: string, blobId: string, epoch: number): Uint8Arra
 }
 
 export function sealBlobKey(treeKey: TreeKey, blobKey: BlobKey, blobId: string): Uint8Array {
-  const header = blobKeyHeader(treeKey.treeId, blobId, treeKey.epoch)
+  const header = blobKeyHeader(treeKey.scope, treeKey.treeId, blobId, treeKey.epoch)
   const subkey = treeSubkey(treeKey, 'blob-key')
   try {
     const { nonce, ciphertext } = aeadEncrypt(subkey, reveal(blobKey), header)
@@ -334,7 +403,13 @@ export function sealBlobKey(treeKey: TreeKey, blobKey: BlobKey, blobId: string):
 export function openBlobKey(keyring: TreeKeyring, sealed: Uint8Array, blobId: string): BlobKey {
   const reader = new Reader(sealed)
   readPrefix(reader, Format.blobKey)
-  if (reader.id() !== keyring.treeId || reader.id() !== blobId) fail('wrong-context')
+  if (
+    readScope(reader) !== keyring.scope ||
+    reader.id() !== keyring.treeId ||
+    reader.id() !== blobId
+  ) {
+    fail('wrong-context')
+  }
   const epoch = reader.u32()
   const header = sealed.slice(0, reader.position)
   const nonce = reader.fixed(NONCE_BYTES)

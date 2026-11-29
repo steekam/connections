@@ -1,10 +1,12 @@
 // Encrypted, signed envelopes for Yjs update batches, snapshots, inbox items and vault records
 // (data-schema §2.3). Encrypt under the stream subkey, then sign header || ciphertext with the
 // device key, so the server can check the signature without being able to read anything.
-import { Reader, Writer, concat } from './codec'
+// acceptance.ts decides which envelopes a client applies.
+import { Reader, Writer, concat, toBase64Url } from './codec'
 import { fail } from './errors'
 import { Format, ReservedSignPurpose, VERSION_1 } from './formats'
 import { type DeviceKey, signAsDevice } from './identity'
+import type { LogHead } from './membership'
 import { unpadBucket, padToBucket } from './padding'
 import { aeadDecrypt, aeadEncryptWithNonce, verifyDetached, zero } from './primitives'
 import { randomBytes } from './random'
@@ -16,18 +18,27 @@ import {
   ENVELOPE_NONCE_BYTES,
   type EnvelopeHeader,
   type EnvelopeKind,
+  envelopeScope,
   envelopeSigningMessage,
   parseEnvelope,
 } from './wire'
 
 export const MAX_CLIENT_IDS = 4096
 
+// For vault records, which have no membership log.
+export const NO_LOG_HEAD: LogHead = Object.freeze({ seq: 0, hash: new Uint8Array(32) })
+
 export interface EnvelopeContent {
   authorAccountId: string
   // Milliseconds since the Unix epoch, as claimed by the author's device.
   createdAt: number
+  // The membership log head the author had seen, so that readers notice a hidden entry.
+  logHead: LogHead
   // Yjs clientIDs whose structs the body contains (uint32 each).
   clientIds: readonly number[]
+  // The author's Yjs state vector after the change, so that readers notice missing updates. Opaque
+  // to this package; may be empty.
+  stateVector: Uint8Array
   // Opaque to this package: a merged Yjs update, a snapshot record or an inbox item.
   body: Uint8Array
 }
@@ -35,7 +46,9 @@ export interface EnvelopeContent {
 export interface SealEnvelopeInput extends EnvelopeContent {
   kind: EnvelopeKind
   deviceId: string
-  // Strictly increasing per (kind, stream, device), starting at 1. The sync package persists it.
+  // Consecutive per (kind, stream, device), starting at 1. The sync package allocates and persists
+  // it in one transaction before sending, sends in order from one tab, and reuses it when it seals
+  // the same content again after a rejected push. The server accepts only previous + 1.
   counter: number
 }
 
@@ -44,22 +57,26 @@ function encodeContent(content: EnvelopeContent): Uint8Array {
   const writer = new Writer()
     .id(content.authorAccountId, 'authorAccountId')
     .u64(content.createdAt)
+    .u64(content.logHead.seq)
+    .fixed(content.logHead.hash, 32)
     .u32(content.clientIds.length)
   for (const clientId of content.clientIds) writer.u32(clientId)
-  return writer.bytes32(content.body).finish()
+  return writer.bytes32(content.stateVector).bytes32(content.body).finish()
 }
 
 function decodeContent(plaintext: Uint8Array): EnvelopeContent {
   const reader = new Reader(plaintext)
   const authorAccountId = reader.id()
   const createdAt = reader.u64()
+  const logHead = { seq: reader.u64(), hash: reader.fixed(32) }
   const count = reader.u32()
   if (count > MAX_CLIENT_IDS) fail('malformed', 'too many clientIds')
   const clientIds: number[] = []
   for (let i = 0; i < count; i++) clientIds.push(reader.u32())
+  const stateVector = reader.bytes32()
   const body = reader.bytes32()
   reader.end()
-  return { authorAccountId, createdAt, clientIds, body }
+  return { authorAccountId, createdAt, logHead, clientIds, stateVector, body }
 }
 
 type EnvelopeKeys = TreeKey | VaultKey
@@ -67,7 +84,8 @@ type EnvelopeKeys = TreeKey | VaultKey
 function streamKey(key: EnvelopeKeys, kind: EnvelopeKind): Uint8Array {
   if (key instanceof TreeKey) {
     if (kind === 'vault') fail('invalid-argument', 'vault envelopes need a VaultKey')
-    return treeSubkey(key, kind === 'inbox' ? 'inbox' : 'doc')
+    if (key.scope !== envelopeScope(kind)) fail('invalid-argument', 'wrong key for this kind')
+    return treeSubkey(key, kind.endsWith('inbox') ? 'inbox' : 'doc')
   }
   if (kind !== 'vault') fail('invalid-argument', 'tree envelopes need a TreeKey')
   return reveal(key).slice()
@@ -111,38 +129,50 @@ export interface EnvelopeSigner {
   accountId: string
 }
 
-export interface OpenEnvelopeOptions {
+export interface DecryptEnvelopeOptions {
   keys: TreeKeyring | VaultKey
+  // The details keyring, for the details kinds.
+  detailsKeys?: TreeKeyring
   signer: EnvelopeSigner
-  // Reject envelopes of other kinds.
-  kinds?: readonly EnvelopeKind[]
-  replayGuard?: ReplayGuard
+  // The kinds this channel expects. Anything else is rejected: a viewer may send inbox items, which
+  // must never be applied to the document.
+  kinds: readonly EnvelopeKind[]
+}
+
+export interface OpenEnvelopeOptions extends DecryptEnvelopeOptions {
+  replayGuard: ReplayGuard
 }
 
 export interface OpenedEnvelope extends EnvelopeContent {
   header: EnvelopeHeader
 }
 
-// Checks, in order: stream and kind, signer device, signature, replay counter, decryption,
-// padding and author. Membership and role checks belong to the caller (crypto-design §6).
-export function openEnvelope(envelope: Uint8Array, options: OpenEnvelopeOptions): OpenedEnvelope {
+// Checks stream and kind, signer device, signature, decryption, padding and author. Not exported
+// from the package: openTreeEnvelope and openVaultEnvelope add the membership, replay and
+// ownership checks.
+export function decryptEnvelope(
+  envelope: Uint8Array,
+  options: DecryptEnvelopeOptions,
+): OpenedEnvelope {
   const { header, headerBytes, ciphertext, signature } = parseEnvelope(envelope)
-  const { keys, signer } = options
+  const { keys, detailsKeys, signer } = options
   const isTree = !(keys instanceof VaultKey)
   const expectedStream = isTree ? keys.treeId : keys.accountId
   if (header.streamId !== expectedStream) fail('wrong-context', 'stream')
   if (isTree === (header.kind === 'vault')) fail('wrong-context', 'kind')
-  if (options.kinds !== undefined && !options.kinds.includes(header.kind)) {
-    fail('wrong-context', 'kind')
-  }
+  if (!options.kinds.includes(header.kind)) fail('wrong-context', 'kind')
   if (header.deviceId !== signer.deviceId) fail('wrong-context', 'device')
   if (!verifyDetached(signature, envelopeSigningMessage(envelope), signer.publicKey)) {
     fail('bad-signature')
   }
-  options.replayGuard?.check(header)
-  const subkey = isTree
-    ? streamKey(keys.require(header.epoch), header.kind)
-    : streamKey(keys, header.kind)
+  let subkey: Uint8Array
+  if (isTree) {
+    const ring = envelopeScope(header.kind) === 'details' ? detailsKeys : keys
+    if (ring === undefined) return fail('unknown-epoch', 'no details key')
+    subkey = streamKey(ring.require(header.epoch), header.kind)
+  } else {
+    subkey = streamKey(keys, header.kind)
+  }
   let content: EnvelopeContent
   try {
     const padded = aeadDecrypt(subkey, header.nonce, ciphertext, headerBytes)
@@ -152,12 +182,19 @@ export function openEnvelope(envelope: Uint8Array, options: OpenEnvelopeOptions)
     zero(subkey)
   }
   if (content.authorAccountId !== signer.accountId) fail('wrong-context', 'author')
-  options.replayGuard?.accept(header)
   return { header, ...content }
 }
 
-// Remembers the highest counter seen per (kind, stream, device) and rejects anything not above
-// it, which catches replayed and reordered envelopes. The sync package persists the state.
+export function openEnvelope(envelope: Uint8Array, options: OpenEnvelopeOptions): OpenedEnvelope {
+  const opened = decryptEnvelope(envelope, options)
+  options.replayGuard.accept(opened.header, options.signer.publicKey)
+  return opened
+}
+
+// Counters are consecutive per (kind, stream, signing key), so a reader notices a replayed, a
+// reordered and a withheld envelope. A `gap` means one is missing: fetch again before warning.
+// Snapshots are the exception, because a reader fetches only the newest ones: they need only rise.
+// The sync package persists the state.
 export class ReplayGuard {
   private readonly highest: Map<string, number>
 
@@ -165,18 +202,39 @@ export class ReplayGuard {
     this.highest = new Map(Object.entries(state))
   }
 
-  private static slot(header: EnvelopeHeader): string {
-    return `${header.kind}/${header.streamId}/${header.deviceId}`
+  private static slot(kind: EnvelopeKind, streamId: string, signerPublicKey: Uint8Array): string {
+    return `${kind}/${streamId}/${toBase64Url(signerPublicKey)}`
   }
 
-  check(header: EnvelopeHeader): void {
-    const last = this.highest.get(ReplayGuard.slot(header)) ?? 0
+  // The highest counter accepted, or 0.
+  last(kind: EnvelopeKind, streamId: string, signerPublicKey: Uint8Array): number {
+    return this.highest.get(ReplayGuard.slot(kind, streamId, signerPublicKey)) ?? 0
+  }
+
+  check(header: EnvelopeHeader, signerPublicKey: Uint8Array): void {
+    const last = this.last(header.kind, header.streamId, signerPublicKey)
     if (header.counter <= last) fail('replay')
+    if (!header.kind.endsWith('snapshot') && header.counter > last + 1) fail('gap')
   }
 
-  accept(header: EnvelopeHeader): void {
-    this.check(header)
-    this.highest.set(ReplayGuard.slot(header), header.counter)
+  accept(header: EnvelopeHeader, signerPublicKey: Uint8Array): void {
+    this.check(header, signerPublicKey)
+    this.highest.set(
+      ReplayGuard.slot(header.kind, header.streamId, signerPublicKey),
+      header.counter,
+    )
+  }
+
+  // Raises a counter without seeing the envelopes: to the counters a snapshot covers, or past a gap
+  // after the person has been warned. It never lowers one.
+  advanceTo(
+    kind: EnvelopeKind,
+    streamId: string,
+    signerPublicKey: Uint8Array,
+    counter: number,
+  ): void {
+    if (counter <= this.last(kind, streamId, signerPublicKey)) return
+    this.highest.set(ReplayGuard.slot(kind, streamId, signerPublicKey), counter)
   }
 
   toJSON(): Record<string, number> {

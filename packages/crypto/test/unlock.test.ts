@@ -6,9 +6,9 @@ import {
   MIN_MEMLIMIT,
   MIN_OPSLIMIT,
   createPasswordParams,
-  createPrfSalt,
   derivePasskeyUnlock,
   derivePasswordUnlock,
+  passkeyPrfSalt,
 } from '../src/unlock'
 import { asyncErrorCode, bytes, errorCode, hex, unhex } from './helpers'
 
@@ -82,6 +82,7 @@ describe('passkey PRF', () => {
 
   test('rejects output of the wrong length', () => {
     expect(errorCode(() => derivePasskeyUnlock(new Uint8Array(31)))).toBe('invalid-argument')
-    expect(createPrfSalt()).toHaveLength(32)
+    expect(passkeyPrfSalt()).toHaveLength(32)
+    expect(passkeyPrfSalt()).toEqual(passkeyPrfSalt())
   })
 })

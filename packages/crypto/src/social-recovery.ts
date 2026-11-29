@@ -1,41 +1,72 @@
-// Trusted-relative recovery (crypto-design §5, brief 20): a random 32-byte secret SR derives the
-// unlock key that wraps the UMK. SR is split with Shamir's scheme over GF(256) (the audited
-// `shamir-secret-sharing` package) and each share is sealed to one trustee's X25519 key.
+// Trusted-relative recovery (crypto-design §5, brief 20 and 29): a random 32-byte secret SR derives
+// the unlock key that wraps the UMK. SR is split with Shamir's scheme over GF(256) (the audited
+// `shamir-secret-sharing` package) and each share goes to one trustee.
+//
+// The server is not trusted. A sealed box does not say who made it, so:
+// - the owner signs every share record, and the trustee checks it against an identity they know;
+// - the trustee types the words they hear from the requester, and waits the owner's delay on their
+//   own clock;
+// - the requester gets the owner's fingerprint from a trustee over a channel the server does not
+//   control, and gets keys back only if they match it.
 import { combine, split } from 'shamir-secret-sharing'
-import { Reader, Writer, assertBytes, concat, toBase64Url } from './codec'
-import { fail } from './errors'
-import { Format, KdfContext, label, readPrefix, writePrefix } from './formats'
+import { Reader, Writer, assertBytes, concat, fromBase64Url, toBase64Url } from './codec'
+import { CryptoError, fail } from './errors'
+import {
+  Format,
+  KdfContext,
+  ReservedSignPurpose,
+  label,
+  readPrefix,
+  signingMessage,
+  writePrefix,
+} from './formats'
 import { INTERNAL, SecretHandle, reveal } from './handles'
-import { type Identity, identityBoxSecret } from './identity'
+import {
+  type Identity,
+  identityBoxSecret,
+  identityFingerprint,
+  openKeyBundle,
+  signAsIdentity,
+} from './identity'
 import {
   KEY_BYTES,
   PUBLIC_KEY_BYTES,
+  SIGNATURE_BYTES,
   boxPublicKey,
   equalBytes,
   hash,
   kdf,
   openSealed,
   seal,
+  sha256,
+  verifyDetached,
   zero,
 } from './primitives'
 import { randomBytes } from './random'
-import { type UnlockKey, unlockKeyFromBytes } from './umk'
+import { checkRecoveryWords } from './recovery-kit'
+import { type UnlockKey, type UserMasterKey, unlockKeyFromBytes, unwrapUserMasterKey } from './umk'
+import {
+  type IdentityCheck,
+  type VerifiedIdentity,
+  assertVerified,
+  identityCheckText,
+  identityCheckWords,
+} from './verified-identity'
 import { WORDLIST } from './wordlist'
 
-export const MIN_THRESHOLD = 2
+// Fixed here, so that neither the server nor the shares can lower it.
+export const MIN_THRESHOLD = 3
+export const DEFAULT_THRESHOLD = 3
 export const MAX_SHARES = 255
+export const DEFAULT_RECOVERY_DELAY_SECONDS = 72 * 60 * 60
+export const REQUEST_WORD_COUNT = 6
 const SET_ID_BYTES = 16
 const SHARE_BYTES = KEY_BYTES + 1
 
-export interface Trustee {
-  trusteeId: string
-  boxPublicKey: Uint8Array
-}
-
 export interface SocialRecoverySetup {
-  // Wraps the UMK (wrapped_umk_sr). Dispose after wrapping.
+  // Wraps the UMK (recovery_sets.wrapped_umk). Dispose after wrapping.
   unlockKey: UnlockKey
-  // Names this set of shares (recovery_shares.set_id). Also carried inside each share.
+  // Names this set of shares. Also carried inside each signed share.
   setId: string
   shares: { trusteeId: string; sealedShare: Uint8Array }[]
 }
@@ -45,6 +76,10 @@ interface ShareRecord {
   setId: Uint8Array
   threshold: number
   shareCount: number
+  delaySeconds: number
+  ownerSignPublicKey: Uint8Array
+  ownerBoxPublicKey: Uint8Array
+  trusteeFingerprint: Uint8Array
   share: Uint8Array
 }
 
@@ -54,60 +89,98 @@ function encodeShare(record: ShareRecord): Uint8Array {
     .fixed(record.setId, SET_ID_BYTES)
     .u8(record.threshold)
     .u8(record.shareCount)
+    .u32(record.delaySeconds)
+    .fixed(record.ownerSignPublicKey, PUBLIC_KEY_BYTES)
+    .fixed(record.ownerBoxPublicKey, PUBLIC_KEY_BYTES)
+    .fixed(record.trusteeFingerprint, KEY_BYTES)
     .fixed(record.share, SHARE_BYTES)
     .finish()
 }
 
-function decodeShare(plaintext: Uint8Array): ShareRecord {
-  const reader = new Reader(plaintext)
+// Parses `body ‖ signature` and checks the signature against the key inside. The caller must still
+// check that this key is the owner it expects.
+function decodeSignedShare(signed: Uint8Array): ShareRecord {
+  if (signed.length < SIGNATURE_BYTES) fail('malformed', 'truncated')
+  const body = signed.slice(0, signed.length - SIGNATURE_BYTES)
+  const reader = new Reader(body)
   readPrefix(reader, Format.recoveryShare)
-  const accountId = reader.id()
-  const setId = reader.fixed(SET_ID_BYTES)
-  const threshold = reader.u8()
-  const shareCount = reader.u8()
-  const share = reader.fixed(SHARE_BYTES)
+  const record: ShareRecord = {
+    accountId: reader.id(),
+    setId: reader.fixed(SET_ID_BYTES),
+    threshold: reader.u8(),
+    shareCount: reader.u8(),
+    delaySeconds: reader.u32(),
+    ownerSignPublicKey: reader.fixed(PUBLIC_KEY_BYTES),
+    ownerBoxPublicKey: reader.fixed(PUBLIC_KEY_BYTES),
+    trusteeFingerprint: reader.fixed(KEY_BYTES),
+    share: reader.fixed(SHARE_BYTES),
+  }
   reader.end()
+  const signature = signed.subarray(body.length)
+  const message = signingMessage(ReservedSignPurpose.recoveryShare, body)
+  if (!verifyDetached(signature, message, record.ownerSignPublicKey)) fail('bad-signature')
+  const { threshold, shareCount, share } = record
   if (threshold < MIN_THRESHOLD || threshold > shareCount || share[KEY_BYTES] === 0) {
     fail('malformed', 'bad share parameters')
   }
-  return { accountId, setId, threshold, shareCount, share }
+  return record
 }
 
 function socialUnlockKey(secret: Uint8Array): UnlockKey {
   return unlockKeyFromBytes('social', kdf(secret, 1, KdfContext.social))
 }
 
-// The default in the brief is 3 of 5. Any 2 <= threshold <= trustees.length <= 255 is accepted.
+// Call this again, and delete the old wrap, after every recovery and every change of trustees: a
+// new secret and set id make the old shares useless. Rotate the master key too (rotate.ts).
 export async function createSocialRecovery(options: {
   accountId: string
+  // Signs each share record.
+  owner: Identity
   threshold: number
-  trustees: readonly Trustee[]
+  delaySeconds: number
+  trustees: readonly VerifiedIdentity[]
 }): Promise<SocialRecoverySetup> {
-  const { accountId, threshold, trustees } = options
+  const { accountId, owner, threshold, delaySeconds, trustees } = options
   if (!Number.isInteger(threshold) || threshold < MIN_THRESHOLD || threshold > trustees.length) {
     fail('invalid-argument', 'threshold')
   }
   if (trustees.length > MAX_SHARES) fail('invalid-argument', 'too many trustees')
-  if (new Set(trustees.map((trustee) => trustee.trusteeId)).size !== trustees.length) {
-    fail('invalid-argument', 'duplicate trustee')
+  if (!Number.isInteger(delaySeconds) || delaySeconds < 0 || delaySeconds > 0xffffffff) {
+    fail('invalid-argument', 'delaySeconds')
   }
-  for (const trustee of trustees)
-    assertBytes(trustee.boxPublicKey, PUBLIC_KEY_BYTES, 'boxPublicKey')
+  for (const [i, trustee] of trustees.entries()) {
+    assertVerified(trustee)
+    if (trustee.accountId === accountId || equalBytes(trustee.boxPublicKey, owner.boxPublicKey)) {
+      fail('invalid-argument', 'the owner cannot be a trustee')
+    }
+    for (const other of trustees.slice(0, i)) {
+      const sameBoxKey = equalBytes(other.boxPublicKey, trustee.boxPublicKey)
+      if (sameBoxKey || other.accountId === trustee.accountId) {
+        fail('invalid-argument', 'duplicate trustee')
+      }
+    }
+  }
   const secret = randomBytes(KEY_BYTES)
   const setId = randomBytes(SET_ID_BYTES)
   try {
     const rawShares = await split(secret, trustees.length, threshold)
     const shares = trustees.map((trustee, i) => {
-      const plaintext = encodeShare({
+      const body = encodeShare({
         accountId,
         setId,
         threshold,
         shareCount: trustees.length,
+        delaySeconds,
+        ownerSignPublicKey: owner.signPublicKey,
+        ownerBoxPublicKey: owner.boxPublicKey,
+        trusteeFingerprint: trustee.fingerprint,
         share: rawShares[i]!,
       })
-      const sealedShare = seal(plaintext, trustee.boxPublicKey)
-      zero(plaintext, rawShares[i]!)
-      return { trusteeId: trustee.trusteeId, sealedShare }
+      const signature = signAsIdentity(owner, ReservedSignPurpose.recoveryShare, body)
+      const signed = concat(body, signature)
+      const sealedShare = seal(signed, trustee.boxPublicKey)
+      zero(body, signed, rawShares[i]!)
+      return { trusteeId: trustee.accountId, sealedShare }
     })
     return { unlockKey: socialUnlockKey(secret), setId: toBase64Url(setId), shares }
   } finally {
@@ -115,7 +188,143 @@ export async function createSocialRecovery(options: {
   }
 }
 
-// --- Recovery --------------------------------------------------------------------------------
+// --- The trustee -----------------------------------------------------------------------------
+
+// What a trustee keeps in their vault after checking a share. Nothing here is secret.
+export interface HeldRecoveryShare {
+  accountId: string
+  setId: string
+  threshold: number
+  shareCount: number
+  delaySeconds: number
+  // base64url of the owner's identity fingerprint.
+  ownerFingerprint: string
+}
+
+function openTrusteeShare(trustee: Identity, sealedShare: Uint8Array) {
+  const signed = openSealed(sealedShare, trustee.boxPublicKey, identityBoxSecret(trustee))
+  const record = decodeSignedShare(signed)
+  const mine = identityFingerprint(trustee.signPublicKey, trustee.boxPublicKey)
+  if (!equalBytes(record.trusteeFingerprint, mine)) fail('wrong-context', 'another trustee')
+  return { signed, record }
+}
+
+function held(record: ShareRecord): HeldRecoveryShare {
+  const { accountId, setId, threshold, shareCount, delaySeconds } = record
+  return {
+    accountId,
+    setId: toBase64Url(setId),
+    threshold,
+    shareCount,
+    delaySeconds,
+    ownerFingerprint: toBase64Url(
+      identityFingerprint(record.ownerSignPublicKey, record.ownerBoxPublicKey),
+    ),
+  }
+}
+
+// When a share arrives. `owner` is the identity the trustee ALREADY knows, from a shared tree's log
+// or a QR scan, so a share the server made up is refused.
+export function acceptRecoveryShare(
+  trustee: Identity,
+  sealedShare: Uint8Array,
+  owner: VerifiedIdentity,
+): HeldRecoveryShare {
+  assertVerified(owner)
+  const { signed, record } = openTrusteeShare(trustee, sealedShare)
+  zero(signed)
+  const keys = {
+    signPublicKey: record.ownerSignPublicKey,
+    boxPublicKey: record.ownerBoxPublicKey,
+  }
+  if (record.accountId !== owner.accountId || !owner.sameKeys(keys)) {
+    fail('mismatch', 'not signed by this person')
+  }
+  return held(record)
+}
+
+// What the trustee reads out or sends to the person recovering, over a channel the server does not
+// control: a QR code in person, a message by WhatsApp or SMS, or the eight words.
+export function recoveryIdentityCheck(share: HeldRecoveryShare): {
+  text: string
+  words: string[]
+} {
+  const fingerprint = fromFingerprint(share.ownerFingerprint)
+  return {
+    text: identityCheckText(share.accountId, fingerprint),
+    words: identityCheckWords(fingerprint),
+  }
+}
+
+function fromFingerprint(text: string): Uint8Array {
+  const reader = new Reader(fromBase64Url(text))
+  const fingerprint = reader.fixed(KEY_BYTES)
+  reader.end()
+  return fingerprint
+}
+
+// The first time the trustee's app saw a request. It keeps this in the vault and starts the
+// owner's delay from it, on its own clock: the server's dates count for nothing.
+export interface RecoverySighting {
+  requestHash: string
+  firstSeenAt: number
+}
+
+function requestHash(requestPublicKey: Uint8Array): string {
+  assertBytes(requestPublicKey, PUBLIC_KEY_BYTES, 'requestPublicKey')
+  return toBase64Url(hash(32, concat(label('recovery-sighting'), requestPublicKey)))
+}
+
+export function observeRecoveryRequest(
+  requestPublicKey: Uint8Array,
+  now: number,
+): RecoverySighting {
+  return { requestHash: requestHash(requestPublicKey), firstSeenAt: now }
+}
+
+// Trustee side: seal the owner-signed share to the requester's key. It refuses unless the words the
+// trustee typed are those of this request key and the owner's delay has passed.
+export function resealShareForRequest(
+  trustee: Identity,
+  options: {
+    share: HeldRecoveryShare
+    sealedShare: Uint8Array
+    requestPublicKey: Uint8Array
+    // What the trustee heard from the requester, typed or picked. Never prefilled by the app.
+    heardWords: string | readonly string[]
+    sighting: RecoverySighting
+    now: number
+  },
+): Uint8Array {
+  const { share, sealedShare, requestPublicKey, sighting, now } = options
+  if (sighting.requestHash !== requestHash(requestPublicKey)) {
+    fail('wrong-context', 'sighting of another request')
+  }
+  const heard = checkRecoveryWords(options.heardWords).words.map((entry) => entry.word)
+  const expected = recoveryRequestWords(requestPublicKey)
+  if (heard.length !== expected.length || heard.some((word, i) => word !== expected[i])) {
+    fail('mismatch', 'request words')
+  }
+  const waited = now - sighting.firstSeenAt
+  if (!(waited >= share.delaySeconds * 1000)) fail('too-early')
+  const { signed, record } = openTrusteeShare(trustee, sealedShare)
+  try {
+    const opened = held(record)
+    if (
+      opened.accountId !== share.accountId ||
+      opened.setId !== share.setId ||
+      opened.ownerFingerprint !== share.ownerFingerprint ||
+      opened.delaySeconds !== share.delaySeconds
+    ) {
+      fail('mismatch', 'not the share that was accepted')
+    }
+    return seal(signed, requestPublicKey)
+  } finally {
+    zero(signed)
+  }
+}
+
+// --- The person recovering ----------------------------------------------------------------------
 
 // The new device's ephemeral X25519 key pair for one recovery request.
 export class RecoveryRequest extends SecretHandle {
@@ -135,13 +344,23 @@ export function createRecoveryRequest(): RecoveryRequest {
   return new RecoveryRequest(INTERNAL, boxPublicKey(secretKey), secretKey)
 }
 
-// Four words both screens show during the trustee's phone call (crypto-design §5 step 3).
-// 44 bits from BLAKE2b of the request's public key.
+// What the requester sends to collect the responses. Only the holder of the request's secret key can
+// derive it, and the server stores SHA-256(proof), so knowing a request id gets nothing.
+export function recoveryRequestProof(request: RecoveryRequest): Uint8Array {
+  return kdf(reveal(request), 1, KdfContext.requestProof)
+}
+
+export async function recoveryRequestProofHash(request: RecoveryRequest): Promise<Uint8Array> {
+  return sha256(recoveryRequestProof(request))
+}
+
+// Six words the requester reads to a trustee (crypto-design §5). 66 bits from BLAKE2b of the
+// request's public key: a server cannot find a key of its own with the same words.
 export function recoveryRequestWords(requestPublicKey: Uint8Array): string[] {
   assertBytes(requestPublicKey, PUBLIC_KEY_BYTES, 'requestPublicKey')
   const digest = hash(32, concat(label('recovery-request-words'), requestPublicKey))
   const words: string[] = []
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < REQUEST_WORD_COUNT; i++) {
     let index = 0
     for (let bit = i * 11; bit < i * 11 + 11; bit++) {
       index = (index << 1) | ((digest[bit >>> 3]! >>> (7 - (bit & 7))) & 1)
@@ -151,62 +370,123 @@ export function recoveryRequestWords(requestPublicKey: Uint8Array): string[] {
   return words
 }
 
-// Trustee side: open my share and seal it to the requester's ephemeral key. Call only after the
-// voice check of recoveryRequestWords and the owner-chosen delay have passed.
-export function resealShareForRequest(
-  trustee: Identity,
-  sealedShare: Uint8Array,
-  request: { accountId: string; requestPublicKey: Uint8Array },
-): Uint8Array {
-  assertBytes(request.requestPublicKey, PUBLIC_KEY_BYTES, 'requestPublicKey')
-  const plaintext = openSealed(sealedShare, trustee.boxPublicKey, identityBoxSecret(trustee))
-  try {
-    const record = decodeShare(plaintext)
-    if (record.accountId !== request.accountId) fail('wrong-context', 'account')
-    return seal(plaintext, request.requestPublicKey)
-  } finally {
-    zero(plaintext)
-  }
+export interface RecoveredAccount {
+  userMasterKey: UserMasterKey
+  identity: Identity
+  keyBundleVersion: number
+  setId: string
+  // Positions in `resealedShares` that were unreadable, forged or from another set.
+  rejected: number[]
 }
 
-// Requester side: open the resealed shares, check they belong to one set, and rebuild the
-// unlock key. A wrong or forged share yields a wrong key, which then fails to unwrap the UMK.
+interface Candidate {
+  index: number
+  record: ShareRecord
+}
+
+// Requester side. Everything but `identityCheck` comes from the server and is checked against it:
+// only share records signed by that identity count, and the keys in the bundle must be its keys.
+// One bad share does not stop recovery while `threshold` good ones remain.
+//
+// Afterwards: rotate the master key (rotateMasterKey) and make a new share set
+// (createSocialRecovery).
 export async function combineRecoveryShares(
   request: RecoveryRequest,
-  accountId: string,
-  resealedShares: readonly Uint8Array[],
-): Promise<UnlockKey> {
-  const records: ShareRecord[] = []
-  try {
-    for (const sealed of resealedShares) {
-      const plaintext = openSealed(sealed, request.publicKey, reveal(request))
-      records.push(decodeShare(plaintext))
-      zero(plaintext)
-    }
-    const first = records[0]
-    if (first === undefined) return fail('not-enough-shares')
-    const xs = new Set<number>()
-    for (const record of records) {
-      if (
-        record.accountId !== accountId ||
-        !equalBytes(record.setId, first.setId) ||
-        record.threshold !== first.threshold ||
-        record.shareCount !== first.shareCount
-      ) {
-        fail('wrong-context', 'shares from different sets')
-      }
-      const x = record.share[KEY_BYTES]!
-      if (xs.has(x)) fail('invalid-argument', 'duplicate share')
-      xs.add(x)
-    }
-    if (records.length < first.threshold) fail('not-enough-shares')
-    const secret = await combine(records.map((record) => record.share))
+  options: {
+    accountId: string
+    identityCheck: IdentityCheck
+    resealedShares: readonly Uint8Array[]
+    // The UMK wrapped under the social unlock key.
+    wrappedUmk: Uint8Array
+    keyBundle: Uint8Array
+  },
+): Promise<RecoveredAccount> {
+  const { accountId, identityCheck, resealedShares, wrappedUmk, keyBundle } = options
+  if (identityCheck.accountId !== undefined && identityCheck.accountId !== accountId) {
+    fail('mismatch', 'the check is for another account')
+  }
+  const sets = new Map<string, Candidate[]>()
+  const rejected: number[] = []
+  let otherIdentity = 0
+  for (const [index, sealed] of resealedShares.entries()) {
+    let record: ShareRecord
     try {
-      return socialUnlockKey(secret)
-    } finally {
-      zero(secret)
+      const signed = openSealed(sealed, request.publicKey, reveal(request))
+      record = decodeSignedShare(signed)
+      zero(signed)
+    } catch (error) {
+      if (!(error instanceof CryptoError)) throw error
+      rejected.push(index)
+      continue
     }
+    const fingerprint = identityFingerprint(record.ownerSignPublicKey, record.ownerBoxPublicKey)
+    if (record.accountId !== accountId || !identityCheck.matches(fingerprint)) {
+      otherIdentity++
+      rejected.push(index)
+      zero(record.share)
+      continue
+    }
+    // The owner signed these fields, so shares of one set always agree on them.
+    const key = [
+      toBase64Url(record.setId),
+      record.threshold,
+      record.shareCount,
+      toBase64Url(fingerprint),
+    ].join('/')
+    const set = sets.get(key) ?? []
+    set.push({ index, record })
+    sets.set(key, set)
+  }
+
+  const candidates = [...sets.values()]
+    .map((set) => [...new Map(set.map((c) => [c.record.share[KEY_BYTES]!, c])).values()])
+    .sort((a, b) => b.length - a.length)
+  try {
+    let enough = false
+    for (const set of candidates) {
+      const first = set[0]!.record
+      if (set.length < Math.max(MIN_THRESHOLD, first.threshold)) continue
+      enough = true
+      const secret = await combine(set.map((candidate) => candidate.record.share))
+      const unlockKey = socialUnlockKey(secret)
+      zero(secret)
+      let userMasterKey: UserMasterKey
+      try {
+        userMasterKey = unwrapUserMasterKey(unlockKey, wrappedUmk, accountId)
+      } catch (error) {
+        // The server may offer shares of an old set beside the current wrap.
+        if (error instanceof CryptoError && error.code === 'decrypt-failed') continue
+        throw error
+      } finally {
+        unlockKey.dispose()
+      }
+      const { identity, version } = openKeyBundle(userMasterKey, keyBundle, accountId)
+      const fingerprint = identityFingerprint(identity.signPublicKey, identity.boxPublicKey)
+      if (
+        !identityCheck.matches(fingerprint) ||
+        !equalBytes(identity.signPublicKey, first.ownerSignPublicKey) ||
+        !equalBytes(identity.boxPublicKey, first.ownerBoxPublicKey)
+      ) {
+        identity.dispose()
+        userMasterKey.dispose()
+        fail('mismatch', 'the key bundle holds another identity')
+      }
+      const used = new Set(set.map((candidate) => candidate.index))
+      for (const other of sets.values()) {
+        for (const { index } of other) if (!used.has(index)) rejected.push(index)
+      }
+      return {
+        userMasterKey,
+        identity,
+        keyBundleVersion: version,
+        setId: toBase64Url(first.setId),
+        rejected: rejected.sort((a, b) => a - b),
+      }
+    }
+    if (enough) fail('decrypt-failed')
+    // Shares signed by someone else are what a forged recovery looks like: say so.
+    return fail(otherIdentity > 0 && sets.size === 0 ? 'mismatch' : 'not-enough-shares')
   } finally {
-    for (const record of records) zero(record.share)
+    for (const set of sets.values()) for (const { record } of set) zero(record.share)
   }
 }

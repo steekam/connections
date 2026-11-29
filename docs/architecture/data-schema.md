@@ -8,7 +8,7 @@ Status: proposal from the architecture worker. Implements the model in `domain-m
 2. The server never merges or reads documents. It orders envelopes (assigns `seq`), checks the sender's role and signature, stores them, and fans them out.
 3. **Compaction is a client job.** An editor's device periodically writes an encrypted, signed snapshot. The server prunes updates the snapshot covers after a 30-day grace period.
 4. Each tree also has an **inbox** stream for Suggestions (domain-model §4). Viewers may write to the inbox but not to the document.
-5. The server's D1 database holds no names, dates, places, tree titles, group names, or email addresses. Login identifiers are stored only as a keyed hash.
+5. The server's D1 database holds no names, dates, places, tree titles or group names. Login identifiers are stored only as a keyed hash. The one exception is an optional email address kept for security notices (brief 28).
 6. All ciphertexts are padded to size buckets so the server learns sizes only roughly.
 
 ---
@@ -107,9 +107,10 @@ interface Note { id: NoteId; about: { kind: 'person' | 'union' | 'tree'; id: str
                  author: AccountId; createdAt: IsoInstant /* body is a Y.Text, see §2.2 */ }
 
 interface MediaAsset {
-  id: MediaId; blobId: string; blobKey: Uint8Array;       // 32-byte secretstream key
+  id: MediaId; blobId: string; blobKey: Uint8Array;       // blob key sealed under the tree key
+  blobHash: Uint8Array;                                   // hash of the encrypted blob (FORMATS.md §4)
   mime: string; byteLength: number; width?: number; height?: number; durationMs?: number;
-  thumbnail?: { blobId: string; blobKey: Uint8Array; width: number; height: number };
+  thumbnail?: { blobId: string; blobKey: Uint8Array; blobHash: Uint8Array; width: number; height: number };
   takenAt?: FuzzyDate; caption?: string;
   people: Record<PersonId, { box?: [number, number, number, number] }>;
 }
@@ -186,7 +187,7 @@ What the server cannot do under any choice: merge, validate content, or compact.
 ### 2.2 Document layout (Yjs)
 
 ```
-Y.Doc (one per tree)
+Y.Doc "main" (one per tree, encrypted under the tree key)
 ├─ meta:        Y.Map  { schemaVersion, title, rootPersonId, settings }
 ├─ persons:     Y.Map<PersonId, Y.Map>
 │     each person: sex, gender, lifeStatus, isPlaceholder, primaryNameId, createdBy, createdAt, removed,
@@ -204,51 +205,60 @@ Y.Doc (one per tree)
 ```
 Persons are nested `Y.Map`s so that two relatives editing different fields of the same person both win. Each name or event is a whole plain object, so concurrent edits to the same name resolve last-writer-wins, which is the behaviour users expect. Deletion is a `removed` tombstone, never a map delete, so links do not dangle after a concurrent edit.
 
+**The details document (brief 29).** A second `Y.Doc`, encrypted under the details key and synced with the `details-*` envelope kinds. Only members with details access can read or write it. It has the same top-level names and holds only what is restricted; a reader with the key overlays it on the main document.
+
+| Restricted (details document) | Stays in the main document |
+|---|---|
+| For living people: events (exact dates and places), facts that are private or give contact or location, notes, citations, and the media and places that only restricted records use | Names, sex, life status, relationships (parent links; union kind and status), a birth year only if the owner allows it |
+| Union start, end and place when either partner is living | |
+| Hidden people, whole records, with every parent link, union and note that touches them | Nothing: no id or reference to a hidden person |
+
+- Unknown life status counts as living unless born more than 100 years ago (brief 21).
+- A person with `removed` or placeholder status follows the same rule as before removal.
+- When a person is recorded as dead, an editor with details access moves their records to the main document. The reverse (a person turns out to be living, or becomes hidden) removes them from the main document and writes a new main snapshot; readers who already synced keep what they had.
+- Editors without details access cannot edit restricted fields; the app says so.
+- A blob used by a restricted record has its key sealed under the details key (`sealBlobKey`).
+
+WP-06 builds the split on `packages/sync/src/mapping.ts`.
+
 Schema migrations: `meta.schemaVersion` gates code paths; migrations are additive (new optional fields) and run lazily on read. A breaking change writes a new snapshot at the new version; old clients that see a higher version go read-only and ask to update.
 
 ### 2.3 Envelope format
 
-One envelope carries one batch of Yjs updates (merged with `Y.mergeUpdates`), one snapshot, or one inbox item.
+One envelope carries one batch of Yjs updates (merged with `Y.mergeUpdates`), one snapshot, one inbox item or one vault record. **The byte layout is `packages/crypto/FORMATS.md` §3**; in outline:
 
 ```
-EnvelopeHeader (plaintext, authenticated) = {
-  v: 1,
-  kind: 'update' | 'snapshot' | 'inbox' | 'vault',
-  streamId: TreeId | AccountId,        // tree, or vault owner
-  epoch: number,                       // tree key epoch used
-  deviceId: DeviceId,
-  nonce: 24 bytes
-}
-Plaintext (before encryption) = sodium_pad( deflate?( CBOR {
-  yjsUpdate | snapshot{ state, stateVector, coversSeq } | inboxItem,
-  clientIds: number[],                 // Yjs clientIDs whose structs this batch contains
-  authorAccountId,
-  createdAt
-}), bucket )
-ciphertext = crypto_aead_xchacha20poly1305_ietf_encrypt(plaintext, ad = encode(header), nonce, K_stream)
-signature  = crypto_sign_detached(encode(header) || ciphertext, deviceSignSecretKey)
+header (plaintext, authenticated, signed):
+  version, kind, flags, streamId (tree or account), deviceId, epoch, counter, nonce
+content (encrypted, padded):
+  authorAccountId, createdAt, logHead (seq, hash), clientIds, stateVector, body
+signature: Ed25519 by the device key over header and ciphertext
 ```
-- `K_stream` is the per-epoch subkey for that stream type (`crypto-design.md` §3).
-- Receivers check, in order: device certificate valid and not revoked; signature; the signer's account held `editor` or `owner` at that point in the membership log (`viewer` is enough for `inbox`); decryption; every struct in the Yjs update belongs to a `clientId` listed in `clientIds`; no listed `clientId` was first claimed by a different device. The last two checks stop an editor forging another member's edits. Delete sets may reference anyone's items, so deletes are attributed to the signer.
+
+- Kinds: `update`, `snapshot`, `inbox`, `vault`, and `details-update`, `details-snapshot`, `details-inbox` under the details key.
+- **Receivers** apply the rules of `crypto-design.md` §6.2 through `openTreeEnvelope`; they do not reimplement them.
+- `counter` is consecutive per (kind, stream, device), starting at 1. **WP-06:** allocate and persist it in one IndexedDB transaction before sending, send in order from one tab (Web Locks), and reuse it when sealing the same content again after a rejected push.
 - Size buckets: 512 B, 2 KB, 8 KB, 32 KB, 128 KB, then multiples of 128 KB.
-- Snapshots are deflated before padding (CompressionStream). Updates are not compressed; they are small and padding dominates.
+- Snapshots are deflated before sealing (CompressionStream). Updates are not compressed; they are small and padding dominates.
+- An inbox item that carries restricted fields is sent as `details-inbox`. A proposer without details access can only use the plain inbox, which every member reads; the app says so.
 
 ### 2.4 Sync protocol (Durable Object per tree)
 
-1. Client opens a WebSocket to `/sync/:treeId` with its session token. The Worker checks the session and membership in D1, then forwards to the DO `tree:<treeId>` (hibernatable WebSockets).
-2. Client sends `hello { lastSeq, lastInboxSeq }`. The DO replies with the latest snapshot pointer if `lastSeq` is older than the oldest retained update, then every envelope after `lastSeq`, then live envelopes.
-3. Client sends `push { envelope }`. The DO checks: role (`editor`+ for `update`/`snapshot`, `viewer`+ for `inbox`), device not revoked, Ed25519 signature (Workers' WebCrypto supports Ed25519), `epoch == currentEpoch`. It then assigns `seq`, stores the envelope, acks `{seq}`, and broadcasts.
-4. Offline edits wait in an IndexedDB outbox. If an epoch changed while offline, the push is rejected with `epoch-stale`; the client fetches the new key, re-encrypts the same plaintext, and retries.
-5. Membership changes in D1 notify the DO (Worker → DO RPC) so it drops sockets of removed members immediately.
+1. Client opens a WebSocket to `/sync/:treeId` with its session. The Worker requires an exact `Origin`, checks the session and membership in D1, then forwards to the DO `tree:<treeId>` (hibernatable WebSockets). A member without details access is never sent details envelopes.
+2. Client sends `hello { lastSeq, lastInboxSeq, logSeq }`. The DO replies with missing membership log entries first, then the latest snapshot pointers if `lastSeq` is older than the oldest retained update, then every envelope after `lastSeq`, then live envelopes. Clients process envelopes in `seq` order.
+3. Client sends `push { envelope }`. The DO verifies the Ed25519 signature with the device key on file (Workers' WebCrypto), then `checkEnvelopePush` from `@tawi/crypto/wire`: session device, tree, revocation, role and details access, **current** epoch, counter = previous + 1. It then assigns `seq`, stores the envelope, acks `{seq}`, and broadcasts. It never trusts `createdAt`.
+4. Offline edits wait in an IndexedDB outbox. If an epoch changed while offline, the push is rejected with `epoch-stale`; the client fetches the new keys and log, seals the same plaintext again **with the same counter**, and retries.
+5. Membership changes in D1 notify the DO (Worker → DO RPC) so it drops sockets of removed members immediately. Before D1 applies a rotation, the DO confirms that no cutoff is below the last counter it stored.
 
 ### 2.5 Inbox stream
 
-Same DO, separate table. Items are `InboxItem`s (§1) encrypted with `K_inbox(epoch)`. Status of a suggestion is derived by clients from the items (`suggestion` + later `review`/`withdraw`). The server sees only "account X posted an inbox item of bucket size S".
+Same DO, separate table. Items are `InboxItem`s (§1) encrypted with the inbox subkey of the tree key, or of the details key for `details-inbox`. Status of a suggestion is derived by clients from the items (`suggestion` + later `review`/`withdraw`). The server sees only "account X posted an inbox item of bucket size S". Inbox items are not covered by snapshots, so the DO keeps them all; pruning them would show up as gaps.
 
 ### 2.6 Snapshots, compaction and retention
 
-- Trigger: more than 1,000 updates or 2 MB of updates since the last snapshot, or right after a key rotation. The DO asks one connected editor client (`please-snapshot`); any editor may also volunteer.
-- The snapshot holds `Y.encodeStateAsUpdate(doc)` (GC on), its state vector and `coversSeq`. It is stored in R2 at `snap/<treeId>/<snapshotId>` and indexed in the DO.
+- Trigger: more than 1,000 updates or 2 MB of updates since the last snapshot, or right after a key rotation. The DO asks one connected owner if there is one, otherwise an editor (`please-snapshot`); any editor may also volunteer. The details document has its own snapshots, written by someone with details access.
+- The snapshot body holds `Y.encodeStateAsUpdate(doc)` (GC on), its state vector, `coversSeq`, **the last counter it covers per (kind, device)** and **the client-id owners** (`ClientIdRegistry`). A client that starts from it calls `ReplayGuard.advanceTo` and seeds its registry. It is stored in R2 at `snap/<treeId>/<snapshotId>` and indexed in the DO.
+- Trust: a snapshot is signed only by its maker. Clients prefer owners' snapshots and label history from a snapshot as unverified (`crypto-design.md` §6.4).
 - Defence against a bad snapshot (a malicious or buggy editor dropping data): a client that already has local state checks that the snapshot's state vector is at least its own for every `clientId`; if not, it refuses the snapshot, keeps syncing from updates, and reports it. The DO keeps covered updates for 30 days and the last three snapshots, so owners can roll back.
 - Pruning: after 30 days, the DO deletes updates with `seq ≤ coversSeq` of the newest snapshot that is at least 30 days old.
 
@@ -262,7 +272,7 @@ A synthetic tree of 5,000 persons (two names, sex, status, approximate birth, pl
 |---|---|---|
 | `docs` | Yjs state per tree and the vault | `K_local` (crypto §2) |
 | `outbox` | Unsent envelopes | Already encrypted |
-| `keyring` | Tree key epochs, group keys | `K_local` |
+| `keyring` | Tree and details key epochs, group keys | `K_local` |
 | `search` | Serialised search index | `K_local` |
 | `blobs` | Cached decrypted thumbnails | `K_local` |
 | `device` | Device keypair | Wrapped by a non-extractable WebCrypto AES-GCM key |
@@ -271,7 +281,7 @@ Locking the app wipes `K_local` from memory; data at rest stays encrypted.
 
 ### 2.9 Blobs (R2)
 
-Photos and documents are encrypted on the device with `crypto_secretstream_xchacha20poly1305` in 64 KB chunks, padded to Padmé sizes, and uploaded to R2 at `blob/<treeId>/<blobId>` through a Worker endpoint that checks `editor` role. The blob key lives only inside the encrypted `MediaAsset` record. Downloads check `viewer` role. Thumbnails (max 512 px) are separate blobs so the tree view never downloads originals.
+Photos and documents are encrypted on the device with `crypto_secretstream_xchacha20poly1305` in 64 KB chunks, padded to Padmé sizes, and uploaded to R2 at `blob/<treeId>/<blobId>` through a Worker endpoint that checks `editor` role. The blob key, sealed under the tree key, lives only inside the encrypted `MediaAsset` record, next to the hash of the encrypted blob. A reader checks the hash before decrypting, so neither a viewer working with the server nor a removed member can swap a photo or certificate. Blob keys stay sealed under the tree key rather than raw: everyone who reads the document holds the tree key anyway, and moving a photo to another tree is open, then reseal. Downloads check `viewer` role. Thumbnails (max 512 px) are separate blobs so the tree view never downloads originals.
 
 ## 3. Server-side schema (D1)
 
@@ -282,21 +292,23 @@ Photos and documents are encrypted on the device with `crypto_secretstream_xchac
 CREATE TABLE accounts (
   id               TEXT PRIMARY KEY,            -- random, base32
   login_hash       BLOB UNIQUE,                 -- HMAC-SHA256(server pepper, normalised email/phone); NULL for passkey-only accounts
-  sign_pk          BLOB NOT NULL,               -- Ed25519 identity public key (32 B)
-  box_pk           BLOB NOT NULL,               -- X25519 identity public key (32 B)
+  sign_pk          BLOB NOT NULL,               -- Ed25519 identity public key (32 B); never served to other accounts
+  box_pk           BLOB NOT NULL,               -- X25519 identity public key (32 B); never served to other accounts
   key_bundle       BLOB NOT NULL,               -- identity secret keys encrypted under the user master key
-  key_bundle_ver   INTEGER NOT NULL DEFAULT 1,
+  key_bundle_ver   INTEGER NOT NULL DEFAULT 1,  -- rises with every master key rotation (compare-and-set)
   created_at       INTEGER NOT NULL,
   deleted_at       INTEGER
 );
 
 CREATE TABLE password_logins (
   account_id       TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
-  kdf_salt         BLOB NOT NULL,               -- 16 B
-  kdf_opslimit     INTEGER NOT NULL,
-  kdf_memlimit     INTEGER NOT NULL,
-  auth_verifier    BLOB NOT NULL,               -- SHA-256 of the auth half of the Argon2id output
+  kdf_salt         BLOB NOT NULL,               -- exactly 16 B
+  kdf_opslimit     INTEGER NOT NULL,            -- 3..16
+  kdf_memlimit     INTEGER NOT NULL,            -- 64..512 MiB, a multiple of 1024
+  auth_verifier    BLOB NOT NULL,               -- SHA-256 of the authKey the client sends
   wrapped_umk      BLOB NOT NULL,               -- user master key wrapped by the password key
+  failed_count     INTEGER NOT NULL DEFAULT 0,  -- failed logins since the last success, per account
+  locked_until     INTEGER,                     -- back-off after repeated failures
   updated_at       INTEGER NOT NULL
 );
 
@@ -305,7 +317,6 @@ CREATE TABLE passkeys (
   account_id       TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
   public_key       BLOB NOT NULL,               -- COSE key for WebAuthn assertions
   sign_count       INTEGER NOT NULL DEFAULT 0,
-  prf_salt         BLOB,                        -- 32 B, input to the PRF extension
   wrapped_umk      BLOB,                        -- NULL if the authenticator has no PRF
   created_at       INTEGER NOT NULL,
   last_used_at     INTEGER
@@ -314,41 +325,64 @@ CREATE INDEX passkeys_account ON passkeys(account_id);
 
 CREATE TABLE recovery_kits (
   account_id       TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
-  kit_id           BLOB NOT NULL,               -- public half printed on the kit, used to look the kit up
-  auth_verifier    BLOB NOT NULL,
+  kit_id           BLOB NOT NULL,               -- 16 B derived from the kit, used to look the kit up
+  auth_verifier    BLOB NOT NULL,               -- SHA-256 of the kit's authKey
   wrapped_umk      BLOB NOT NULL,
+  created_at       INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX recovery_kits_kit_id ON recovery_kits(kit_id);
+
+CREATE TABLE recovery_sets (                    -- one current set per account
+  account_id       TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  set_id           TEXT NOT NULL UNIQUE,        -- new on every recovery or trustee change
+  threshold        INTEGER NOT NULL CHECK (threshold >= 3),
+  delay_seconds    INTEGER NOT NULL,            -- chosen by the owner, default 72 h (brief 20, 28)
+  wrapped_umk      BLOB NOT NULL,               -- user master key wrapped by the social unlock key
   created_at       INTEGER NOT NULL
 );
 
 CREATE TABLE recovery_shares (
   account_id       TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-  set_id           TEXT NOT NULL,               -- one set per configuration
+  set_id           TEXT NOT NULL REFERENCES recovery_sets(set_id) ON DELETE CASCADE,
   trustee_id       TEXT NOT NULL REFERENCES accounts(id),
-  threshold        INTEGER NOT NULL,
-  sealed_share     BLOB NOT NULL,               -- Shamir share sealed to the trustee's box_pk
+  sealed_share     BLOB NOT NULL,               -- owner-signed share record sealed to the trustee's box key
   created_at       INTEGER NOT NULL,
-  PRIMARY KEY (account_id, set_id, trustee_id)
+  PRIMARY KEY (set_id, trustee_id)
 );
 
 CREATE TABLE recovery_requests (
   id               TEXT PRIMARY KEY,
-  account_id       TEXT NOT NULL REFERENCES accounts(id),
-  set_id           TEXT NOT NULL,
+  account_id       TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  set_id           TEXT NOT NULL,               -- the server fills in the current set
   ephemeral_pk     BLOB NOT NULL,               -- X25519 key of the new device
+  proof_hash       BLOB NOT NULL,               -- SHA-256 of the requester's proof; needed to collect
   status           TEXT NOT NULL CHECK (status IN ('waiting','ready','cancelled','completed','expired')),
   created_at       INTEGER NOT NULL,
-  release_after    INTEGER NOT NULL             -- created_at + 72 h cancel window
+  release_after    INTEGER NOT NULL             -- created_at + the set's delay_seconds
 );
+CREATE INDEX recovery_requests_account ON recovery_requests(account_id, created_at);
 
 CREATE TABLE recovery_responses (
   request_id       TEXT NOT NULL REFERENCES recovery_requests(id) ON DELETE CASCADE,
-  trustee_id       TEXT NOT NULL,
-  resealed_share   BLOB NOT NULL,               -- share re-sealed to ephemeral_pk
+  trustee_id       TEXT NOT NULL,               -- must be a trustee of the request's set
+  resealed_share   BLOB NOT NULL,               -- share record re-sealed to ephemeral_pk
   created_at       INTEGER NOT NULL,
   PRIMARY KEY (request_id, trustee_id)
 );
 
-CREATE TABLE devices (
+CREATE TABLE webauthn_challenges (              -- single use, short lived
+  challenge_hash   BLOB PRIMARY KEY,
+  account_id       TEXT,                        -- NULL for a sign-in
+  expires_at       INTEGER NOT NULL
+);
+
+CREATE TABLE account_emails (                   -- security notices only (brief 28); optional
+  account_id       TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  email            TEXT NOT NULL,
+  verified_at      INTEGER
+);
+
+CREATE TABLE devices (                          -- revoked rows are kept: old envelopes still need the certificate
   id               TEXT PRIMARY KEY,
   account_id       TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
   sign_pk          BLOB NOT NULL,               -- Ed25519 device key
@@ -360,9 +394,10 @@ CREATE TABLE devices (
 CREATE INDEX devices_account ON devices(account_id);
 
 CREATE TABLE sessions (
-  token_hash       BLOB PRIMARY KEY,            -- SHA-256 of the bearer token
+  token_hash       BLOB PRIMARY KEY,            -- SHA-256 of the session token
   account_id       TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-  device_id        TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+  device_id        TEXT REFERENCES devices(id) ON DELETE CASCADE, -- NULL only for kind 'enrolment'
+  kind             TEXT NOT NULL CHECK (kind IN ('full','enrolment')), -- enrolment: register one device, then spent
   created_at       INTEGER NOT NULL,
   expires_at       INTEGER NOT NULL
 );
@@ -380,6 +415,7 @@ CREATE TABLE tree_members (
   tree_id          TEXT NOT NULL REFERENCES trees(id) ON DELETE CASCADE,
   account_id       TEXT NOT NULL REFERENCES accounts(id),
   role             TEXT NOT NULL CHECK (role IN ('owner','editor','viewer')),
+  details          INTEGER NOT NULL DEFAULT 0,  -- may read and write the details document
   added_at         INTEGER NOT NULL,
   PRIMARY KEY (tree_id, account_id)
 );
@@ -396,28 +432,29 @@ CREATE TABLE tree_group_grants (
 CREATE TABLE tree_key_wraps (
   tree_id          TEXT NOT NULL REFERENCES trees(id) ON DELETE CASCADE,
   epoch            INTEGER NOT NULL,
+  scope            TEXT NOT NULL CHECK (scope IN ('main','details')),
   recipient_kind   TEXT NOT NULL CHECK (recipient_kind IN ('account','group')),
   recipient_id     TEXT NOT NULL,
-  wrapped_key      BLOB NOT NULL,               -- crypto_box_seal(tree key, recipient box_pk)
+  wrapped_key      BLOB NOT NULL,               -- crypto_box_seal(key, recipient box_pk)
   created_at       INTEGER NOT NULL,
-  PRIMARY KEY (tree_id, epoch, recipient_kind, recipient_id)
+  PRIMARY KEY (tree_id, epoch, scope, recipient_kind, recipient_id)
 );
 
 CREATE TABLE tree_keyrings (                   -- all earlier epoch keys, encrypted under the current epoch key
   tree_id          TEXT NOT NULL REFERENCES trees(id) ON DELETE CASCADE,
   epoch            INTEGER NOT NULL,
+  scope            TEXT NOT NULL CHECK (scope IN ('main','details')),
   sealed_keyring   BLOB NOT NULL,
-  PRIMARY KEY (tree_id, epoch)
+  PRIMARY KEY (tree_id, epoch, scope)
 );
 
-CREATE TABLE membership_log (                  -- signed, hash-chained; see crypto-design §6
+CREATE TABLE membership_log (                  -- signed, hash-chained; see crypto-design §6.1
   stream_kind      TEXT NOT NULL CHECK (stream_kind IN ('tree','group')),
   stream_id        TEXT NOT NULL,
-  seq              INTEGER NOT NULL,
-  prev_hash        BLOB NOT NULL,
-  event            BLOB NOT NULL,               -- CBOR {type, subject account, role, epoch, at}; plaintext, server already knows these facts
+  seq              INTEGER NOT NULL,            -- compare-and-set: head + 1
+  entry            BLOB NOT NULL,               -- the whole signed entry (FORMATS.md §4), plaintext
+  entry_hash       BLOB NOT NULL,               -- SHA-256, the next entry's prevHash
   signer_device_id TEXT NOT NULL REFERENCES devices(id),
-  signature        BLOB NOT NULL,
   created_at       INTEGER NOT NULL,
   PRIMARY KEY (stream_kind, stream_id, seq)
 );
@@ -456,6 +493,7 @@ CREATE TABLE invites (
   role             TEXT NOT NULL,
   created_by       TEXT NOT NULL REFERENCES accounts(id),
   proof_hash       BLOB NOT NULL,               -- hash of the proof derived from the fragment secret
+  failed_proofs    INTEGER NOT NULL DEFAULT 0,  -- the invite is revoked at 10
   sealed_payload   BLOB NOT NULL,               -- inviter identity + (view-link mode only) tree key, encrypted under the link key
   mode             TEXT NOT NULL CHECK (mode IN ('join','view')),
   requires_approval INTEGER NOT NULL DEFAULT 1,
@@ -491,7 +529,7 @@ CREATE INDEX blobs_tree ON blobs(tree_id);
 ### 3.2 Durable Object storage (SQLite inside each DO)
 
 ```sql
--- DO "tree:<treeId>" and "vault:<accountId>"
+-- DO "tree:<treeId>" and "vault:<accountId>". Also keeps the last counter per (kind, device).
 CREATE TABLE updates   (seq INTEGER PRIMARY KEY AUTOINCREMENT, epoch INTEGER NOT NULL, device_id TEXT NOT NULL,
                         envelope BLOB NOT NULL, padded_bytes INTEGER NOT NULL, received_at INTEGER NOT NULL);
 CREATE TABLE snapshots (id TEXT PRIMARY KEY, epoch INTEGER NOT NULL, covers_seq INTEGER NOT NULL, r2_key TEXT NOT NULL,
@@ -510,15 +548,17 @@ CREATE TABLE inbox     (seq INTEGER PRIMARY KEY AUTOINCREMENT, epoch INTEGER NOT
 | `key_bundle`, all `wrapped_*`, `sealed_*` | D1 | Stored for the client | Ciphertext only; sizes padded |
 | `kdf_salt`, limits, `auth_verifier` | D1 | Password login | Allows an offline guessing attack on the password if D1 leaks (mitigated by Argon2id cost; see threat model) |
 | Passkey `credential_id`, `public_key`, `sign_count`, `prf_salt` | D1 | WebAuthn login | Authenticator identity (not the person) |
-| Recovery `trustee_id`, `threshold` | D1 | Route shares to trustees | **Who trusts whom**: a strong hint of family ties |
-| Recovery request status and times | D1 | Run the 72-hour cancel window | That a recovery is in progress |
+| Recovery `trustee_id`, `threshold`, `delay_seconds` | D1 | Route shares to trustees; run the release gate | **Who trusts whom**: a strong hint of family ties |
+| Recovery request status and times, request key | D1 | Run the cancel window; trustees need the key | That a recovery is in progress |
+| `account_emails.email` | D1 | Security notices (brief 28) | The person's email address. Used for nothing else; emails never contain tree data or key material |
 | `devices.*` | D1 | Device revocation, signature checks | Number of devices; last-seen day |
 | `sessions.*` | D1 | Authentication | Login times |
 | `trees.id`, `created_by`, `current_epoch`, times | D1 | Route, authorise, enforce epoch | Tree age; how often members are removed (epoch count) |
 | `tree_members` (account, role, time) | D1 | Enforce read/write rights (BRIEF 1) | **The membership graph**: who shares a tree with whom |
 | `tree_group_grants`, `group_members` | D1 | Same, for groups | Group membership graph |
 | `tree_key_wraps` recipients and epochs | D1 | Deliver keys | Same as membership |
-| `membership_log` event body | D1 | Let clients verify roles; server enforces the same facts | Same as `tree_members`, plus history of role changes |
+| `membership_log` entries | D1 | Let clients verify roles and keys; server enforces the same facts | Same as `tree_members`, plus history of role changes, member public keys, device revocations, and at each rotation how much each device wrote |
+| `tree_members.details` | D1 | Decide who receives details envelopes | Who may see living people's details |
 | `invites` target, role, counts, expiry, mode | D1 | Enforce single use, expiry, approval | That someone invited someone to a tree; not who, until redeemed |
 | `invite_redemptions` | D1 | Approval queue | Who joined through which invite |
 | `blobs` tree, padded size, uploader, time | D1 | Quotas, access checks, deletion | Rough count and size of photos per tree |
@@ -539,3 +579,15 @@ Not visible to the server: names, dates, places, relationships, notes, photos, t
 ## Objections
 
 None. BRIEF 8's Durable-Objects-per-tree model fits well: the DO is a natural ordering point and fan-out hub, and its SQLite storage holds the update log.
+
+## 4. Recovery rules for the Worker (WP-08)
+
+The cryptography does not depend on these rules to keep keys secret, but the owner's chance to refuse does.
+
+- **Release gate.** `collect` returns the resealed shares, the wrapped UMK, the key bundle and an enrolment session only when `responses` from distinct trustees of the request's set ≥ threshold, now ≥ `release_after` and the status is not `cancelled` or `expired`. It checks `SHA-256(proof)` in constant time first. Before that it says only how many responded and when release is possible.
+- **Requests are unauthenticated**, so limit them per account (for example 3 a day) as well as per client, answer unknown logins and account ids with a plausible response, and tell every device of the account and its email at once.
+- **Cancel** by any device of the account or any trustee of the set.
+- **`configureSocial`** replaces the set, its wrap, its shares and all open requests in one batch.
+- **After a completed recovery** the client rotates the master key and makes a new set (crypto-design §5, §9.1); the server marks the request `completed`.
+- **Device pairing** (the QR flow, brief 28): a pairing record holds only the request id and the sealed box, accepts one answer, requires a full session of the account to write it, and is deleted after 2 minutes. The new phone's public key is never sent to the server. A successful pairing notifies every device and the account email.
+

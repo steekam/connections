@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { inspect } from 'node:util'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { reveal } from '../src/handles'
 import { generateIdentity } from '../src/identity'
@@ -12,10 +13,12 @@ import {
   verifyInviteBinding,
 } from '../src/invite'
 import { init } from '../src/sodium'
-import { generateTreeKey } from '../src/tree-keys'
+import { generateDetailsKey, generateTreeKey } from '../src/tree-keys'
 import { asyncErrorCode, errorCode, expectEveryBitFlipRejected, flipBit, hex } from './helpers'
 
 beforeAll(init)
+
+const logHead = { seq: 4, hash: new Uint8Array(32).fill(4) }
 
 function options(override: Partial<CreateInviteOptions> = {}): CreateInviteOptions {
   return {
@@ -24,6 +27,7 @@ function options(override: Partial<CreateInviteOptions> = {}): CreateInviteOptio
     role: 'editor',
     inviter: generateIdentity(),
     inviterAccountId: 'account-1',
+    treeId: 'tree-1',
     inviterName: 'Wanjiru Kamau',
     treeTitleHint: 'Kamau family',
     ...override,
@@ -58,13 +62,16 @@ describe('join mode', () => {
       inviterAccountId: 'account-1',
       inviterSignPublicKey: input.inviter.signPublicKey,
       inviterBoxPublicKey: input.inviter.boxPublicKey,
+      treeId: 'tree-1',
       inviterName: 'Wanjiru Kamau',
       treeTitleHint: 'Kamau family',
     })
     expect(payload.treeKey).toBeUndefined()
     const newcomer = invitee()
     const tag = inviteBindingMac(keys, newcomer)
-    expect(verifyInviteBinding(created.keys, newcomer, tag)).toBe(true)
+    const identity = verifyInviteBinding(created.keys, newcomer, tag)
+    expect(identity).toMatchObject({ source: 'invite', accountId: 'account-2' })
+    expect(identity.sameKeys(newcomer)).toBe(true)
   })
 
   test('a server that swaps the invitee’s keys or account is caught', async () => {
@@ -77,14 +84,19 @@ describe('join mode', () => {
       { ...newcomer, boxPublicKey: attacker.boxPublicKey },
       { ...newcomer, accountId: 'account-3' },
     ]) {
-      expect(verifyInviteBinding(created.keys, swapped, tag)).toBe(false)
+      expect(errorCode(() => verifyInviteBinding(created.keys, swapped, tag))).toBe('bad-signature')
     }
     for (let bit = 0; bit < tag.length * 8; bit++) {
-      expect(verifyInviteBinding(created.keys, newcomer, flipBit(tag, bit))).toBe(false)
+      const flipped = flipBit(tag, bit)
+      expect(errorCode(() => verifyInviteBinding(created.keys, newcomer, flipped))).toBe(
+        'bad-signature',
+      )
     }
-    expect(verifyInviteBinding(created.keys, newcomer, tag.slice(1))).toBe(false)
+    expect(errorCode(() => verifyInviteBinding(created.keys, newcomer, tag.slice(1)))).toBe(
+      'bad-signature',
+    )
     const other = await createInvite(options())
-    expect(verifyInviteBinding(other.keys, newcomer, tag)).toBe(false)
+    expect(errorCode(() => verifyInviteBinding(other.keys, newcomer, tag))).toBe('bad-signature')
   })
 
   test('wrong link, wrong invite and tampering', async () => {
@@ -116,22 +128,68 @@ describe('join mode', () => {
   })
 })
 
+describe('handles', () => {
+  test('printing or serialising the keys does not leak the proof', async () => {
+    const { keys } = await createInvite(options())
+    const printed = `${JSON.stringify(keys)} ${inspect(keys, { showHidden: true, depth: 5 })}`
+    expect(printed).not.toContain(Array.from(keys.proof.subarray(0, 6)).join(','))
+    expect(printed).not.toContain(Array.from(keys.proof.subarray(0, 6)).join(', '))
+  })
+
+  test('disposing the link while the code is stretched cannot weaken the keys', async () => {
+    const created = await createInvite(options({ withSpokenCode: true }))
+    const link = parseInviteFragment(created.fragment)
+    const pending = unlockInvite(link, created.spokenCode)
+    link.dispose()
+    expect((await pending).proof).toEqual(created.keys.proof)
+  })
+})
+
 describe('view mode', () => {
   test('carries the tree key and the viewer role only', async () => {
     const treeKey = generateTreeKey('tree-1', 3)
-    const created = await createInvite(options({ mode: 'view', role: 'viewer', treeKey }))
+    const created = await createInvite(options({ mode: 'view', role: 'viewer', treeKey, logHead }))
     const payload = openInvitePayload(await redeem(created.fragment), created.sealedPayload)
     expect(payload.mode).toBe('view')
     expect(payload.treeKey).toMatchObject({ treeId: 'tree-1', epoch: 3 })
     expect(reveal(payload.treeKey!)).toEqual(reveal(treeKey))
+    expect(payload.detailsKey).toBeUndefined()
+    expect(payload.logHead).toEqual(logHead)
+  })
+
+  test('carries the details key only when the share includes living people details', async () => {
+    const treeKey = generateTreeKey('tree-1', 3)
+    const detailsKey = generateDetailsKey('tree-1', 3)
+    const input = options({ mode: 'view', role: 'viewer', treeKey, detailsKey, logHead })
+    const created = await createInvite(input)
+    const payload = openInvitePayload(await redeem(created.fragment), created.sealedPayload)
+    expect(payload.detailsKey).toMatchObject({ scope: 'details', treeId: 'tree-1', epoch: 3 })
+    expect(reveal(payload.detailsKey!)).toEqual(reveal(detailsKey))
+    expect(reveal(payload.detailsKey!)).not.toEqual(reveal(payload.treeKey!))
+  })
+
+  test('refuses keys of another tree, epoch or scope', async () => {
+    const treeKey = generateTreeKey('tree-1', 3)
+    const view = { mode: 'view', role: 'viewer', logHead } as const
+    for (const bad of [
+      options({ ...view, treeKey: generateTreeKey('tree-2') }),
+      options({ ...view, treeKey: generateDetailsKey('tree-1') }),
+      options({ ...view, treeKey, detailsKey: generateDetailsKey('tree-1', 2) }),
+      options({ ...view, treeKey, detailsKey: generateTreeKey('tree-1', 3) }),
+      options({ detailsKey: generateDetailsKey('tree-1') }),
+    ]) {
+      expect(await asyncErrorCode(() => createInvite(bad))).toBe('invalid-argument')
+    }
   })
 
   test('refuses writing roles, a missing key, and a key in join mode', async () => {
     const treeKey = generateTreeKey('tree-1')
     for (const bad of [
-      options({ mode: 'view', role: 'editor', treeKey }),
-      options({ mode: 'view', role: 'viewer' }),
+      options({ mode: 'view', role: 'editor', treeKey, logHead }),
+      options({ mode: 'view', role: 'viewer', logHead }),
+      options({ mode: 'view', role: 'viewer', treeKey }),
       options({ treeKey }),
+      options({ logHead }),
     ]) {
       expect(await asyncErrorCode(() => createInvite(bad))).toBe('invalid-argument')
     }

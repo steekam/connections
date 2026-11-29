@@ -1,5 +1,10 @@
 import { D1Client } from '@effect/sql-d1'
-import { Api, NotFound, type Authentication } from '@tawi/api-contract'
+import {
+  Api,
+  NotFound,
+  type Authentication,
+  type EnrolmentAuthentication,
+} from '@tawi/api-contract'
 import { ByteSize, Effect, Exit, Layer } from 'effect'
 import {
   HttpIncomingMessage,
@@ -20,6 +25,7 @@ import {
   ApiRateLimitLive,
   AuthenticationDenyAll,
   AuthRateLimitLive,
+  EnrolmentDenyAll,
   RequestValidationLive,
 } from './middleware'
 import { TreeAccess } from './tree-access'
@@ -59,6 +65,8 @@ const ApiNotFound = HttpRouter.add('*', '/api/*', HttpServerRespondable.toRespon
 export interface AppOptions {
   /** WP-08 provides the real session check. Defaults to rejecting every token. */
   readonly authentication?: Layer.Layer<Authentication>
+  /** WP-08 provides the enrolment-session check. Defaults to rejecting every token. */
+  readonly enrolment?: Layer.Layer<EnrolmentAuthentication>
   /** WP-08/WP-09 provide WebSocket authentication. Defaults to rejecting every socket. */
   readonly syncGate?: Layer.Layer<SyncGate>
 }
@@ -76,6 +84,7 @@ export const makeApp = (env: Env, options: AppOptions = {}) => {
     Layer.provide([StubHandlers, BlobsHandlers]),
     Layer.provide([
       options.authentication ?? AuthenticationDenyAll,
+      options.enrolment ?? EnrolmentDenyAll,
       RequestValidationLive,
       AuthRateLimitLive,
       ApiRateLimitLive,

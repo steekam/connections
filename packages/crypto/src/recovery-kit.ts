@@ -7,11 +7,11 @@ import { KdfContext } from './formats'
 import { INTERNAL, SecretHandle, reveal } from './handles'
 import { KEY_BYTES, equalBytes, kdf, sha256, zero } from './primitives'
 import { randomBytes } from './random'
+import { RECOVERY_QR_PREFIX, qrPayload } from './qr'
 import { type UnlockKey, unlockKeyFromBytes } from './umk'
 import { WORDLIST } from './wordlist'
 
 export const RECOVERY_WORD_COUNT = 24
-export const RECOVERY_QR_PREFIX = 'TAWI-RK1:'
 
 export class RecoveryKit extends SecretHandle {
   readonly kind = 'recovery-kit'
@@ -70,9 +70,7 @@ export function recoveryKitQrText(kit: RecoveryKit): string {
 }
 
 export function recoveryKitFromQrText(text: string): RecoveryKit {
-  const trimmed = text.trim()
-  if (!trimmed.startsWith(RECOVERY_QR_PREFIX)) fail('unsupported-format')
-  const secret = fromBase32(trimmed.slice(RECOVERY_QR_PREFIX.length))
+  const secret = fromBase32(qrPayload(text, RECOVERY_QR_PREFIX))
   if (secret.length !== KEY_BYTES) fail('malformed')
   return new RecoveryKit(INTERNAL, [secret])
 }

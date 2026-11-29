@@ -156,3 +156,20 @@ Rules, ranking and timings are in `packages/search/README.md`.
 
 11. **The alias clusters need review by native speakers.** Pairs that were doubtful were left out.
 12. **Not measured on a low-end phone.** At 50,000 people the index alone takes about 100 MB of heap on a Mac; check this on a 2 GB Android phone with brief 12's test.
+
+## Crypto review #1 fixes (2026-11-29)
+
+The design is in `crypto-design.md`, the layouts in `packages/crypto/FORMATS.md`, and the finding-by-finding status at the end of `crypto-review-1.md`. Choices that differ from the review's wording:
+
+1. **Format version stays 1.** Many layouts changed, but nothing was ever stored in them.
+2. **The log chain hashes with SHA-256**, not BLAKE2b, so the Worker can check `prevHash` with WebCrypto and no libsodium.
+3. **Log entries carry the signer's device certificate**, so a replay needs nothing from the server but the log.
+4. **Removals stay separate from rotations** (as the review lists them); replay rejects a log that ends before the rotation.
+5. **Cutoffs name device signing keys**, not device ids, which two accounts could share.
+6. **The recovery requester proves possession with a secret derived from the request key** (server stores its hash), not by opening a challenge sealed to them, so the Worker needs no libsodium. Only the holder of the request's secret key can derive it.
+7. **Request words: six words**, not commit-then-reveal.
+8. **The details key rotates with the tree key**, same epoch numbers, and has its own envelope kinds, including `details-inbox`.
+9. **The passkey PRF salt is one fixed app-wide value**, so `createPrfSalt` is gone.
+10. **`devices.add` became `devices.enrol`**, which takes the short-lived enrolment session every sign-in now returns.
+11. **OPAQUE is deferred** again (crypto-design §3.3).
+12. **WP-02 note 8 is settled:** the safety code is 30 digits. Notes 16 and 17 are addressed (H1, M3).

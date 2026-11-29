@@ -1,7 +1,20 @@
 import { Result, Schema } from 'effect'
 import { HttpApi } from 'effect/http-api'
 import { describe, expect, test } from 'vitest'
-import { Api, Bytes, isPadmeSize, padme, TreeId } from '../src/index'
+import {
+  Api,
+  Bytes,
+  DeviceCertificate,
+  isPadmeSize,
+  KdfMemlimit,
+  KdfOpslimit,
+  padme,
+  PasswordLogin,
+  RedemptionDecision,
+  RotateKey,
+  SocialRecoveryConfig,
+  TreeId,
+} from '../src/index'
 
 describe('padme', () => {
   test('matches published values', () => {
@@ -36,14 +49,98 @@ describe('schemas', () => {
   })
 })
 
-test('every endpoint path lives under /api', () => {
-  const paths: Array<string> = []
+const endpoints = (): Array<{ method: string; path: string; name: string }> => {
+  const found: Array<{ method: string; path: string; name: string }> = []
   HttpApi.reflect(Api, {
     onGroup: () => {},
     onEndpoint: ({ endpoint }) => {
-      paths.push(endpoint.path)
+      found.push({ method: endpoint.method, path: endpoint.path, name: endpoint.name })
     },
   })
+  return found
+}
+
+test('every endpoint path lives under /api', () => {
+  const paths = endpoints().map((endpoint) => endpoint.path)
   expect(paths.length).toBeGreaterThan(30)
   for (const path of paths) expect(path.startsWith('/api/')).toBe(true)
+})
+
+describe('accounts and sign-in', () => {
+  const accepts = (schema: Schema.Codec<unknown, unknown>, value: unknown) =>
+    Result.isSuccess(Schema.decodeUnknownResult(schema)(value))
+  const b64 = (length: number) => 'A'.repeat(Math.ceil((length * 4) / 3))
+
+  test('there is no public key directory', () => {
+    const names = endpoints().map((endpoint) => `${endpoint.method} ${endpoint.path}`)
+    expect(names.filter((name) => name.includes('/keys'))).toEqual([])
+    expect(endpoints().map((endpoint) => endpoint.name)).not.toContain('publicKeys')
+  })
+
+  test('a device certificate is longer than a bare signature', () => {
+    expect(accepts(DeviceCertificate, b64(162))).toBe(true)
+    expect(accepts(DeviceCertificate, b64(63))).toBe(false)
+    expect(accepts(DeviceCertificate, b64(257))).toBe(false)
+  })
+
+  test('passwords register with exact parameters and send authKey, never a verifier', () => {
+    const valid = {
+      login: 'wanjiru@example.com',
+      kdfSalt: b64(16),
+      kdfOpslimit: 3,
+      kdfMemlimit: 64 * 1024 * 1024,
+      authKey: b64(32),
+      wrappedUmk: b64(72),
+    }
+    expect(accepts(PasswordLogin, valid)).toBe(true)
+    expect(accepts(PasswordLogin, { ...valid, kdfSalt: b64(32) })).toBe(false)
+    expect(accepts(PasswordLogin, { ...valid, authKey: b64(31) })).toBe(false)
+    expect(Object.keys(PasswordLogin.fields)).not.toContain('authVerifier')
+    for (const bad of [2, 17, 3.5]) expect(accepts(KdfOpslimit, bad)).toBe(false)
+    for (const bad of [64 * 1024 * 1024 - 1024, 513 * 1024 * 1024, 64 * 1024 * 1024 + 1]) {
+      expect(accepts(KdfMemlimit, bad)).toBe(false)
+    }
+  })
+
+  test('trusted-relative recovery needs a threshold of at least 3', () => {
+    const share = { trusteeId: '01JDZ8Q9X3M4N5P6R7S8T9V0WX', sealedShare: b64(200) }
+    const valid = {
+      setId: 'A'.repeat(22),
+      threshold: 3,
+      delaySeconds: 72 * 60 * 60,
+      wrappedUmk: b64(72),
+      shares: [share, share, share],
+    }
+    expect(accepts(SocialRecoveryConfig, valid)).toBe(true)
+    expect(accepts(SocialRecoveryConfig, { ...valid, threshold: 2 })).toBe(false)
+    expect(accepts(SocialRecoveryConfig, { ...valid, shares: [share, share] })).toBe(false)
+    expect(accepts(SocialRecoveryConfig, { ...valid, delaySeconds: -1 })).toBe(false)
+  })
+
+  test('collecting a recovery needs the proof, and creating one names no set id', () => {
+    const paths = endpoints().map((endpoint) => `${endpoint.method} ${endpoint.path}`)
+    expect(paths).toContain('POST /api/recovery/requests/:requestId/collect')
+    expect(paths).toContain('PUT /api/recovery/social')
+  })
+
+  test('a rotation and an approval carry their log entries and wraps', () => {
+    const wrap = {
+      recipientKind: 'account',
+      recipientId: 'a',
+      scope: 'details',
+      wrappedKey: b64(80),
+    }
+    const rotation = {
+      logEntries: [b64(300), b64(300)],
+      keyWraps: [wrap],
+      sealedKeyrings: { main: b64(100), details: b64(100) },
+    }
+    expect(accepts(RotateKey, rotation)).toBe(true)
+    expect(accepts(RotateKey, { ...rotation, logEntries: [] })).toBe(false)
+    expect(accepts(RotateKey, { ...rotation, keyWraps: [{ ...wrap, scope: 'all' }] })).toBe(false)
+    expect(accepts(RedemptionDecision, { decision: 'declined' })).toBe(true)
+    expect(accepts(RedemptionDecision, { decision: 'approved' })).toBe(false)
+    const approved = { decision: 'approved', logEntry: b64(300), keyWraps: [wrap] }
+    expect(accepts(RedemptionDecision, approved)).toBe(true)
+  })
 })

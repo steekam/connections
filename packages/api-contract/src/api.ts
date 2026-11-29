@@ -8,23 +8,33 @@ import {
   NotImplemented,
   PayloadTooLarge,
 } from './errors'
-import { ApiRateLimit, Authentication, AuthRateLimit, RequestValidation } from './middleware'
+import {
+  ApiRateLimit,
+  Authentication,
+  AuthRateLimit,
+  EnrolmentAuthentication,
+  RequestValidation,
+} from './middleware'
 import {
   AccountId,
+  AuthKey,
   BlobId,
   Bytes,
   Ciphertext,
+  DeviceCertificate,
   DeviceId,
   Digest,
   Epoch,
   GroupId,
   InviteId,
+  KdfMemlimit,
+  KdfOpslimit,
   PublicKey,
   RecoveryRequestId,
   Salt,
-  Seq,
   SessionToken,
-  Signature,
+  // Account public keys are never served to other accounts: there is no key directory. Clients
+  // take them from the verified membership log, an invite binding or a QR scan.
   Timestamp,
   TreeId,
   TreeRole,
@@ -46,19 +56,26 @@ export class SystemApi extends HttpApiGroup.make('system', { topLevel: true })
   .prefix('/api') {}
 
 // ---------------------------------------------------------------- accounts (WP-08)
-const NewDevice = Schema.Struct({
+/**
+ * The Worker parses `certificate` with `parseDeviceCertificate` from `@tawi/crypto/wire`, checks
+ * that its account id, device id and device key match the request, and verifies its signature with
+ * the account's `signPk`.
+ */
+export const NewDevice = Schema.Struct({
   id: DeviceId,
   signPk: PublicKey,
-  certificate: Signature,
+  certificate: DeviceCertificate,
 })
 
-const PasswordLogin = Schema.Struct({
-  /** Email or phone. The Worker stores only HMAC(pepper, normalised value). */
-  login: Schema.String.check(Schema.isMaxLength(320)),
+/** Email or phone. The Worker stores only HMAC(pepper, normalised value). */
+const Login = Schema.String.check(Schema.isMaxLength(320))
+
+export const PasswordLogin = Schema.Struct({
+  login: Login,
   kdfSalt: Salt,
-  kdfOpslimit: Schema.Int,
-  kdfMemlimit: Schema.Int,
-  authVerifier: Digest,
+  kdfOpslimit: KdfOpslimit,
+  kdfMemlimit: KdfMemlimit,
+  authKey: AuthKey,
   wrappedUmk: Ciphertext,
 })
 
@@ -89,11 +106,6 @@ export class AccountsApi extends HttpApiGroup.make('accounts')
       success: AccountProfile,
       error: NotImplemented,
     }).middleware(Authentication),
-    HttpApiEndpoint.get('publicKeys', '/:accountId/keys', {
-      params: { accountId: AccountId },
-      success: Schema.Struct({ id: AccountId, signPk: PublicKey, boxPk: PublicKey }),
-      error: [NotFound, NotImplemented],
-    }).middleware(Authentication),
   )
   .prefix('/api/accounts') {}
 
@@ -104,23 +116,40 @@ const NewSession = Schema.Struct({
   expiresAt: Timestamp,
 })
 
+/**
+ * What every sign-in returns. The client unwraps the master key, opens the key bundle, creates or
+ * reloads its device key, certifies it and registers it with `devices.enrol`, which returns a full
+ * session. `token` works for nothing else.
+ */
+export const EnrolmentSession = Schema.Struct({
+  token: SessionToken,
+  accountId: AccountId,
+  expiresAt: Timestamp,
+  keyBundle: Ciphertext,
+  keyBundleVer: Schema.Int,
+})
+
 export class SessionsApi extends HttpApiGroup.make('sessions')
   .add(
     HttpApiEndpoint.post('passwordParams', '/password/params', {
-      payload: Schema.Struct({ login: Schema.String.check(Schema.isMaxLength(320)) }),
-      // Unknown logins get stable fake parameters so the response does not reveal whether an account exists.
-      success: Schema.Struct({ kdfSalt: Salt, kdfOpslimit: Schema.Int, kdfMemlimit: Schema.Int }),
+      payload: Schema.Struct({ login: Login }),
+      // Unknown logins get stable fake parameters of the same shape, so the response does not
+      // reveal whether an account exists.
+      success: Schema.Struct({
+        kdfSalt: Salt,
+        kdfOpslimit: KdfOpslimit,
+        kdfMemlimit: KdfMemlimit,
+      }),
       error: NotImplemented,
     }).middleware(AuthRateLimit),
     HttpApiEndpoint.post('password', '/password', {
-      payload: Schema.Struct({
-        login: Schema.String.check(Schema.isMaxLength(320)),
-        authVerifier: Digest,
-        deviceId: DeviceId,
-      }),
-      success: Created(Schema.Struct({ ...NewSession.fields, wrappedUmk: Ciphertext })),
+      // The server also counts failures per account, not only per client address.
+      payload: Schema.Struct({ login: Login, authKey: AuthKey }),
+      success: Created(Schema.Struct({ ...EnrolmentSession.fields, wrappedUmk: Ciphertext })),
       error: NotImplemented,
     }).middleware(AuthRateLimit),
+    // Challenges are single use. There is no PRF salt here: every passkey uses the app-wide salt
+    // `passkeyPrfSalt()` from @tawi/crypto, and the output still differs per credential.
     HttpApiEndpoint.post('passkeyOptions', '/passkey/options', {
       success: Schema.Struct({ challenge: Bytes(32, 32) }),
       error: NotImplemented,
@@ -131,10 +160,9 @@ export class SessionsApi extends HttpApiGroup.make('sessions')
         clientDataJson: Bytes(1, 4096),
         authenticatorData: Bytes(37, 4096),
         signature: Bytes(8, 1024),
-        deviceId: DeviceId,
       }),
       success: Created(
-        Schema.Struct({ ...NewSession.fields, wrappedUmk: Schema.NullOr(Ciphertext) }),
+        Schema.Struct({ ...EnrolmentSession.fields, wrappedUmk: Schema.NullOr(Ciphertext) }),
       ),
       error: NotImplemented,
     }).middleware(AuthRateLimit),
@@ -148,43 +176,130 @@ export class SessionsApi extends HttpApiGroup.make('sessions')
 // ---------------------------------------------------------------- devices (WP-08)
 export class DevicesApi extends HttpApiGroup.make('devices')
   .add(
-    HttpApiEndpoint.post('add', '/', {
+    // Registers a device for an enrolment session. Repeating it with the same id and key is
+    // allowed; a revoked device id or key is refused.
+    HttpApiEndpoint.post('enrol', '/enrol', {
       payload: NewDevice,
-      success: Created(Schema.Struct({ id: DeviceId })),
-      error: [Conflict, NotImplemented],
-    }),
+      success: Created(NewSession),
+      error: [BadRequest, Conflict, NotImplemented],
+    }).middleware(EnrolmentAuthentication),
     HttpApiEndpoint.delete('revoke', '/:deviceId', {
       params: { deviceId: DeviceId },
       success: HttpApiSchema.NoContent,
       error: [NotFound, NotImplemented],
-    }),
+    }).middleware(Authentication),
   )
-  .middleware(Authentication)
   .prefix('/api/devices') {}
 
 // ---------------------------------------------------------------- recovery (WP-08, WP-11)
+/** Names one set of trustee shares (`createSocialRecovery` in @tawi/crypto). */
+export const SetId = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{22}$/))
+/** Three is the fewest the person recovering will accept. */
+export const Threshold = Schema.Int.check(Schema.isBetween({ minimum: 3, maximum: 255 }))
+export const DelaySeconds = Schema.Int.check(
+  Schema.isBetween({ minimum: 0, maximum: 30 * 24 * 60 * 60 }),
+)
+
+export const SocialRecoveryConfig = Schema.Struct({
+  setId: SetId,
+  threshold: Threshold,
+  delaySeconds: DelaySeconds,
+  wrappedUmk: Ciphertext,
+  shares: Schema.Array(Schema.Struct({ trusteeId: AccountId, sealedShare: Ciphertext })).check(
+    Schema.isBetweenLength(3, 255),
+  ),
+})
+
+const RecoveryStatus = Schema.Literals(['waiting', 'ready', 'cancelled', 'completed', 'expired'])
+
+const PendingRequest = Schema.Struct({
+  id: RecoveryRequestId,
+  accountId: AccountId,
+  setId: SetId,
+  requestPk: PublicKey,
+  status: RecoveryStatus,
+  createdAt: Timestamp,
+  releaseAfter: Timestamp,
+})
+
+/**
+ * Nothing leaves before enough distinct listed trustees have responded, the delay has passed and
+ * nobody has cancelled. The server enforces this gate; it is the only thing that stops colluding
+ * trustees from using the app, so it matters even though they could combine shares without it.
+ */
+export const CollectedRecovery = Schema.Union([
+  Schema.Struct({
+    status: Schema.Literal('waiting'),
+    responses: Schema.Int,
+    releaseAfter: Timestamp,
+  }),
+  Schema.Struct({
+    status: Schema.Literal('ready'),
+    ...EnrolmentSession.fields,
+    wrappedUmk: Ciphertext,
+    resealedShares: Schema.Array(Ciphertext),
+  }),
+])
+
 export class RecoveryApi extends HttpApiGroup.make('recovery')
   .add(
     HttpApiEndpoint.post('kit', '/kit', {
-      payload: Schema.Struct({ kitId: Bytes(16, 32), authVerifier: Digest, deviceId: DeviceId }),
-      success: Created(Schema.Struct({ ...NewSession.fields, wrappedUmk: Ciphertext })),
+      payload: Schema.Struct({ kitId: Bytes(16, 16), authKey: AuthKey }),
+      success: Created(Schema.Struct({ ...EnrolmentSession.fields, wrappedUmk: Ciphertext })),
       error: NotImplemented,
     }).middleware(AuthRateLimit),
+    // Replaces any earlier set and deletes its wrap and open requests.
+    HttpApiEndpoint.put('configureSocial', '/social', {
+      payload: SocialRecoveryConfig,
+      success: HttpApiSchema.NoContent,
+      error: [Conflict, NotImplemented],
+    }).middleware(Authentication),
+    HttpApiEndpoint.delete('removeSocial', '/social', {
+      success: HttpApiSchema.NoContent,
+      error: NotImplemented,
+    }).middleware(Authentication),
+    // The shares sealed to the caller as a trustee.
+    HttpApiEndpoint.get('heldShares', '/shares', {
+      success: Schema.Array(
+        Schema.Struct({ accountId: AccountId, setId: SetId, sealedShare: Ciphertext }),
+      ),
+      error: NotImplemented,
+    }).middleware(Authentication),
+    // Unauthenticated: the person has no device left. They know their login, or the account id a
+    // trustee sent with the identity check. The answer has the same shape for unknown accounts,
+    // and the server limits requests per account as well as per client.
     HttpApiEndpoint.post('requestCreate', '/requests', {
       payload: Schema.Struct({
-        accountId: AccountId,
-        setId: Schema.String,
-        ephemeralPk: PublicKey,
+        account: Schema.Union([
+          Schema.Struct({ login: Login }),
+          Schema.Struct({ accountId: AccountId }),
+        ]),
+        requestPk: PublicKey,
+        // SHA-256 of `recoveryRequestProof`.
+        proofHash: Digest,
       }),
       success: Created(Schema.Struct({ id: RecoveryRequestId, releaseAfter: Timestamp })),
       error: NotImplemented,
     }).middleware(AuthRateLimit),
+    // Requests for the caller's own account, and for accounts whose shares the caller holds.
+    HttpApiEndpoint.get('requests', '/requests', {
+      success: Schema.Array(PendingRequest),
+      error: NotImplemented,
+    }).middleware(Authentication),
     HttpApiEndpoint.post('respond', '/requests/:requestId/responses', {
       params: { requestId: RecoveryRequestId },
       payload: Schema.Struct({ resealedShare: Ciphertext }),
       success: HttpApiSchema.NoContent,
-      error: [NotFound, NotImplemented],
+      error: [Forbidden, NotFound, NotImplemented],
     }).middleware(Authentication),
+    // The requester proves they created the request; knowing its id is not enough.
+    HttpApiEndpoint.post('collect', '/requests/:requestId/collect', {
+      params: { requestId: RecoveryRequestId },
+      payload: Schema.Struct({ proof: Digest }),
+      success: CollectedRecovery,
+      error: [NotFound, NotImplemented],
+    }).middleware(AuthRateLimit),
+    // Any device of the account, or any listed trustee.
     HttpApiEndpoint.delete('cancel', '/requests/:requestId', {
       params: { requestId: RecoveryRequestId },
       success: HttpApiSchema.NoContent,
@@ -194,19 +309,24 @@ export class RecoveryApi extends HttpApiGroup.make('recovery')
   .prefix('/api/recovery') {}
 
 // ---------------------------------------------------------------- trees (WP-08, WP-14)
-const KeyWrap = Schema.Struct({
+/** `details` is the key for the restricted fields of living people (brief 29). */
+export const KeyScope = Schema.Literals(['main', 'details'])
+
+export const KeyWrap = Schema.Struct({
   recipientKind: Schema.Literals(['account', 'group']),
   recipientId: Schema.String,
+  scope: KeyScope,
   wrappedKey: Ciphertext,
 })
 
-const MembershipLogEntry = Schema.Struct({
-  seq: Seq,
-  prevHash: Digest,
-  event: Ciphertext,
-  signerDeviceId: DeviceId,
-  signature: Signature,
-})
+/**
+ * One signed membership log entry (`createLogEntry` in @tawi/crypto), plaintext: the Worker parses
+ * it with `parseLogEntry` from `@tawi/crypto/wire` and checks sequence, previous hash, signature
+ * and that the signer is an owner. It holds only facts the server already knows.
+ */
+export const LogEntry = Bytes(100, 64 * 1024)
+
+const SealedKeyrings = Schema.Struct({ main: Ciphertext, details: Ciphertext })
 
 export const TreeSummary = Schema.Struct({
   id: TreeId,
@@ -215,10 +335,28 @@ export const TreeSummary = Schema.Struct({
   createdAt: Timestamp,
 })
 
+export const CreateTree = Schema.Struct({
+  id: TreeId,
+  // The creator's wraps of both keys, and the `tree created` entry.
+  keyWraps: Schema.Array(KeyWrap),
+  logEntry: LogEntry,
+})
+
+/**
+ * Every removal, demotion, device revocation and identity change comes with its key rotation, so
+ * the server applies the entries, the wraps and the keyrings in one batch, with compare-and-set on
+ * the log position and the epoch. A conflict means someone else wrote first: sync and rebuild.
+ */
+export const RotateKey = Schema.Struct({
+  logEntries: Schema.Array(LogEntry).check(Schema.isBetweenLength(1, 16)),
+  keyWraps: Schema.Array(KeyWrap),
+  sealedKeyrings: SealedKeyrings,
+})
+
 export class TreesApi extends HttpApiGroup.make('trees')
   .add(
     HttpApiEndpoint.post('create', '/', {
-      payload: Schema.Struct({ id: TreeId, keyWrap: KeyWrap, firstLogEntry: MembershipLogEntry }),
+      payload: CreateTree,
       success: Created(TreeSummary),
       error: [Conflict, NotImplemented],
     }),
@@ -228,13 +366,18 @@ export class TreesApi extends HttpApiGroup.make('trees')
     }),
     HttpApiEndpoint.get('get', '/:treeId', {
       params: { treeId: TreeId },
+      // The caller's wraps for the current epoch; no details entry without details access.
       success: Schema.Struct({
         ...TreeSummary.fields,
-        keyWrap: KeyWrap,
-        sealedKeyring: Schema.NullOr(Ciphertext),
+        keyWraps: Schema.Array(KeyWrap),
+        sealedKeyrings: Schema.Struct({
+          main: Schema.NullOr(Ciphertext),
+          details: Schema.NullOr(Ciphertext),
+        }),
       }),
       error: [NotFound, NotImplemented],
     }),
+    // Who the server lets in. Never a source of recipients or keys: those come from the log.
     HttpApiEndpoint.get('members', '/:treeId/members', {
       params: { treeId: TreeId },
       success: Schema.Array(
@@ -242,25 +385,36 @@ export class TreesApi extends HttpApiGroup.make('trees')
       ),
       error: [NotFound, NotImplemented],
     }),
+    // Certificates of every device that has written, current and past members, revoked included.
+    // Clients verify each against the identity the log records.
+    HttpApiEndpoint.get('devices', '/:treeId/devices', {
+      params: { treeId: TreeId },
+      success: Schema.Array(
+        Schema.Struct({
+          accountId: AccountId,
+          deviceId: DeviceId,
+          certificate: DeviceCertificate,
+        }),
+      ),
+      error: [NotFound, NotImplemented],
+    }),
     HttpApiEndpoint.post('rotateKey', '/:treeId/epochs', {
       params: { treeId: TreeId },
-      payload: Schema.Struct({
-        epoch: Epoch,
-        keyWraps: Schema.Array(KeyWrap),
-        sealedKeyring: Ciphertext,
-      }),
+      payload: RotateKey,
       success: HttpApiSchema.NoContent,
       error: [Forbidden, NotFound, Conflict, NotImplemented],
     }),
     HttpApiEndpoint.get('membershipLog', '/:treeId/membership-log', {
       params: { treeId: TreeId },
       query: { after: Schema.optional(Schema.NumberFromString) },
-      success: Schema.Array(MembershipLogEntry),
+      success: Schema.Array(LogEntry),
       error: [NotFound, NotImplemented],
     }),
+    // For changes that take nothing away (a member added, a promotion). Anything else goes through
+    // `rotateKey`.
     HttpApiEndpoint.post('appendMembershipLog', '/:treeId/membership-log', {
       params: { treeId: TreeId },
-      payload: MembershipLogEntry,
+      payload: Schema.Struct({ logEntry: LogEntry, keyWraps: Schema.Array(KeyWrap) }),
       success: HttpApiSchema.NoContent,
       error: [Forbidden, NotFound, Conflict, NotImplemented],
     }),
@@ -269,6 +423,16 @@ export class TreesApi extends HttpApiGroup.make('trees')
   .prefix('/api/trees') {}
 
 // ---------------------------------------------------------------- invites (WP-14)
+/** Approving adds the member: the log entry and the wraps arrive with the decision, atomically. */
+export const RedemptionDecision = Schema.Union([
+  Schema.Struct({ decision: Schema.Literal('declined') }),
+  Schema.Struct({
+    decision: Schema.Literal('approved'),
+    logEntry: LogEntry,
+    keyWraps: Schema.Array(KeyWrap),
+  }),
+])
+
 export class InvitesApi extends HttpApiGroup.make('invites')
   .add(
     HttpApiEndpoint.post('create', '/', {
@@ -303,9 +467,9 @@ export class InvitesApi extends HttpApiGroup.make('invites')
     }).middleware(Authentication),
     HttpApiEndpoint.post('decide', '/:inviteId/redemptions/:accountId', {
       params: { inviteId: InviteId, accountId: AccountId },
-      payload: Schema.Struct({ decision: Schema.Literals(['approved', 'declined']) }),
+      payload: RedemptionDecision,
       success: HttpApiSchema.NoContent,
-      error: [Forbidden, NotFound, NotImplemented],
+      error: [Forbidden, NotFound, Conflict, NotImplemented],
     }).middleware(Authentication),
     HttpApiEndpoint.delete('revoke', '/:inviteId', {
       params: { inviteId: InviteId },
@@ -325,12 +489,8 @@ export class GroupsApi extends HttpApiGroup.make('groups')
     }),
     HttpApiEndpoint.get('get', '/:groupId', {
       params: { groupId: GroupId },
-      success: Schema.Struct({
-        id: GroupId,
-        currentEpoch: Epoch,
-        boxPk: PublicKey,
-        sealedProfile: Ciphertext,
-      }),
+      // No group box key here: clients take it from the group's signed membership log.
+      success: Schema.Struct({ id: GroupId, currentEpoch: Epoch, sealedProfile: Ciphertext }),
       error: [NotFound, NotImplemented],
     }),
   )

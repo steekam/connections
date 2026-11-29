@@ -4,18 +4,15 @@ import { appFor, authHeaders, b64url, json, newId, seedAccount, url } from './he
 
 const validTree = () => ({
   id: newId(),
-  keyWrap: {
-    recipientKind: 'account',
-    recipientId: newId(),
-    wrappedKey: b64url(new Uint8Array(48)),
-  },
-  firstLogEntry: {
-    seq: 0,
-    prevHash: b64url(new Uint8Array(32)),
-    event: b64url(new Uint8Array(64)),
-    signerDeviceId: newId(),
-    signature: b64url(new Uint8Array(64)),
-  },
+  keyWraps: [
+    {
+      recipientKind: 'account',
+      recipientId: newId(),
+      scope: 'main',
+      wrappedKey: b64url(new Uint8Array(48)),
+    },
+  ],
+  logEntry: b64url(new Uint8Array(300)),
 })
 
 test('the default app rejects every session with a 401 problem', async () => {
@@ -34,7 +31,7 @@ test('a valid request reaches the stub and gets 501', async () => {
 test('an invalid body is a 400 problem that names paths but never echoes values', async () => {
   const app = appFor(await seedAccount())
   const secret = 'Wanjiru-Kamau-1962'
-  const body = { ...validTree(), id: secret, keyWrap: { recipientKind: secret } }
+  const body = { ...validTree(), id: secret, keyWraps: [{ recipientKind: secret }] }
   const res = await app.fetch(new Request(url('/api/trees'), json(body)))
   expect(res.status).toBe(400)
   expect(res.headers.get('Content-Type')).toContain('application/problem+json')
@@ -47,14 +44,11 @@ test('an invalid body is a 400 problem that names paths but never echoes values'
 
 test('wrong byte lengths are rejected', async () => {
   const app = appFor(await seedAccount())
-  const body = {
-    ...validTree(),
-    firstLogEntry: { ...validTree().firstLogEntry, signature: b64url(new Uint8Array(10)) },
-  }
+  const body = { ...validTree(), logEntry: b64url(new Uint8Array(10)) }
   const res = await app.fetch(new Request(url('/api/trees'), json(body)))
   expect(res.status).toBe(400)
   expect((await res.json<{ errors: unknown }>()).errors).toEqual([
-    { path: ['payload', 'firstLogEntry', 'signature'] },
+    { path: ['payload', 'logEntry'] },
   ])
 })
 

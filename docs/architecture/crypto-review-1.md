@@ -541,3 +541,65 @@ sync, and application integrity (`crypto-design.md` §12).
 
 **Also, before their own packages:** H1 and H2 (request words) before WP-11 and any recovery screen;
 H4's tree id in the join payload, M3 and L5 before WP-14; M7 before WP-12 stores photos.
+
+---
+
+## Fix status
+
+Added by the implementer on 2026-11-29. **These fixes have not been independently re-reviewed.**
+The text above is unchanged.
+
+**Fixed** means code with tests in `@tawi/crypto` or `@tawi/api-contract`. **Spec-only** means the
+design docs say what to build and no code enforces it yet. **Deferred to WP-xx** names the work left
+for that package.
+
+Commits: A `204f153` (formats and identities), B `55ec97c` (trusted-relative recovery),
+C `9419587` (device linking), D `10c190a` (membership log, acceptance rules, details key),
+E `75317e4` (specs for D), F `82a1755` (two anchor holes found while checking D).
+
+| Finding | Status | Commits | Left to do |
+|---|---|---|---|
+| H1 forged recovery | Fixed | B | WP-08: release gate and notices. WP-11: screens (workflows §9) |
+| H2 short comparison values | Fixed | A | — |
+| H3 keys from the server | Fixed | A, D | Group keys need their own verified log before groups are built |
+| H4 membership log | Fixed (format, replay, contract) | D, E, F | WP-08/09: server append checks and one-batch rotation |
+| H5 envelope acceptance | Fixed (client rules, push rule) | D, E | WP-06: persist guard, registry and head; check Yjs structs; inbox author rules; rebuild on a late cutoff. WP-09: call `checkEnvelopePush`; refuse low cutoffs |
+| H6 device-link phishing | Fixed (expiry, purpose, re-auth); UX spec-only | C | WP-08/11: workflows §11; pairing endpoints |
+| M1 account creation | Fixed (contract, wire parser) | A | WP-08: verify certificates; enrolment sessions |
+| M2 `authKey` | Fixed (contract) | A | WP-08: hash and compare; test that the stored value fails |
+| M3 guessing limits | Spec-only | A | WP-08: per-account counts. WP-14: per-invite counts, role from the vault |
+| M4 recovery and passkey gaps | Fixed (contract, schema, passkey salt) | A, B | WP-08: migration, release gate, single-use challenges |
+| M5 replay | Fixed | A, D | WP-06: allocate and send counters in order. WP-09: previous + 1 |
+| M6 snapshots and client ids | Fixed (registry, log head in envelope); snapshots spec-only | D, E | WP-06: snapshot coverage fields; label unverified history |
+| M7 photos | Fixed | A | WP-12: store `blobHash` |
+| M8 master key rotation | Fixed | A, D | WP-08: apply it in one transaction |
+| M9 weak passwords | Fixed | A | WP-08: sign-up screens; consider a larger breach list |
+| M10 field privacy | Fixed (details key and kinds); document split spec-only | D, E | WP-06: second Y.Doc (data-schema §2.2) |
+| L1 secrets in WASM memory | Fixed | A | WP-08: terminate the crypto worker on lock |
+| L2 old key bundle | Fixed | A | WP-08: remember the highest version |
+| L3 API hazards | Fixed | A | — |
+| L4 one bad share | Fixed | B | — |
+| L5 invite links | Spec-only | A | WP-14 |
+| L6 socket `Origin` | Spec-only | E | WP-09 |
+| L7 tamper tests | Fixed | A, B, C, D | The second decoder skips sealed boxes, Argon2id, secretstream and shares |
+| L8 backups | Spec-only (threat model §4.6) | A | The package that builds restore (brief 25) |
+| N1 Shamir | Fixed | A | Already pinned at 0.0.4; no home-made Shamir existed |
+| N2 Argon2id on phones | Deferred to WP-08 | — | Benchmark a 2 GB Android phone and an older iPhone |
+| N3 | No action | — | — |
+
+**Mutation pass** (the review did not run one): 28 deliberate bugs, vector tests excluded. Tests for
+the log's hash chain and the share parser's threshold floor were missing and were added. Two
+mutants still survive because a second check rejects the same input: the identity check on each
+share (the key bundle check also rejects) and the threshold floor when combining (the parser also
+rejects).
+
+**Found while fixing, still open**
+
+1. **Editors cannot send join invites.** Brief 13 lets editors re-share, but a newcomer trusts the
+   log only if their inviter signed the entry that added them, and only owners sign entries.
+2. **A member who is not an owner cannot revoke their own lost device in a tree**; an owner appends
+   the revocation and rotation.
+3. **A client may apply an envelope that a later rotation excludes**, if the server fed it something
+   the owner never saw. WP-06 must rebuild in that case.
+4. **An old trustee set stays usable** with a copy of its old wrap and bundle until the identity keys
+   are replaced.

@@ -12,6 +12,7 @@ export {
   type DeviceKey,
   type Identity,
   generateDeviceKey,
+  type OpenedKeyBundle,
   generateIdentity,
   identityFingerprint,
   issueDeviceCertificate,
@@ -24,6 +25,30 @@ export {
   verifyDeviceCertificate,
   wrapDeviceKey,
 } from './identity'
+
+export {
+  IDENTITY_CHECK_WORDS,
+  type IdentityCheck,
+  type IdentitySource,
+  type VerifiedIdentity,
+  identityCheckFromText,
+  identityCheckFromWords,
+  identityQrText,
+  verifyScannedIdentity,
+} from './verified-identity'
+
+export { type QrTextKind, qrTextKind } from './qr'
+
+export {
+  MIN_PASSWORD_LENGTH,
+  PASSPHRASE_WORDS,
+  type PasswordWeakness,
+  createPasswordUnlock,
+  generatePassphrase,
+  passwordWeakness,
+} from './password'
+
+export { type MasterKeyRotation, rotateMasterKey } from './rotate'
 
 export {
   type LocalKey,
@@ -49,20 +74,20 @@ export {
   MIN_OPSLIMIT,
   type PasswordParams,
   type PasswordUnlock,
-  createPasswordParams,
-  createPrfSalt,
   derivePasskeyUnlock,
   derivePasswordUnlock,
+  passkeyPrfSalt,
 } from './unlock'
 
 export {
   type BlobKey,
-  type Recipient,
+  type KeyCommitments,
   type Rotation,
   type TreeKey,
   type TreeKeyring,
   type UnwrapExpectation,
   generateBlobKey,
+  generateDetailsKey,
   generateTreeKey,
   keyringOf,
   openBlobKey,
@@ -78,16 +103,42 @@ export {
 export {
   type EnvelopeContent,
   type EnvelopeSigner,
-  type OpenEnvelopeOptions,
   type OpenedEnvelope,
+  NO_LOG_HEAD,
   ReplayGuard,
   type SealEnvelopeInput,
-  openEnvelope,
   sealEnvelope,
 } from './envelope'
-export { type EnvelopeHeader, type EnvelopeKind, parseEnvelopeHeader } from './wire'
+export {
+  ClientIdRegistry,
+  type EnvelopeVerdict,
+  type TreeEnvelopeContext,
+  openTreeEnvelope,
+  openVaultEnvelope,
+} from './acceptance'
+export {
+  type EpochGrant,
+  type LogAnchor,
+  type LogHead,
+  type Member,
+  type MembershipView,
+  type NewLogEvent,
+  createLogEntry,
+  logHeadOf,
+  replayMembershipLog,
+} from './membership'
+export {
+  type Cutoff,
+  type EnvelopeHeader,
+  type EnvelopeKind,
+  type KeyScope,
+  type MemberRole,
+  envelopeScope,
+  mayWrite,
+  parseEnvelopeHeader,
+} from './wire'
 
-export { type BlobContext, decryptBlob, encryptBlob } from './blob'
+export { type BlobContext, type EncryptedBlob, blobHash, decryptBlob, encryptBlob } from './blob'
 
 export {
   RECOVERY_WORD_COUNT,
@@ -105,18 +156,31 @@ export {
 } from './recovery-kit'
 
 export {
+  DEFAULT_RECOVERY_DELAY_SECONDS,
+  DEFAULT_THRESHOLD,
+  MIN_THRESHOLD,
+  REQUEST_WORD_COUNT,
+  type HeldRecoveryShare,
+  type RecoveredAccount,
   type RecoveryRequest,
+  type RecoverySighting,
   type SocialRecoverySetup,
-  type Trustee,
+  acceptRecoveryShare,
   combineRecoveryShares,
   createRecoveryRequest,
   createSocialRecovery,
+  observeRecoveryRequest,
+  recoveryIdentityCheck,
+  recoveryRequestProof,
+  recoveryRequestProofHash,
   recoveryRequestWords,
   resealShareForRequest,
 } from './social-recovery'
 
 export {
+  DEVICE_LINK_TTL_MS,
   type DeviceLinkRequest,
+  type Reauthentication,
   type ScannedDeviceLink,
   createDeviceLinkRequest,
   deviceLinkQrText,

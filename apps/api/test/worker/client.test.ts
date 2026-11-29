@@ -1,4 +1,4 @@
-import { Api, Authentication } from '@tawi/api-contract'
+import { Api, Authentication, EnrolmentAuthentication } from '@tawi/api-contract'
 import { Effect, Layer } from 'effect'
 import { FetchHttpClient, HttpClientRequest } from 'effect/http'
 import { HttpApiClient, HttpApiMiddleware } from 'effect/http-api'
@@ -10,6 +10,10 @@ const bearer = HttpApiMiddleware.layerClient(Authentication, ({ next, request })
   next(HttpClientRequest.bearerToken(request, 'test-token')),
 )
 
+const enrolment = HttpApiMiddleware.layerClient(EnrolmentAuthentication, ({ next, request }) =>
+  next(HttpClientRequest.bearerToken(request, 'enrolment-token')),
+)
+
 const run = async <A, E>(
   call: (client: HttpApiClient.ForApi<typeof Api>) => Effect.Effect<A, E>,
 ) => {
@@ -18,7 +22,7 @@ const run = async <A, E>(
   return Effect.runPromise(
     HttpApiClient.make(Api, { baseUrl: 'https://app.test' }).pipe(
       Effect.flatMap(call),
-      Effect.provide(Layer.mergeAll(bearer, FetchHttpClient.layer)),
+      Effect.provide(Layer.mergeAll(bearer, enrolment, FetchHttpClient.layer)),
       Effect.provideService(FetchHttpClient.Fetch, fetchApp),
     ),
   )
