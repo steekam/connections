@@ -18,7 +18,8 @@ export type IllustrationName =
 const SIZE = 280
 
 const art: Partial<Record<IllustrationName, () => JSX.Element>> = {
-  welcome: () => <WelcomeTree size={SIZE} />,
+  // The welcome screen is an indigo field in both themes, so the drawing is too.
+  welcome: () => <WelcomeTree size={SIZE} theme="dark" />,
   'empty-family': () => <EmptyTree size={SIZE} />,
   'no-results': () => <NoResults size={SIZE} />,
   'no-shared': () => <NoSharedTrees size={SIZE} />,

@@ -173,3 +173,32 @@ The design is in `crypto-design.md`, the layouts in `packages/crypto/FORMATS.md`
 10. **`devices.add` became `devices.enrol`**, which takes the short-lived enrolment session every sign-in now returns.
 11. **OPAQUE is deferred** again (crypto-design §3.3).
 12. **WP-02 note 8 is settled:** the safety code is 30 digits. Notes 16 and 17 are addressed (H1, M3).
+
+## WP-12 Tree editor and simple list view (2026-11-29)
+
+Screenshots at 390px are in `docs/delivery/screens/wp12/`.
+
+**Storage**
+
+1. **Dexie, not y-indexeddb.** y-indexeddb writes Yjs updates itself, so it has no place to encrypt them. The app seals the whole document state into `docs`, and the account id, tree id, "which person is me", recent people and hidden cards into `device`. Each save merges the stored state first, so two tabs do not erase each other. Every change rewrites the whole document; WP-06 and WP-09 should store updates instead.
+2. **Nothing is encrypted yet.** `apps/app/src/data/vault.ts` sets `deviceVault = plaintextVault`. No real family may use a build until WP-11 replaces it, and WP-11 must migrate or discard the plain rows.
+3. **Restricted fields (brief 29) go through `packages/domain/src/details.ts`.** Screens read dates, places, notes and cited sources through `personDetails` and `unionDetails`, and write life events through `setLifeMoment`. Union dates and citations are still written with `editUnion` and `editPerson`. `validateTree`, the finder and search read events directly, which works if the details document is laid over the main one as `data-schema.md` 2.2 describes.
+4. **Undo writes the opposite difference.** Undoing an addition marks the added people and links removed instead of deleting them (`data-schema.md` 2.2), so they also show in "Recently removed". Places, notes and sources are deleted. Only the newest message has an Undo button; "Undo the last change" in the header menu walks further back. The undo stack lasts until the app closes.
+5. **A production build starts empty** ("Add my name"). Only the dev server seeds the polygamous sample family. The e2e tests write that family straight into IndexedDB (`e2e/tests/family-data.ts`), so WP-11 must update them when the vault encrypts.
+6. **"Me" is a device setting**, not part of the tree. A person's menu has "This is me".
+
+**Screens**
+
+7. **A year is typed, with an "About that year" switch**, instead of the year picker in `screens.md` 8. "Before", "after" and "between" dates are shown and kept, but cannot be made here.
+8. **A new partnership defaults to "Married, the traditional way", status "Not sure".** The status and start year are folded away.
+9. **Not built:** relatives' suggestions (screen 10, needs sharing, WP-23), photos, the "Private details" section, free-text gender, and editing a person's second and later name records (they are shown). The duplicate warning only compares first names among one parent's children. Sources are a single "Who told you this?" box.
+10. **"Please check" cards come from `validateTree`.** "This is right" hides a card on this phone only.
+11. **Domain additions:** place, note, source and media-reference commands, `restoreRecord`, "add a relative" commands (`relatives.ts`) that keep partners ranked, and the violation codes `record-in-use`, `blank-text` and `place-cycle`.
+
+**Fixes and limits**
+
+12. **WebKit "Importing a module script failed".** `@ui-sdk/core` imports its bottom sheet from an idle callback with no `.catch`. WebKit has no `requestIdleCallback`, so the import starts at once on every page, and rejects if the page is left before it loads. `vite.config.ts` now puts the UI SDK in a chunk loaded with the app, so that import needs no request. Other lazy chunks still split. We did not patch the dependency; the library should handle the rejection upstream.
+13. **Bundle:** about 307 KB of gzipped JavaScript on first load, up from about 135 KB, from Yjs, Dexie, the domain with Effect Schema, five illustrations and the screens. CI still has no size budget.
+14. **A second Save is ignored while the form is closing**, because a double tap could add a person twice.
+15. **E2E tests choose from the header menu with the keyboard.** On phones the menu is a sheet, and a scripted tap during its slide is ignored or drags it closed.
+16. **Open: the WebKit offline test failed twice** in early full-suite runs ("FetchEvent.respondWith received an error"). It did not fail in later runs, including 40 parallel repeats, and the cause is not known.
