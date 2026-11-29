@@ -2,6 +2,14 @@ import type { Page } from 'flashwright/test'
 import { sample, seedFamily } from './family-data'
 import { expect, test } from './fixtures'
 
+// Offline use is pwa.spec's subject. Installing the service worker again for each of these tests
+// loaded WebKit enough that pwa.spec's own install hung about every other run.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.serviceWorker.register = () => new Promise(() => {})
+  })
+})
+
 const id = (label: string) => sample.people[label]!
 
 const card = (page: Page, label: string) => page.locator(`.chart-card[data-person="${id(label)}"]`)
