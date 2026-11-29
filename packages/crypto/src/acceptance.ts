@@ -3,7 +3,13 @@
 // the only way to open an envelope from outside this package, so no caller can skip a check.
 import { toBase64Url } from './codec'
 import { CryptoError, fail } from './errors'
-import { type OpenedEnvelope, type ReplayGuard, decryptEnvelope, envelopeHash } from './envelope'
+import {
+  type OpenedEnvelope,
+  type ReplayGuard,
+  decryptEnvelope,
+  envelopeHash,
+  readEnvelopeContent,
+} from './envelope'
 import { INTERNAL } from './handles'
 import { verifyDeviceCertificate } from './identity'
 import {
@@ -140,6 +146,9 @@ export type EnvelopeVerdict =
       devicePublicKey: Uint8Array
       // The author's role in that epoch, for example to prefer snapshots made by owners.
       role: MemberRole
+      // Written under the reader's own account with a key that is not theirs (review 3, M2). Do
+      // not show it as the reader's own.
+      notMine: boolean
     }
   // Not wrong, but not applicable yet: fetch the log (`epoch-ahead`, `log-behind`) or the missing
   // envelopes (`gap`: the earlier ones; `unconfirmed`: the later ones of a closed epoch, up to the
@@ -147,7 +156,11 @@ export type EnvelopeVerdict =
   | { status: 'hold'; reason: 'epoch-ahead' | 'log-behind' | 'gap' | 'unconfirmed' }
 
 // The device that signed, by a certificate under the identity in force in the envelope's epoch.
-function signingDevice(envelope: Uint8Array, { view, certificates }: TreeEnvelopeContext) {
+// Any member can certify another's device under their own name (review 3, M1), so when several
+// accounts certify the signing key, the author inside the ciphertext says which one wrote. The
+// order of the certificates never matters.
+function signingDevice(envelope: Uint8Array, context: TreeEnvelopeContext) {
+  const { view, keys, detailsKeys, certificates, kinds } = context
   const { header, signature } = parseEnvelope(envelope)
   const claimed = certificates
     .map((certificate) => parseDeviceCertificate(certificate))
@@ -166,12 +179,22 @@ function signingDevice(envelope: Uint8Array, { view, certificates }: TreeEnvelop
     ),
   )
   const signed = envelopeSigningMessage(envelope)
-  const signer =
-    certified.find((certificate) =>
-      verifyDetached(signature, signed, certificate.devicePublicKey),
-    ) ?? certified[0]
-  if (signer === undefined) return fail('bad-signature', 'certificate')
-  return signer
+  const signers = certified.filter((certificate) =>
+    verifyDetached(signature, signed, certificate.devicePublicKey),
+  )
+  // With no signer at all, decryptEnvelope reports the bad signature.
+  const first = signers[0] ?? certified[0]
+  if (first === undefined) return fail('bad-signature', 'certificate')
+  if (signers.every((signer) => signer.accountId === first.accountId)) return first
+  const { authorAccountId } = readEnvelopeContent(envelope, {
+    keys,
+    ...(detailsKeys === undefined ? {} : { detailsKeys }),
+    kinds,
+  })
+  return (
+    signers.find((signer) => signer.accountId === authorAccountId) ??
+    fail('wrong-context', 'author')
+  )
 }
 
 // Throws CryptoError for an envelope that must never be applied.
@@ -210,11 +233,15 @@ export function openTreeEnvelope(
   let unconfirmed = false
   if (header.epoch < view.epoch) {
     const cutoff = view.cutoff(header.epoch, devicePublicKey, header.kind)
+    // These name the author: if that person is still a member, the app must warn rather than skip,
+    // since a rotation may have left out their work (review 3, H1).
     if (cutoff === undefined || header.counter > cutoff.counter) {
-      return fail('unauthorised', 'written after the key was retired')
+      throw new CryptoError('unauthorised', 'written after the key was retired', accountId)
     }
     if (header.counter === cutoff.counter) {
-      if (!equalBytes(hash, cutoff.hash)) fail('unauthorised', 'not what the rotation recorded')
+      if (!equalBytes(hash, cutoff.hash)) {
+        throw new CryptoError('unauthorised', 'not what the rotation recorded', accountId)
+      }
     } else {
       unconfirmed = context.confirmed?.has(devicePublicKey, header.kind, hash) !== true
     }
@@ -264,6 +291,7 @@ export function openTreeEnvelope(
     deviceId,
     devicePublicKey,
     role: grant.role,
+    notMine: view.isNotMine(accountId, header.epoch),
   }
 }
 

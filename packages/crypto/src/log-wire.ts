@@ -342,6 +342,7 @@ export async function envelopeDigest(envelope: Uint8Array): Promise<Uint8Array> 
 
 export type PushRejection =
   | 'rotating'
+  | 'held'
   | 'uncertified'
   | 'wrong-stream'
   | 'wrong-device'
@@ -372,12 +373,16 @@ export function checkEnvelopePush(
     last: ChainPosition
     // A rotation is being applied (data-schema §2.4.1).
     rotating: boolean
+    // A rotation that takes something from this account or device is under way or was just
+    // refused (heldByRotation).
+    held: boolean
     // The device has a certificate under the identity the log records for this account
     // (logMembers). Without one every reader would refuse the envelope.
     certified: boolean
   },
 ): PushRejection | undefined {
   if (expected.rotating) return 'rotating'
+  if (expected.held) return 'held'
   if (header.streamId !== expected.treeId) return 'wrong-stream'
   if (header.deviceId !== expected.sessionDeviceId) return 'wrong-device'
   if (expected.deviceRevoked) return 'revoked'

@@ -84,6 +84,17 @@ People sign up, build their family tree (by tapping or by talking), share it pri
     - **No pruning of old updates in the pilot** (orchestrator): the sync server keeps every encrypted update; snapshots are only a cache. This removes review #3's M4 and lowers the stakes of H1. WP-06 must first make edits produce small updates (see Risks).
     - The deferred code stays in `@tawi/crypto` with its tests but is not wired into the app or the API for the pilot. A short check of the round-3 fixes (H1, M1, M2, M3) replaces a full fourth review.
 
+33. **Shared trees need two owners in the pilot (from crypto fixes round 3).** A sole owner cannot get new keys into their own tree, because nobody can remove and re-invite them. So a tree can be shared only after a second owner is added; the app guides the keeper to pick one (often a sibling or adult child). Private, unshared trees may have one owner. Account key replacement stays possible; only the in-tree `identity changed` entry is disabled.
+
+34. **Rescoped to ship a pilot within the remaining usage budget (user decision, 2026-11-29).** Remaining work, in order:
+    - Running: WP-13 tree view, WP-06 sync core.
+    - **A. Accounts and on-phone encryption** (WP-08 + WP-11): passkey/password sign-up, printed recovery kit, encrypted local vault, add a phone by QR, backup save/restore. Starts after WP-06.
+    - **B. Sharing and server sync** (WP-09 + WP-14): Durable Object relay, owner invites with approval, two-owner rule, remove/revoke. After A.
+    - **C. Search and "How are we related?" screens** (WP-16), incl. the couple check within a shared tree. After WP-13, alongside A.
+    - **D. Deploy and one-page site** (WP-18, cut down): Cloudflare resources under the user's already-authenticated account (wrangler on this Mac, or the executor connection), workers.dev address, a landing page with sign-up, live smoke tests.
+    - **Cut until after the pilot:** print/flipbook templates, cross-tree same-person linking, groups, video walkthroughs, crypto review #4 (required before any public launch), signed reproducible releases (WP-17), and the short round-3 check.
+    - **Working rules:** workers run on Sonnet at medium effort, at most two at once, one browser test pass per package, no separate review rounds. Mechanical, well-specified work (deploy setup, the static landing page, config, small fixes) may run on Haiku; security, crypto, sync, auth and design-heavy work stays on Sonnet.
+
 ## Open decisions
 
 None right now. New questions go here.

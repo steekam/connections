@@ -46,7 +46,7 @@ formats carried in a sealed box (`02`, `0c`, `0d`), the prefix is inside the box
 **Labels and signatures.** `label(name)` is the bytes `tawi:<name>:v1` then `0x00`. A signature
 always covers `label(purpose) ‖ payload`, so a signature for one purpose never verifies for
 another. `sign()` accepts purposes matching `[a-z0-9-]{1,32}` except the reserved `envelope`,
-`device-cert`, `membership` and `recovery-share`.
+`device-cert`, `membership`, `recovery-share` and `master-key-rotation`.
 
 In the layouts below, `header` means every byte before the nonce unless stated otherwise, and
 `nonce ‖ ct` is the AEAD nonce then ciphertext and tag.
@@ -362,7 +362,19 @@ The hash is SHA-256, not BLAKE2b, so that the Worker can check the chain with We
 signature covers the tree id, position and previous hash, so an entry cannot be moved, reordered or
 reused. `createLogEntry` accepts new keys only as a `VerifiedIdentity` (or the creator's own
 `Identity`) and computes commitments from the keys themselves. The rules `replayMembershipLog`
-enforces are in crypto-design §6.1.
+enforces are in crypto-design §6.1. The server runs the same rules (`log-state.ts`). In the pilot
+both refuse type 7, `identity changed`.
+
+**Master key rotation request** (`signMasterKeyRotation`; not stored). Signed with the identity key
+the account has before the request, purpose `master-key-rotation`. `bytes` has a `u32` length:
+
+```
+accountId id ‖ keyBundleVer u32 ‖ keyBundle bytes ‖ signPk bytes ‖ boxPk bytes ‖
+deviceCertificate bytes ‖
+hasPassword u8 [ kdfSalt bytes ‖ opslimit u32 ‖ memlimit u64 ‖ authKey bytes ‖ wrappedUmk bytes ] ‖
+passkeys u32 { credentialId bytes ‖ wrappedUmk bytes } ‖
+hasKit u8 [ kitId bytes ‖ authKey bytes ‖ wrappedUmk bytes ]
+```
 
 ## 5. Streams and padding
 

@@ -773,6 +773,7 @@ describe('what the sync server checks on a push', () => {
     currentEpoch: 4,
     last: { counter: 7, hash: new Uint8Array(32).fill(7) },
     rotating: false,
+    held: false,
     certified: true,
   }
 

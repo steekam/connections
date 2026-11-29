@@ -22,6 +22,7 @@ export {
   safetyCode,
   sealKeyBundle,
   sign,
+  signMasterKeyRotation,
   unwrapDeviceKey,
   verify,
   verifyDeviceCertificate,
@@ -126,10 +127,12 @@ export {
 } from './acceptance'
 export {
   type EpochGrant,
+  type ForeignKeyRecord,
   type IdentityChange,
   type LogAnchor,
   type LogHead,
   type LogReader,
+  type LogRules,
   type Member,
   type MembershipView,
   type NewLogEvent,
@@ -152,6 +155,8 @@ export {
   mayWrite,
   parseEnvelopeHeader,
 } from './wire'
+
+export type { MasterKeyRotationRequest, StreamName } from './server-rules'
 
 export { type BlobContext, type EncryptedBlob, blobHash, decryptBlob, encryptBlob } from './blob'
 

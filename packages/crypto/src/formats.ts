@@ -76,6 +76,8 @@ export const ReservedSignPurpose = {
   // Signed with the identity key, not a device key.
   recoveryShare: 'recovery-share',
   membership: 'membership',
+  // Signed with the identity key.
+  masterKeyRotation: 'master-key-rotation',
 } as const
 
 // Labels for BLAKE2b and MAC inputs, same shape as signing messages.

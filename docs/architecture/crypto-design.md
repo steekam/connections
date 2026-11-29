@@ -102,7 +102,7 @@ Why keep the keyring: new members must read history written under earlier epochs
 1. New device: `eph = crypto_box_keypair()`; shows a QR with `{requestId, eph.pk, expiresAt}`, valid for two minutes.
 2. Old, unlocked device, **from Settings → Add a new phone**, scans it with the live camera (so the key is authentic), warns "This gives that phone your whole account", **asks for the passkey or password again**, then posts the sealed box (account id, request id, UMK, account name) through the server, and shows the account's safety code.
 3. New device opens it and the key bundle (`openDeviceLink`), and **before using either asks "Is this you?"** with the account name and safety code, to be compared with the old phone (review 2, F14: someone who photographed the code can answer first with an account of their own, and the user would then type family data into it). Only `confirm()` hands out the keys.
-4. It then creates its `DK_sign`, certifies it with `IK_sign` and registers it.
+4. It then creates its `DK_sign`, certifies it under **every identity still in use** (the current one and each in the bundle's `previous`, or its pushes are `uncertified` in a tree that records an old one) and registers it.
 
 The server relays only ciphertext; it cannot substitute `eph.pk` because the old device read it from the screen.
 
@@ -155,7 +155,7 @@ Rewritten after crypto review #1 (H4, H5, M6, M10). The code is `membership.ts`,
 
 An append-only chain per tree. Each entry carries the tree id, its sequence number, the hash of the previous entry and the signer's device certificate, and is signed by that device. Types: tree created, member added, role changed, member removed, key rotated, device revoked, identity changed. `tree created`, `member added` and `key rotated` carry the commitments of both keys.
 
-**Rules every replay enforces** (`replayMembershipLog`):
+**Rules every replay enforces** (`replayMembershipLog`). They live in one pure state machine (`log-state.ts`) that the server runs too, over a whole request before storing any of it (review 3, M3):
 
 1. Entry 0 is `tree created`, signed by a device certified by the creator's identity; there is no other.
 2. Sequence numbers are consecutive, each `prevHash` matches, every entry names this tree.
@@ -163,6 +163,7 @@ An append-only chain per tree. Each entry carries the tree id, its sequence numb
 4. **Every removal, demotion (a lower role or losing details access), device revocation and identity change needs a key rotation.** Until the `key rotated` entry arrives only more such changes may follow, and a log that ends before it is rejected as incomplete.
 5. An owner cannot remove or demote themselves (another owner does), so a tree never loses its last owner. A device cannot revoke itself. Owners always have details access.
 6. `member added` repeats the current epoch's commitments; epochs rise by one.
+7. **Pilot (brief 32): `identity changed` is refused.** To give a member new keys, an owner removes them (with its rotation) and invites them again; the invite's binding MAC authenticates the new keys at any distance. The code and tests for in-place change stay, behind `LogRules.identityChange`, which only tests turn on.
 
 **Rotation.** `key rotated` lists, for every stream (device and envelope kind) that wrote in the epoch being closed, the **last envelope accepted: its counter and its hash** (the cutoffs). `planRotation` is the only way to build one (review 2, F1 and F15). It takes the verified log, the changes, the owner's current keyrings and the owner's replay guard, and returns the log entries, both new keyrings and the wraps: the recipients are the members as they will be after the changes, and the cutoffs are where the guard's streams stand. Before calling it the owner syncs to the server's head, opens everything (own envelopes included) and resolves every hold. Replay refuses a cutoff that does not move its stream forward.
 
@@ -180,7 +181,7 @@ A second device or a recovered account gets the head from the vault. The vault t
 An identity learned from a log is as trustworthy as that tree's owners: they decide who is a member and with which keys. So (review 2, F6):
 
 - It carries the tree id, and `wrapTreeKey` and the log entries of another tree refuse it. Taking someone from one family into another needs their QR code, their safety code typed in, or an invite.
-- Every replay is told who is reading (`me`: the account and every identity it has had). A log that **ever** records other keys for the reader fails with `mismatch`: warn loudly; someone with owner rights tried to impersonate them in that tree.
+- Every replay is told who is reading (`me`: the account and every identity it has had). A log that **now** records other keys for the reader fails with `mismatch`, and a `created-by-me` log whose entry 0 holds other keys fails with `fork`. An earlier wrong entry that was put right does not lock the reader out (review 3, M2): `view.foreignKeyRecords()` names who recorded it, `view.isNotMine` and the verdict's `notMine` mark what was written under the reader's account with someone else's key. **The app warns loudly and never shows that writing as the reader's own.**
 - `view.identityChanges(since)` lists every change of anyone's keys, including by removal and re-adding. **The app tells every member and asks them to compare safety codes with that person again.** Nothing in the log proves that an owner scanned a QR code.
 
 ### 6.2 What a client applies
@@ -189,7 +190,7 @@ All of it is in `openTreeEnvelope`; every decision depends only on signed data, 
 
 1. The envelope's stream is this tree and its kind is one this channel expects.
 2. An epoch newer than the log's is **held** until the log catches up.
-3. One of the signer's device certificates verifies against the identity the log records for that account **in that epoch**, and its device id is the header's. A device keeps a certificate for every identity it was certified under, so old envelopes stay readable after an identity is replaced (review 2, F4).
+3. One of the signer's device certificates verifies against the identity the log records for that account **in that epoch**, and its device id is the header's. A device keeps a certificate for every identity it was certified under, so old envelopes stay readable after an identity is replaced (review 2, F4). Any member can certify another's device under their own name, so when several accounts certify the signing key, the author inside the ciphertext picks which, and that account's rights apply; the order of certificates never matters (review 3, M1).
 4. The account's rights in that epoch allow the kind: owners and editors write updates and snapshots; any member writes inbox items; details kinds need details access. Within an epoch the most the account held counts, because every reduction starts a new epoch.
 5. The device was not revoked before that epoch.
 6. Nothing sealed in an epoch may reuse a counter that an earlier rotation closed, and the envelope right after a cutoff must chain to it.
@@ -202,7 +203,9 @@ All of it is in `openTreeEnvelope`; every decision depends only on signed data, 
 Further rules the sync package keeps:
 
 - Never authorise on `createdAt`.
-- After every rotation, check `ReplayGuard.conflicts(view)`. A conflict, like a `broken-chain`, means the author wrote two histories and this client was shown the other one: warn, and rebuild the document from the server with a fresh guard.
+- After every rotation, check `ReplayGuard.conflicts(view)`. It reports streams where this client accepted something the rotation did not record: the author wrote two histories, or the rotation left the stream out or cut it short (review 3, H1). **Warn and keep what the device holds**; only then rebuild from the server with a fresh guard. A `broken-chain` is treated the same way.
+- A closed-epoch envelope refused with `unauthorised` names its author (`CryptoError.accountId`). If that person is still a member (`view.member`), warn; never skip it silently.
+- `openTreeEnvelope` can throw after the guard has advanced (a client-id refusal): persist the `ReplayGuard` then too, and show the owner the refusal naming the editor (review 3, L3).
 - After applying, every Yjs struct of an update must carry a client id the envelope listed (this needs Yjs, so it is WP-06's check). Delete sets may refer to anyone's items and are attributed to the signer.
 - Inbox items: `proposedBy` and `by` equal the signer's account; only editors and owners may review; only the proposer may withdraw.
 - Give `openTreeEnvelope` the ids each update starts (`startingClientIds`): ids whose structs begin at clock 0 in the update and about which the document held nothing. Use a fresh Yjs client id for every session.
@@ -210,16 +213,16 @@ Further rules the sync package keeps:
 
 ### 6.3 What the sync server checks
 
-Per push (`checkEnvelopePush`, after verifying the signature with the device key on file): the header's device is the session's device; the stream is this object's tree; the device is not revoked; **the device has a certificate under the identity the log records for the account** (otherwise every reader would refuse the envelope and the stream would jam); the role and details access allow the kind; the epoch is **current**; the counter is the previous one **plus one** and `prevHash` is the previous envelope's hash, for that (kind, device).
+Per push (`checkEnvelopePush`, after verifying the signature with the device key on file): no rotation is running or holds the pusher; the header's device is the session's device; the stream is this object's tree; the device is not revoked; **the device has a certificate under the identity the log records for the account** (otherwise every reader would refuse the envelope and the stream would jam); the role and details access allow the kind; the epoch is **current**; the counter is the previous one **plus one** and `prevHash` is the previous envelope's hash, for that (kind, device).
 
-Per log append (`checkLogAppend`): sequence is head + 1 and `prevHash` matches (SHA-256); the signer is an owner, not revoked; the signature verifies with the device key, and the certificate with the identity **the log records** for the signer (review 2, F4), not the account's current one. A rotation (entries, wraps, keyrings) is applied by the tree's Durable Object, in the sequence of `data-schema.md` §2.4.1: no push is accepted between the check of the cutoffs and the new epoch (review 2, F7). The WebSocket route requires an exact `Origin` (a WebSocket cannot send the custom header, and `SameSite=Strict` still lets a sibling subdomain connect).
+Per log append (`checkLogAppend`): every rule of §6.1, over all the entries of the request; the signatures it returns verify with the device key, and the certificate with the identity **the log records** for the signer (review 2, F4), not the account's current one. A rotation (entries, wraps, keyrings) is applied by the tree's Durable Object, in the sequence of `data-schema.md` §2.4.1: the people it takes something from are held first, no push is accepted between the check of the cutoffs and the new epoch (review 2, F7), no stream is left out unnamed, and nothing is deleted (review 3, H1 and L4). The WebSocket route requires an exact `Origin` (a WebSocket cannot send the custom header, and `SameSite=Strict` still lets a sibling subdomain connect).
 
 ### 6.4 Snapshots, client ids and withholding
 
 - **Attribution is authentic only for what arrived in a signed update.** A snapshot contains everyone's structs and is signed only by whoever made it, so it can put words under another member's client id. Prefer snapshots made by owners (`openTreeEnvelope` returns the signer's role) and label history that comes from a snapshot as unverified.
 - **A snapshot never feeds the acceptance state** (review 2, F2). Replay positions and client-id owners come only from envelopes the reader verified and from the log's cutoffs. A client that starts from a snapshot calls `ReplayGuard.startFromSnapshot`, takes each update stream from the first envelope the server sends, and from there requires the chain. Nothing a snapshot says can therefore make a reader refuse anyone's envelope.
 - **Client-id ownership**: the update that starts an id owns it. A reader who started from a snapshot owns no id from before it, so on those ids it cannot catch a current editor writing under another's id, which older readers refuse. We accept that: it takes a current editor, and a fresh client id per session keeps the window small.
-- **Only an owner's snapshot lets updates be pruned** (data-schema §2.6).
+- **Only an owner's snapshot lets updates be pruned** (data-schema §2.6). Nothing is pruned in the pilot.
 - **Against withholding**, every envelope body carries the log head the author saw and a Yjs state vector, and each stream is numbered and chained. Clients can detect a hidden log entry, a missing envelope in the middle of a stream and a stale document. **A server that shows one member nothing new at all stays undetectable.**
 - The log head lives **only** in the signed envelope body. The earlier `meta.logHead` field is dropped: any editor could write it.
 
@@ -292,9 +295,9 @@ Rotating tree keys does not change the master key, so an old secret (a replaced 
 - **A new master key alone revokes nobody** (review 2, F5). Whoever holds an old secret with a copy of the old wrap and bundle already has the identity keys, which open every later tree key wrap and certify new devices. So (brief 31) **identity keys are replaced whenever access must be revoked**: removing a lost or stolen device, a leaked password, removing or replacing a trustee, replacing the recovery kit, and after any recovery. `rotateMasterKey` takes the reason and decides; only `hygiene` keeps the identity, and the app never presents that as revoking anyone.
 - **What the client does:** new UMK; new key bundle with the next bundle version; a fresh wrap for every unlock method that stays (methods not listed are deleted); a new vault (every vault record encrypted again under the new vault key); the local key of this device wrapped again; and, if trusted-relative recovery is on, a new secret, set id and shares (§5).
 - **Replacing the identity** (F4): every device gets a certificate under the new identity and **keeps the old one**. The key bundle keeps the old identity secrets until every tree has moved (`retireMovedIdentities`, fed with every tree's view) and the old public keys for good. In each tree the device uses the identity that tree's log records (`identityForTree`): old certificate and old box key until the log shows the new one. The server keeps every certificate and the earlier identity public keys, and verifies log appends against the identity the **log** records (data-schema §4).
-- **The server** applies the new bundle, wraps, certificate list and share set in one transaction with compare-and-set on the bundle version, deletes the old wraps, and ends every other session.
+- **The server** requires a fresh passkey, password or kit proof and a signature by the current identity over the whole request (review 3, M5; data-schema §4), applies the new bundle, wraps and certificate in one transaction with compare-and-set on the bundle version, deletes the old wraps, and ends every other session. A new trusted-relative share set is a separate `configureSocial` call (deferred in the pilot).
 - **Other devices** of the account cannot unwrap the old UMK into the new bundle. They unlock again with a method that was rewrapped, or are linked again.
-- **Other members learn a new identity only from the membership log** (an `identity changed` entry, §6.1), which an owner signs **after scanning the person's new identity QR**, followed by a key rotation (`planRotation`). A server update never changes a member's keys. An owner records their own new identity signed with their old certificate, and the rotation with the new one (`own-identity-changed`); a sole owner can, because the bundle still holds the old identity. Until a tree records it, whoever copied the old keys keeps their access in that tree, so the app shows which trees are still waiting.
+- **Other members learn a new identity only from the membership log.** In the pilot an owner **removes the member and invites them again** (§6.1 rule 7); until then that tree keeps the old keys, so the app shows which trees are still waiting. A tree's sole owner cannot be removed, which is why every pilot tree needs two owners. After the pilot, an `identity changed` entry may be signed by an owner **after scanning the person's new identity QR**, followed by a key rotation (`planRotation`), and an owner records their own with their old certificate (`own-identity-changed`). A server update never changes a member's keys.
 
 A lost or revoked device keeps what it already had; rotation protects only what comes after.
 
@@ -309,7 +312,7 @@ A lost or revoked device keeps what it already had; rotation protects only what 
 ## 11. Multiple devices
 
 - All devices of an account unlock the same UMK and identity keys. Each device has its own `DK_sign` and certificate.
-- Lost device: from another device (or after recovery), revoke it. The server kills its sessions and rejects its certificates. The app also **rotates the master and identity keys** (§9.1) and, in every tree this user owns, appends `device revoked` and their new identity in one rotation; owners of other trees are asked to record the new identity after a QR scan.
+- Lost device: from another device (or after recovery), revoke it. The server kills its sessions and rejects its certificates. The app also **rotates the master and identity keys** (§9.1) and, in every tree this user owns, appends `device revoked` in a rotation. Owners then remove the person and invite them again so that the tree records the new identity (pilot).
 - **`device revoked` alone does not stop a thief** (review 2, N1): a device that held the identity keys can certify a new device id and write again. The app never offers revocation alone as protection against a lost or stolen phone. **Revocation is a signed log entry**, so a server cannot hide it from clients that see the log grow.
 
 ## 12. Integrity of the web app itself

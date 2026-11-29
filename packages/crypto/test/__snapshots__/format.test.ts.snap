@@ -110,6 +110,7 @@ exports[`package surface > runtime exports 1`] = `
   "sealKeyBundle",
   "sealKeyring",
   "sign",
+  "signMasterKeyRotation",
   "suggestRecoveryWords",
   "treeKeyCommitment",
   "unlockInvite",

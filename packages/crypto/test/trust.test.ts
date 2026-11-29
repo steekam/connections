@@ -271,7 +271,7 @@ describe('an identity counts only where it was verified (F6)', () => {
     expect(errorCode(accept(ownerCard))).toBe('accepted')
   })
 
-  test('a log that gives the reader other keys fails loudly, even if it takes it back', async () => {
+  test('a log that gives the reader other keys fails loudly until it is put right', async () => {
     const { tree, wanjiru, njeri } = await family()
     await tree.append(wanjiru, {
       type: 'role-changed',
@@ -290,11 +290,15 @@ describe('an identity counts only where it was verified (F6)', () => {
     expect(await code(asNjeri)).toBe('mismatch')
     await tree.append(mallory, { type: 'identity-changed', identity: card(njeri) })
     await tree.rotate()
-    expect(await code(asNjeri)).toBe('mismatch')
+    expect(await code(asNjeri)).toBe('accepted')
+    // Njeri is told too, and by whom.
+    const fake = safetyCode(planted.signPublicKey, planted.boxPublicKey)
+    expect((await asNjeri()).foreignKeyRecords()).toMatchObject([
+      { byAccountId: 'mallory', safetyCode: fake },
+    ])
     // Everyone else is told, with both safety codes.
     const view = await tree.view()
     const old = safetyCode(njeri.identity.signPublicKey, njeri.identity.boxPublicKey)
-    const fake = safetyCode(planted.signPublicKey, planted.boxPublicKey)
     expect(view.identityChanges()).toMatchObject([
       { accountId: 'njeri', byAccountId: 'mallory', previousSafetyCode: old, safetyCode: fake },
       { accountId: 'njeri', byAccountId: 'mallory', previousSafetyCode: fake, safetyCode: old },

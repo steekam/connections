@@ -6,6 +6,7 @@ import {
   Forbidden,
   NotFound,
   NotImplemented,
+  OmittedStreams,
   PayloadTooLarge,
 } from './errors'
 import {
@@ -80,7 +81,30 @@ export const PasswordLogin = Schema.Struct({
   wrappedUmk: Ciphertext,
 })
 
+const PasskeyAssertion = Schema.Struct({
+  credentialId: Bytes(16, 1024),
+  clientDataJson: Bytes(1, 4096),
+  authenticatorData: Bytes(37, 4096),
+  signature: Bytes(8, 1024),
+})
+
+const KitProof = { kitId: Bytes(16, 16), authKey: AuthKey }
+
+/**
+ * Proof that the person is there now, not only a session: a passkey assertion over a fresh,
+ * single-use challenge from `sessions.passkeyOptions`, or the password or recovery kit `authKey`.
+ */
+export const FreshProof = Schema.Union([
+  Schema.Struct({ method: Schema.Literal('passkey'), ...PasskeyAssertion.fields }),
+  Schema.Struct({ method: Schema.Literal('password'), authKey: AuthKey }),
+  Schema.Struct({ method: Schema.Literal('recovery-kit'), ...KitProof }),
+])
+
 export const RotateAccountKeys = Schema.Struct({
+  proof: FreshProof,
+  // `signMasterKeyRotation` by the identity the account has before this request. The Worker
+  // verifies it over `masterKeyRotationMessage` (@tawi/crypto/wire) with `accounts.sign_pk`.
+  identitySignature: Bytes(64, 64),
   // The version being replaced, plus one.
   keyBundleVer: Schema.Int,
   keyBundle: Ciphertext,
@@ -135,10 +159,12 @@ export class AccountsApi extends HttpApiGroup.make('accounts')
     // the bundle version. Wraps not listed are deleted and every other session ends. When the
     // identity changed, the server keeps the old public key (old certificates and log entries
     // verify against it) and the request carries this device's certificate under the new one.
+    // A session is not enough (review 3, M5): `Forbidden` unless both the fresh proof and the
+    // identity signature verify. The account is emailed afterwards.
     HttpApiEndpoint.put('rotateKeys', '/me/master-key', {
       payload: RotateAccountKeys,
       success: HttpApiSchema.NoContent,
-      error: [Conflict, NotImplemented],
+      error: [Forbidden, Conflict, NotImplemented],
     }).middleware(Authentication),
   )
   .prefix('/api/accounts') {}
@@ -189,12 +215,7 @@ export class SessionsApi extends HttpApiGroup.make('sessions')
       error: NotImplemented,
     }).middleware(AuthRateLimit),
     HttpApiEndpoint.post('passkey', '/passkey', {
-      payload: Schema.Struct({
-        credentialId: Bytes(16, 1024),
-        clientDataJson: Bytes(1, 4096),
-        authenticatorData: Bytes(37, 4096),
-        signature: Bytes(8, 1024),
-      }),
+      payload: PasskeyAssertion,
       success: Created(
         Schema.Struct({ ...EnrolmentSession.fields, wrappedUmk: Schema.NullOr(Ciphertext) }),
       ),
@@ -214,7 +235,8 @@ export const PairingId = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{22
 export class DevicesApi extends HttpApiGroup.make('devices')
   .add(
     // Registers a device for an enrolment session. Repeating it with the same id and key is
-    // allowed; a revoked device id or key is refused.
+    // allowed; a revoked device id or key, and any id or key another account has registered, are
+    // refused (`checkDeviceRegistration` in @tawi/crypto/wire).
     HttpApiEndpoint.post('enrol', '/enrol', {
       payload: NewDevice,
       success: Created(NewSession),
@@ -227,12 +249,13 @@ export class DevicesApi extends HttpApiGroup.make('devices')
     }).middleware(Authentication),
     // Another certificate for a registered device, under one of the account's identity keys,
     // current or earlier. The server keeps every one, keyed by device and identity key: a device
-    // uses the old one in a tree until that tree's log records the new identity.
+    // uses the old one in a tree until that tree's log records the new identity. Only for a device
+    // of the signed-in account (review 3, M1; `checkDeviceRegistration`).
     HttpApiEndpoint.post('certify', '/:deviceId/certificates', {
       params: { deviceId: DeviceId },
       payload: Schema.Struct({ identityPk: PublicKey, certificate: DeviceCertificate }),
       success: HttpApiSchema.NoContent,
-      error: [BadRequest, NotFound, NotImplemented],
+      error: [BadRequest, NotFound, Conflict, NotImplemented],
     }).middleware(Authentication),
     // Adding a phone by QR (data-schema §4). Before it shows the code, the new phone registers the
     // request id with SHA-256 of `deviceLinkProof`; an id is taken once.
@@ -327,6 +350,16 @@ export class RecoveryApi extends HttpApiGroup.make('recovery')
       success: Created(Schema.Struct({ ...EnrolmentSession.fields, wrappedUmk: Ciphertext })),
       error: NotImplemented,
     }).middleware(AuthRateLimit),
+  )
+  .prefix('/api/recovery') {}
+
+/**
+ * Trusted-relative recovery. DEFERRED until after the pilot (brief 32): this group is not part of
+ * `Api`, so the Worker answers 404 to its paths. Add it to `Api` to bring it back, after review 3's
+ * M6 and N1.
+ */
+export class SocialRecoveryApi extends HttpApiGroup.make('socialRecovery')
+  .add(
     // Replaces any earlier set and deletes its wrap and open requests.
     HttpApiEndpoint.put('configureSocial', '/social', {
       payload: SocialRecoveryConfig,
@@ -407,9 +440,10 @@ export const maxLogEntryBytes = 320 * 1024
 export const maxJsonBodyBytes = 1024 * 1024
 
 /**
- * One signed membership log entry (`createLogEntry` in @tawi/crypto), plaintext: the Worker parses
- * it with `parseLogEntry` from `@tawi/crypto/wire` and checks sequence, previous hash, signature
- * and that the signer is an owner. It holds only facts the server already knows.
+ * One signed membership log entry (`createLogEntry` in @tawi/crypto), plaintext. The Worker checks
+ * every entry of a request with `checkLogAppend` from `@tawi/crypto/wire`, which runs the same
+ * rules as readers (so `identity changed` is refused in the pilot), and verifies the signatures it
+ * returns. It holds only facts the server already knows.
  */
 export const LogEntry = Bytes(100, maxLogEntryBytes)
 
@@ -430,16 +464,32 @@ export const CreateTree = Schema.Struct({
 })
 
 /**
- * Every removal, demotion, device revocation and identity change comes with its key rotation. The
+ * Every removal, demotion and device revocation comes with its key rotation. The
  * tree's Durable Object runs it: it stops accepting pushes, checks `seenSeq` and the cutoffs
  * (`checkRotation`), applies the entries, wraps and keyrings in one D1 batch with compare-and-set
  * on the log position and the epoch, adopts the new epoch and only then accepts pushes again. A
  * conflict means someone else wrote first: sync and rebuild.
  */
+const StreamKind = Schema.Literals([
+  'update',
+  'snapshot',
+  'inbox',
+  'details-update',
+  'details-snapshot',
+  'details-inbox',
+])
+
+/** One device's stream of one kind, named by the device's signing key. */
+export const StreamName = Schema.Struct({ devicePk: PublicKey, kind: StreamKind })
+
 export const RotateKey = Schema.Struct({
   // The last sync sequence number the owner had processed. The Durable Object refuses the rotation
   // if it has accepted anything since (data-schema §2.4).
   seenSeq: Seq,
+  // Streams the owner was shown and chose to leave behind. Any other stream with an envelope in the
+  // closing epoch needs a cutoff at its newest one, or the answer is `OmittedStreams` (review 3,
+  // H1). The envelopes left behind are kept.
+  dropped: Schema.Array(StreamName).check(Schema.isMaxLength(4096)),
   logEntries: Schema.Array(LogEntry).check(Schema.isBetweenLength(1, 16)),
   keyWraps: Schema.Array(KeyWrap),
   sealedKeyrings: SealedKeyrings,
@@ -496,7 +546,7 @@ export class TreesApi extends HttpApiGroup.make('trees')
       params: { treeId: TreeId },
       payload: RotateKey,
       success: HttpApiSchema.NoContent,
-      error: [Forbidden, NotFound, Conflict, NotImplemented],
+      error: [Forbidden, NotFound, Conflict, OmittedStreams, NotImplemented],
     }),
     HttpApiEndpoint.get('membershipLog', '/:treeId/membership-log', {
       params: { treeId: TreeId },
@@ -505,7 +555,7 @@ export class TreesApi extends HttpApiGroup.make('trees')
       error: [NotFound, NotImplemented],
     }),
     // For changes that take nothing away (a member added, a promotion). Anything else goes through
-    // `rotateKey`.
+    // `rotateKey`; the Worker refuses a `key rotated` entry here.
     HttpApiEndpoint.post('appendMembershipLog', '/:treeId/membership-log', {
       params: { treeId: TreeId },
       payload: Schema.Struct({ logEntry: LogEntry, keyWraps: Schema.Array(KeyWrap) }),
@@ -517,6 +567,9 @@ export class TreesApi extends HttpApiGroup.make('trees')
   .prefix('/api/trees') {}
 
 // ---------------------------------------------------------------- invites (WP-14)
+/** `view` joins this list after the pilot. */
+const InviteMode = Schema.Literals(['join'])
+
 /** Approving adds the member: the log entry and the wraps arrive with the decision, atomically. */
 export const RedemptionDecision = Schema.Union([
   Schema.Struct({ decision: Schema.Literal('declined') }),
@@ -529,8 +582,9 @@ export const RedemptionDecision = Schema.Union([
 
 export class InvitesApi extends HttpApiGroup.make('invites')
   .add(
-    // Owners and editors may create a join invite, with a role no higher than their own
-    // (brief 30); only owners create view links.
+    // Pilot (brief 32): join invites only, created by owners only (`mayCreateInvite` in
+    // @tawi/crypto/wire). Editor invites (brief 30) and view links (brief 21) are deferred; until
+    // then `mode: 'view'` is refused as a bad request.
     HttpApiEndpoint.post('create', '/', {
       payload: Schema.Struct({
         id: InviteId,
@@ -539,7 +593,7 @@ export class InvitesApi extends HttpApiGroup.make('invites')
         role: Schema.Literals(['editor', 'viewer', 'member']),
         proofHash: Digest,
         sealedPayload: Ciphertext,
-        mode: Schema.Literals(['join', 'view']),
+        mode: InviteMode,
         expiresAt: Timestamp,
       }),
       success: Created(Schema.Struct({ id: InviteId })),
@@ -550,7 +604,7 @@ export class InvitesApi extends HttpApiGroup.make('invites')
       payload: Schema.Struct({ proof: Digest }),
       success: Schema.Struct({
         sealedPayload: Ciphertext,
-        mode: Schema.Literals(['join', 'view']),
+        mode: InviteMode,
         expiresAt: Timestamp,
       }),
       error: [NotFound, NotImplemented],
@@ -562,7 +616,8 @@ export class InvitesApi extends HttpApiGroup.make('invites')
       error: [NotFound, Conflict, NotImplemented],
     }).middleware(Authentication),
     // For the invite's creator, who alone can check the binding MACs. The keys here count for
-    // nothing until a MAC verifies. An editor then posts an attestation to the tree's inbox.
+    // nothing until a MAC verifies. (After the pilot an editor then posts an attestation to the
+    // tree's inbox.)
     HttpApiEndpoint.get('redemptions', '/:inviteId/redemptions', {
       params: { inviteId: InviteId },
       success: Schema.Array(

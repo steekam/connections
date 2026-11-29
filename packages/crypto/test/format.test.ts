@@ -132,6 +132,7 @@ describe('package surface', () => {
       'codec',
       'errors',
       'formats',
+      'log-state',
       'log-wire',
       'server-rules',
       'wire',

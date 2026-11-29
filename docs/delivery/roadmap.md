@@ -127,6 +127,7 @@ Stage 5  Go to market
   - A snapshot plus the ops after it equals the full replay.
   - Undo is expressed as new ops.
 - **Depends on:** WP-03 (WP-02 only for the final wiring).
+- **Crypto review 3 and pilot scope (brief 32)** (crypto-design §6.2): warn on `ReplayGuard.conflicts` and on a refused closed-epoch envelope from a current member; warn on `foreignKeyRecords` and never show `notMine` writing as the reader's own; persist the `ReplayGuard` even when `openTreeEnvelope` throws; apply every update from the start (never `startFromSnapshot` while nothing is pruned); verify that an update's structs carry only the listed client ids; send small updates.
 
 ### WP-07 API skeleton 🌙
 - **Goal:** the Worker shell, with no auth logic yet.
@@ -151,6 +152,7 @@ Stage 5  Go to market
   - Rate limits trigger.
   - No password or key material appears in D1 rows, which the plaintext test checks.
 - **Depends on:** WP-02 and WP-07.
+- **Crypto review 3 and pilot scope (brief 32)** (data-schema §4): `checkDeviceRegistration` for enrol and certify; `checkLogAppend` over every request's entries; the fresh proof **and** identity signature for the master key, with an email afterwards; show a new identity QR only after the server has saved the bundle; no trusted-relative recovery.
 
 ### WP-09 Tree sync Durable Object and client transport 🌙
 - **Goal:** realtime and catch-up sync of encrypted ops per tree.
@@ -161,6 +163,7 @@ Stage 5  Go to market
   - Worker tests: two clients converge, a client offline for 1,000 ops catches up, the DO hibernates, and an unauthorised socket is rejected.
   - A test confirms the DO stores envelopes unchanged, byte for byte.
 - **Depends on:** WP-06 and WP-07.
+- **Crypto review 3 and pilot scope (brief 32)** (data-schema §2.4.1 and §2.6): hold the people a rotation names before comparing `seenSeq`; refuse a rotation that leaves a stream out unnamed; mark cut-off envelopes and delete nothing; run `checkLogAppend` in the Worker; **no pruning** (this replaces "pruning" under Outputs), which makes review 3's M4 moot. Fix M4 and L1 before pruning is ever switched on.
 
 ### WP-10 App shell 🧑 (checkpoint: look and feel)
 - **Goal:** an installable, offline-capable shell with the elder-friendly design system.
@@ -185,6 +188,7 @@ Stage 5  Go to market
 - **Acceptance:** a Playwright E2E test completes the wizard in under 40 steps, and the recovery kit restores the account on a fresh browser context.
 - **Depends on:** WP-08 and WP-10.
 - **Checkpoint:** a human watches one real elder try the flow.
+- **Crypto review 3, deferred with trusted-relative recovery (not in the pilot):** M6: helpers post a signed acceptance and the app shows "2 of 5 helpers ready"; identities are not retired while a held share needs them; keep the list of trees in the vault before retiring anything. N1: two helpers send identical check codes, so the screen must ask for two separate calls. Also give `configureSocial` the M5 checks.
 
 ### WP-12 Tree editor and list view 🌙
 - **Goal:** the core data entry screens.
@@ -222,6 +226,7 @@ Stage 5  Go to market
   - A revoked user's client cannot decrypt ops written after the revoke (tested at the crypto level).
   - Emails contain no tree data (a snapshot test of the templates).
 - **Depends on:** WP-08, WP-09 and WP-12.
+- **Crypto review 3 and pilot scope (brief 32):** owners invite, join mode only; "give someone new keys" is remove and invite again; show the `OmittedStreams` refusal and let the owner sync or drop; require two owners. **Deferred with editor invites:** L5: show only attestations that have a pending redemption, and word the screen "Call Brian and ask for the code". **Deferred:** view links.
 
 ### WP-15 Offline and sync E2E 🌙
 - **Goal:** prove the offline promise end to end.

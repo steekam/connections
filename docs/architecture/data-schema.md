@@ -245,32 +245,42 @@ signature: Ed25519 by the device key over header and ciphertext
 ### 2.4 Sync protocol (Durable Object per tree)
 
 1. Client opens a WebSocket to `/sync/:treeId` with its session. The Worker requires an exact `Origin`, checks the session and membership in D1, then forwards to the DO `tree:<treeId>` (hibernatable WebSockets). A member without details access is never sent details envelopes.
-2. Client sends `hello { lastSeq, lastInboxSeq, logSeq }`. The DO replies with missing membership log entries first, then the latest snapshot pointers if `lastSeq` is older than the oldest retained update, then every envelope after `lastSeq`, then live envelopes. Clients process envelopes in `seq` order.
-3. Client sends `push { envelope }`. The DO verifies the Ed25519 signature with the device key on file (Workers' WebCrypto), then `checkEnvelopePush` from `@tawi/crypto/wire`: no rotation running, session device, tree, revocation, a certificate for the device under the identity the log records for the account (`logMembers`; `uncertified` otherwise, since every reader would refuse the envelope and the stream would jam), role and details access, **current** epoch, counter = previous + 1 and `prevHash` = `envelopeDigest` of the previous envelope of that (kind, device). It then assigns `seq`, stores the envelope, updates the stream's head, acks `{seq}`, and broadcasts. It never trusts `createdAt`.
+2. Client sends `hello { lastSeq, lastInboxSeq, logSeq }`. The DO replies with missing membership log entries first, then (optionally) the latest snapshot pointers, then every envelope after `lastSeq`, then live envelopes. Clients process envelopes in `seq` order. In the pilot every envelope is retained (§2.6), so `after lastSeq` is always complete.
+3. Client sends `push { envelope }`. The DO verifies the Ed25519 signature with the device key on file (Workers' WebCrypto), then `checkEnvelopePush` from `@tawi/crypto/wire`: no rotation running, no hold on the account or device (§2.4.1), session device, tree, revocation, a certificate for the device under the identity the log records for the account (`logMembers`; `uncertified` otherwise, since every reader would refuse the envelope and the stream would jam), role and details access, **current** epoch, counter = previous + 1 and `prevHash` = `envelopeDigest` of the previous envelope of that (kind, device). It then assigns `seq`, stores the envelope, updates the stream's head, acks `{seq}`, and broadcasts. It never trusts `createdAt`.
 4. Offline edits wait in an IndexedDB outbox. If an epoch changed while offline, the push is rejected with `epoch-stale` and the head of each of the device's streams. The client fetches the new keys and log and **seals its whole outbox again, in order** (`sealChain` from that head), because changing one envelope changes every later `prevHash`.
 5. Membership changes that take nothing away go to D1 through the Worker, which notifies the DO. A change that needs a rotation goes through the DO (§2.4.1).
 6. `seq` is one counter per tree for updates, snapshots and inbox items.
 7. The vault object has no membership log: it checks pushes with `checkVaultPush` (own account, session device, not revoked, counter and chain).
 
-#### 2.4.1 Rotation (review 2, F7)
+#### 2.4.1 Rotation (review 2, F7; review 3, H1 and L4)
 
 The DO runs every rotation, so that no push can slip in between the check of the cutoffs and the new epoch.
 
-1. The owner syncs to the head, opens everything, and builds the request with `planRotation`, adding `seenSeq`: the last `seq` it processed.
-2. `POST /trees/:id/epochs`. The Worker authenticates, checks that the entries are well formed and signed (`checkLogAppend`, §4) and calls the DO.
-3. The DO writes `rotating = {fromEpoch, requestHash}` to its storage. While it is set, pushes are refused with `rotating` (retry shortly) and a second rotation with a conflict. The flag is needed because the DO takes other messages while it awaits D1.
-4. The DO runs `checkRotation`: `seenSeq` equals the last `seq` it assigned, and each cutoff is a stored envelope of the closing epoch with that hash. Otherwise it clears the flag and answers conflict.
-5. The DO applies one D1 batch with compare-and-set on the log position and `trees.current_epoch`: log entries, wraps, keyrings, membership rows, deletion of removed members' wraps. If the compare fails it clears the flag and answers conflict.
-6. In one storage transaction the DO adopts epoch `e+1`; for every stream that had gone past its cutoff, sets the head back to the cutoff (or, for a stream with no cutoff in this rotation, to its last earlier one, else `CHAIN_START`) and deletes the envelopes after it, since the owner could not accept them and no reader will; and clears the flag. It then drops the sockets of removed members and revoked devices and tells the others to fetch the new epoch.
-7. **After a restart with the flag set**, the DO reads `trees.current_epoch`: `e+1` means the batch committed, so it finishes step 6 from the stored log entry; otherwise it clears the flag. It accepts no push before that.
+1. The owner syncs to the head, opens everything, and builds the request with `planRotation`, adding `seenSeq` (the last `seq` it processed) and `dropped` (streams it was shown and chose to leave behind; normally empty).
+2. `POST /trees/:id/epochs`. The Worker authenticates, runs `checkLogAppend` over **all the entries of the request** (§4), verifies every signature it returns, checks that the signer is the session's account, and only then calls the DO.
+3. **Hold first (L4).** The DO stores `rotationHolds(entries)` with an expiry `ROTATION_HOLD_MS` (2 minutes) from now. While held, pushes from those accounts and devices are refused with `held`, so a member being removed cannot keep moving `seenSeq`. The holds end when the rotation commits; after a refusal they stay until they expire, so the owner's retry succeeds. Only a request that passed step 2 places a hold.
+4. The DO writes `rotating = {fromEpoch, requestHash}` to its storage. While it is set, pushes are refused with `rotating` (retry shortly) and a second rotation with a conflict. The flag is needed because the DO takes other messages while it awaits D1.
+5. The DO runs `checkRotation`:
+   - `seenSeq` equals the last `seq` it assigned;
+   - each cutoff is a stored envelope of the closing epoch with that hash;
+   - every stream with an envelope in the closing epoch (`streams` rows whose `epoch` is the current one) has a cutoff **at its newest envelope**, or is named in `dropped`.
 
-`seenSeq` can lose to a busy tree. The owner retries; WP-09 may add a short hold (an owner asks the DO to refuse pushes for up to 30 seconds while it syncs), which also stops a member who is being removed from delaying their removal by pushing.
+   Otherwise it clears the flag and answers conflict; for the last rule the answer is `OmittedStreams` with `omittedStreams(...)`, which the owner's screen shows ("work from Njeri's phone would be lost"), offering to sync again or to drop it.
+6. The DO applies one D1 batch with compare-and-set on the log position and `trees.current_epoch`: log entries, wraps, keyrings, membership rows, deletion of removed members' wraps. If the compare fails it clears the flag and answers conflict.
+7. In one storage transaction the DO adopts epoch `e+1`; for every stream that had gone past its cutoff, sets the head back to the cutoff (or, for a stream with no cutoff in this rotation, to its last earlier one, else `CHAIN_START`) and marks the envelopes after it `cut_off`; and clears the flag. **It deletes no envelope** (H1). Cut-off envelopes are still sent to clients, which refuse them and warn when the author is still a member; they no longer count for `envelopeAt` or the stream heads. The DO then drops the sockets of removed members and revoked devices and tells the others to fetch the new epoch.
+8. **After a restart with the flag set**, the DO reads `trees.current_epoch`: `e+1` means the batch committed, so it finishes step 7 from the stored log entry; otherwise it clears the flag. It accepts no push before that.
+
+`seenSeq` can lose to a busy tree. The owner retries; WP-09 may add a short hold (an owner asks the DO to refuse pushes for up to 30 seconds while it syncs).
+
+The server rules cannot stop a malicious server from leaving a stream out. Existing devices catch it: `ReplayGuard.conflicts` reports it.
 
 ### 2.5 Inbox stream
 
 Same DO, separate table. Items are `InboxItem`s (§1) encrypted with the inbox subkey of the tree key, or of the details key for `details-inbox`. Status of a suggestion is derived by clients from the items (`suggestion` + later `review`/`withdraw`). The server sees only "account X posted an inbox item of bucket size S". Inbox items are not covered by snapshots, so the DO keeps them all; pruning them would show up as gaps.
 
 ### 2.6 Snapshots, compaction and retention
+
+**Pilot (brief 32): nothing is pruned.** The DO keeps every update, inbox item and cut-off envelope, never calls `prunableUpdates`, and snapshots are only a cache. A new device may show a snapshot first but then applies every update from the start, so it never calls `ReplayGuard.startFromSnapshot`. This removes review 3's M4 (the owner's snapshot behind a pruned range being thrown away) and L1 (gaps and open-ended streams after a snapshot). **Fix both before pruning is switched on**: keep the newest owner snapshot of each kind until a later owner snapshot replaces it as the pruning bound, and start new devices from that one. The pruning bullets below describe that later state.
 
 - Trigger: more than 1,000 updates or 2 MB of updates since the last snapshot, or right after a key rotation. The DO asks one connected owner if there is one, otherwise an editor (`please-snapshot`); any editor may also volunteer. The details document has its own snapshots, written by someone with details access.
 - The snapshot body holds `Y.encodeStateAsUpdate(doc)` (GC on), its state vector and `coversSeq`. It is stored in R2 at `snap/<treeId>/<snapshotId>` and indexed in the DO, with whether its author was an owner.
@@ -573,13 +583,16 @@ CREATE INDEX blobs_tree ON blobs(tree_id);
 -- DO "tree:<treeId>" and "vault:<accountId>". `seq` comes from one counter across the three tables.
 CREATE TABLE streams   (device_pk BLOB NOT NULL, kind TEXT NOT NULL, counter INTEGER NOT NULL, hash BLOB NOT NULL,
                         epoch INTEGER NOT NULL, PRIMARY KEY (device_pk, kind));  -- the head of each chain
--- Plus in key-value storage: current_epoch, last_seq, and `rotating` while a rotation runs (§2.4.1).
+-- Plus in key-value storage: current_epoch, last_seq, `rotating` while a rotation runs, and the
+-- rotation holds with their expiry (§2.4.1).
 CREATE TABLE updates   (seq INTEGER PRIMARY KEY AUTOINCREMENT, epoch INTEGER NOT NULL, device_id TEXT NOT NULL,
-                        envelope BLOB NOT NULL, padded_bytes INTEGER NOT NULL, received_at INTEGER NOT NULL);
+                        envelope BLOB NOT NULL, padded_bytes INTEGER NOT NULL, received_at INTEGER NOT NULL,
+                        cut_off INTEGER NOT NULL DEFAULT 0);  -- left behind by a rotation; kept
 CREATE TABLE snapshots (id TEXT PRIMARY KEY, epoch INTEGER NOT NULL, covers_seq INTEGER NOT NULL, r2_key TEXT NOT NULL,
                         padded_bytes INTEGER NOT NULL, device_id TEXT NOT NULL, created_at INTEGER NOT NULL);
 CREATE TABLE inbox     (seq INTEGER PRIMARY KEY AUTOINCREMENT, epoch INTEGER NOT NULL, device_id TEXT NOT NULL,
-                        envelope BLOB NOT NULL, padded_bytes INTEGER NOT NULL, received_at INTEGER NOT NULL);
+                        envelope BLOB NOT NULL, padded_bytes INTEGER NOT NULL, received_at INTEGER NOT NULL,
+                        cut_off INTEGER NOT NULL DEFAULT 0);
 ```
 
 ### 3.3 Every field the server can see, and why
@@ -630,15 +643,21 @@ None. BRIEF 8's Durable-Objects-per-tree model fits well: the DO is a natural or
 
 The cryptography does not depend on these rules to keep keys secret, but the owner's chance to refuse does.
 
+**Pilot (brief 32).** Not built and not routed: trusted-relative recovery (the `SocialRecoveryApi` group is left out of `Api`, so its paths answer 404), editor invites (`mayCreateInvite`: owners only), view links (`mode: 'view'` is a bad request) and in-place identity change (`checkLogAppend` and readers refuse `identity changed`). The first four bullets below apply once trusted-relative recovery returns.
+
 - **Release gate.** `collect` returns the resealed shares, the wrapped UMK, the key bundle and an enrolment session only when `responses` from distinct trustees of the request's set ≥ threshold, now ≥ `release_after` and the status is not `cancelled` or `expired`. It checks `SHA-256(proof)` in constant time first. Before that it says only how many responded and when release is possible.
 - **Requests are unauthenticated.** Limit them per client address (for example 3 a day) with a higher ceiling per account (for example 10 a day), answer unknown logins and account ids with a plausible response, and tell every device of the account and its email at once. A stranger with several addresses can still use up an account's ceiling and delay a real recovery; support can reset it.
 - **Cancel** (`recoveryCancelled`): one call from any device of the account cancels; a trustee's call adds a row to `recovery_cancellations`, and two distinct trustees of the set cancel.
 - **`configureSocial`** refuses a `generation` that is not higher than the current one, and the same trustee twice.
 - **`configureSocial`** replaces the set, its wrap, its shares and all open requests in one batch.
 - **After a completed recovery** the client rotates the master key, replaces its identity and makes a new set (crypto-design §5, §9.1); the server marks the request `completed`.
-- **Master key rotation** (`PUT /accounts/me/master-key`) replaces the account's keys, so it needs a fresh passkey or password check in the same request or just before it, not only a session (WP-08 adds it to the contract). One batch with compare-and-set on `key_bundle_ver`: new bundle, public keys, wraps; the replaced keys stay in `account_identities`; wraps not listed are deleted; other sessions end.
-- **Certificates:** the server accepts one only if it verifies under an identity in `account_identities` for that account and names a registered, unrevoked device. It never deletes one while the device exists.
-- **Log appends** (`checkLogAppend` from `@tawi/crypto/wire`, for `appendMembershipLog`, invite approval, tree creation and each entry of a rotation) check the tree, position, chain, that the signer is an owner and not revoked, and return the two signatures the Worker must verify with WebCrypto. The certificate is checked against the identity the **log** records for the signer, not `accounts.sign_pk`: an owner records their own new identity with the old certificate, and a device writes under the old one until then. The Worker does not repeat the other replay rules, so an owner can append an entry every reader refuses; WP-09 should refuse what is cheap to refuse.
-- **Invites:** owners and editors create join invites (role at most their own; view links owners only). Removing or demoting a member revokes their pending invites. `GET /invites/:id/redemptions` is for the invite's creator only. Any owner of the tree may decide.
+- **Master key rotation** (`PUT /accounts/me/master-key`, review 3 M5) replaces the account's keys, so a session is not enough. The Worker answers `Forbidden` unless **both** hold:
+  - `proof` is fresh: a passkey assertion for a credential of this account, with user verification, over a single-use challenge from `passkeyOptions` issued in the last 5 minutes; or the password `authKey` (against `auth_verifier`, counting failures); or the recovery kit `authKey`.
+  - `identitySignature` verifies, with the account's **current** `sign_pk`, over `masterKeyRotationMessage(accountId, request)` from `@tawi/crypto/wire` (the client signs with `signMasterKeyRotation`), so the whole request is covered.
+
+  Then one batch with compare-and-set on `key_bundle_ver`: new bundle, public keys, wraps; the replaced keys stay in `account_identities`; wraps not listed are deleted; other sessions end. Email the account afterwards. **The app shows a new identity QR or safety code only after this call has succeeded** (review 3, M2). `configureSocial` gets the same two checks when it returns.
+- **Devices and certificates** (review 3, M1): `enrol` and `certify` apply `checkDeviceRegistration` from `@tawi/crypto/wire`: the certificate names the **signed-in account**, and neither its device id nor its device key is registered to another account (or the key to another id). A unique index on `devices.sign_pk` settles races. The signature must verify under an identity in `account_identities` for that account; `certify` needs a registered, unrevoked device. A certificate is never deleted while its device exists.
+- **Log appends** (`checkLogAppend` from `@tawi/crypto/wire`, for tree creation, `appendMembershipLog`, invite approval and rotations; review 3, M3). It takes the stored entries and **all the entries of the request**, runs the same state machine as every reader (`log-state.ts`: tree, position, chain, owner, revocation, duplicate members, commitments, epochs, a rotation for every removal, no `identity changed` in the pilot), and returns the signatures the Worker must verify with WebCrypto. Verify them all, then store all the entries or none, with compare-and-set on the log position. The signer must be the session's account. `appendMembershipLog` refuses a `key rotated` entry, which only the Durable Object may apply. The certificate is checked against the identity the **log** records for the signer, not `accounts.sign_pk`: a device writes under the old identity until the member is removed and added again.
+- **Invites:** in the pilot only owners create them (`mayCreateInvite`), in join mode. Removing or demoting a member revokes their pending invites. `GET /invites/:id/redemptions` is for the invite's creator only. Any owner of the tree may decide. After the pilot: editors create join invites (role at most their own), owners create view links.
 - **Device pairing** (the QR flow, brief 28): a pairing record holds only the request id, `SHA-256(deviceLinkProof)` and the sealed box. The new phone creates it before it shows the code (an id is taken once). It accepts one answer, requires a full session of the account to write it, and is deleted after 2 minutes. The new phone's public key is never sent to the server. **Collecting needs the proof**, compared in constant time: the request id is in the QR code, so someone who photographed it must get nothing, least of all an enrolment session. Collecting returns the box, the key bundle and an enrolment session, so the phone can show whose account it is before using it. A successful pairing notifies every device and the account email.
 
