@@ -3,7 +3,7 @@
 import { maxJsonBodyBytes, maxLogEntryBytes } from '@tawi/api-contract'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { confirmClosedEnvelopes } from '../src/acceptance'
-import { ReplayGuard, chainPositionOf, envelopeHash } from '../src/envelope'
+import { ReplayGuard, chainPositionOf, envelopeHash, sealEnvelope } from '../src/envelope'
 import { generateIdentity } from '../src/identity'
 import { MAX_CUTOFFS, MAX_LOG_ENTRY_BYTES, parseLogEntry } from '../src/log-wire'
 import { type LogHead, logHeadOf } from '../src/membership'
@@ -71,6 +71,30 @@ describe('a removed member cannot rewrite what they wrote (F1)', () => {
     expect(client.verdict(one, njeri)).toBe('unconfirmed')
     expect(client.verdict(two, njeri)).toBe('unconfirmed')
     expect(client.verdict(three, njeri)).toBe('unauthorised')
+  })
+
+  // The author links the cutoff's chain to an envelope that is not the one before it.
+  test('only a chain of consecutive counters confirms', async () => {
+    const { tree, wanjiru, njeri } = await family()
+    const key = tree.keys.current
+    const logHead = tree.head!
+    const planted = envelope(tree, njeri, { text: 'planted' })
+    const last = sealEnvelope(key, njeri.device, {
+      kind: 'update',
+      deviceId: njeri.deviceId,
+      after: { counter: 4, hash: envelopeHash(planted) },
+      authorAccountId: njeri.accountId,
+      createdAt: AT,
+      logHead,
+      clientIds: [],
+      stateVector: new Uint8Array(),
+      body: new Uint8Array(),
+    })
+    await tree.append(wanjiru, { type: 'member-removed', accountId: njeri.accountId })
+    await tree.rotate([{ who: njeri, envelope: last }])
+    const client = await reader(tree)
+    client.confirmed = confirmClosedEnvelopes(client.view, [planted, last])
+    expect(client.verdict(planted, njeri)).toBe('unconfirmed')
   })
 
   test('the single envelope of the review attack', async () => {

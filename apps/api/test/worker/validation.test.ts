@@ -93,3 +93,16 @@ test('password sign-in takes authKey', async () => {
   expect(await signIn({ login, authVerifier: secret })).toBe(400)
   expect(await signIn({ login, authKey: b64url(new Uint8Array(31)) })).toBe(400)
 })
+
+// The request id is in the QR code, so collecting a pairing needs more than the id.
+test('collecting a device pairing needs the proof', async () => {
+  const app = appFor(await seedAccount())
+  const collect = async (body: Record<string, string>) =>
+    (
+      await app.fetch(
+        new Request(url(`/api/devices/pairings/${'A'.repeat(22)}/collect`), json(body)),
+      )
+    ).status
+  expect(await collect({})).toBe(400)
+  expect(await collect({ proof: b64url(new Uint8Array(32)) })).toBe(501)
+})

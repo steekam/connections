@@ -8,6 +8,8 @@ import {
   type DeviceLinkRequest,
   type Reauthentication,
   createDeviceLinkRequest,
+  deviceLinkProof,
+  deviceLinkProofHash,
   deviceLinkQrText,
   openDeviceLink,
   parseDeviceLinkQrText,
@@ -688,6 +690,18 @@ describe('adding a device by QR', () => {
     const refused = openDeviceLink(request, sealed, { keyBundle, now: NOW })
     refused.reject()
     expect(errorCode(() => refused.confirm())).toBe('invalid-argument')
+  })
+
+  test('only the new phone can prove it made the request', async () => {
+    const request = createDeviceLinkRequest(NOW)
+    const proof = deviceLinkProof(request)
+    expect(deviceLinkProof(request)).toEqual(proof)
+    expect(deviceLinkProof(createDeviceLinkRequest(NOW))).not.toEqual(proof)
+    // Nothing the code shows gives it away.
+    expect(proof).not.toEqual(request.publicKey)
+    expect(hex(await deviceLinkProofHash(request))).toBe(
+      createHash('sha256').update(proof).digest('hex'),
+    )
   })
 
   test('someone else answering the code shows another safety code', async () => {

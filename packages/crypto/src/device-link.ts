@@ -12,15 +12,17 @@
 // the key back until the person has confirmed the account name and safety code.
 import { Reader, Writer, assertBytes, fromBase32, toBase32 } from './codec'
 import { fail } from './errors'
-import { Format, readPrefix, writePrefix } from './formats'
+import { Format, KdfContext, readPrefix, writePrefix } from './formats'
 import { INTERNAL, SecretHandle, reveal } from './handles'
 import {
   KEY_BYTES,
   PUBLIC_KEY_BYTES,
   boxPublicKey,
   equalBytes,
+  kdf,
   openSealed,
   seal,
+  sha256,
   zero,
 } from './primitives'
 import { DEVICE_LINK_QR_PREFIX, qrPayload } from './qr'
@@ -72,6 +74,17 @@ export function createDeviceLinkRequest(now = Date.now()): DeviceLinkRequest {
     boxPublicKey(secretKey),
     secretKey,
   )
+}
+
+// What lets only the new phone collect the answer. It registers the hash with the request id before
+// it shows the code and sends the proof to collect. Both come from the secret key, which the code
+// does not carry, so a photograph of the code collects nothing.
+export function deviceLinkProof(request: DeviceLinkRequest): Uint8Array {
+  return kdf(reveal(request), 1, KdfContext.linkProof)
+}
+
+export async function deviceLinkProofHash(request: DeviceLinkRequest): Promise<Uint8Array> {
+  return sha256(deviceLinkProof(request))
 }
 
 export function deviceLinkQrText(request: DeviceLinkRequest): string {

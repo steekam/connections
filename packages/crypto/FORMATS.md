@@ -313,6 +313,8 @@ to those in the record and matching the check.
 
 ```
 sealed(0d 01 | accountId id | requestId[16] | UMK[32] | accountName str (≤ 256), new device's pk)
+
+collect proof = kdf(request secret key, 1, "linkprof"); the server stores SHA-256(proof)
 ```
 
 ### Backup file (`0e`)

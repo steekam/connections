@@ -9,6 +9,7 @@ import { decryptBackup, encryptBackup } from '../src/backup'
 import { blobHash, decryptBlob, encryptBlob } from '../src/blob'
 import {
   createDeviceLinkRequest,
+  deviceLinkProof,
   deviceLinkQrText,
   openDeviceLink,
   parseDeviceLinkQrText,
@@ -291,6 +292,7 @@ async function build() {
         authKey: hex(kitKeys.authKey),
       },
       deviceLinkQrText: deviceLinkQrText(linkRequest),
+      deviceLinkProof: hex(deviceLinkProof(linkRequest)),
       recoveryRequestWords: recoveryRequestWords(recoveryRequest.publicKey).join(' '),
       recoveryRequestProof: hex(recoveryRequestProof(recoveryRequest)),
       identityQrText: identityQrText('account-1', identity),

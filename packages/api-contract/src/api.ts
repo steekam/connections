@@ -234,7 +234,14 @@ export class DevicesApi extends HttpApiGroup.make('devices')
       success: HttpApiSchema.NoContent,
       error: [BadRequest, NotFound, NotImplemented],
     }).middleware(Authentication),
-    // Adding a phone by QR (data-schema §4). The old phone posts the box from `sealDeviceLink`;
+    // Adding a phone by QR (data-schema §4). Before it shows the code, the new phone registers the
+    // request id with SHA-256 of `deviceLinkProof`; an id is taken once.
+    HttpApiEndpoint.post('pairingCreate', '/pairings', {
+      payload: Schema.Struct({ requestId: PairingId, proofHash: Digest }),
+      success: HttpApiSchema.NoContent,
+      error: [Conflict, NotImplemented],
+    }).middleware(AuthRateLimit),
+    // The old phone posts the box from `sealDeviceLink`;
     // one answer per request id, deleted after 2 minutes. The new phone's public key is never sent.
     HttpApiEndpoint.post('pairingAnswer', '/pairings/:requestId', {
       params: { requestId: PairingId },
@@ -242,10 +249,12 @@ export class DevicesApi extends HttpApiGroup.make('devices')
       success: HttpApiSchema.NoContent,
       error: [Conflict, NotImplemented],
     }).middleware(Authentication),
-    // The new phone, which has no session yet. It needs the key bundle to show whose account it
+    // The new phone, which has no session yet. The request id is in the QR code, so knowing it must
+    // get nothing: the server compares SHA-256(proof) first. The phone needs the key bundle to show whose account it
     // is joining before it uses it.
     HttpApiEndpoint.post('pairingCollect', '/pairings/:requestId/collect', {
       params: { requestId: PairingId },
+      payload: Schema.Struct({ proof: Digest }),
       success: Schema.Struct({ sealed: Ciphertext, ...EnrolmentSession.fields }),
       error: [NotFound, NotImplemented],
     }).middleware(AuthRateLimit),

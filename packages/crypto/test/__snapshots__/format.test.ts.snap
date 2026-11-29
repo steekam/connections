@@ -42,6 +42,8 @@ exports[`package surface > runtime exports 1`] = `
   "derivePasskeyUnlock",
   "derivePasswordUnlock",
   "deriveVaultKey",
+  "deviceLinkProof",
+  "deviceLinkProofHash",
   "deviceLinkQrText",
   "encryptBackup",
   "encryptBlob",

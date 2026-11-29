@@ -201,6 +201,8 @@ export {
   type Reauthentication,
   type ScannedDeviceLink,
   createDeviceLinkRequest,
+  deviceLinkProof,
+  deviceLinkProofHash,
   deviceLinkQrText,
   openDeviceLink,
   parseDeviceLinkQrText,

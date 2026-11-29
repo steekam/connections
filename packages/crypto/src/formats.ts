@@ -54,6 +54,7 @@ export const KdfContext = {
   kitBackupHint: 'bkphint_',
   social: 'social__',
   requestProof: 'reqproof',
+  linkProof: 'linkprof',
   inviteLink: 'invlink_',
   inviteProof: 'invproof',
   inviteBind: 'invbind_',

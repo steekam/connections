@@ -31,6 +31,7 @@ export const DevicesHandlers = HttpApiBuilder.group(Api, 'devices', (handlers) =
     enrol: notImplemented,
     revoke: notImplemented,
     certify: notImplemented,
+    pairingCreate: notImplemented,
     pairingAnswer: notImplemented,
     pairingCollect: notImplemented,
   }),
