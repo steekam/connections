@@ -64,6 +64,10 @@ People sign up, build their family tree (by tapping or by talking), share it pri
 
 None right now. New questions go here.
 
+## Risks to watch
+
+- **Tree document size (found in WP-03):** a 5,000-person Yjs document is 5.8 MB (1.2 MB gzipped), about 7x the architecture estimate; it reads in 170 ms on a Mac. WP-06 must slim the Yjs layout (fewer nested maps, shorter keys, snapshots) and measure load on a low-end Android phone before WP-09 builds on it.
+
 ## Stages
 
 0. Brief and decisions (this file).
