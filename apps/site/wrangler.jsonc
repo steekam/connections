@@ -1,0 +1,13 @@
+// Static landing page on its own Worker (assets only, no script).
+// Build with `pnpm --filter @tawi/site build`, then deploy with `wrangler deploy` from this folder.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tawi-site",
+  "compatibility_date": "2026-11-20",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page",
+  },
+  "workers_dev": true,
+  "preview_urls": false,
+}

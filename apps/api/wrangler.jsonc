@@ -64,6 +64,7 @@
     "production": {
       "name": "tawi",
       "workers_dev": true,
+      "preview_urls": false,
       "vars": { "ENVIRONMENT": "production" },
       "d1_databases": [
         {

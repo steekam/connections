@@ -1,14 +1,61 @@
 ---
+import '../styles/site.css'
+
+const appUrl = 'https://tawi.steekam.workers.dev'
 ---
 
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Tawi</title>
+    <meta name="description" content="Know your people. Tawi is a private family tree that shows how you are related." />
+    <meta name="theme-color" content="#f4b400" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Tawi: Know your people.</title>
   </head>
   <body>
-    <h1>Tawi</h1>
-    <p>Know your people.</p>
+    <div class="wrap">
+      <header class="top">
+        <a class="brand" href="/">
+          <svg class="mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+            <rect class="frame" x="5" y="5" width="90" height="90" rx="10" />
+            <path class="stroke" d="M50 84V60M50 60L28 26M50 60L72 26" />
+            <path class="diamond" d="M50 47L61 60L50 73L39 60Z" />
+          </svg>
+          <span>tawi</span>
+        </a>
+      </header>
+
+      <main>
+        <section class="hero" aria-labelledby="tagline">
+          <h1 id="tagline">Know your people.</h1>
+          <p class="lede">Tawi is a family tree you keep on your phone. Add the people you know, and see how any two of them are related.</p>
+          <a class="button" href={appUrl}>Open Tawi</a>
+        </section>
+
+        <section class="promises" aria-label="What Tawi promises">
+          <ul>
+            <li>
+              <h2>Private</h2>
+              <p>Only the people you share with can open your tree. Not even us.</p>
+            </li>
+            <li>
+              <h2>Easy enough for grandparents</h2>
+              <p>Big text, one question per screen, and an undo on every step.</p>
+            </li>
+            <li>
+              <h2>Find how you are related</h2>
+              <p>Your phone works out how two people in your family are connected, and says it in plain words.</p>
+            </li>
+          </ul>
+        </section>
+
+        <aside class="pilot">
+          <p><strong>Pilot.</strong> Tawi is being tried with a few families before it opens to everyone. Things may still change, and rough edges are expected.</p>
+        </aside>
+      </main>
+
+      <footer>Tawi. A private family tree.</footer>
+    </div>
   </body>
 </html>
