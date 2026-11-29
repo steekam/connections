@@ -60,9 +60,18 @@ People sign up, build their family tree (by tapping or by talking), share it pri
 
 27. **Isometric illustrations add character** (user request). Built with the Anatomy agent skill (github.com/wheresryan22/anatomy) with Overflow Design's isometric set (overflow.design/isometric) as the visual reference: each illustration is a physical object whose form explains the idea, with one camera, scale, line weight and shading across the set, Kanga palette, light and dark themes, calm eased motion that respects reduced motion. They live in `packages/illustrations` as SVG plus Solid components and are used for onboarding, empty states, feature highlights, the relation reveal and the marketing site.
 
+28. **Sessions and notices (orchestrator, from WP-07 questions):**
+    - **Sessions use an HttpOnly, Secure, SameSite=Strict cookie**, not a bearer token, so the WebSocket sync route can authenticate and scripts can never read the session. The app and API share one origin, so CSRF risk is limited to same-site; state-changing routes also require a custom header. Update `@tawi/api-contract` and data-schema.md accordingly in WP-08.
+    - **The server may store an account email for security notices only** (verification, "someone asked to recover your account", new device added). The owner must hear about a trusted-relative recovery request during its delay, or the refusal window is useless. Email is account metadata, never tree content; it is never sent to third parties beyond the mail provider, and emails never contain tree data or key material. Email is optional for elders who use a relative's help, but then recovery notices go to their other devices only. WP-08 adds the table and migration; threat-model.md gets a note.
+    - **WP-08 adds the missing migration** for the owner-chosen recovery delay (item 20), plus passkey registration, recovery-kit and share storage, device listing and QR pairing endpoints.
+
 ## Open decisions
 
 None right now. New questions go here.
+
+## Risks to watch
+
+- **Tree document size (found in WP-03):** a 5,000-person Yjs document is 5.8 MB (1.2 MB gzipped), about 7x the architecture estimate; it reads in 170 ms on a Mac. WP-06 must slim the Yjs layout (fewer nested maps, shorter keys, snapshots) and measure load on a low-end Android phone before WP-09 builds on it.
 
 ## Stages
 

@@ -16,12 +16,7 @@
     {
       "files": ["apps/api/**"],
       "rules": {
-        "no-console": [
-          "error",
-          {
-            "allow": ["warn", "error"]
-          }
-        ],
+        "no-console": "error",
         "no-restricted-imports": [
           "error",
           {
@@ -29,6 +24,29 @@
               {
                 "group": ["@tawi/crypto", "@tawi/crypto/*"],
                 "message": "The API never decrypts. Do not import crypto key handling into apps/api."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/api-contract/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@tawi/crypto",
+                  "@tawi/crypto/*",
+                  "cloudflare:*",
+                  "@cloudflare/*",
+                  "@effect/sql-d1",
+                  "effect/sql"
+                ],
+                "message": "The contract ships to the browser too. Keep server-only code in apps/api."
               }
             ]
           }

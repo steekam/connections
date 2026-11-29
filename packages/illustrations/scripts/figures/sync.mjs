@@ -8,7 +8,8 @@ export const meta = {
   metaphor:
     'A post office sorter with a little courier cart that carries your changes to their pigeon-holes. Offline, a pause board comes up and the cart waits with its letter: nothing is lost.',
   screens: 'Header cloud explainer ("Saved on this phone" / "Saved everywhere"); offline notice.',
-  motion: 'The cart runs to its stop once; motion="loop" repeats it while a sync runs. Offline: it stands still.',
+  motion:
+    'The cart runs to its stop once; motion="loop" repeats it while a sync runs. Offline: it stands still.',
 }
 
 export function draw(s) {

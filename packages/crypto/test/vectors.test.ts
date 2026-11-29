@@ -1,0 +1,481 @@
+// Fixed test vectors for every format (vectors.json). Deterministic formats are re-encoded and
+// compared byte for byte. Formats whose randomness lives inside libsodium or the Shamir library
+// (sealed boxes, secretstream, shares) are stored once and checked by decoding them.
+// Regenerate with `pnpm --filter @tawi/crypto vectors:generate`; a diff means a format changed.
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { beforeAll, describe, expect, test } from 'vitest'
+import { decryptBackup, encryptBackup } from '../src/backup'
+import { decryptBlob, encryptBlob } from '../src/blob'
+import {
+  createDeviceLinkRequest,
+  deviceLinkQrText,
+  openDeviceLink,
+  parseDeviceLinkQrText,
+  sealDeviceLink,
+} from '../src/device-link'
+import { openEnvelope, sealEnvelope } from '../src/envelope'
+import { reveal } from '../src/handles'
+import {
+  deviceKeySeed,
+  generateDeviceKey,
+  generateIdentity,
+  identityFingerprint,
+  issueDeviceCertificate,
+  openKeyBundle,
+  safetyCode,
+  sealKeyBundle,
+  sign,
+  unwrapDeviceKey,
+  verify,
+  verifyDeviceCertificate,
+  wrapDeviceKey,
+} from '../src/identity'
+import {
+  createInvite,
+  inviteBindingMac,
+  openInvitePayload,
+  parseInviteFragment,
+  unlockInvite,
+} from '../src/invite'
+import {
+  generateRecoveryKit,
+  recoveryKitFromQrText,
+  recoveryKitKeys,
+  recoveryKitQrText,
+  recoveryKitWords,
+} from '../src/recovery-kit'
+import { init } from '../src/sodium'
+import {
+  combineRecoveryShares,
+  createRecoveryRequest,
+  createSocialRecovery,
+  recoveryRequestWords,
+  resealShareForRequest,
+} from '../src/social-recovery'
+import {
+  generateBlobKey,
+  generateTreeKey,
+  keyringOf,
+  openBlobKey,
+  openKeyring,
+  rotateTreeKey,
+  sealBlobKey,
+  treeKeyCommitment,
+  treeKeyFromBytes,
+  treeSubkey,
+  unwrapTreeKey,
+  wrapTreeKey,
+} from '../src/tree-keys'
+import {
+  decryptLocal,
+  deriveVaultKey,
+  encryptLocal,
+  generateLocalKey,
+  generateUserMasterKey,
+  unwrapLocalKey,
+  unwrapUserMasterKey,
+  wrapLocalKey,
+  wrapUserMasterKey,
+} from '../src/umk'
+import { createPasswordParams, derivePasskeyUnlock, derivePasswordUnlock } from '../src/unlock'
+import { bytes, hex, unhex, useDeterministicRandom } from './helpers'
+
+const FILE = join(import.meta.dirname, 'vectors.json')
+const WRITE = process.env['TAWI_WRITE_VECTORS'] === '1'
+
+const PASSWORD = 'mango-river-1948'
+const BACKUP_PASSWORD = 'backup password é'
+const CREATED_AT = 1_795_000_000_000
+const BODY = bytes('a merged Yjs update')
+const SEALED_PLAINTEXT = bytes('Wanjiru, daughter of Njeri')
+const BLOB_CONTEXT = { treeId: 'tree-1', blobId: 'blob-1' }
+
+async function build() {
+  const restore = useDeterministicRandom('tawi-vectors-v1')
+  try {
+    const umk = generateUserMasterKey()
+    const identity = generateIdentity()
+    const device = generateDeviceKey()
+    const localKey = generateLocalKey()
+    const certificate = issueDeviceCertificate(identity, {
+      accountId: 'account-1',
+      deviceId: 'device-1',
+      devicePublicKey: device.publicKey,
+      createdAt: CREATED_AT,
+    })
+
+    const passwordParams = createPasswordParams()
+    const password = await derivePasswordUnlock(PASSWORD, passwordParams)
+    const prfOutput = unhex('11'.repeat(32))
+    const passkey = derivePasskeyUnlock(prfOutput)
+    const kit = generateRecoveryKit()
+    const kitKeys = recoveryKitKeys(kit)
+
+    const tree = generateTreeKey('tree-1')
+    const ring1 = keyringOf(tree)
+    const rotation = rotateTreeKey(ring1, [
+      { recipientId: 'account-1', boxPublicKey: identity.boxPublicKey },
+    ])
+    const tree2 = rotation.keyring.current
+    const blobKey = generateBlobKey()
+    const vaultKey = deriveVaultKey(umk, 'account-1')
+
+    const content = {
+      authorAccountId: 'account-1',
+      createdAt: CREATED_AT,
+      clientIds: [1, 4_294_967_295],
+      body: BODY,
+      deviceId: 'device-1',
+      counter: 7,
+    }
+    const envelopes = {
+      update: sealEnvelope(tree, device, { ...content, kind: 'update' }),
+      snapshot: sealEnvelope(tree2, device, { ...content, kind: 'snapshot' }),
+      inbox: sealEnvelope(tree, device, { ...content, kind: 'inbox' }),
+      vault: sealEnvelope(vaultKey, device, { ...content, kind: 'vault' }),
+    }
+
+    const linkRequest = createDeviceLinkRequest()
+    const recoveryRequest = createRecoveryRequest()
+
+    const inviteBase = {
+      inviter: identity,
+      inviterAccountId: 'account-1',
+      inviterName: 'Wanjiru',
+      treeTitleHint: 'Kamau family',
+    }
+    const join = await createInvite({
+      ...inviteBase,
+      inviteId: 'invite-join',
+      mode: 'join',
+      role: 'editor',
+    })
+    const view = await createInvite({
+      ...inviteBase,
+      inviteId: 'invite-view',
+      mode: 'view',
+      role: 'viewer',
+      treeKey: tree,
+    })
+    const spoken = await createInvite({
+      ...inviteBase,
+      inviteId: 'invite-code',
+      mode: 'join',
+      role: 'viewer',
+      withSpokenCode: true,
+    })
+    const invitee = {
+      accountId: 'account-2',
+      signPublicKey: identity.signPublicKey,
+      boxPublicKey: identity.boxPublicKey,
+    }
+
+    const deterministic = {
+      identity: {
+        signPublicKey: hex(identity.signPublicKey),
+        boxPublicKey: hex(identity.boxPublicKey),
+        safetyCode: safetyCode(identity.signPublicKey, identity.boxPublicKey),
+        fingerprint: hex(identityFingerprint(identity.signPublicKey, identity.boxPublicKey)),
+      },
+      keyBundle: hex(sealKeyBundle(umk, identity, 'account-1')),
+      device: {
+        publicKey: hex(device.publicKey),
+        certificate: hex(certificate),
+        signature: hex(sign(device, 'membership', bytes('event'))),
+      },
+      umkWraps: {
+        password: hex(wrapUserMasterKey(password.unlockKey, umk, 'account-1')),
+        passkey: hex(wrapUserMasterKey(passkey, umk, 'account-1')),
+        recoveryKit: hex(wrapUserMasterKey(kitKeys.unlockKey, umk, 'account-1')),
+      },
+      password: {
+        password: PASSWORD,
+        salt: hex(passwordParams.salt),
+        opslimit: passwordParams.opslimit,
+        memlimit: passwordParams.memlimit,
+        authKey: hex(password.authKey),
+      },
+      passkey: { prfOutput: hex(prfOutput) },
+      keyWraps: {
+        localKey: hex(wrapLocalKey(umk, localKey, 'device-1')),
+        deviceKey: hex(wrapDeviceKey(localKey, device, 'device-1')),
+      },
+      localData: hex(encryptLocal(localKey, 'docs:tree-1', SEALED_PLAINTEXT)),
+      treeKey: {
+        commitment: hex(treeKeyCommitment(tree)),
+        subkeys: {
+          doc: hex(treeSubkey(tree, 'doc')),
+          inbox: hex(treeSubkey(tree, 'inbox')),
+          ref: hex(treeSubkey(tree, 'ref')),
+          ring: hex(treeSubkey(tree, 'ring')),
+          blobKey: hex(treeSubkey(tree, 'blob-key')),
+        },
+      },
+      rotation: {
+        sealedKeyring: hex(rotation.sealedKeyring),
+        commitment: hex(rotation.commitment),
+      },
+      blobKey: hex(sealBlobKey(tree, blobKey, 'blob-1')),
+      envelopes: {
+        update: hex(envelopes.update),
+        snapshot: hex(envelopes.snapshot),
+        inbox: hex(envelopes.inbox),
+        vault: hex(envelopes.vault),
+      },
+      recoveryKit: {
+        words: (await recoveryKitWords(kit)).join(' '),
+        qrText: recoveryKitQrText(kit),
+        kitId: hex(kitKeys.kitId),
+        authKey: hex(kitKeys.authKey),
+      },
+      deviceLinkQrText: deviceLinkQrText(linkRequest),
+      recoveryRequestWords: recoveryRequestWords(recoveryRequest.publicKey).join(' '),
+      invites: {
+        join: {
+          fragment: join.fragment,
+          proofHash: hex(join.proofHash),
+          sealedPayload: hex(join.sealedPayload),
+          bindingMac: hex(inviteBindingMac(join.keys, invitee)),
+        },
+        view: {
+          fragment: view.fragment,
+          proofHash: hex(view.proofHash),
+          sealedPayload: hex(view.sealedPayload),
+        },
+        spokenCode: {
+          fragment: spoken.fragment,
+          spokenCode: spoken.spokenCode!,
+          proofHash: hex(spoken.proofHash),
+          sealedPayload: hex(spoken.sealedPayload),
+        },
+      },
+    }
+
+    // Secrets of the vectors above, so that another implementation can reproduce them.
+    const testSecrets = {
+      umk: hex(reveal(umk)),
+      deviceSeed: hex(deviceKeySeed(device)),
+      localKey: hex(reveal(localKey)),
+      treeKeyEpoch1: hex(reveal(tree)),
+      treeKeyEpoch2: hex(reveal(tree2)),
+      blobKey: hex(reveal(blobKey)),
+      recoveryKit: hex(reveal(kit)),
+    }
+
+    const trustees = [1, 2, 3, 4, 5].map((n) => ({
+      trusteeId: `trustee-${n}`,
+      identity: generateIdentity(),
+    }))
+
+    async function createSealed() {
+      const social = await createSocialRecovery({
+        accountId: 'account-1',
+        threshold: 3,
+        trustees: trustees.map((t) => ({
+          trusteeId: t.trusteeId,
+          boxPublicKey: t.identity.boxPublicKey,
+        })),
+      })
+      const backupData = SEALED_PLAINTEXT
+      return {
+        treeKeyWrap: hex(wrapTreeKey(tree, identity.boxPublicKey)),
+        deviceLink: hex(
+          sealDeviceLink(umk, 'account-1', parseDeviceLinkQrText(deviceLinkQrText(linkRequest))),
+        ),
+        social: {
+          wrappedUmk: hex(wrapUserMasterKey(social.unlockKey, umk, 'account-1')),
+          sealedShares: social.shares.map((share) => hex(share.sealedShare)),
+          resealedShares: social.shares.map((share, i) =>
+            hex(
+              resealShareForRequest(trustees[i]!.identity, share.sealedShare, {
+                accountId: 'account-1',
+                requestPublicKey: recoveryRequest.publicKey,
+              }),
+            ),
+          ),
+        },
+        blob: hex(encryptBlob(blobKey, SEALED_PLAINTEXT, BLOB_CONTEXT)),
+        backupWithKit: hex(
+          await encryptBackup({ recoveryKit: kit }, backupData, { createdAt: CREATED_AT }),
+        ),
+        backupWithPassword: hex(
+          await encryptBackup({ password: BACKUP_PASSWORD }, backupData, {
+            createdAt: CREATED_AT,
+          }),
+        ),
+      }
+    }
+
+    return {
+      deterministic,
+      testSecrets,
+      createSealed,
+      handles: {
+        umk,
+        identity,
+        device,
+        localKey,
+        certificate,
+        password,
+        passwordParams,
+        passkey,
+        kit,
+        tree,
+        blobKey,
+        vaultKey,
+        linkRequest,
+        recoveryRequest,
+        trustees,
+        invitee,
+      },
+    }
+  } finally {
+    restore()
+  }
+}
+
+type Built = Awaited<ReturnType<typeof build>>
+
+interface Vectors {
+  deterministic: Built['deterministic']
+  testSecrets: Built['testSecrets']
+  sealed: Awaited<ReturnType<Built['createSealed']>>
+}
+
+let built: Built
+let vectors: Vectors
+
+beforeAll(async () => {
+  await init()
+  built = await build()
+  if (WRITE) {
+    const { deterministic, testSecrets } = built
+    const sealed = await built.createSealed()
+    writeFileSync(FILE, `${JSON.stringify({ deterministic, testSecrets, sealed }, null, 2)}\n`)
+  }
+  vectors = JSON.parse(readFileSync(FILE, 'utf8')) as Vectors
+})
+
+test('deterministic formats are byte for byte stable', () => {
+  expect(built.deterministic).toEqual(vectors.deterministic)
+  expect(built.testSecrets).toEqual(vectors.testSecrets)
+})
+
+describe('committed bytes still decode', () => {
+  test('key bundle, certificate, signatures and UMK wraps', () => {
+    const v = vectors.deterministic
+    const { umk, identity, device, password, passkey, kit } = built.handles
+    const opened = openKeyBundle(umk, unhex(v.keyBundle), 'account-1')
+    expect(hex(opened.signPublicKey)).toBe(v.identity.signPublicKey)
+    expect(hex(opened.boxPublicKey)).toBe(v.identity.boxPublicKey)
+    expect(
+      verifyDeviceCertificate(unhex(v.device.certificate), identity.signPublicKey),
+    ).toMatchObject({ accountId: 'account-1', deviceId: 'device-1', createdAt: CREATED_AT })
+    expect(verify(device.publicKey, 'membership', bytes('event'), unhex(v.device.signature))).toBe(
+      true,
+    )
+    for (const [unlockKey, wrapped] of [
+      [password.unlockKey, v.umkWraps.password],
+      [passkey, v.umkWraps.passkey],
+      [recoveryKitKeys(kit).unlockKey, v.umkWraps.recoveryKit],
+    ] as const) {
+      expect(hex(reveal(unwrapUserMasterKey(unlockKey, unhex(wrapped), 'account-1')))).toBe(
+        vectors.testSecrets.umk,
+      )
+    }
+  })
+
+  test('local formats', () => {
+    const v = vectors.deterministic
+    const { umk } = built.handles
+    const localKey = unwrapLocalKey(umk, unhex(v.keyWraps.localKey), 'device-1')
+    expect(hex(reveal(localKey))).toBe(vectors.testSecrets.localKey)
+    const device = unwrapDeviceKey(localKey, unhex(v.keyWraps.deviceKey), 'device-1')
+    expect(hex(device.publicKey)).toBe(v.device.publicKey)
+    expect(decryptLocal(localKey, 'docs:tree-1', unhex(v.localData))).toEqual(SEALED_PLAINTEXT)
+  })
+
+  test('keyring, blob key and envelopes', () => {
+    const v = vectors.deterministic
+    const { device, tree, vaultKey } = built.handles
+    const tree2 = treeKeyFromBytes('tree-1', 2, unhex(vectors.testSecrets.treeKeyEpoch2))
+    const keyring = openKeyring(tree2, unhex(v.rotation.sealedKeyring))
+    expect(keyring.epochs).toEqual([1, 2])
+    expect(hex(reveal(keyring.require(1)))).toBe(vectors.testSecrets.treeKeyEpoch1)
+    expect(hex(treeKeyCommitment(tree2))).toBe(v.rotation.commitment)
+    expect(hex(reveal(openBlobKey(keyring, unhex(v.blobKey), 'blob-1')))).toBe(
+      vectors.testSecrets.blobKey,
+    )
+    const signer = { deviceId: 'device-1', publicKey: device.publicKey, accountId: 'account-1' }
+    for (const kind of ['update', 'snapshot', 'inbox'] as const) {
+      const opened = openEnvelope(unhex(v.envelopes[kind]), { keys: keyring, signer })
+      expect(opened.body).toEqual(BODY)
+      expect(opened.clientIds).toEqual([1, 4_294_967_295])
+      expect(opened.header).toMatchObject({
+        kind,
+        streamId: 'tree-1',
+        epoch: kind === 'snapshot' ? 2 : tree.epoch,
+        counter: 7,
+      })
+    }
+    expect(openEnvelope(unhex(v.envelopes.vault), { keys: vaultKey, signer }).body).toEqual(BODY)
+  })
+
+  test('sealed tree key and device link', () => {
+    const { identity, tree, linkRequest } = built.handles
+    const unwrapped = unwrapTreeKey(identity, unhex(vectors.sealed.treeKeyWrap), {
+      treeId: 'tree-1',
+      epoch: 1,
+      commitment: treeKeyCommitment(tree),
+    })
+    expect(hex(reveal(unwrapped))).toBe(vectors.testSecrets.treeKeyEpoch1)
+    const linked = openDeviceLink(linkRequest, unhex(vectors.sealed.deviceLink))
+    expect(linked.accountId).toBe('account-1')
+    expect(hex(reveal(linked.userMasterKey))).toBe(vectors.testSecrets.umk)
+  })
+
+  test('trusted-relative shares: any 3 of the stored 5 rebuild the unlock key', async () => {
+    const { recoveryRequest, trustees } = built.handles
+    const { social } = vectors.sealed
+    const unlockKey = await combineRecoveryShares(
+      recoveryRequest,
+      'account-1',
+      [4, 1, 2].map((i) => unhex(social.resealedShares[i]!)),
+    )
+    expect(hex(reveal(unwrapUserMasterKey(unlockKey, unhex(social.wrappedUmk), 'account-1')))).toBe(
+      vectors.testSecrets.umk,
+    )
+    // The sealed (not yet resealed) shares still open for their trustee.
+    const resealed = resealShareForRequest(trustees[0]!.identity, unhex(social.sealedShares[0]!), {
+      accountId: 'account-1',
+      requestPublicKey: recoveryRequest.publicKey,
+    })
+    expect(resealed.length).toBe(unhex(social.resealedShares[0]!).length)
+  })
+
+  test('blob and backups', async () => {
+    const { blobKey, kit } = built.handles
+    expect(decryptBlob(blobKey, unhex(vectors.sealed.blob), BLOB_CONTEXT)).toEqual(SEALED_PLAINTEXT)
+    const expected = { data: SEALED_PLAINTEXT, createdAt: CREATED_AT }
+    expect(await decryptBackup({ recoveryKit: kit }, unhex(vectors.sealed.backupWithKit))).toEqual(
+      expected,
+    )
+    expect(
+      await decryptBackup({ password: BACKUP_PASSWORD }, unhex(vectors.sealed.backupWithPassword)),
+    ).toEqual(expected)
+  })
+
+  test('recovery kit text and invites', async () => {
+    const v = vectors.deterministic
+    const fromQr = recoveryKitFromQrText(v.recoveryKit.qrText)
+    expect(hex(reveal(fromQr))).toBe(vectors.testSecrets.recoveryKit)
+    for (const invite of [v.invites.join, v.invites.view]) {
+      const keys = await unlockInvite(parseInviteFragment(invite.fragment))
+      expect(openInvitePayload(keys, unhex(invite.sealedPayload)).inviterName).toBe('Wanjiru')
+    }
+    const spoken = v.invites.spokenCode
+    const keys = await unlockInvite(parseInviteFragment(spoken.fragment), spoken.spokenCode)
+    expect(openInvitePayload(keys, unhex(spoken.sealedPayload)).role).toBe('viewer')
+  })
+})

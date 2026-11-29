@@ -1,12 +1,82 @@
+// One Worker serves the app, /api/* and /sync/* (docs/delivery/deployment.md).
+// Resource ids are placeholders: WP-18 creates the real D1 databases and R2
+// buckets and replaces the zero UUIDs. Nothing here touches a Cloudflare account.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "connections",
+  "name": "connections-app",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "../app/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"],
+    "run_worker_first": ["/api/*", "/sync/*"],
+  },
+  // Workers Logs keeps only what the redacting logger writes. Invocation logs
+  // and traces are off because they record full URLs and request metadata.
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": { "invocation_logs": false },
+    "traces": { "enabled": false },
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TreeSync"] }],
+
+  // ---- dev (wrangler dev, Miniflare state in .wrangler/state)
+  "vars": { "ENVIRONMENT": "dev", "LOG_HASH_KEY": "dev-only-not-a-secret" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "connections-dev",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "connections-blobs-dev" }],
+  "durable_objects": { "bindings": [{ "name": "TREE_SYNC", "class_name": "TreeSync" }] },
+  "ratelimits": [
+    { "name": "AUTH_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
+    { "name": "API_LIMIT", "namespace_id": "1002", "simple": { "limit": 300, "period": 60 } },
+  ],
+
+  "env": {
+    // LOG_HASH_KEY is a secret in preview and production: `wrangler secret put LOG_HASH_KEY --env <name>`.
+    "preview": {
+      "routes": [{ "pattern": "preview.app.example.invalid", "custom_domain": true }],
+      "vars": { "ENVIRONMENT": "preview" },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "connections-preview",
+          "database_id": "00000000-0000-0000-0000-000000000000",
+          "migrations_dir": "migrations",
+        },
+      ],
+      "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "connections-blobs-preview" }],
+      "durable_objects": { "bindings": [{ "name": "TREE_SYNC", "class_name": "TreeSync" }] },
+      "ratelimits": [
+        { "name": "AUTH_LIMIT", "namespace_id": "2001", "simple": { "limit": 10, "period": 60 } },
+        { "name": "API_LIMIT", "namespace_id": "2002", "simple": { "limit": 300, "period": 60 } },
+      ],
+    },
+    "production": {
+      "routes": [{ "pattern": "app.example.invalid", "custom_domain": true }],
+      "vars": { "ENVIRONMENT": "production" },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "connections-prod",
+          "database_id": "00000000-0000-0000-0000-000000000000",
+          "migrations_dir": "migrations",
+        },
+      ],
+      "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "connections-blobs-prod" }],
+      "durable_objects": { "bindings": [{ "name": "TREE_SYNC", "class_name": "TreeSync" }] },
+      "ratelimits": [
+        { "name": "AUTH_LIMIT", "namespace_id": "3001", "simple": { "limit": 10, "period": 60 } },
+        { "name": "API_LIMIT", "namespace_id": "3002", "simple": { "limit": 300, "period": 60 } },
+      ],
+    },
   },
 }
