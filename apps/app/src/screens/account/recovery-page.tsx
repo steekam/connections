@@ -5,6 +5,7 @@ import { createSignal, For, onSettled, Show } from 'solid-js'
 import { accountRow, newRecoveryPage, saveRecoveryPage } from '../../account/account'
 import { Screen } from '../../shell/screen'
 import { deviceRecord, family, status } from '../../state/family'
+import { pendingJoin } from '../../sharing/pending'
 import { Button } from '../../ui/button'
 import { SettingSwitch } from '../../ui/switch'
 import { PasswordField, Problem, QrCode, Working } from './parts'
@@ -30,7 +31,10 @@ const RecoveryPage = () => {
   const [needsPassword, setNeedsPassword] = createSignal(false)
   const task = useTask()
   const replacing = deviceRecord()?.kitSaved === true
-  const next = () => navigate(family() ? '/' : '/first-person', { replace: true })
+  const next = () => {
+    const joining = pendingJoin() ?? deviceRecord()?.join
+    navigate(joining ? '/j' : family() ? '/' : '/first-person', { replace: true })
+  }
 
   onSettled(() => {
     if (status() === 'new') return navigate('/welcome', { replace: true })

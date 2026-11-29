@@ -213,6 +213,23 @@ export const createAccount = async (input: SignUp): Promise<void> => {
   await keep(accountId, umk, keyBundle, device, wraps, { name: input.name, kitSaved: false })
 }
 
+/** What this phone signs with, for the sync engine and the membership log. */
+export const signer = () => {
+  const { row, deviceKey } = current()
+  return {
+    accountId: row.accountId,
+    deviceId: row.deviceId,
+    deviceKey,
+    certificate: row.certificate,
+  }
+}
+
+/** The account's identity keys. Dispose them when done. */
+export const myIdentity = (): Identity => {
+  const { row, umk } = current()
+  return openKeyBundle(umk, row.keyBundle, row.accountId).identity
+}
+
 /** The unlock key for one of this phone's own methods. */
 const reauthenticate = async (
   row: AccountRow,

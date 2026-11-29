@@ -28,6 +28,7 @@ import { Toasts } from './ui/toast'
 const person = '/family/person/:personId'
 const signIn = () => import('./screens/account/sign-in')
 const backup = () => import('./screens/account/backup')
+const share = lazy(() => import('./screens/sharing/share'))
 const Unlock = lazy(() => import('./screens/account/unlock'))
 
 const routes: RouteDefinition[] = [
@@ -54,6 +55,9 @@ const routes: RouteDefinition[] = [
     component: lazy(() => backup().then((m) => ({ default: m.RestoreBackup }))),
   },
   { path: '/welcome', component: Welcome },
+  { path: '/j', component: lazy(() => import('./screens/sharing/join')) },
+  { path: '/family/share', component: share },
+  { path: '/family/access', component: share },
   { path: '/first-person', component: FirstPerson },
   { path: '/family', component: FamilyTab },
   { path: '/family/list', component: SimpleList },

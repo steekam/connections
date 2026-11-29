@@ -4,7 +4,7 @@ import type { JSX } from '@solidjs/web'
 import { Show } from 'solid-js'
 import { nameOf } from '../data/words'
 import { Screen } from '../shell/screen'
-import { change, family, type Family } from '../state/family'
+import { change, deviceRecord, family, type Family } from '../state/family'
 import { Button } from '../ui/button'
 import { IllustrationSlot } from '../ui/illustration'
 import { FirstRun } from './first-run'
@@ -13,7 +13,13 @@ import { FirstRun } from './first-run'
 export const WithFamily = (props: { children: (family: () => Family) => JSX.Element }) => (
   <Show
     when={family() && Object.values(family()!.state.persons).some((p) => !p.removed)}
-    fallback={<FirstRun />}
+    fallback={
+      <Show when={deviceRecord()?.shared} fallback={<FirstRun />}>
+        <Screen title="Your family" tab="family">
+          <p role="status">Getting your family. This needs internet the first time.</p>
+        </Screen>
+      </Show>
+    }
   >
     {props.children(() => family()!)}
   </Show>

@@ -40,7 +40,8 @@ const Dashboard = (props: { family: Family }) => {
       menu={familyMenu}
       summary={
         <p class="summary">
-          {people().length === 1 ? '1 person' : `${people().length} people`} · not shared yet
+          {people().length === 1 ? '1 person' : `${people().length} people`} ·{' '}
+          {props.family.device.shared ? 'shared' : 'not shared yet'}
         </p>
       }
     >

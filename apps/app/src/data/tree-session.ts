@@ -1,7 +1,11 @@
 import type { RuleViolation, Step, Tombstone, TreeState } from '@tawi/domain'
 import { readTree, writeTreeChange, type TreeDocs } from '@tawi/sync'
 
-export type Refusal = RuleViolation | { code: 'newer-schema' } | { code: 'needs-details' }
+export type Refusal =
+  | RuleViolation
+  | { code: 'newer-schema' }
+  | { code: 'needs-details' }
+  | { code: 'view-only' }
 
 export type Commit = { ok: true; undo: () => void } | { ok: false; violations: Refusal[] }
 

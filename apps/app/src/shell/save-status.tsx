@@ -13,6 +13,28 @@ const words = {
     title: 'Saved everywhere',
     detail: 'A locked copy is also kept online, so your other phones and your relatives get it.',
   },
+  sending: {
+    title: 'Sending your changes',
+    detail: 'Everything is kept on this phone. A locked copy is on its way to your relatives.',
+  },
+  offline: {
+    title: 'Waiting for internet',
+    detail:
+      'Everything is kept on this phone. Your changes go to your relatives when you are online.',
+  },
+  removed: {
+    title: 'No longer shared with you',
+    detail:
+      'An owner has taken you out of this family. This phone keeps what it has. Nothing you change now reaches your relatives.',
+  },
+}
+
+const captions = {
+  phone: 'Saved',
+  everywhere: 'Saved',
+  sending: 'Sending',
+  offline: 'Offline',
+  removed: 'Not shared',
 }
 
 export const SaveStatusButton = () => {
@@ -25,7 +47,7 @@ export const SaveStatusButton = () => {
         class="appbar-saved"
         label={status().title}
         busy={writing()}
-        caption="Saved"
+        caption={captions[saveStatus()]}
         icon={
           <Show when={saveStatus() === 'everywhere'} fallback={<PhoneSavedIcon />}>
             <CloudCheckIcon />

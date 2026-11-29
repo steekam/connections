@@ -119,6 +119,8 @@ export const explain = (state: TreeState, [first]: readonly Refusal[]): string =
       return 'Type something first.'
     case 'newer-schema':
       return 'This family was changed with a newer Tawi. Update the app to change it.'
+    case 'view-only':
+      return 'You can look at this family, but not change it.'
     case 'needs-details':
       return 'You cannot see living people’s dates, places or notes, so you cannot change them.'
     default:

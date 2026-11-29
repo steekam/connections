@@ -32,7 +32,6 @@ const inSettings = ['Me']
 
 export const familyMenu = [
   { label: 'Share this tree', href: '/family/share' },
-  { label: 'Who can see this', href: '/family/access' },
   { label: 'Print', href: '/family/print' },
   { label: 'Switch family', href: '/family/switch' },
 ]
@@ -58,35 +57,6 @@ export const screens: ScreenSpec[] = [
     purpose:
       'Nothing to review. When a relative suggests a change, you will say yes or no to it here.',
     primary: { label: 'Back to your family', href: '/' },
-  },
-  {
-    spec: '13',
-    path: '/family/share',
-    title: 'Share this family',
-    crumbs: inFamily,
-    parent: '/family',
-    tab: 'family',
-    purpose: 'Choose who can see your family, and what they can do.',
-    primary: { label: 'Send invite', href: '/family/access' },
-    secondary: { label: 'Who can see this', href: '/family/access' },
-  },
-  {
-    spec: '14',
-    path: '/invite/:token',
-    title: 'You are invited',
-    parent: '/welcome',
-    purpose: 'A relative has shared their family with you. Check it is the person you expected.',
-    primary: { label: 'Open the family', href: '/' },
-  },
-  {
-    spec: '15',
-    path: '/family/access',
-    title: 'Who can see this',
-    crumbs: inFamily,
-    parent: '/family',
-    tab: 'family',
-    purpose: 'See everyone you have shared with, and stop sharing whenever you like.',
-    primary: { label: 'Share with a relative', href: '/family/share' },
   },
   {
     path: '/family/switch',

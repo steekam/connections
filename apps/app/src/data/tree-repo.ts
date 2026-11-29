@@ -20,6 +20,32 @@ export type DeviceRecord = {
   kitSaved?: boolean
   /** The recovery page's own code, kept so that a backup needs no typing. */
   kit?: string
+  /** The open tree is kept in step with the server. */
+  shared?: boolean
+  /** Invites this phone made and has not decided. Only this phone can check who answers them. */
+  invites?: PendingInvite[]
+  /** An invite being joined: waiting for an owner to say yes. */
+  join?: PendingJoin
+}
+
+/** What the invite said, kept because the link works only once. */
+export type PendingJoin = {
+  fragment: string
+  spokenCode?: string
+  inviterName: string
+  treeId: string
+  head: { seq: number; hash: number[] }
+  inviter: { accountId: string; signPublicKey: number[] }
+}
+
+export type PendingInvite = {
+  id: string
+  fragment: string
+  spokenCode?: string
+  role: 'owner' | 'editor' | 'viewer'
+  /** What the owner calls the person invited. */
+  name: string
+  expiresAt: number
 }
 
 const DEVICE_ID = 'local'

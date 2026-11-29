@@ -111,10 +111,12 @@ export const createOwnMembership = async (options: {
 const same = (a: Uint8Array, b: Uint8Array) =>
   a.length === b.length && a.every((byte, i) => byte === b[i])
 
-const merge = (known: Uint8Array[], more: readonly Uint8Array[]): Uint8Array[] => [
-  ...known,
-  ...more.filter((item) => !known.some((other) => same(item, other))),
-]
+/** Adds what is not there yet: the same entry may come both from the socket and from a request. */
+const merge = (known: Uint8Array[], more: readonly Uint8Array[]): Uint8Array[] => {
+  const all = [...known]
+  for (const item of more) if (!all.some((other) => same(item, other))) all.push(item)
+  return all
+}
 
 const ring = (
   view: MembershipView,
@@ -150,7 +152,7 @@ export const createMembershipSource = async (options: {
   const { db, vault, treeId, me, fetch } = options
   let stored = await loadMembership(db, vault, treeId)
   if (!stored) throw new Error('no membership for this tree')
-  let current: Membership
+  let current: Membership | undefined
 
   const replay = async (next: StoredMembership): Promise<Membership> => {
     const view = await replayMembershipLog(next.entries, {
@@ -160,12 +162,12 @@ export const createMembershipSource = async (options: {
     })
     const member = view.member(me.accountId)
     // Someone removed is given no new keys, and keeps the ones they had.
-    const keys = member ? ring(view, me, next.keys, 'main')! : current.keys
+    const keys = member || !current ? ring(view, me, next.keys, 'main')! : current.keys
     const detailsKeys = member
       ? member.details
         ? ring(view, me, next.keys, 'details')
         : undefined
-      : current.detailsKeys
+      : current?.detailsKeys
     return {
       view,
       keys,
@@ -177,7 +179,7 @@ export const createMembershipSource = async (options: {
   current = await replay(stored)
 
   return {
-    current: () => current,
+    current: () => current!,
     async refresh(update) {
       const fetched = fetch && (!update || update.entries.length > 0) && (await fetch(stored!))
       const entries = merge(stored!.entries, [

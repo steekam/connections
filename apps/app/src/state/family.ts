@@ -19,6 +19,7 @@ import {
   encodeDoc,
   mergeIntoDoc,
   onLocalUpdate,
+  openTreeDocs,
   type DocName,
   type TreeDocs,
 } from '@tawi/sync'
@@ -50,6 +51,7 @@ const RECENT_KEPT = 6
 export const db = new TawiDb()
 
 let repo: TreeRepo
+let vault: Vault
 let docs: TreeDocs | undefined
 const [record, setRecord] = createSignal<DeviceRecord | undefined>()
 export { record as deviceRecord }
@@ -60,6 +62,9 @@ let unwritten = 0
 let channel: BroadcastChannel | undefined
 /** Changes to the open tree that are not stored yet. A failed save leaves them here. */
 let unsaved: DocUpdate[] = []
+
+/** Set while the tree is shared: the sync engine stores changes, and says who may make them. */
+let shared: { mayEdit: () => boolean } | undefined
 
 const publish = (): void => {
   setFamily(session ? { state: session.state, index: indexTree(session.state), device } : undefined)
@@ -112,17 +117,18 @@ const wholeTree = (docs: TreeDocs): DocUpdate[] =>
 const open = (opened: TreeDocs): void => {
   docs = opened
   const treeId = device.treeId!
-  onLocalUpdate(opened, (name, update) => unsaved.push({ name, update }))
+  if (!shared) onLocalUpdate(opened, (name, update) => unsaved.push({ name, update }))
   session = createTreeSession(
     opened,
     () => {
       publish()
-      saveTree(treeId)
+      if (!shared) saveTree(treeId)
     },
     () => tombstone(device.accountId, new Date().toISOString()),
   )
   if (channel) {
     channel.onmessage = async () => {
+      if (shared) return
       await repo.mergeStored(treeId, opened)
       session?.reload()
       publish()
@@ -144,18 +150,41 @@ export const initFamily = async (): Promise<void> => {
 
 /** After unlock, or after an account was made or brought to this phone. */
 export const openFamily = async (
-  vault: Vault,
+  opening: Vault,
   accountId: string,
   initial: Partial<DeviceRecord> = {},
 ): Promise<void> => {
+  vault = opening
   repo = createTreeRepo(db, vault)
   const stored = await repo.loadDevice()
   device = stored ?? { accountId: accountId as AccountId, recent: [], hidden: [], ...initial }
   if (!stored) await repo.saveDevice(device)
-  const opened = device.treeId && (await repo.loadTree(device.treeId))
+  // A shared tree is opened by the sync engine, from the same rows.
+  const opened = !device.shared && device.treeId && (await repo.loadTree(device.treeId))
   if (opened) open(opened)
   setRecord(device)
   setStatus('ready')
+  if (device.shared) await (await import('../sharing/live')).startSync()
+}
+
+/** The open vault, for the sync engine's own rows. */
+export const familyVault = (): Vault => vault
+
+/** Resolves once every change made so far is stored. */
+export const saved = async (): Promise<void> => {
+  await saving
+}
+
+/** Makes the sync engine's documents the open tree. */
+export const attachShared = (engine: TreeDocs, rights: { mayEdit: () => boolean }): void => {
+  shared = rights
+  open(engine)
+}
+
+/** Reads the tree again after another device's changes arrived. */
+export const reloadShared = (): void => {
+  session?.reload()
+  publish()
 }
 
 /** Reloading is the surest way to forget every key and every name. */
@@ -169,7 +198,12 @@ export const exportTree = ():
   | { treeId: TreeId; main: Uint8Array; details: Uint8Array }
   | undefined =>
   docs && device.treeId
-    ? { treeId: device.treeId, main: encodeDoc(docs.main), details: encodeDoc(docs.details!) }
+    ? {
+        treeId: device.treeId,
+        main: encodeDoc(docs.main),
+        // Without details access there is no details document to save.
+        details: encodeDoc(docs.details ?? openTreeDocs({ main: [] }).main),
+      }
     : undefined
 
 /** Merges a backed-up tree into what is here, and makes it the open one. */
@@ -178,6 +212,8 @@ export const importTree = async (
   record: Pick<DeviceRecord, 'meId' | 'recent' | 'hidden'>,
 ): Promise<void> => {
   await saving
+  // A shared tree comes back from the server; merging a backup into it is not built.
+  if (device.shared) throw new Error('shared-tree')
   await repo.saveUpdates(tree.treeId, [
     { name: 'main', update: tree.main },
     { name: 'details', update: tree.details },
@@ -212,6 +248,10 @@ export const startFamily = (title: string): void => {
  * when it is refused, nothing changes and the reasons come back.
  */
 export const change = (message: string, step: Step): Commit => {
+  if (shared && !shared.mayEdit()) {
+    showToast('You can look at this family, but not change it.')
+    return { ok: false, violations: [{ code: 'view-only' }] }
+  }
   const result = session!.commit(step)
   if (result.ok) undoStack.push({ message, undo: result.undo })
   return result
