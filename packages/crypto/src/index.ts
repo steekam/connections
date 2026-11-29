@@ -27,8 +27,12 @@ export {
 } from './identity'
 
 export {
+  IDENTITY_CHECK_WORDS,
+  type IdentityCheck,
   type IdentitySource,
   type VerifiedIdentity,
+  identityCheckFromText,
+  identityCheckFromWords,
   identityQrText,
   verifyScannedIdentity,
 } from './verified-identity'
@@ -124,11 +128,23 @@ export {
 } from './recovery-kit'
 
 export {
+  DEFAULT_RECOVERY_DELAY_SECONDS,
+  DEFAULT_THRESHOLD,
+  MIN_THRESHOLD,
+  REQUEST_WORD_COUNT,
+  type HeldRecoveryShare,
+  type RecoveredAccount,
   type RecoveryRequest,
+  type RecoverySighting,
   type SocialRecoverySetup,
+  acceptRecoveryShare,
   combineRecoveryShares,
   createRecoveryRequest,
   createSocialRecovery,
+  observeRecoveryRequest,
+  recoveryIdentityCheck,
+  recoveryRequestProof,
+  recoveryRequestProofHash,
   recoveryRequestWords,
   resealShareForRequest,
 } from './social-recovery'

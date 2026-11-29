@@ -8,7 +8,7 @@ Status: proposal from the architecture worker. Implements the model in `domain-m
 2. The server never merges or reads documents. It orders envelopes (assigns `seq`), checks the sender's role and signature, stores them, and fans them out.
 3. **Compaction is a client job.** An editor's device periodically writes an encrypted, signed snapshot. The server prunes updates the snapshot covers after a 30-day grace period.
 4. Each tree also has an **inbox** stream for Suggestions (domain-model §4). Viewers may write to the inbox but not to the document.
-5. The server's D1 database holds no names, dates, places, tree titles, group names, or email addresses. Login identifiers are stored only as a keyed hash.
+5. The server's D1 database holds no names, dates, places, tree titles or group names. Login identifiers are stored only as a keyed hash. The one exception is an optional email address kept for security notices (brief 28).
 6. All ciphertexts are padded to size buckets so the server learns sizes only roughly.
 
 ---
@@ -323,32 +323,54 @@ CREATE TABLE recovery_kits (
 );
 CREATE UNIQUE INDEX recovery_kits_kit_id ON recovery_kits(kit_id);
 
+CREATE TABLE recovery_sets (                    -- one current set per account
+  account_id       TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  set_id           TEXT NOT NULL UNIQUE,        -- new on every recovery or trustee change
+  threshold        INTEGER NOT NULL CHECK (threshold >= 3),
+  delay_seconds    INTEGER NOT NULL,            -- chosen by the owner, default 72 h (brief 20, 28)
+  wrapped_umk      BLOB NOT NULL,               -- user master key wrapped by the social unlock key
+  created_at       INTEGER NOT NULL
+);
+
 CREATE TABLE recovery_shares (
   account_id       TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-  set_id           TEXT NOT NULL,               -- one set per configuration
+  set_id           TEXT NOT NULL REFERENCES recovery_sets(set_id) ON DELETE CASCADE,
   trustee_id       TEXT NOT NULL REFERENCES accounts(id),
-  threshold        INTEGER NOT NULL,
-  sealed_share     BLOB NOT NULL,               -- Shamir share sealed to the trustee's box_pk
+  sealed_share     BLOB NOT NULL,               -- owner-signed share record sealed to the trustee's box key
   created_at       INTEGER NOT NULL,
-  PRIMARY KEY (account_id, set_id, trustee_id)
+  PRIMARY KEY (set_id, trustee_id)
 );
 
 CREATE TABLE recovery_requests (
   id               TEXT PRIMARY KEY,
-  account_id       TEXT NOT NULL REFERENCES accounts(id),
-  set_id           TEXT NOT NULL,
+  account_id       TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  set_id           TEXT NOT NULL,               -- the server fills in the current set
   ephemeral_pk     BLOB NOT NULL,               -- X25519 key of the new device
+  proof_hash       BLOB NOT NULL,               -- SHA-256 of the requester's proof; needed to collect
   status           TEXT NOT NULL CHECK (status IN ('waiting','ready','cancelled','completed','expired')),
   created_at       INTEGER NOT NULL,
-  release_after    INTEGER NOT NULL             -- created_at + 72 h cancel window
+  release_after    INTEGER NOT NULL             -- created_at + the set's delay_seconds
 );
+CREATE INDEX recovery_requests_account ON recovery_requests(account_id, created_at);
 
 CREATE TABLE recovery_responses (
   request_id       TEXT NOT NULL REFERENCES recovery_requests(id) ON DELETE CASCADE,
-  trustee_id       TEXT NOT NULL,
-  resealed_share   BLOB NOT NULL,               -- share re-sealed to ephemeral_pk
+  trustee_id       TEXT NOT NULL,               -- must be a trustee of the request's set
+  resealed_share   BLOB NOT NULL,               -- share record re-sealed to ephemeral_pk
   created_at       INTEGER NOT NULL,
   PRIMARY KEY (request_id, trustee_id)
+);
+
+CREATE TABLE webauthn_challenges (              -- single use, short lived
+  challenge_hash   BLOB PRIMARY KEY,
+  account_id       TEXT,                        -- NULL for a sign-in
+  expires_at       INTEGER NOT NULL
+);
+
+CREATE TABLE account_emails (                   -- security notices only (brief 28); optional
+  account_id       TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  email            TEXT NOT NULL,
+  verified_at      INTEGER
 );
 
 CREATE TABLE devices (
@@ -515,8 +537,9 @@ CREATE TABLE inbox     (seq INTEGER PRIMARY KEY AUTOINCREMENT, epoch INTEGER NOT
 | `key_bundle`, all `wrapped_*`, `sealed_*` | D1 | Stored for the client | Ciphertext only; sizes padded |
 | `kdf_salt`, limits, `auth_verifier` | D1 | Password login | Allows an offline guessing attack on the password if D1 leaks (mitigated by Argon2id cost; see threat model) |
 | Passkey `credential_id`, `public_key`, `sign_count`, `prf_salt` | D1 | WebAuthn login | Authenticator identity (not the person) |
-| Recovery `trustee_id`, `threshold` | D1 | Route shares to trustees | **Who trusts whom**: a strong hint of family ties |
-| Recovery request status and times | D1 | Run the 72-hour cancel window | That a recovery is in progress |
+| Recovery `trustee_id`, `threshold`, `delay_seconds` | D1 | Route shares to trustees; run the release gate | **Who trusts whom**: a strong hint of family ties |
+| Recovery request status and times, request key | D1 | Run the cancel window; trustees need the key | That a recovery is in progress |
+| `account_emails.email` | D1 | Security notices (brief 28) | The person's email address. Used for nothing else; emails never contain tree data or key material |
 | `devices.*` | D1 | Device revocation, signature checks | Number of devices; last-seen day |
 | `sessions.*` | D1 | Authentication | Login times |
 | `trees.id`, `created_by`, `current_epoch`, times | D1 | Route, authorise, enforce epoch | Tree age; how often members are removed (epoch count) |
@@ -544,3 +567,13 @@ Not visible to the server: names, dates, places, relationships, notes, photos, t
 ## Objections
 
 None. BRIEF 8's Durable-Objects-per-tree model fits well: the DO is a natural ordering point and fan-out hub, and its SQLite storage holds the update log.
+
+## 4. Recovery rules for the Worker (WP-08)
+
+The cryptography does not depend on these rules to keep keys secret, but the owner's chance to refuse does.
+
+- **Release gate.** `collect` returns the resealed shares, the wrapped UMK, the key bundle and an enrolment session only when `responses` from distinct trustees of the request's set ≥ threshold, now ≥ `release_after` and the status is not `cancelled` or `expired`. It checks `SHA-256(proof)` in constant time first. Before that it says only how many responded and when release is possible.
+- **Requests are unauthenticated**, so limit them per account (for example 3 a day) as well as per client, answer unknown logins and account ids with a plausible response, and tell every device of the account and its email at once.
+- **Cancel** by any device of the account or any trustee of the set.
+- **`configureSocial`** replaces the set, its wrap, its shares and all open requests in one batch.
+- **After a completed recovery** the client rotates the master key and makes a new set (crypto-design §5, §9.1); the server marks the request `completed`.

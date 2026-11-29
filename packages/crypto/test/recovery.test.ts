@@ -1,4 +1,5 @@
 // Recovery kit, trusted-relative (Shamir) recovery and adding a device by QR.
+import { createHash } from 'node:crypto'
 import fc from 'fast-check'
 import { split } from 'shamir-secret-sharing'
 import { beforeAll, describe, expect, test } from 'vitest'
@@ -9,8 +10,16 @@ import {
   parseDeviceLinkQrText,
   sealDeviceLink,
 } from '../src/device-link'
+import { Writer, concat } from '../src/codec'
 import { INTERNAL, reveal } from '../src/handles'
-import { generateIdentity } from '../src/identity'
+import {
+  generateIdentity,
+  identityBoxSecret,
+  identityFingerprint,
+  sealKeyBundle,
+  signAsIdentity,
+} from '../src/identity'
+import { openSealed, seal } from '../src/primitives'
 import {
   RecoveryKit,
   checkRecoveryWords,
@@ -24,14 +33,24 @@ import {
 } from '../src/recovery-kit'
 import { init } from '../src/sodium'
 import {
+  acceptRecoveryShare,
   combineRecoveryShares,
   createRecoveryRequest,
   createSocialRecovery,
+  observeRecoveryRequest,
+  recoveryIdentityCheck,
+  recoveryRequestProof,
+  recoveryRequestProofHash,
   recoveryRequestWords,
   resealShareForRequest,
 } from '../src/social-recovery'
-import { generateUserMasterKey, unwrapUserMasterKey, wrapUserMasterKey } from '../src/umk'
-import type { VerifiedIdentity } from '../src/verified-identity'
+import { generateUserMasterKey, wrapUserMasterKey } from '../src/umk'
+import {
+  type VerifiedIdentity,
+  identityCheckFromText,
+  identityCheckFromWords,
+  identityCheckWords,
+} from '../src/verified-identity'
 import {
   asyncErrorCode,
   combinations,
@@ -125,62 +144,352 @@ describe('recovery kit', () => {
   })
 })
 
-describe('trusted-relative recovery', () => {
-  async function setup(threshold = 3, count = 5) {
-    const umk = generateUserMasterKey()
-    const trustees = Array.from({ length: count }, (_, i) => ({
-      trusteeId: `trustee-${i}`,
-      identity: generateIdentity(),
-    }))
-    const social = await createSocialRecovery({
-      accountId: 'account-1',
-      threshold,
-      trustees: trustees.map((t) => verified(t.identity, t.trusteeId)),
-    })
-    const wrapped = wrapUserMasterKey(social.unlockKey, umk, 'account-1')
-    const request = createRecoveryRequest()
-    const resealed = trustees.map((t, i) =>
-      resealShareForRequest(t.identity, social.shares[i]!.sealedShare, {
-        accountId: 'account-1',
-        requestPublicKey: request.publicKey,
-      }),
-    )
-    const recover = (shares: Uint8Array[], accountId = 'account-1') =>
-      combineRecoveryShares(request, accountId, shares)
-    return { umk, trustees, social, wrapped, request, resealed, recover }
-  }
+const DELAY = 72 * 60 * 60
+const FIRST_SEEN = 1_795_000_000_000
+const LATER = FIRST_SEEN + DELAY * 1000
 
-  test('every 3 of 5 rebuilds the key, and so do 4 and 5', async () => {
-    const { umk, wrapped, resealed, recover } = await setup()
+// An owner with trustees, a lost device, and a new device asking to recover.
+async function recovery(threshold = 3, count = 5) {
+  const umk = generateUserMasterKey()
+  const owner = generateIdentity()
+  const ownerCard = verified(owner, 'account-1')
+  const keyBundle = sealKeyBundle(umk, owner, 'account-1', 1)
+  const trustees = Array.from({ length: count }, (_, i) => ({
+    accountId: `trustee-${i}`,
+    identity: generateIdentity(),
+  }))
+  const social = await createSocialRecovery({
+    accountId: 'account-1',
+    owner,
+    threshold,
+    delaySeconds: DELAY,
+    trustees: trustees.map((t) => verified(t.identity, t.accountId)),
+  })
+  const wrappedUmk = wrapUserMasterKey(social.unlockKey, umk, 'account-1')
+  const held = trustees.map((t, i) =>
+    acceptRecoveryShare(t.identity, social.shares[i]!.sealedShare, ownerCard),
+  )
+  const request = createRecoveryRequest()
+  const reseal = (i: number, override: Partial<Parameters<typeof resealShareForRequest>[1]> = {}) =>
+    resealShareForRequest(trustees[i]!.identity, {
+      share: held[i]!,
+      sealedShare: social.shares[i]!.sealedShare,
+      requestPublicKey: request.publicKey,
+      heardWords: recoveryRequestWords(request.publicKey),
+      sighting: observeRecoveryRequest(request.publicKey, FIRST_SEEN),
+      now: LATER,
+      ...override,
+    })
+  const resealed = trustees.map((_, i) => reseal(i))
+  const identityCheck = identityCheckFromText(recoveryIdentityCheck(held[0]!).text)
+  const recover = (
+    resealedShares: Uint8Array[],
+    override: Partial<Parameters<typeof combineRecoveryShares>[1]> = {},
+  ) =>
+    combineRecoveryShares(request, {
+      accountId: 'account-1',
+      identityCheck,
+      resealedShares,
+      wrappedUmk,
+      keyBundle,
+      ...override,
+    })
+  return {
+    umk,
+    owner,
+    ownerCard,
+    keyBundle,
+    trustees,
+    social,
+    wrappedUmk,
+    held,
+    request,
+    reseal,
+    resealed,
+    identityCheck,
+    recover,
+  }
+}
+
+describe('trusted-relative recovery', () => {
+  test('every 3 of 5 rebuilds the account, and so do 4 and 5', async () => {
+    const { umk, owner, resealed, recover, social } = await recovery()
     const subsets = [3, 4, 5].flatMap((size) => combinations(resealed, size))
     expect(subsets).toHaveLength(16)
     for (const subset of subsets) {
-      const unlockKey = await recover(subset.reverse())
-      expect(reveal(unwrapUserMasterKey(unlockKey, wrapped, 'account-1'))).toEqual(reveal(umk))
+      const result = await recover(subset.reverse())
+      expect(reveal(result.userMasterKey)).toEqual(reveal(umk))
+      expect(result.identity.signPublicKey).toEqual(owner.signPublicKey)
+      expect(result).toMatchObject({ keyBundleVersion: 1, setId: social.setId, rejected: [] })
     }
   })
 
-  test('each setup has its own set id', async () => {
-    const a = await setup()
-    expect(a.social.setId).toMatch(/^[A-Za-z0-9_-]{22}$/)
-    expect((await setup()).social.setId).not.toBe(a.social.setId)
+  test('the eight spoken words work like the full fingerprint', async () => {
+    const { held, resealed, recover, umk } = await recovery()
+    const { words } = recoveryIdentityCheck(held[1]!)
+    expect(words).toHaveLength(8)
+    // Typed the way a person might.
+    const identityCheck = identityCheckFromWords(words.map((w) => w.slice(0, 4)).join(', '))
+    const result = await recover(resealed, { identityCheck })
+    expect(reveal(result.userMasterKey)).toEqual(reveal(umk))
+    const other = identityCheckWords(generateIdentity().signPublicKey)
+    expect(
+      await asyncErrorCode(() =>
+        recover(resealed, { identityCheck: identityCheckFromWords(other) }),
+      ),
+    ).toBe('mismatch')
+    expect(errorCode(() => identityCheckFromWords(words.slice(1)))).toBe('malformed')
   })
 
-  test('fewer than the threshold is refused', async () => {
-    const { resealed, recover } = await setup()
+  // Crypto review H1: the server knows the request key and can seal anything to it.
+  test('a server cannot forge a recovery with trustees and keys of its own', async () => {
+    const real = await recovery()
+    const forged = await recovery()
+    // The server's own identity, master key, shares and bundle, resealed to the real request.
+    const shares = forged.trustees.map((t, i) =>
+      resealShareForRequest(t.identity, {
+        share: forged.held[i]!,
+        sealedShare: forged.social.shares[i]!.sealedShare,
+        requestPublicKey: real.request.publicKey,
+        heardWords: recoveryRequestWords(real.request.publicKey),
+        sighting: observeRecoveryRequest(real.request.publicKey, FIRST_SEEN),
+        now: LATER,
+      }),
+    )
+    const attempt = () =>
+      combineRecoveryShares(real.request, {
+        accountId: 'account-1',
+        // What the trustee told the person, outside the server.
+        identityCheck: real.identityCheck,
+        resealedShares: shares,
+        wrappedUmk: forged.wrappedUmk,
+        keyBundle: forged.keyBundle,
+      })
+    expect(await asyncErrorCode(attempt)).toBe('mismatch')
+  })
+
+  test('a real share set cannot be paired with another key bundle or master key', async () => {
+    const { resealed, recover, umk } = await recovery()
+    const other = generateIdentity()
+    expect(
+      await asyncErrorCode(() =>
+        recover(resealed, { keyBundle: sealKeyBundle(umk, other, 'account-1', 1) }),
+      ),
+    ).toBe('mismatch')
+    const foreignWrap = wrapUserMasterKey((await recovery()).social.unlockKey, umk, 'account-1')
+    expect(await asyncErrorCode(() => recover(resealed, { wrappedUmk: foreignWrap }))).toBe(
+      'decrypt-failed',
+    )
+  })
+
+  test('fewer than the threshold is refused, whatever the shares say', async () => {
+    const { resealed, recover } = await recovery()
     for (const subset of [1, 2].flatMap((size) => combinations(resealed, size))) {
       expect(await asyncErrorCode(() => recover(subset))).toBe('not-enough-shares')
     }
     expect(await asyncErrorCode(() => recover([]))).toBe('not-enough-shares')
+    // The same share three times is still one share.
+    const [a] = resealed as [Uint8Array]
+    expect(await asyncErrorCode(() => recover([a, a, a]))).toBe('not-enough-shares')
   })
 
-  test('every threshold up to 5 trustees', { timeout: 30_000 }, async () => {
-    for (let count = 2; count <= 5; count++) {
-      for (let threshold = 2; threshold <= count; threshold++) {
-        const { umk, wrapped, resealed, recover } = await setup(threshold, count)
+  test('the requester refuses a share set that claims a threshold of 2', async () => {
+    const { owner, trustees, request, recover, identityCheck } = await recovery()
+    // Signed by the real owner key, as if an old or modified app had made it.
+    const body = new Writer()
+      .u8(0x0c)
+      .u8(1)
+      .id('account-1', 'accountId')
+      .fixed(new Uint8Array(16), 16)
+      .u8(2)
+      .u8(2)
+      .u32(0)
+      .fixed(owner.signPublicKey, 32)
+      .fixed(owner.boxPublicKey, 32)
+      .fixed(trustees[0]!.identity.signPublicKey, 32)
+      .fixed(new Uint8Array(33).fill(1), 33)
+      .finish()
+    const signed = concat(body, signAsIdentity(owner, 'recovery-share', body))
+    const weak = seal(signed, request.publicKey)
+    expect(
+      identityCheck.matches(identityFingerprint(owner.signPublicKey, owner.boxPublicKey)),
+    ).toBe(true)
+    expect(await asyncErrorCode(() => recover([weak, weak]))).toBe('not-enough-shares')
+  })
+
+  test('bad shares are named and do not stop recovery', async () => {
+    const { resealed, recover, request, umk } = await recovery()
+    const [a, b, c, d] = resealed as [Uint8Array, Uint8Array, Uint8Array, Uint8Array]
+    const junk = seal(new Uint8Array(100), request.publicKey)
+    const result = await recover([flipBit(a, 500), b, junk, c, d])
+    expect(result.rejected).toEqual([0, 2])
+    expect(reveal(result.userMasterKey)).toEqual(reveal(umk))
+    // Altered plaintext resealed to the request: the owner's signature no longer verifies.
+    const plain = openSealed(a, request.publicKey, reveal(request))
+    const altered = seal(flipBit(plain, (plain.length - 64 - 5) * 8), request.publicKey)
+    expect((await recover([altered, b, c, d])).rejected).toEqual([0])
+  })
+
+  test('every bit of a share record is covered by the owner signature or checked', async () => {
+    const { resealed, recover, request } = await recovery(3, 3)
+    const [a, b, c] = resealed as [Uint8Array, Uint8Array, Uint8Array]
+    const plain = openSealed(a, request.publicKey, reveal(request))
+    for (let byte = 0; byte < plain.length; byte++) {
+      const altered = seal(flipBit(plain, byte * 8), request.publicKey)
+      expect(await asyncErrorCode(() => recover([altered, b, c]))).toBe('not-enough-shares')
+    }
+  })
+
+  test('an older share set beside the current one does not confuse recovery', async () => {
+    const { owner, trustees, resealed, recover, request } = await recovery()
+    const older = await createSocialRecovery({
+      accountId: 'account-1',
+      owner,
+      threshold: 3,
+      delaySeconds: 0,
+      trustees: trustees.map((t) => verified(t.identity, t.accountId)),
+    })
+    const card = verified(owner, 'account-1')
+    const old = trustees.map((t, i) => {
+      const sealedShare = older.shares[i]!.sealedShare
+      return resealShareForRequest(t.identity, {
+        share: acceptRecoveryShare(t.identity, sealedShare, card),
+        sealedShare,
+        requestPublicKey: request.publicKey,
+        heardWords: recoveryRequestWords(request.publicKey),
+        sighting: observeRecoveryRequest(request.publicKey, FIRST_SEEN),
+        now: FIRST_SEEN,
+      })
+    })
+    const result = await recover([...old, ...resealed.slice(0, 3)])
+    expect(result.rejected).toEqual([0, 1, 2, 3, 4])
+  })
+
+  test('shares for one request cannot be opened by another', async () => {
+    const { resealed, identityCheck, wrappedUmk, keyBundle } = await recovery()
+    expect(
+      await asyncErrorCode(() =>
+        combineRecoveryShares(createRecoveryRequest(), {
+          accountId: 'account-1',
+          identityCheck,
+          resealedShares: resealed,
+          wrappedUmk,
+          keyBundle,
+        }),
+      ),
+    ).toBe('not-enough-shares')
+  })
+
+  test('the identity check is for one account', async () => {
+    const { resealed, recover } = await recovery()
+    expect(await asyncErrorCode(() => recover(resealed, { accountId: 'account-2' }))).toBe(
+      'mismatch',
+    )
+  })
+
+  test('a trustee accepts only a share signed by the owner they know', async () => {
+    const { trustees, social, ownerCard } = await recovery()
+    const forged = await recovery()
+    const [first] = trustees
+    expect(
+      errorCode(() =>
+        acceptRecoveryShare(
+          forged.trustees[0]!.identity,
+          forged.social.shares[0]!.sealedShare,
+          ownerCard,
+        ),
+      ),
+    ).toBe('mismatch')
+    expect(
+      errorCode(() =>
+        acceptRecoveryShare(trustees[1]!.identity, social.shares[0]!.sealedShare, ownerCard),
+      ),
+    ).toBe('decrypt-failed')
+    expectEveryBitFlipRejected(social.shares[0]!.sealedShare, (data) =>
+      acceptRecoveryShare(first!.identity, data, ownerCard),
+    )
+  })
+
+  test('a share sealed on to another trustee is refused', async () => {
+    const { trustees, social, ownerCard } = await recovery()
+    const [a, b] = trustees as [(typeof trustees)[0], (typeof trustees)[0]]
+    const plain = openSealed(
+      social.shares[0]!.sealedShare,
+      a.identity.boxPublicKey,
+      identityBoxSecret(a.identity),
+    )
+    const moved = seal(plain, b.identity.boxPublicKey)
+    expect(errorCode(() => acceptRecoveryShare(b.identity, moved, ownerCard))).toBe('wrong-context')
+  })
+
+  test('the trustee must type the words of this request', async () => {
+    const { reseal, request } = await recovery()
+    const words = recoveryRequestWords(request.publicKey)
+    const code = (heardWords: string | string[]) => errorCode(() => reseal(0, { heardWords }))
+    expect(code(words.map((word) => word.slice(0, 4).toUpperCase()).join(' '))).toBe('accepted')
+    // The server shows the trustee a key of its own instead of the user's.
+    expect(code(recoveryRequestWords(createRecoveryRequest().publicKey))).toBe('mismatch')
+    expect(code(words.slice(0, 4))).toBe('mismatch')
+    expect(code([...words, 'zoo'])).toBe('mismatch')
+    expect(code([words[1]!, words[0]!, ...words.slice(2)])).toBe('mismatch')
+    expect(code('')).toBe('mismatch')
+  })
+
+  test('the delay runs from first sight, on the trustee clock', async () => {
+    const { reseal, request } = await recovery()
+    const at = (now: number) => errorCode(() => reseal(0, { now }))
+    expect(at(FIRST_SEEN)).toBe('too-early')
+    expect(at(LATER - 1)).toBe('too-early')
+    expect(at(FIRST_SEEN - 1)).toBe('too-early')
+    expect(at(Number.NaN)).toBe('too-early')
+    expect(at(LATER)).toBe('accepted')
+    // A sighting of an earlier request does not count for this one.
+    const sighting = observeRecoveryRequest(createRecoveryRequest().publicKey, 0)
+    expect(errorCode(() => reseal(0, { sighting }))).toBe('wrong-context')
+    expect(request.publicKey).toHaveLength(32)
+  })
+
+  test('the trustee refuses a share other than the one they accepted', async () => {
+    const { reseal, held, owner, trustees } = await recovery()
+    const replaced = await createSocialRecovery({
+      accountId: 'account-1',
+      owner,
+      threshold: 3,
+      delaySeconds: 0,
+      trustees: trustees.map((t) => verified(t.identity, t.accountId)),
+    })
+    expect(errorCode(() => reseal(0, { sealedShare: replaced.shares[0]!.sealedShare }))).toBe(
+      'mismatch',
+    )
+    expect(held[0]!.delaySeconds).toBe(DELAY)
+  })
+
+  test('the request proof is secret to the requester', async () => {
+    const request = createRecoveryRequest()
+    const proof = recoveryRequestProof(request)
+    expect(proof).toHaveLength(32)
+    expect(proof).toEqual(recoveryRequestProof(request))
+    expect(proof).not.toEqual(recoveryRequestProof(createRecoveryRequest()))
+    expect(await recoveryRequestProofHash(request)).toEqual(
+      new Uint8Array(createHash('sha256').update(proof).digest()),
+    )
+    expect(JSON.stringify(request)).not.toContain(Array.from(proof.subarray(0, 4)).join(','))
+  })
+
+  test('each setup has its own secret and set id', async () => {
+    const a = await recovery()
+    const b = await recovery()
+    expect(a.social.setId).toMatch(/^[A-Za-z0-9_-]{22}$/)
+    expect(b.social.setId).not.toBe(a.social.setId)
+    expect(reveal(b.social.unlockKey)).not.toEqual(reveal(a.social.unlockKey))
+  })
+
+  test('every threshold from 3 up to 5 trustees', { timeout: 30_000 }, async () => {
+    for (let count = 3; count <= 5; count++) {
+      for (let threshold = 3; threshold <= count; threshold++) {
+        const { umk, resealed, recover } = await recovery(threshold, count)
         for (const subset of combinations(resealed, threshold)) {
-          const unlockKey = await recover(subset)
-          expect(reveal(unwrapUserMasterKey(unlockKey, wrapped, 'account-1'))).toEqual(reveal(umk))
+          expect(reveal((await recover(subset)).userMasterKey)).toEqual(reveal(umk))
         }
       }
     }
@@ -198,64 +507,31 @@ describe('trusted-relative recovery', () => {
     }
   })
 
-  test('refuses mixed, duplicate, foreign and tampered shares', async () => {
-    const { resealed, recover, trustees, social, request } = await setup()
-    const [a, b, c] = resealed as [Uint8Array, Uint8Array, Uint8Array]
-    expect(await asyncErrorCode(() => recover([a, b, b]))).toBe('invalid-argument')
-    expect(await asyncErrorCode(() => recover([a, b, c], 'account-2'))).toBe('wrong-context')
-    const second = await setup()
-    const foreign = resealShareForRequest(
-      second.trustees[2]!.identity,
-      second.social.shares[2]!.sealedShare,
-      { accountId: 'account-1', requestPublicKey: request.publicKey },
-    )
-    expect(await asyncErrorCode(() => recover([a, b, foreign]))).toBe('wrong-context')
-    expect(await asyncErrorCode(() => recover([a, b, flipBit(c, 500)]))).toBe('decrypt-failed')
-    // Shares for one request cannot be opened by another.
-    expect(
-      await asyncErrorCode(() =>
-        combineRecoveryShares(createRecoveryRequest(), 'account-1', [a, b, c]),
-      ),
-    ).toBe('decrypt-failed')
-    // A trustee can open only their own share, and only for the right account.
-    const target = { accountId: 'account-1', requestPublicKey: request.publicKey }
-    expect(
-      errorCode(() =>
-        resealShareForRequest(trustees[1]!.identity, social.shares[0]!.sealedShare, target),
-      ),
-    ).toBe('decrypt-failed')
-    expect(
-      errorCode(() =>
-        resealShareForRequest(trustees[0]!.identity, social.shares[0]!.sealedShare, {
-          ...target,
-          accountId: 'account-2',
-        }),
-      ),
-    ).toBe('wrong-context')
-    expectEveryBitFlipRejected(social.shares[0]!.sealedShare, (data) =>
-      resealShareForRequest(trustees[0]!.identity, data, target),
-    )
-  })
-
   test('refuses bad configurations', async () => {
+    const owner = generateIdentity()
     const [a, b, c] = ['a', 'b', 'c'].map((id) => verified(generateIdentity(), id)) as [
       VerifiedIdentity,
       VerifiedIdentity,
       VerifiedIdentity,
     ]
-    const code = (threshold: number, trustees: VerifiedIdentity[]) =>
-      asyncErrorCode(() => createSocialRecovery({ accountId: 'owner', threshold, trustees }))
-    expect(await code(1, [a, b, c])).toBe('invalid-argument')
+    const code = (threshold: number, trustees: VerifiedIdentity[], delaySeconds = DELAY) =>
+      asyncErrorCode(() =>
+        createSocialRecovery({ accountId: 'me', owner, threshold, delaySeconds, trustees }),
+      )
+    expect(await code(3, [a, b, c])).toBe('accepted')
+    expect(await code(2, [a, b, c])).toBe('invalid-argument')
     expect(await code(4, [a, b, c])).toBe('invalid-argument')
-    expect(await code(2.5, [a, b, c])).toBe('invalid-argument')
-    expect(await code(2, [a, a, b])).toBe('invalid-argument')
+    expect(await code(3.5, [a, b, c])).toBe('invalid-argument')
+    expect(await code(3, [a, b, c], -1)).toBe('invalid-argument')
+    expect(await code(3, [a, a, b])).toBe('invalid-argument')
     // The same keys under two account ids.
     const twin = generateIdentity()
-    expect(await code(2, [verified(twin, 'x'), verified(twin, 'y'), a])).toBe('invalid-argument')
-    expect(await code(2, [a, b, verified(generateIdentity(), 'owner')])).toBe('invalid-argument')
+    expect(await code(3, [verified(twin, 'x'), verified(twin, 'y'), a])).toBe('invalid-argument')
+    expect(await code(3, [a, b, verified(generateIdentity(), 'me')])).toBe('invalid-argument')
+    expect(await code(3, [a, b, verified(owner, 'alias')])).toBe('invalid-argument')
     // A public key from the server does not type-check, and a cast does not get past either.
     const forged = { accountId: 'z', boxPublicKey: generateIdentity().boxPublicKey }
-    expect(await code(2, [a, b, forged as unknown as VerifiedIdentity])).toBe('invalid-argument')
+    expect(await code(3, [a, b, forged as unknown as VerifiedIdentity])).toBe('invalid-argument')
   })
 
   test('request words are six list words that follow the key', () => {

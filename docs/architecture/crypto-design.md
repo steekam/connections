@@ -117,19 +117,27 @@ After 5 minutes in the background, the app **terminates the crypto Worker** and 
 | Option | Who it suits | Strength | Weakness |
 |---|---|---|---|
 | **Printed recovery kit**: 32-byte secret as QR + 24 words; derives `KEK_rk`, a lookup id and an auth key | Everyone; keepers | Offline, no third party, works when all devices are lost | Paper is lost or found; elders may not keep it safe |
-| **Trusted relatives** (Shamir, e.g. 3 of 5): a separate 32-byte secret split into shares, each sealed to a trustee's `IK_box` | Elders | No paper; uses family trust that already exists | Colluding relatives can take over (threat model); needs trustees to respond; reveals trust graph to server |
+| **Trusted relatives** (Shamir, 3 of 5 by default, never fewer than 3): a separate 32-byte secret split into owner-signed shares, each sealed to a trustee's `IK_box` | Elders | No paper; uses family trust that already exists | Colluding relatives can take over (threat model); needs trustees to respond; reveals trust graph to server |
 | **Synced passkey** (iCloud Keychain, Google Password Manager) | Anyone with one phone ecosystem | Zero effort; survives phone loss inside the ecosystem | Tied to Apple/Google account; PRF gaps |
 | **Device linking** (§3.4) | Anyone with a second device | Simple | Needs a surviving device |
 | **Co-owner re-invite** (data recovery, not account recovery) | Every shared tree | The tree survives even if its keeper's account is lost forever | The keeper starts a new account and is re-added |
 
-**Trusted-relative flow.**
-1. Setup: `SR = randombytes_buf(32)`; `KEK_sr = kdf(SR, 1, "social__")`; `wrapped_umk_sr = AEAD(KEK_sr, UMK)`; `shares = split(SR, n, t)`; each share `crypto_box_seal(share, trustee.IK_box.pk)`.
-2. Request: the user's new device creates `eph`, enters their login (or the trustee enters it for them), and opens a request. The server notifies trustees and **every existing device of the account**.
-3. Each trustee calls or meets the requester. Both screens show four words derived from `crypto_generichash(eph.pk)`; the trustee confirms they match, then re-seals their share to `eph.pk`.
-4. After `t` shares **and** a 72-hour wait (any existing device or a different trustee can cancel), the new device combines shares → `SR` → `UMK`.
-5. If the recovery was not genuine, the user rotates identity keys and all trees they own.
+**Trusted-relative recovery** (`social-recovery.ts`; rewritten after crypto review #1, findings H1, H2 and L4).
 
-**Recommendation.** Passkey as the everyday unlock; printed kit mandatory before a user becomes owner of a shared tree; trusted-relative recovery offered to elders with t ≥ 3 (or 2 of 3 with the 72-hour delay); device linking always available; the app nags every tree until it has two owners.
+The server is not trusted here either. It knows the request's public key and a sealed box does not say who made it, so without the checks below it could invent a whole recovery with keys of its own.
+
+1. **Setup.** `SR` = 32 random bytes; `KEK_sr = kdf(SR, 1, "social__")`; `wrapped_umk_sr = AEAD(KEK_sr, UMK)`; `shares = split(SR, n, t)`. For each trustee the owner builds a record (account id, set id, threshold, count, delay, the owner's two public keys, the trustee's fingerprint, the share), **signs it with the identity key** and seals record and signature to the trustee's box key. Trustees must be `VerifiedIdentity` values, distinct, and not the owner. `t ≥ 3`; default 3 of 5, delay 72 hours.
+2. **Accepting.** The trustee's app checks the signature against the identity of the owner it **already knows** (tree log or QR) and the trustee fingerprint against its own, then keeps set id, threshold, delay and owner fingerprint in the vault (`acceptRecoveryShare`).
+3. **Request.** The new device creates an ephemeral key pair and a request. It shows six words derived from the request key (66 bits). The server notifies trustees and every existing device and the account email.
+4. **The trustee's side.** The app notes when it **first saw** the request (`observeRecoveryRequest`) and starts the owner's delay on its own clock. The trustee calls or meets the person and **types or picks the words they hear**; the app never prefills them and has no "they match" button. `resealShareForRequest` refuses on a mismatch or before the delay has passed.
+5. **Identity check.** The trustee gives the requester the owner's fingerprint over a channel the server does not control: the QR code or text from `recoveryIdentityCheck` shown in person or sent by WhatsApp or SMS, or its eight words (88 bits) read aloud.
+6. **Release.** The server returns the responses only after `t` trustees answered, the delay passed and nobody cancelled (any device of the account or any trustee may cancel).
+7. **Combining** (`combineRecoveryShares`). The requester supplies the identity check. Only records signed by an identity that matches it count; the threshold is the signed one and never below 3, whatever arrives; a bad share is reported and skipped. The app unwraps the UMK, opens the key bundle itself and returns keys only if the bundle's public keys are the ones signed in the records and match the check.
+8. **Afterwards.** Rotate the master key (§9.1), create a new `SR`, set id and shares, and delete the old wrap. Do the same after any change of trustees. If the recovery was not genuine, also replace the identity keys and rotate every owned tree.
+
+What remains: `t` trustees acting together can take over the account whenever they like, with or without the app, if they also hold the server's ciphertext. An old set stays usable with a copy of its old wrap and old bundle until the identity keys are replaced.
+
+**Recommendation.** Passkey as the everyday unlock; printed kit mandatory before a user becomes owner of a shared tree; trusted-relative recovery offered to elders (3 of 5, 72-hour delay); device linking always available; the app nags every tree until it has two owners.
 
 ## 6. Roles, signing and the membership log
 

@@ -117,11 +117,30 @@ Deferred by brief decision 11. The future flow is: record → process (on device
 2. Choose a way back (screen 21):
    - **Other device:** old device shows "Approve new phone?" with a code; new device scans QR. Keys transfer encrypted device to device.
    - **Recovery kit:** scan QR on the printed kit, or type the 24 words with autocomplete.
-   - **Trusted relatives** (later): ask 2 of 3 chosen relatives to approve in their app; each releases a share of the key.
+   - **Trusted relatives:** ask 3 of the 5 relatives chosen earlier to help; each releases a share of the key after a waiting time. See "Trusted-relative recovery" below.
 3. Trees download and decrypt. "Welcome back."
 4. Prompt: "Your old phone is gone? Remove it" (revokes that device's access).
 
 **E2EE friction:** this is the worst one. A lost phone plus a lost kit means lost data. Softening: (a) push "Add another device" early, (b) social recovery as the elder default because families are the natural safety net, (c) for shared trees, the data is not truly lost: relatives can re-share to a new account; say so on the dead-end screen.
+
+### Trusted-relative recovery
+
+Rules the screens must keep (crypto-design §5). Each one closes a way for someone to take over the account.
+
+**Choosing helpers (before any loss)**
+- Pick people from a shared family or by scanning their code. Never from a list the server offers. Five helpers, any three of them; the owner chooses the waiting time (3 days unless changed).
+- Each helper's app checks the request is from the person they know before saying "You are now a helper for Wanjiru".
+
+**Recovering**
+1. New phone → "Ask my family to help" → the screen shows six words and "Call one of your helpers and read them these words."
+2. The helper opens the request, rings the person (or sits with them) and **types the six words they hear**, picking from suggestions as they type. The app never shows the expected words and has no "Yes, they match" button.
+3. The helper's app shows the waiting time counting from when it first showed the request. It sends the share only after that, when the helper opens the app again or by a reminder.
+4. **The helper then sends the check code:** "Show this to Wanjiru" (a code to scan in person), "Send it on WhatsApp or SMS", or "Read these eight words". The person recovering scans, pastes or types it. The app must never fill it in from the server.
+5. If the check fails, say so plainly and stop: "This does not match what Auntie Njeri sent. Someone may be trying to trick you. Do not continue."
+6. After recovery the app makes a new recovery kit prompt and new helper shares automatically.
+
+**The owner's side**
+- Every device and the email get "Someone asked your family to recover your account" with **Stop this**, for the whole waiting time.
 
 ## 10. Revoke a share
 

@@ -14,6 +14,8 @@ export type CryptoErrorCode =
   | 'wrong-purpose'
   | 'stale'
   | 'gap'
+  | 'mismatch'
+  | 'too-early'
   | 'not-enough-shares'
   | 'disposed'
 
@@ -34,6 +36,8 @@ const MESSAGES: Record<CryptoErrorCode, string> = {
   'wrong-purpose': 'This is a code for adding a new phone. Only use it in Settings',
   stale: 'Older than a version already seen',
   gap: 'An earlier message from this device is missing',
+  mismatch: 'These values do not match',
+  'too-early': 'The waiting time has not passed',
   'not-enough-shares': 'Not enough recovery shares',
   disposed: 'Key was disposed',
 }

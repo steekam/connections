@@ -10,6 +10,7 @@ import {
   KdfOpslimit,
   padme,
   PasswordLogin,
+  SocialRecoveryConfig,
   TreeId,
 } from '../src/index'
 
@@ -97,5 +98,26 @@ describe('accounts and sign-in', () => {
     for (const bad of [64 * 1024 * 1024 - 1024, 513 * 1024 * 1024, 64 * 1024 * 1024 + 1]) {
       expect(accepts(KdfMemlimit, bad)).toBe(false)
     }
+  })
+
+  test('trusted-relative recovery needs a threshold of at least 3', () => {
+    const share = { trusteeId: '01JDZ8Q9X3M4N5P6R7S8T9V0WX', sealedShare: b64(200) }
+    const valid = {
+      setId: 'A'.repeat(22),
+      threshold: 3,
+      delaySeconds: 72 * 60 * 60,
+      wrappedUmk: b64(72),
+      shares: [share, share, share],
+    }
+    expect(accepts(SocialRecoveryConfig, valid)).toBe(true)
+    expect(accepts(SocialRecoveryConfig, { ...valid, threshold: 2 })).toBe(false)
+    expect(accepts(SocialRecoveryConfig, { ...valid, shares: [share, share] })).toBe(false)
+    expect(accepts(SocialRecoveryConfig, { ...valid, delaySeconds: -1 })).toBe(false)
+  })
+
+  test('collecting a recovery needs the proof, and creating one names no set id', () => {
+    const paths = endpoints().map((endpoint) => `${endpoint.method} ${endpoint.path}`)
+    expect(paths).toContain('POST /api/recovery/requests/:requestId/collect')
+    expect(paths).toContain('PUT /api/recovery/social')
   })
 })

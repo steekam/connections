@@ -17,6 +17,7 @@ import {
 import { ReplayGuard, openEnvelope, sealEnvelope } from '../src/envelope'
 import { reveal } from '../src/handles'
 import {
+  type Identity,
   deviceKeySeed,
   generateDeviceKey,
   generateIdentity,
@@ -47,12 +48,21 @@ import {
 } from '../src/recovery-kit'
 import { init } from '../src/sodium'
 import {
+  acceptRecoveryShare,
   combineRecoveryShares,
   createRecoveryRequest,
   createSocialRecovery,
+  observeRecoveryRequest,
+  recoveryRequestProof,
   recoveryRequestWords,
   resealShareForRequest,
 } from '../src/social-recovery'
+import {
+  identityCheckFromText,
+  identityCheckText,
+  identityCheckWords,
+  identityQrText,
+} from '../src/verified-identity'
 import {
   generateBlobKey,
   generateTreeKey,
@@ -229,6 +239,17 @@ async function build() {
       },
       deviceLinkQrText: deviceLinkQrText(linkRequest),
       recoveryRequestWords: recoveryRequestWords(recoveryRequest.publicKey).join(' '),
+      recoveryRequestProof: hex(recoveryRequestProof(recoveryRequest)),
+      identityQrText: identityQrText('account-1', identity),
+      identityCheck: {
+        text: identityCheckText(
+          'account-1',
+          identityFingerprint(identity.signPublicKey, identity.boxPublicKey),
+        ),
+        words: identityCheckWords(
+          identityFingerprint(identity.signPublicKey, identity.boxPublicKey),
+        ).join(' '),
+      },
       invites: {
         join: {
           fragment: join.fragment,
@@ -266,10 +287,22 @@ async function build() {
       identity: generateIdentity(),
     }))
 
+    const reseal = (trustee: Identity, sealedShare: Uint8Array) =>
+      resealShareForRequest(trustee, {
+        share: acceptRecoveryShare(trustee, sealedShare, verified(identity, 'account-1')),
+        sealedShare,
+        requestPublicKey: recoveryRequest.publicKey,
+        heardWords: recoveryRequestWords(recoveryRequest.publicKey),
+        sighting: observeRecoveryRequest(recoveryRequest.publicKey, CREATED_AT),
+        now: CREATED_AT,
+      })
+
     async function createSealed() {
       const social = await createSocialRecovery({
         accountId: 'account-1',
+        owner: identity,
         threshold: 3,
+        delaySeconds: 0,
         trustees: trustees.map((t) => verified(t.identity, t.trusteeId)),
       })
       const backupData = SEALED_PLAINTEXT
@@ -281,13 +314,9 @@ async function build() {
         social: {
           wrappedUmk: hex(wrapUserMasterKey(social.unlockKey, umk, 'account-1')),
           sealedShares: social.shares.map((share) => hex(share.sealedShare)),
+          keyBundle: hex(sealKeyBundle(umk, identity, 'account-1', 1)),
           resealedShares: social.shares.map((share, i) =>
-            hex(
-              resealShareForRequest(trustees[i]!.identity, share.sealedShare, {
-                accountId: 'account-1',
-                requestPublicKey: recoveryRequest.publicKey,
-              }),
-            ),
+            hex(reseal(trustees[i]!.identity, share.sealedShare)),
           ),
         },
         blob: hex(encryptBlob(blobKey, SEALED_PLAINTEXT, BLOB_CONTEXT).encrypted),
@@ -306,6 +335,7 @@ async function build() {
       deterministic,
       testSecrets,
       createSealed,
+      reseal,
       handles: {
         umk,
         identity,
@@ -438,22 +468,19 @@ describe('committed bytes still decode', () => {
     expect(hex(reveal(linked.userMasterKey))).toBe(vectors.testSecrets.umk)
   })
 
-  test('trusted-relative shares: any 3 of the stored 5 rebuild the unlock key', async () => {
+  test('trusted-relative shares: any 3 of the stored 5 rebuild the account', async () => {
     const { recoveryRequest, trustees } = built.handles
     const { social } = vectors.sealed
-    const unlockKey = await combineRecoveryShares(
-      recoveryRequest,
-      'account-1',
-      [4, 1, 2].map((i) => unhex(social.resealedShares[i]!)),
-    )
-    expect(hex(reveal(unwrapUserMasterKey(unlockKey, unhex(social.wrappedUmk), 'account-1')))).toBe(
-      vectors.testSecrets.umk,
-    )
-    // The sealed (not yet resealed) shares still open for their trustee.
-    const resealed = resealShareForRequest(trustees[0]!.identity, unhex(social.sealedShares[0]!), {
+    const recovered = await combineRecoveryShares(recoveryRequest, {
       accountId: 'account-1',
-      requestPublicKey: recoveryRequest.publicKey,
+      identityCheck: identityCheckFromText(vectors.deterministic.identityCheck.text),
+      resealedShares: [4, 1, 2].map((i) => unhex(social.resealedShares[i]!)),
+      wrappedUmk: unhex(social.wrappedUmk),
+      keyBundle: unhex(social.keyBundle),
     })
+    expect(hex(reveal(recovered.userMasterKey))).toBe(vectors.testSecrets.umk)
+    // The sealed (not yet resealed) shares still open for their trustee.
+    const resealed = built.reseal(trustees[0]!.identity, unhex(social.sealedShares[0]!))
     expect(resealed.length).toBe(unhex(social.resealedShares[0]!).length)
   })
 

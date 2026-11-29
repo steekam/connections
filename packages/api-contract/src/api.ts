@@ -194,6 +194,55 @@ export class DevicesApi extends HttpApiGroup.make('devices')
   .prefix('/api/devices') {}
 
 // ---------------------------------------------------------------- recovery (WP-08, WP-11)
+/** Names one set of trustee shares (`createSocialRecovery` in @tawi/crypto). */
+export const SetId = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{22}$/))
+/** Three is the fewest the person recovering will accept. */
+export const Threshold = Schema.Int.check(Schema.isBetween({ minimum: 3, maximum: 255 }))
+export const DelaySeconds = Schema.Int.check(
+  Schema.isBetween({ minimum: 0, maximum: 30 * 24 * 60 * 60 }),
+)
+
+export const SocialRecoveryConfig = Schema.Struct({
+  setId: SetId,
+  threshold: Threshold,
+  delaySeconds: DelaySeconds,
+  wrappedUmk: Ciphertext,
+  shares: Schema.Array(Schema.Struct({ trusteeId: AccountId, sealedShare: Ciphertext })).check(
+    Schema.isBetweenLength(3, 255),
+  ),
+})
+
+const RecoveryStatus = Schema.Literals(['waiting', 'ready', 'cancelled', 'completed', 'expired'])
+
+const PendingRequest = Schema.Struct({
+  id: RecoveryRequestId,
+  accountId: AccountId,
+  setId: SetId,
+  requestPk: PublicKey,
+  status: RecoveryStatus,
+  createdAt: Timestamp,
+  releaseAfter: Timestamp,
+})
+
+/**
+ * Nothing leaves before enough distinct listed trustees have responded, the delay has passed and
+ * nobody has cancelled. The server enforces this gate; it is the only thing that stops colluding
+ * trustees from using the app, so it matters even though they could combine shares without it.
+ */
+export const CollectedRecovery = Schema.Union([
+  Schema.Struct({
+    status: Schema.Literal('waiting'),
+    responses: Schema.Int,
+    releaseAfter: Timestamp,
+  }),
+  Schema.Struct({
+    status: Schema.Literal('ready'),
+    ...EnrolmentSession.fields,
+    wrappedUmk: Ciphertext,
+    resealedShares: Schema.Array(Ciphertext),
+  }),
+])
+
 export class RecoveryApi extends HttpApiGroup.make('recovery')
   .add(
     HttpApiEndpoint.post('kit', '/kit', {
@@ -201,21 +250,58 @@ export class RecoveryApi extends HttpApiGroup.make('recovery')
       success: Created(Schema.Struct({ ...EnrolmentSession.fields, wrappedUmk: Ciphertext })),
       error: NotImplemented,
     }).middleware(AuthRateLimit),
+    // Replaces any earlier set and deletes its wrap and open requests.
+    HttpApiEndpoint.put('configureSocial', '/social', {
+      payload: SocialRecoveryConfig,
+      success: HttpApiSchema.NoContent,
+      error: [Conflict, NotImplemented],
+    }).middleware(Authentication),
+    HttpApiEndpoint.delete('removeSocial', '/social', {
+      success: HttpApiSchema.NoContent,
+      error: NotImplemented,
+    }).middleware(Authentication),
+    // The shares sealed to the caller as a trustee.
+    HttpApiEndpoint.get('heldShares', '/shares', {
+      success: Schema.Array(
+        Schema.Struct({ accountId: AccountId, setId: SetId, sealedShare: Ciphertext }),
+      ),
+      error: NotImplemented,
+    }).middleware(Authentication),
+    // Unauthenticated: the person has no device left. They know their login, or the account id a
+    // trustee sent with the identity check. The answer has the same shape for unknown accounts,
+    // and the server limits requests per account as well as per client.
     HttpApiEndpoint.post('requestCreate', '/requests', {
       payload: Schema.Struct({
-        accountId: AccountId,
-        setId: Schema.String,
-        ephemeralPk: PublicKey,
+        account: Schema.Union([
+          Schema.Struct({ login: Login }),
+          Schema.Struct({ accountId: AccountId }),
+        ]),
+        requestPk: PublicKey,
+        // SHA-256 of `recoveryRequestProof`.
+        proofHash: Digest,
       }),
       success: Created(Schema.Struct({ id: RecoveryRequestId, releaseAfter: Timestamp })),
       error: NotImplemented,
     }).middleware(AuthRateLimit),
+    // Requests for the caller's own account, and for accounts whose shares the caller holds.
+    HttpApiEndpoint.get('requests', '/requests', {
+      success: Schema.Array(PendingRequest),
+      error: NotImplemented,
+    }).middleware(Authentication),
     HttpApiEndpoint.post('respond', '/requests/:requestId/responses', {
       params: { requestId: RecoveryRequestId },
       payload: Schema.Struct({ resealedShare: Ciphertext }),
       success: HttpApiSchema.NoContent,
-      error: [NotFound, NotImplemented],
+      error: [Forbidden, NotFound, NotImplemented],
     }).middleware(Authentication),
+    // The requester proves they created the request; knowing its id is not enough.
+    HttpApiEndpoint.post('collect', '/requests/:requestId/collect', {
+      params: { requestId: RecoveryRequestId },
+      payload: Schema.Struct({ proof: Digest }),
+      success: CollectedRecovery,
+      error: [NotFound, NotImplemented],
+    }).middleware(AuthRateLimit),
+    // Any device of the account, or any listed trustee.
     HttpApiEndpoint.delete('cancel', '/requests/:requestId', {
       params: { requestId: RecoveryRequestId },
       success: HttpApiSchema.NoContent,

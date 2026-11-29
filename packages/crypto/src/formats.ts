@@ -51,6 +51,7 @@ export const KdfContext = {
   kitBackup: 'backup__',
   kitBackupHint: 'bkphint_',
   social: 'social__',
+  requestProof: 'reqproof',
   inviteLink: 'invlink_',
   inviteProof: 'invproof',
   inviteBind: 'invbind_',
@@ -69,6 +70,8 @@ export function signingMessage(purpose: string, payload: Uint8Array): Uint8Array
 export const ReservedSignPurpose = {
   envelope: 'envelope',
   deviceCertificate: 'device-cert',
+  // Signed with the identity key, not a device key.
+  recoveryShare: 'recovery-share',
 } as const
 
 // Labels for BLAKE2b and MAC inputs, same shape as signing messages.

@@ -57,6 +57,10 @@ const IDENTITY_SIGN_SEED = 0
 const IDENTITY_SIGN_SECRET = 1
 const IDENTITY_BOX_SECRET = 2
 
+export function signAsIdentity(identity: Identity, purpose: string, payload: Uint8Array) {
+  return signDetached(signingMessage(purpose, payload), reveal(identity, IDENTITY_SIGN_SECRET))
+}
+
 export function identityBoxSecret(identity: Identity): Uint8Array {
   return reveal(identity, IDENTITY_BOX_SECRET)
 }
@@ -215,11 +219,7 @@ export function issueDeviceCertificate(
   fields: DeviceCertificateFields,
 ): Uint8Array {
   const body = encodeCertificateBody(fields)
-  const signature = signDetached(
-    signingMessage(ReservedSignPurpose.deviceCertificate, body),
-    reveal(identity, IDENTITY_SIGN_SECRET),
-  )
-  return concat(body, signature)
+  return concat(body, signAsIdentity(identity, ReservedSignPurpose.deviceCertificate, body))
 }
 
 export function verifyDeviceCertificate(

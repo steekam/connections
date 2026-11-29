@@ -41,7 +41,7 @@ Status: proposal from the architecture worker. Assumes the designs in `crypto-de
 | Inbox / suggestions | Forged proposer → signatures | Editor alters a suggestion → immutable, signed; edits make a new one | Review records signed | Same-person linkage across trees → §8 of crypto design | Spam from a viewer → per-member rate limit; owner can demote | — |
 | Blobs (R2) | — | Truncation/reordering → secretstream `TAG_FINAL` and AEAD | — | Photo count and rough size per tree → Padmé padding | Storage abuse → per-tree quota | Download without access → Worker checks role |
 | Invites | Forwarded/phished link → join mode needs owner approval | — | Redemption recorded | View-mode link leaks via history/screenshots → 24 h expiry, warning | Invite flooding → owner-only creation, rate limit | Role escalation → invite role ≤ creator role, enforced server and client side |
-| Recovery | Fake recovery request → trustees verify by voice; 72 h cancel window; all devices notified | — | — | Trustee graph visible to server (accepted) | — | Colluding trustees → threshold ≥ 3 or delay; user can remove trustees |
+| Recovery | Fake request → the trustee types the six words they hear; delay on the trustee's clock; all devices notified. Forged recovery by the server → owner-signed shares and an identity check from a trustee outside the server | Altered shares → owner signature | — | Trustee graph visible to server (accepted) | A faulty trustee cannot block recovery while 3 good shares remain | Colluding trustees → threshold ≥ 3 and the delay; user can remove trustees (new secret and master key) |
 | Web app delivery | Malicious JS from server/CDN | Same | — | Keys exfiltrated | — | Full compromise of that user | 
 
 ## 4. Scenarios
@@ -51,6 +51,8 @@ Status: proposal from the architecture worker. Assumes the designs in `crypto-de
 - **Can:** see the membership graph, trustee graph, activity timing and padded sizes; deny service; withhold recent updates (partly detectable); run an offline guessing attack against password accounts using `auth_verifier` or `wrapped_umk` (each guess costs one Argon2id at 64 MiB; passkey-only accounts have neither). **A weak password undoes the encryption**: new passwords must pass a strength rule, a passphrase is offered, and passkey-only stays the default. The same applies to a password-protected backup, which sits in a third party's cloud.
 - **Cannot** sign in with a leaked database alone: it holds `SHA-256(authKey)`, never `authKey`.
 - **Can, and this is the hardest gap:** serve modified JavaScript to one user and steal their keys. Mitigations in `crypto-design.md` §12 reduce but do not remove this. Every browser-based E2EE product shares it.
+
+- **Cannot** hand a recovering user an account of its own making: the app returns keys only if they match the identity a trustee passed on outside the server (crypto-design §5). It also cannot swap a trustee's copy of a request key without the typed words failing.
 
 ### 4.2 Compromised account (password phished or guessed)
 - With the password alone the attacker can unwrap the UMK and read everything the user can read. Mitigations: passkeys as the default (phishing-resistant); new-device sign-ins notify all existing devices with "This wasn't me", which revokes the device and rotates owned trees.
@@ -68,7 +70,7 @@ Status: proposal from the architecture worker. Assumes the designs in `crypto-de
 | Adds false or shaming facts (paternity claims) | Owners review; viewers suggest rather than edit; per-person "dispute" note | A different tree can say anything about anyone; there is no global identity to protect |
 | Uses the tree to find a living person (stalking, a runaway spouse) | Living people's addresses and recent places hidden by default from viewers; owners can mark a person "hidden" (visible to owners only); prints show living people by name only | A relative who already knows the person can still write about them |
 | Takes over a tree | At least two owners recommended; only owners change membership; ownership transfer needs the current owner | Two colluding owners |
-| Social-recovery takeover by relatives | Threshold, voice check, 72 h delay with notification to the real user's devices | t colluding trustees when the user does not see notifications |
+| Social-recovery takeover by relatives | Threshold of at least 3, typed words, the owner's delay (default 72 h) with notice to the real user's devices and email | t colluding trustees: they can combine their shares outside the app if they also get the server's ciphertext |
 
 ### 4.5 Metadata leaks
 | Leak | Exposure | Mitigation |

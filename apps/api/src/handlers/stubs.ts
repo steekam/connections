@@ -33,8 +33,13 @@ export const DevicesHandlers = HttpApiBuilder.group(Api, 'devices', (handlers) =
 export const RecoveryHandlers = HttpApiBuilder.group(Api, 'recovery', (handlers) =>
   handlers.handleAll({
     kit: notImplemented,
+    configureSocial: notImplemented,
+    removeSocial: notImplemented,
+    heldShares: notImplemented,
     requestCreate: notImplemented,
+    requests: notImplemented,
     respond: notImplemented,
+    collect: notImplemented,
     cancel: notImplemented,
   }),
 )

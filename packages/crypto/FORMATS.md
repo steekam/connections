@@ -231,15 +231,28 @@ A view-mode payload must have the viewer role.
 ### Recovery share (`0c`)
 
 ```
-sealed(0c 01 | accountId id | setId[16] | threshold u8 | shareCount u8 | share[33],
-       trustee box pk  — later the request's pk)
+body   = 0c 01 | accountId id | setId[16] | threshold u8 | shareCount u8 | delaySeconds u32
+         | owner sign pk[32] | owner box pk[32] | trustee fingerprint[32] | share[33]
+signed = body ‖ sig_identity(label("recovery-share") ‖ body)
+sealed(signed, trustee box pk)      at setup
+sealed(signed, request pk)          after the trustee's checks
 ```
 
 `share` is 32 bytes of y-values then the x-coordinate (1–255), as produced by
-`shamir-secret-sharing` over GF(2^8) with the AES polynomial. A trustee opens their share and
-seals the same plaintext to the request's key. Combining needs at least `threshold` shares with the
-same account, set, threshold and count, and distinct x-coordinates. `createSocialRecovery` returns
-`setId` as base64url for `recovery_shares.set_id`.
+`shamir-secret-sharing` over GF(2^8) with the AES polynomial. `threshold` is 3 to `shareCount`;
+readers refuse anything lower. `createSocialRecovery` returns `setId` as base64url.
+
+```
+trustee proof   = what the requester sends to collect:  kdf(request secret key, 1, "reqproof")
+                  the server stores SHA-256(proof)
+sighting        = base64url(H(label("recovery-sighting") ‖ request pk)), kept with the time first seen
+```
+
+Trustee checks: signature under the owner keys in the record, those keys equal to the owner they
+already know, their own fingerprint, the typed request words, and the delay since first sight.
+Requester checks: signature, owner fingerprint equal to the identity check, same account, at least
+`max(3, threshold)` distinct x-coordinates of one set, and the opened key bundle's public keys equal
+to those in the record and matching the check.
 
 ### Device link (`0d`)
 
@@ -293,6 +306,10 @@ warn. `qrTextKind` tells them apart.
 
 **Recovery kit QR.** `TAWI-RK1:` ‖ base32(RK) (RFC 4648, no padding, canonical).
 
+**Identity check.** `TAWI-FP1:` ‖ base32(accountId id | identity fingerprint[32]), as a QR code or
+a message, or the first 88 bits of the fingerprint as eight BIP39 words. A trustee passes it to the
+person recovering. It checks keys; it does not create a `VerifiedIdentity`.
+
 **Identity QR.** `TAWI-ID1:` ‖ base32(accountId id | sign pk[32] | box pk[32]). A person shows it
 from their own profile. `verifyScannedIdentity` turns a live camera scan into a
 `VerifiedIdentity`; never pass it a text that arrived any other way.
@@ -325,6 +342,7 @@ binding = crypto_auth(label("invite-binding") ‖ inviteId id | accountId id
 | Identity QR | both public keys in full (§6) | full |
 | Identity fingerprint (32 bytes) | `H(label("identity-fingerprint") ‖ sign pk ‖ box pk)` | full |
 | Recovery request words (6) | first 66 bits of `H(label("recovery-request-words") ‖ request pk)` as BIP39 indexes | 66 bits |
+| Identity check words (8) | first 88 bits of the identity fingerprint as BIP39 indexes | 88 bits |
 | Spoken invite code | 6 random digits | about 20 bits, on top of the link secret |
 
 The spoken code protects against someone who intercepts the link, provided the server counts failed
