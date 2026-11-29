@@ -109,6 +109,7 @@ People sign up, build their family tree (by tapping or by talking), share it pri
     - **"Something's wrong?" and feedback:** one in-app form (problem / idea / question, optional 1–5 rating, free text) that attaches safe context automatically: app version and build, browser and OS, installed or in-browser, screen template (no ids), online/offline, sync status, recent error codes, storage use, text-size setting, language, time. No screenshots and no family data; the form says plainly that what the person types goes to the Tawi team by email.
     - **Delivery:** submissions go to kamauwanyee+tawi-support@gmail.com (a Worker variable, not hard-coded) using Cloudflare Email Routing's free `send_email` binding if the account has a domain on Cloudflare; this needs the address verified once in Email Routing. Every submission is also stored in D1 so nothing is lost if mail fails. Fallback with no domain: store in D1 and offer the person a prefilled email or WhatsApp message.
     - **Uptime:** a GitHub Actions cron job checks the app, API health and landing page daily and on each deploy.
+    - **Domain for sending:** steekam.me (on the user's Cloudflare account). Send from an address such as `tawi-support@steekam.me` via Email Routing's `send_email` binding to the verified destination kamauwanyee+tawi-support@gmail.com. Enabling Email Routing on steekam.me must not disturb any existing mail records there; check first and ask if it would.
     - Built after package B by one worker.
 
 ## Open decisions
