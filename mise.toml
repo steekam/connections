@@ -25,21 +25,34 @@ run = "oxfmt"
 run = "oxfmt --check"
 
 [tasks.typecheck]
-run = "pnpm -r typecheck"
+run = "pnpm -r --no-sort typecheck"
 
 [tasks.test]
 description = "Unit + property + worker tests"
-run = "pnpm -r test"
+run = "pnpm -r --no-sort test"
 
 [tasks."test:vectors"]
 run = "pnpm --filter @tawi/crypto test -- vectors"
 
+[tasks."test:perf"]
+description = "Timing tests: finder, village and search benchmarks. One package at a time, so runs do not compete for CPU"
+run = "pnpm -r --workspace-concurrency=1 test:perf"
+
 [tasks."test:e2e"]
+description = "Build, then Playwright against the built app"
 depends = ["build"]
+run = "mise run test:e2e:run"
+
+[tasks."test:e2e:run"]
+description = "Playwright only, against the output of an earlier build"
 run = "pnpm --filter e2e exec playwright test -c flashwright.config.ts"
 
 [tasks.build]
-run = "pnpm -r build && node scripts/build-manifest.mjs && node scripts/check-bundle.mjs"
+description = "Apps and API bundle, asset manifest and bundle-size check. The landing site builds with build:site"
+run = "pnpm -r --filter '!@tawi/site' build && node scripts/build-manifest.mjs && node scripts/check-bundle.mjs"
+
+[tasks."build:site"]
+run = "pnpm --filter @tawi/site build"
 
 [tasks."verify:build"]
 description = "Rebuild from clean and compare asset hashes with the published manifest"
@@ -56,7 +69,7 @@ run = "pnpm --filter @tawi/api exec wrangler d1 migrations apply DB --env produc
 
 [tasks."deploy:prod"]
 description = "Build, apply D1 migrations to tawi-prod, deploy the tawi Worker and the tawi-site landing page to workers.dev"
-depends = ["build"]
+depends = ["build", "build:site"]
 run = [
   "pnpm --filter @tawi/api exec wrangler d1 migrations apply tawi-prod --env production --remote",
   "pnpm --filter @tawi/api exec wrangler deploy --env production",
@@ -67,8 +80,21 @@ run = [
 depends = ["build"]
 run = "pnpm --filter e2e exec playwright test -c flashwright.config.ts --project=walkthrough"
 
+[tasks.check]
+description = "Quick local gate: format, lint, typecheck and tests of packages changed since main"
+depends = ["format:check", "lint"]
+run = [
+  'pnpm --filter "...[main]" typecheck',
+  'pnpm --filter "...[main]" test',
+]
+
 [tasks.ci]
-depends = ["format:check", "lint", "typecheck", "test", "test:e2e"]
+description = "The fast gate that CI runs first: format, lint, typecheck and unit tests"
+depends = ["format:check", "lint", "typecheck", "test"]
+
+[tasks."ci:full"]
+description = "The fast gate, then build and end-to-end tests"
+depends = ["ci", "test:e2e"]
 
 [env]
 WRANGLER_SEND_METRICS = "false"

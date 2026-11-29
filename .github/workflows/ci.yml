@@ -2,67 +2,147 @@ name: CI
 
 on:
   pull_request:
+    paths-ignore: ['docs/**', '**/*.md']
   push:
     branches: [main]
+    paths-ignore: ['docs/**', '**/*.md']
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: ${{ matrix.task }}
+  plan:
+    name: plan
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
+      site: ${{ steps.scope.outputs.site }}
+      e2e: ${{ steps.scope.outputs.e2e }}
+      e2e-projects: ${{ steps.scope.outputs.e2e-projects }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: scope
+        name: Decide what to run
+        shell: bash
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            scope=all site=true e2e=true projects='["chromium","webkit"]'
+          else
+            changed=$(git diff --name-only "origin/$GITHUB_BASE_REF...HEAD")
+            root=$(grep -Ev '^(apps|packages|e2e|docs)/|\.md$' <<< "$changed" || true)
+            scope=affected site=false e2e=false projects='["chromium"]'
+            if [ -n "$root" ]; then scope=all site=true e2e=true; fi
+            if grep -Eq '^apps/site/' <<< "$changed"; then site=true; fi
+            if grep -Eq '^(apps|packages|e2e)/' <<< "$changed"; then e2e=true; fi
+          fi
+          {
+            echo "scope=$scope"
+            echo "site=$site"
+            echo "e2e=$e2e"
+            echo "e2e-projects=$projects"
+          } >> "$GITHUB_OUTPUT"
+
+  format-lint:
+    name: format and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: mise run format:check
+      - run: mise run lint
+
+  typecheck:
+    name: typecheck
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Typecheck the changed packages and their dependents
+        env:
+          SCOPE: ${{ needs.plan.outputs.scope }}
+        run: |
+          if [ "$SCOPE" = all ]; then
+            mise run typecheck
+          else
+            pnpm --no-sort --filter "...[origin/$GITHUB_BASE_REF]" typecheck
+          fi
+
+  test:
+    name: unit tests
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Test the changed packages and their dependents
+        env:
+          SCOPE: ${{ needs.plan.outputs.scope }}
+        run: |
+          if [ "$SCOPE" = all ]; then
+            mise run test
+          else
+            pnpm --no-sort --filter "...[origin/$GITHUB_BASE_REF]" test
+          fi
+
+  build:
+    name: build
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: mise run build
+      - name: Build the landing site
+        if: needs.plan.outputs.site == 'true'
+        run: mise run build:site
+      - uses: actions/upload-artifact@v7
+        with:
+          name: build-output
+          path: |
+            apps/app/dist
+            apps/api/dist
+            dist-manifest.json
+          retention-days: 1
+
+  e2e:
+    name: e2e ${{ matrix.project }}
+    needs: [plan, format-lint, typecheck, test, build]
+    if: needs.plan.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        task: [format:check, lint, typecheck, test]
+        project: ${{ fromJSON(needs.plan.outputs.e2e-projects) }}
     steps:
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
-      - name: Cache pnpm store
-        uses: actions/cache@v6
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v7
         with:
-          path: ~/.local/share/pnpm/store
-          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: pnpm-${{ runner.os }}-
-      - run: mise run install
-      - run: mise run ${{ matrix.task }}
-
-  e2e:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
-      - name: Cache pnpm store
-        uses: actions/cache@v6
+          name: build-output
+      - id: flashwright
+        run: echo "version=$(jq -r '.devDependencies.flashwright' e2e/package.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
         with:
-          path: ~/.local/share/pnpm/store
-          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: pnpm-${{ runner.os }}-
-      - run: mise run install
-      - run: pnpm --filter e2e exec playwright install --with-deps chromium webkit
-      - run: mise run test:e2e
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ matrix.project }}-${{ steps.flashwright.outputs.version }}
+      - run: pnpm --filter e2e exec playwright install --with-deps ${{ matrix.project }}
+      - run: pnpm --filter e2e exec playwright test -c flashwright.config.ts --project=${{ matrix.project }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.project }}
           path: e2e/test-results/
-
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
-      - name: Cache pnpm store
-        uses: actions/cache@v6
-        with:
-          path: ~/.local/share/pnpm/store
-          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: pnpm-${{ runner.os }}-
-      - run: mise run install
-      - run: mise run build
-      - uses: actions/upload-artifact@v7
-        with:
-          name: dist-manifest
-          path: dist-manifest.json

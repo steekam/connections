@@ -1,0 +1,17 @@
+name: Set up
+description: Install the tools from mise.toml and the workspace, reusing a pnpm store cached on the lockfile.
+
+runs:
+  using: composite
+  steps:
+    - uses: jdx/mise-action@v5
+    - id: store
+      shell: bash
+      run: echo "path=$(mise exec -- pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v6
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: pnpm-${{ runner.os }}-
+    - shell: bash
+      run: mise run install
