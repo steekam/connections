@@ -13,7 +13,8 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:perf": "vitest run -c vitest.perf.config.ts"
   },
   "devDependencies": {
     "fast-check": "4.11.0"

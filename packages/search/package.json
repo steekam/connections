@@ -12,7 +12,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "bench": "vitest run -c vitest.bench.config.ts"
+    "bench": "vitest run -c vitest.bench.config.ts",
+    "test:perf": "vitest run -c vitest.bench.config.ts"
   },
   "dependencies": {
     "@tawi/domain": "workspace:*",
