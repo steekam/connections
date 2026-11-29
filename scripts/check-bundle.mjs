@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 
-const BUDGET_KB = 320
+const BUDGET_KB = 335
 const dist = new URL('../apps/app/dist/', import.meta.url)
 
 const html = readFileSync(new URL('index.html', dist), 'utf8')

@@ -1,0 +1,473 @@
+/**
+ * The account on this phone: making one, opening it, bringing one over, the recovery page and
+ * adding another phone. Keys live only in this module's memory and are lost on lock.
+ */
+import {
+  createDeviceLinkRequest,
+  createPasswordUnlock,
+  derivePasskeyUnlock,
+  derivePasswordUnlock,
+  deviceLinkProof,
+  deviceLinkProofHash,
+  deviceLinkQrText,
+  generateDeviceKey,
+  generateIdentity,
+  generateLocalKey,
+  generateRecoveryKit,
+  generateUserMasterKey,
+  init,
+  issueDeviceCertificate,
+  openDeviceLink,
+  openKeyBundle,
+  parseDeviceLinkQrText,
+  recoveryKitFromQrText,
+  recoveryKitKeys,
+  recoveryKitQrText,
+  recoveryKitWords,
+  safetyCode,
+  sealDeviceLink,
+  sealKeyBundle,
+  sign,
+  unwrapDeviceKey,
+  unwrapLocalKey,
+  unwrapUserMasterKey,
+  wrapDeviceKey,
+  wrapLocalKey,
+  wrapUserMasterKey,
+  type DeviceKey,
+  type Identity,
+  type LocalKey,
+  type PendingDeviceLink,
+  type RecoveryKit,
+  type UnlockKey,
+  type UserMasterKey,
+} from '@tawi/crypto'
+import type { AccountId, DeviceId, FreshProof } from '@tawi/api-contract'
+import { newId } from '@tawi/domain'
+import type { AccountRow } from '../data/db'
+import { db, deviceRecord, openFamily, updateDevice } from '../state/family'
+import { api, refusal } from './api'
+import { createLocalVault } from './local-vault'
+import { createPasskey, usePasskey } from './passkey'
+
+type Unlocked = {
+  row: AccountRow
+  umk: UserMasterKey
+  localKey: LocalKey
+  deviceKey: DeviceKey
+}
+
+let unlocked: Unlocked | undefined
+
+const current = (): Unlocked => {
+  if (!unlocked) throw new Error('locked')
+  return unlocked
+}
+
+const b64url = (data: Uint8Array): string =>
+  btoa(String.fromCharCode(...data))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replaceAll('=', '')
+
+export const accountRow = () => db.account.get('local')
+
+/** How the person will open this phone. */
+export type LockChoice = { password: string } | { passkey: true }
+
+type Wraps = Pick<AccountRow, 'password' | 'passkey'>
+
+const passwordWrap = async (
+  umk: UserMasterKey,
+  accountId: string,
+  password: string,
+  onServer: boolean,
+) => {
+  const { unlockKey, authKey, params } = await createPasswordUnlock(password)
+  const wrappedUmk = wrapUserMasterKey(unlockKey, umk, accountId)
+  return { authKey, row: { ...params, wrappedUmk, onServer } }
+}
+
+const passkeyWrap = (
+  umk: UserMasterKey,
+  accountId: string,
+  passkey: { credentialId: Uint8Array; prf: Uint8Array },
+  onServer: boolean,
+) => {
+  const wrappedUmk = wrapUserMasterKey(derivePasskeyUnlock(passkey.prf), umk, accountId)
+  passkey.prf.fill(0)
+  return { credentialId: passkey.credentialId, wrappedUmk, onServer }
+}
+
+/** A way to open this phone that the server does not need to know. */
+const localWraps = async (
+  umk: UserMasterKey,
+  accountId: string,
+  name: string,
+  choice: LockChoice,
+): Promise<Wraps> =>
+  'password' in choice
+    ? { password: (await passwordWrap(umk, accountId, choice.password, false)).row }
+    : {
+        passkey: passkeyWrap(umk, accountId, await createPasskey(accountId, name), false),
+      }
+
+const newDevice = (accountId: string, identity: Identity) => {
+  const deviceId = newId('device')
+  const deviceKey = generateDeviceKey()
+  const certificate = issueDeviceCertificate(identity, {
+    accountId,
+    deviceId,
+    devicePublicKey: deviceKey.publicKey,
+    createdAt: Date.now(),
+  })
+  return { deviceId, deviceKey, certificate }
+}
+
+/** Writes what unlock needs, then opens the family. */
+const keep = async (
+  accountId: string,
+  umk: UserMasterKey,
+  keyBundle: Uint8Array,
+  device: ReturnType<typeof newDevice>,
+  wraps: Wraps,
+  initial: { name?: string; kit?: string; kitSaved?: boolean },
+): Promise<void> => {
+  const { deviceId, deviceKey, certificate } = device
+  const localKey = generateLocalKey()
+  const row: AccountRow = {
+    id: 'local',
+    accountId,
+    deviceId,
+    certificate,
+    wrappedDeviceKey: wrapDeviceKey(localKey, deviceKey, deviceId),
+    wrappedLocalKey: wrapLocalKey(umk, localKey, deviceId),
+    keyBundle,
+    ...wraps,
+  }
+  await db.account.put(row)
+  unlocked = { row, umk, localKey, deviceKey }
+  await openFamily(createLocalVault(localKey), accountId, initial)
+}
+
+export type SignUp = { name: string } & ({ passkey: true } | { login: string; password: string })
+
+export const createAccount = async (input: SignUp): Promise<void> => {
+  await init()
+  const accountId = newId('account')
+  const umk = generateUserMasterKey()
+  const identity = generateIdentity()
+  const keyBundle = sealKeyBundle(umk, identity, accountId, 1)
+  const device = newDevice(accountId, identity)
+  const payload = {
+    id: accountId as unknown as AccountId,
+    signPk: identity.signPublicKey,
+    boxPk: identity.boxPublicKey,
+    keyBundle,
+    device: {
+      id: device.deviceId as unknown as DeviceId,
+      signPk: device.deviceKey.publicKey,
+      certificate: device.certificate,
+    },
+  }
+  let wraps: Wraps
+  if ('passkey' in input) {
+    const { challenge } = await api((client) => client.sessions.passkeyOptions())
+    const passkey = await createPasskey(accountId, input.name, challenge)
+    const wrap = passkeyWrap(umk, accountId, passkey, true)
+    await api((client) =>
+      client.accounts.create({
+        payload: {
+          ...payload,
+          passkey: {
+            clientDataJson: passkey.clientDataJson,
+            attestationObject: passkey.attestationObject,
+            wrappedUmk: wrap.wrappedUmk,
+          },
+        },
+      }),
+    )
+    wraps = { passkey: wrap }
+  } else {
+    const { login, password } = input
+    const { authKey, row } = await passwordWrap(umk, accountId, password, true)
+    await api((client) =>
+      client.accounts.create({
+        payload: {
+          ...payload,
+          password: {
+            login,
+            kdfSalt: row.salt,
+            kdfOpslimit: row.opslimit,
+            kdfMemlimit: row.memlimit,
+            authKey,
+            wrappedUmk: row.wrappedUmk,
+          },
+          ...(login.includes('@') ? { email: login } : {}),
+        },
+      }),
+    )
+    wraps = { password: row }
+  }
+  identity.dispose()
+  await keep(accountId, umk, keyBundle, device, wraps, { name: input.name, kitSaved: false })
+}
+
+/** The unlock key for one of this phone's own methods. */
+const reauthenticate = async (
+  row: AccountRow,
+  password: string | undefined,
+): Promise<{ unlockKey: UnlockKey; wrappedUmk: Uint8Array }> => {
+  if (password !== undefined && row.password) {
+    const { salt, opslimit, memlimit, wrappedUmk } = row.password
+    const { unlockKey } = await derivePasswordUnlock(password, { salt, opslimit, memlimit })
+    return { unlockKey, wrappedUmk }
+  }
+  const { credentialId, wrappedUmk } = row.passkey!
+  const { prf } = await usePasskey({ credentialId })
+  const unlockKey = derivePasskeyUnlock(prf!)
+  prf!.fill(0)
+  return { unlockKey, wrappedUmk }
+}
+
+/** Opens the phone. No password means the passkey. Works without internet. */
+export const unlock = async (password?: string): Promise<void> => {
+  await init()
+  const row = (await accountRow())!
+  const { unlockKey, wrappedUmk } = await reauthenticate(row, password)
+  const umk = unwrapUserMasterKey(unlockKey, wrappedUmk, row.accountId)
+  const localKey = unwrapLocalKey(umk, row.wrappedLocalKey, row.deviceId)
+  const deviceKey = unwrapDeviceKey(localKey, row.wrappedDeviceKey, row.deviceId)
+  unlocked = { row, umk, localKey, deviceKey }
+  await openFamily(createLocalVault(localKey), row.accountId)
+}
+
+/** A full session for this phone, signing in with the device key when the old one has ended. */
+export const ensureSession = async (): Promise<void> => {
+  const { row, deviceKey } = current()
+  try {
+    await api((client) => client.accounts.me())
+  } catch (error) {
+    if (refusal(error) !== 'Unauthorized') throw error
+    const { challenge } = await api((client) => client.sessions.passkeyOptions())
+    await api((client) =>
+      client.sessions.device({
+        payload: {
+          deviceId: row.deviceId as DeviceId,
+          challenge,
+          signature: sign(deviceKey, 'session', challenge),
+        },
+      }),
+    )
+  }
+}
+
+// --- Bringing an account to this phone -------------------------------------------------------
+
+/** Signed in, but this phone has no way to open itself yet. */
+export type Arrival = {
+  accountId: string
+  umk: UserMasterKey
+  keyBundle: Uint8Array
+  name?: string
+  kit?: string
+}
+
+/** Registers this phone and keeps the account on it. */
+export const finishArrival = async (
+  arrival: Arrival,
+  lock: LockChoice | { wraps: Wraps },
+): Promise<void> => {
+  const { accountId, umk, keyBundle, name = '', kit } = arrival
+  const wraps = 'wraps' in lock ? lock.wraps : await localWraps(umk, accountId, name, lock)
+  const { identity } = openKeyBundle(umk, keyBundle, accountId)
+  const device = newDevice(accountId, identity)
+  identity.dispose()
+  await api((client) =>
+    client.devices.enrol({
+      payload: {
+        id: device.deviceId as unknown as DeviceId,
+        signPk: device.deviceKey.publicKey,
+        certificate: device.certificate,
+      },
+    }),
+  )
+  const me = await api((client) => client.accounts.me())
+  await keep(accountId, umk, keyBundle, device, wraps, {
+    name,
+    ...(kit ? { kit } : {}),
+    kitSaved: me.hasRecoveryKit,
+  })
+}
+
+export const signInWithPassword = async (login: string, password: string): Promise<void> => {
+  await init()
+  const params = await api((client) => client.sessions.passwordParams({ payload: { login } }))
+  const kdf = {
+    salt: params.kdfSalt,
+    opslimit: params.kdfOpslimit,
+    memlimit: params.kdfMemlimit,
+  }
+  const { unlockKey, authKey } = await derivePasswordUnlock(password, kdf)
+  const session = await api((client) => client.sessions.password({ payload: { login, authKey } }))
+  const umk = unwrapUserMasterKey(unlockKey, session.wrappedUmk, session.accountId)
+  await finishArrival(
+    { accountId: session.accountId, umk, keyBundle: session.keyBundle },
+    {
+      wraps: { password: { ...kdf, wrappedUmk: session.wrappedUmk, onServer: true } },
+    },
+  )
+}
+
+export const signInWithPasskey = async (): Promise<void> => {
+  await init()
+  const { challenge } = await api((client) => client.sessions.passkeyOptions())
+  const { assertion, prf } = await usePasskey({ challenge })
+  const session = await api((client) => client.sessions.passkey({ payload: assertion }))
+  if (!prf || !session.wrappedUmk) throw new Error('passkey-cannot-unlock')
+  const umk = unwrapUserMasterKey(derivePasskeyUnlock(prf), session.wrappedUmk, session.accountId)
+  prf.fill(0)
+  await finishArrival(
+    { accountId: session.accountId, umk, keyBundle: session.keyBundle },
+    {
+      wraps: {
+        passkey: {
+          credentialId: assertion.credentialId,
+          wrappedUmk: session.wrappedUmk,
+          onServer: true,
+        },
+      },
+    },
+  )
+}
+
+export const signInWithKit = async (kit: RecoveryKit): Promise<Arrival> => {
+  await init()
+  const { kitId, authKey, unlockKey } = recoveryKitKeys(kit)
+  const session = await api((client) => client.recovery.kit({ payload: { kitId, authKey } }))
+  return {
+    accountId: session.accountId,
+    umk: unwrapUserMasterKey(unlockKey, session.wrappedUmk, session.accountId),
+    keyBundle: session.keyBundle,
+    kit: recoveryKitQrText(kit),
+  }
+}
+
+// --- The recovery page -----------------------------------------------------------------------
+
+export const newRecoveryPage = async () => {
+  await init()
+  const kit = generateRecoveryKit()
+  return { kit, words: await recoveryKitWords(kit), qrText: recoveryKitQrText(kit) }
+}
+
+/**
+ * Replacing an earlier page needs proof: the old page's code when this phone has it, otherwise
+ * the person's password or passkey.
+ */
+export const saveRecoveryPage = async (kit: RecoveryKit, password?: string): Promise<void> => {
+  const { row, umk } = current()
+  const { kitId, authKey, unlockKey } = recoveryKitKeys(kit)
+  const wrappedUmk = wrapUserMasterKey(unlockKey, umk, row.accountId)
+  await ensureSession()
+  const { hasRecoveryKit } = await api((client) => client.accounts.me())
+  let proof: typeof FreshProof.Type | undefined
+  const old = deviceRecord()?.kit
+  if (hasRecoveryKit && old) {
+    proof = {
+      method: 'recovery-kit' as const,
+      ...recoveryKitKeys(recoveryKitFromQrText(old)),
+    }
+  } else if (hasRecoveryKit && password !== undefined && row.password?.onServer) {
+    const { salt, opslimit, memlimit } = row.password
+    const derived = await derivePasswordUnlock(password, { salt, opslimit, memlimit })
+    proof = { method: 'password' as const, authKey: derived.authKey }
+  } else if (hasRecoveryKit && row.passkey?.onServer) {
+    const { challenge } = await api((client) => client.sessions.passkeyOptions())
+    const { assertion } = await usePasskey({ credentialId: row.passkey.credentialId, challenge })
+    proof = { method: 'passkey' as const, ...assertion }
+  }
+  await api((client) =>
+    client.accounts.recoveryKit({
+      payload: { kitId, authKey, wrappedUmk, ...(proof ? { proof } : {}) },
+    }),
+  )
+  updateDevice({ kit: recoveryKitQrText(kit), kitSaved: true })
+}
+
+// --- Adding a phone --------------------------------------------------------------------------
+
+/** The new phone: a code to show, and a way to wait for the old phone's answer. */
+export const startPairing = async () => {
+  await init()
+  const request = createDeviceLinkRequest()
+  const requestId = b64url(request.requestId)
+  const proofHash = await deviceLinkProofHash(request)
+  await api((client) => client.devices.pairingCreate({ payload: { requestId, proofHash } }))
+  return {
+    qrText: deviceLinkQrText(request),
+    expiresAt: request.expiresAt,
+    /** Nothing until the old phone has answered. */
+    async collect(): Promise<(PendingDeviceLink & { keyBundle: Uint8Array }) | undefined> {
+      try {
+        const answer = await api((client) =>
+          client.devices.pairingCollect({
+            params: { requestId },
+            payload: { proof: deviceLinkProof(request) },
+          }),
+        )
+        const pending = openDeviceLink(request, answer.sealed, { keyBundle: answer.keyBundle })
+        return Object.assign(pending, { keyBundle: answer.keyBundle })
+      } catch (error) {
+        if (refusal(error) === 'NotFound') return undefined
+        throw error
+      }
+    },
+  }
+}
+
+/** This account's safety code, shown on both phones. */
+export const mySafetyCode = (): string => {
+  const { row, umk } = current()
+  const { identity } = openKeyBundle(umk, row.keyBundle, row.accountId)
+  const code = safetyCode(identity.signPublicKey, identity.boxPublicKey)
+  identity.dispose()
+  return code
+}
+
+/** Throws unless `text` is a live "new phone" code. */
+export const readPhoneCode = async (text: string) => {
+  await init()
+  return parseDeviceLinkQrText(text)
+}
+
+/** The old phone: asks for the fingerprint or password again, then sends the account. */
+export const sendToNewPhone = async (
+  scanned: ReturnType<typeof parseDeviceLinkQrText>,
+  password?: string,
+): Promise<void> => {
+  const { row } = current()
+  await ensureSession()
+  const sealed = await sealDeviceLink({
+    scanned,
+    accountId: row.accountId,
+    accountName: deviceRecord()?.name || 'My family',
+    reauthenticate: () => reauthenticate(row, password),
+  })
+  await api((client) =>
+    client.devices.pairingAnswer({
+      params: { requestId: b64url(scanned.requestId) },
+      payload: { sealed },
+    }),
+  )
+}
+
+export const myPhones = async () => {
+  await ensureSession()
+  return api((client) => client.devices.list())
+}
+
+export const removePhone = async (deviceId: string): Promise<void> => {
+  await ensureSession()
+  await api((client) => client.devices.revoke({ params: { deviceId: deviceId as DeviceId } }))
+}

@@ -14,7 +14,10 @@ import { TawiDb } from '../src/data/db'
 import { draftOf, editsOf, newPerson } from '../src/data/person-draft'
 import { createTreeRepo, type DocUpdate } from '../src/data/tree-repo'
 import { createTreeSession } from '../src/data/tree-session'
-import { plaintextVault } from '../src/data/vault'
+import type { Vault } from '../src/data/vault'
+
+const plain = async (_store: string, _id: string, bytes: Uint8Array) => bytes
+const plaintextVault: Vault = { seal: plain, open: plain }
 
 const stamp = { createdBy: FIXTURE_ACCOUNT, createdAt: FIXTURE_INSTANT }
 const named = (given: string) => createPerson({ names: [personName({ given })], ...stamp })

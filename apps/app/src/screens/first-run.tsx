@@ -1,4 +1,6 @@
+import { Show } from 'solid-js'
 import { Screen } from '../shell/screen'
+import { status } from '../state/family'
 import { Button } from '../ui/button'
 import { EmptyState } from '../ui/empty-state'
 
@@ -16,5 +18,10 @@ export const FirstRun = () => (
     <EmptyState illustration="empty-family" title="Let’s start with you">
       <p>Your family tree begins with one name. You can add everyone else next.</p>
     </EmptyState>
+    <Show when={status() === 'ready'}>
+      <Button variant="quiet" href="/me/restore">
+        Restore from backup
+      </Button>
+    </Show>
   </Screen>
 )

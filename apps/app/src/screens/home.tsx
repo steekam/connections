@@ -4,7 +4,7 @@ import { createMemo, For, Show } from 'solid-js'
 import { openIssues } from '../data/relatives'
 import { relationToMe, nameOf, shortName } from '../data/words'
 import { Screen } from '../shell/screen'
-import type { Family } from '../state/family'
+import { deviceRecord, type Family } from '../state/family'
 import { settings } from '../state/settings'
 import { PersonAvatar } from '../ui/avatar'
 import { Button } from '../ui/button'
@@ -16,9 +16,6 @@ import { WithFamily } from './guards'
 import { ListScreen, startingPerson } from './list'
 import { PersonRow, toneOf } from './person-row'
 import { familyMenu } from './registry'
-
-// WP-11 sets this once the recovery page has been saved.
-const recoveryKitSaved = false
 
 const Dashboard = (props: { family: Family }) => {
   const navigate = useNavigate()
@@ -99,7 +96,7 @@ const Dashboard = (props: { family: Family }) => {
             />
           </List>
 
-          <Show when={!recoveryKitSaved}>
+          <Show when={!deviceRecord()?.kitSaved}>
             <section class="notice notice-warning" aria-labelledby="recovery-title">
               <WarningIcon />
               <div class="notice-text">

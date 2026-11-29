@@ -512,3 +512,81 @@
     position: static;
   }
 }
+
+/* Account screens */
+.unlock {
+  display: grid;
+  gap: 1rem;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+.working:empty {
+  display: none;
+}
+.qr {
+  width: min(100%, 20rem);
+  aspect-ratio: 1;
+  justify-self: center;
+}
+.scanner {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: #000;
+}
+.safety-code {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+.warning-text {
+  font-weight: 700;
+}
+.password-field {
+  display: grid;
+  justify-items: start;
+}
+.password-field > .field {
+  justify-self: stretch;
+}
+.recovery-words {
+  columns: 2;
+  padding-inline-start: 2rem;
+}
+.phones {
+  list-style: none;
+  padding: 0;
+}
+.file-field {
+  display: grid;
+  gap: 0.5rem;
+}
+.file-field input {
+  min-height: 56px;
+  max-width: 100%;
+  font: inherit;
+}
+.file-field input::file-selector-button {
+  min-height: 56px;
+  font: inherit;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .recovery-sheet,
+  .recovery-sheet * {
+    visibility: visible;
+  }
+  .recovery-sheet {
+    position: absolute;
+    inset: 0;
+    color: #000;
+  }
+  .recovery-sheet .qr {
+    width: 6cm;
+  }
+}

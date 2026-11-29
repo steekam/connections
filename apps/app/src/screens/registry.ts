@@ -48,33 +48,6 @@ export const screens: ScreenSpec[] = [
     secondary: { label: 'I am helping someone', href: '/sign-up' },
   },
   {
-    spec: '2',
-    path: '/sign-up',
-    title: 'Create your account',
-    parent: '/welcome',
-    purpose: 'Give your name, then use your fingerprint or face to lock your family.',
-    primary: { label: 'Create my account', href: '/recovery-kit' },
-    secondary: { label: 'I already have an account', href: '/sign-in' },
-  },
-  {
-    path: '/sign-in',
-    title: 'Sign in',
-    parent: '/welcome',
-    purpose: 'Open your family with your fingerprint, face or password.',
-    primary: { label: 'Sign in', href: '/' },
-    secondary: { label: 'I cannot get in', href: '/recover' },
-  },
-  {
-    spec: '3',
-    path: '/recovery-kit',
-    title: 'Make your recovery page',
-    parent: '/',
-    purpose:
-      'Your family is locked so well that we cannot open it. If you lose this phone, this page is the way back in.',
-    primary: { label: 'Make my recovery page', href: '/first-person' },
-    secondary: { label: 'Remind me later', href: '/' },
-  },
-  {
     spec: '10',
     path: '/family/review',
     illustration: 'nothing-waiting',
@@ -256,24 +229,6 @@ export const screens: ScreenSpec[] = [
     purpose: 'Families that others have shared with you.',
     primary: { label: 'Back to connections', href: '/connections' },
   },
-  {
-    spec: '20',
-    path: '/me',
-    title: 'Me',
-    parent: '/',
-    tab: 'me',
-    purpose: 'Your settings.',
-    links: [
-      { href: '/me/profile', title: 'My name' },
-      { href: '/me/text-size', title: 'Writing size and simple mode' },
-      { href: '/me/security', title: 'Security and recovery page' },
-      { href: '/me/devices', title: 'My phones' },
-      { href: '/me/removed', title: 'Recently removed' },
-      { href: '/me/export', title: 'Save a backup' },
-      { href: '/me/delete', title: 'Delete my account' },
-    ],
-    primary: { label: 'Done', href: '/' },
-  },
   ...(
     [
       ['profile', 'My name', 'Change how your name appears to relatives.'],
@@ -292,16 +247,4 @@ export const screens: ScreenSpec[] = [
     purpose,
     primary: { label: 'Back to settings', href: '/me' },
   })),
-  {
-    spec: '21',
-    path: '/recover',
-    title: 'Get back in',
-    parent: '/sign-in',
-    purpose: 'We cannot reset this for you, because we never have your key. Choose another way.',
-    links: [
-      { href: '/sign-in', title: 'Use my recovery page' },
-      { href: '/sign-in', title: 'Ask my trusted relatives' },
-    ],
-    primary: { label: 'Use my other phone', href: '/sign-in' },
-  },
 ]
