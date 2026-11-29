@@ -7,8 +7,7 @@ import { CloudCheckIcon, PhoneSavedIcon } from '../ui/icons'
 const words = {
   phone: {
     title: 'Saved on this phone',
-    detail:
-      'Everything you have done is kept on this phone. It stays here even without internet.',
+    detail: 'Everything you have done is kept on this phone. It stays here even without internet.',
   },
   everywhere: {
     title: 'Saved everywhere',

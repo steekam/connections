@@ -3,6 +3,7 @@ import { For, Show } from 'solid-js'
 import { Screen } from '../shell/screen'
 import { settings } from '../state/settings'
 import { Button } from '../ui/button'
+import { IllustrationSlot } from '../ui/illustration'
 import { List, ListRow } from '../ui/list'
 import { familyMenu, type Params, type ScreenSpec } from './registry'
 
@@ -45,6 +46,7 @@ export const Placeholder = (props: { spec: ScreenSpec }) => {
         </>
       }
     >
+      <Show when={props.spec.illustration}>{(name) => <IllustrationSlot name={name()} />}</Show>
       <p>{props.spec.purpose}</p>
       <Show when={links().length}>
         <List>

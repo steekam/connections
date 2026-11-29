@@ -56,7 +56,7 @@ const Kit = () => {
         open={sheetOpen()}
         onOpenChange={setSheetOpen}
         title="Stop sharing with Achieng?"
-        description="She will not see new changes. She may have already seen what was there."
+        description="Achieng will not see new changes. What they already saw may still be on their phone."
       >
         <SheetClose>Keep sharing</SheetClose>
       </Sheet>

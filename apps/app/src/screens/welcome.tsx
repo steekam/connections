@@ -5,6 +5,7 @@ import { hasNavigated } from '../shell/history'
 import { TextSizeSheet } from '../shell/text-size'
 import { Button } from '../ui/button'
 import { IconButton } from '../ui/icon-button'
+import { IllustrationSlot } from '../ui/illustration'
 import { InstallIcon, TextSizeIcon } from '../ui/icons'
 import { Wordmark } from '../ui/mark'
 import { RelationExample } from './relation-example'
@@ -57,12 +58,11 @@ export const Welcome = () => {
 
         <main class="welcome-body">
           <div class="welcome-copy">
+            <IllustrationSlot name="welcome" />
             <h1 ref={(el) => (heading = el)} tabindex="-1">
               Know your people. <span>Find how you are related.</span>
             </h1>
-            <p>
-              Keep your family’s story. Only the people you choose can see it, not even us.
-            </p>
+            <p>Keep your family’s story. Only the people you choose can see it, not even us.</p>
           </div>
 
           <RelationExample />

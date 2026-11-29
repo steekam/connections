@@ -1,6 +1,7 @@
 // Every screen in docs/product/screens.md that is not built yet. WP-11/12/13 and later replace
 // an entry with a real component in app.tsx and delete it here.
 import type { TabId } from '../shell/tab-bar'
+import type { IllustrationName } from '../ui/illustration'
 import { family, personName, suggestion } from '../data/sample'
 
 export type Params = Record<string, string | undefined>
@@ -20,6 +21,8 @@ export type ScreenSpec = {
   links?: Link[] | ((params: Params) => Link[])
   primary: Action
   secondary?: Action
+  /** Set on screens that can be empty. */
+  illustration?: IllustrationName
 }
 
 const person = (params: Params) => `/family/person/${params.personId}`
@@ -73,6 +76,7 @@ export const screens: ScreenSpec[] = [
   },
   {
     path: '/first-person',
+    illustration: 'empty-family',
     title: 'Let’s start with you',
     parent: '/recovery-kit',
     purpose: 'Type your name the way your family says it. Then add your parents and children.',
@@ -151,6 +155,7 @@ export const screens: ScreenSpec[] = [
   {
     spec: '10',
     path: '/family/review',
+    illustration: 'nothing-waiting',
     title: `${suggestion.from} suggested ${suggestion.count} changes`,
     crumbs: inFamily,
     parent: '/',
@@ -236,6 +241,7 @@ export const screens: ScreenSpec[] = [
   {
     spec: '16',
     path: '/connections/groups',
+    illustration: 'empty-family',
     title: 'Groups',
     crumbs: inConnections,
     parent: '/connections',
@@ -276,6 +282,7 @@ export const screens: ScreenSpec[] = [
   {
     spec: '18',
     path: '/connections/matches',
+    illustration: 'nothing-waiting',
     title: 'Possible matches',
     crumbs: inConnections,
     parent: '/connections',
@@ -297,6 +304,7 @@ export const screens: ScreenSpec[] = [
   {
     spec: '18a',
     path: '/connections/approvals',
+    illustration: 'nothing-waiting',
     title: 'Waiting for you',
     crumbs: inConnections,
     parent: '/connections',
@@ -317,6 +325,7 @@ export const screens: ScreenSpec[] = [
   },
   {
     path: '/connections/shared',
+    illustration: 'no-shared',
     title: 'Shared with me',
     crumbs: inConnections,
     parent: '/connections',

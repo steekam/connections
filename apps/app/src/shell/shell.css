@@ -139,7 +139,8 @@
   padding: var(--space-1) 2px;
   border-radius: var(--radius-md);
   color: var(--color-text-muted);
-  font-size: var(--text-sm);
+  /* Capped like the header captions, so four words keep their space at the biggest size. */
+  font-size: min(var(--text-sm), 21px);
   line-height: 1.2;
   text-decoration: none;
 }

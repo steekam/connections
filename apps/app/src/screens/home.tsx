@@ -1,12 +1,6 @@
 import { useNavigate } from '@solidjs/router'
 import { For, Show } from 'solid-js'
-import {
-  continueWith,
-  family,
-  recentPeople,
-  recoveryKitSaved,
-  suggestion,
-} from '../data/sample'
+import { continueWith, family, recentPeople, recoveryKitSaved, suggestion } from '../data/sample'
 import { Screen } from '../shell/screen'
 import { PersonAvatar } from '../ui/avatar'
 import { Button } from '../ui/button'

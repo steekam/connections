@@ -1,3 +1,5 @@
+// First: the Trusted Types policy must exist before any template is parsed.
+import './pwa/trusted-types'
 import { render } from '@solidjs/web'
 import './ui/base.css'
 import './ui/components.css'
@@ -12,4 +14,4 @@ if (!root) throw new Error('Missing #root element')
 
 watchInstallPrompt()
 render(() => <App />, root)
-registerServiceWorker()
+void registerServiceWorker()

@@ -1,5 +1,6 @@
 const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-const first = (word: string): string => letters.segment(word)[Symbol.iterator]().next().value!.segment
+const first = (word: string): string =>
+  letters.segment(word)[Symbol.iterator]().next().value!.segment
 
 /**
  * Two letters for a name. A single name gives its first two letters ("Wanjiku" → "WA");

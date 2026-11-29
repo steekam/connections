@@ -1,13 +1,34 @@
-import { registerSW } from 'virtual:pwa-register'
 import { showToast } from '../ui/toast'
+import { serviceWorkerUrl } from './trusted-types'
 
-export const registerServiceWorker = (): void => {
-  const update = registerSW({
-    onNeedRefresh() {
-      showToast('A new version of Tawi is ready.', {
-        action: { label: 'Update now', onAction: () => void update(true) },
-        duration: Infinity,
-      })
+const offerUpdate = (waiting: ServiceWorker): void => {
+  showToast('A new version of Tawi is ready.', {
+    action: {
+      label: 'Update now',
+      onAction: () => {
+        navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), {
+          once: true,
+        })
+        waiting.postMessage({ type: 'SKIP_WAITING' })
+      },
     },
+    duration: Infinity,
+  })
+}
+
+// Registered by hand: workbox-window passes a plain string, which Trusted Types refuses.
+export const registerServiceWorker = async (): Promise<void> => {
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+  const registration = await navigator.serviceWorker.register(serviceWorkerUrl())
+  // With no controller this is the first install, so there is nothing to update.
+  const offer = (worker: ServiceWorker | null) => {
+    if (worker && navigator.serviceWorker.controller) offerUpdate(worker)
+  }
+  offer(registration.waiting)
+  registration.addEventListener('updatefound', () => {
+    const worker = registration.installing
+    worker?.addEventListener('statechange', () => {
+      if (worker.state === 'installed') offer(worker)
+    })
   })
 }

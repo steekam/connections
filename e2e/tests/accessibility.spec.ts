@@ -1,0 +1,84 @@
+import axe from 'axe-core'
+import type { Page } from 'flashwright/test'
+import { expect, test } from './fixtures'
+
+const pages = ['/', '/welcome', '/kit', '/me/text-size', '/search', '/family/person/njoroge']
+
+const looks = [
+  { name: 'light', settings: {} },
+  { name: 'dark, biggest writing', settings: { theme: 'dark', textSize: 'biggest' } },
+]
+
+const use = (page: Page, settings: object) =>
+  page.addInitScript(
+    (value) => localStorage.setItem('tawi.settings', value),
+    JSON.stringify(settings),
+  )
+
+const violations = async (page: Page) => {
+  // Evaluated through the browser's protocol, so the page's CSP does not block it.
+  await page.evaluate(axe.source)
+  return page.evaluate(async () => {
+    const result = await (window as unknown as { axe: typeof axe }).axe.run()
+    return result.violations.map(
+      (violation) => `${violation.id}: ${violation.nodes.map((node) => node.target).join(', ')}`,
+    )
+  })
+}
+
+/** Everything a finger can press, smaller than 56 by 56 pixels. */
+const smallTargets = (page: Page) =>
+  page.evaluate(() => {
+    const pressable = 'a[href], button, input, [role="switch"], [role="option"], [role="tab"]'
+    return (
+      [...document.querySelectorAll<HTMLElement>(pressable)]
+        .map((element) => {
+          // A radio is pressed through its whole row.
+          const target = element.closest('.choice') ?? element.closest('.search-field-group')
+          return { element, box: (target ?? element).getBoundingClientRect() }
+        })
+        // 1px boxes are the hidden inputs behind switches and radios.
+        .filter(({ element, box }) => element.checkVisibility() && box.width > 1)
+        .filter(({ box }) => box.width < 55.5 || box.height < 55.5)
+        .map(
+          ({ element, box }) =>
+            `${element.className} "${element.textContent}" ${box.width}x${box.height}`,
+        )
+    )
+  })
+
+for (const look of looks) {
+  test(`no axe violations or small targets: ${look.name}`, async ({ page }) => {
+    await use(page, { ...look.settings, reducedMotion: true })
+    for (const path of pages) {
+      await page.goto(path)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      expect(await violations(page), path).toEqual([])
+      expect(await smallTargets(page), path).toEqual([])
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      )
+      expect(overflow, `${path} scrolls sideways`).toBeLessThanOrEqual(0)
+    }
+  })
+}
+
+test('the writing size is kept after closing the app', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Writing size' }).click()
+  await page.getByRole('radio', { name: 'Biggest' }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-text', 'biggest')
+  await expect(page.locator('body')).toHaveCSS('font-size', '28px')
+})
+
+test('simple mode keeps two tabs', async ({ page }) => {
+  await use(page, { simpleMode: true })
+  await page.goto('/family')
+  await expect(page.getByRole('heading', { level: 1, name: 'Your family' })).toBeVisible()
+  const tabs = page.getByRole('navigation', { name: 'Main' }).getByRole('link', {
+    name: /^(Family|Search|Connections|Me)$/,
+  })
+  await expect(tabs).toHaveText(['Family', 'Me'])
+})

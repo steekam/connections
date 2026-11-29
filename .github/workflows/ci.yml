@@ -41,6 +41,7 @@ jobs:
           key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: pnpm-${{ runner.os }}-
       - run: mise run install
+      - run: pnpm --filter e2e exec playwright install --with-deps chromium webkit
       - run: mise run test:e2e
       - uses: actions/upload-artifact@v7
         if: failure()

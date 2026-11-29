@@ -10,7 +10,7 @@ export type SamplePerson = {
 
 export const family = {
   treeId: 'sample',
-  name: "Kamau's family",
+  name: 'Kamau’s family',
   people: 48,
   sharedWith: 6,
   lastChange: 'changed today',

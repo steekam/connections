@@ -9,10 +9,19 @@ export default defineConfig({
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.ts',
-      registerType: 'prompt',
+      // src/pwa/register.ts registers the worker.
       injectRegister: false,
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,woff2,svg,png}'],
+        // Workers Static Assets redirects /index.html to /, so cache the page under /.
+        manifestTransforms: [
+          (entries) => ({
+            manifest: entries.map((entry) =>
+              entry.url === 'index.html' ? { ...entry, url: '/' } : entry,
+            ),
+            warnings: [],
+          }),
+        ],
       },
       manifest: {
         id: '/',

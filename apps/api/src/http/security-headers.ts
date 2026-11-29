@@ -19,7 +19,7 @@ export const contentSecurityPolicy = [
   "object-src 'none'",
   'upgrade-insecure-requests',
   "require-trusted-types-for 'script'",
-  'trusted-types default dompurify react-pdf',
+  'trusted-types default tawi dompurify react-pdf',
 ].join('; ')
 
 export const securityHeaders: Readonly<Record<string, string>> = {

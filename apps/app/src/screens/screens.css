@@ -177,6 +177,7 @@
   gap: var(--space-1);
   margin: 0 calc(-1 * var(--space-1));
   padding: var(--space-3) var(--space-1);
+  border-top: 2px solid var(--color-field-line);
   background: var(--color-field);
 }
 
@@ -373,6 +374,7 @@
     gap: var(--space-3);
     margin: 0;
     padding: 0;
+    border: 0;
   }
 
   .welcome-actions .button-primary {

@@ -23,7 +23,10 @@ export const dismissToast = (id?: string): void => toaster.dismiss(id)
 
 /** Render once, near the app's root. */
 export const Toasts = () => (
-  <ToastRegion class="toasts" toaster={toaster} side="bottom"
+  <ToastRegion
+    class="toasts"
+    toaster={toaster}
+    side="bottom"
     align="center"
     maxVisible={1}
     aria-label="Messages"

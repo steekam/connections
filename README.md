@@ -12,16 +12,16 @@ Status: early development. See [docs/BRIEF.md](docs/BRIEF.md) for the decisions 
 
 | Path | Package | What it is |
 |---|---|---|
-| `apps/app` | `@tawi/app` | React + Vite PWA |
+| `apps/app` | `@tawi/app` | SolidJS + Vite PWA |
 | `apps/api` | `@tawi/api` | Cloudflare Worker: Hono API, sync, and the app's static assets |
 | `apps/site` | `@tawi/site` | Astro marketing site |
 | `packages/crypto` | `@tawi/crypto` | libsodium wrapper, keys and envelopes |
 | `packages/domain` | `@tawi/domain` | Family graph types, validation, relationship finder, name search |
 | `packages/sync` | `@tawi/sync` | Yjs document per tree, encrypted updates, protocol types |
 | `packages/print-templates` | `@tawi/print-templates` | On-device PDF templates |
-| `e2e` | `e2e` | Playwright tests |
+| `e2e` | `e2e` | Flashwright tests (Chromium and WebKit) |
 
-"Connections" is the internal codename, which is why the packages use the `@connections` scope.
+"Connections" is the internal codename, and the packages use the `@tawi` scope.
 
 ## Run it
 
@@ -41,9 +41,11 @@ mise run lint
 mise run typecheck
 mise run test         # unit tests in every package
 mise run build        # builds every app and writes dist-manifest.json
-mise run test:e2e     # builds, starts wrangler dev, runs Playwright
+mise run test:e2e     # builds, starts wrangler dev, runs Flashwright
 mise run ci           # all of the above
 ```
+
+Before the first `test:e2e`, download the browsers: `pnpm --filter e2e exec playwright install chromium webkit`.
 
 `mise tasks` lists every task.
 
