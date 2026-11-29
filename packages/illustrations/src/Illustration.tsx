@@ -10,7 +10,7 @@ export interface IllustrationProps {
   motion?: 'once' | 'loop' | 'off'
   /** Names the picture for screen readers. Without it the picture is hidden from them. */
   title?: string
-  /** Adds a saffron kanga border around the picture. */
+  /** Adds a thin ruled mount around the picture. */
   framed?: boolean
   class?: string
 }
