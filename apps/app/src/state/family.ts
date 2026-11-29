@@ -6,6 +6,7 @@ import {
   emptyTree,
   indexTree,
   newId,
+  tombstone,
   type PersonId,
   type Step,
   type TreeIndex,
@@ -62,13 +63,17 @@ const saveDevice = (patch: Partial<DeviceRecord>): void => {
 
 const open = (doc: TreeDoc): void => {
   const treeId = device.treeId!
-  session = createTreeSession(doc, () => {
-    publish()
-    save(async () => {
-      await repo.saveTree(treeId, doc)
-      channel?.postMessage(treeId)
-    })
-  })
+  session = createTreeSession(
+    doc,
+    () => {
+      publish()
+      save(async () => {
+        await repo.saveTree(treeId, doc)
+        channel?.postMessage(treeId)
+      })
+    },
+    () => tombstone(device.accountId, new Date().toISOString()),
+  )
   if (channel) {
     channel.onmessage = async () => {
       const stored = await repo.loadTree(treeId)

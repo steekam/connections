@@ -35,12 +35,6 @@ const facts = (family: Family, id: PersonId): string[] => {
   ].filter(Boolean)
 }
 
-const toldBy = (family: Family, id: PersonId): string[] =>
-  family.state.persons[id]!.citations.flatMap((citation) => {
-    const source = family.state.sources[citation.sourceId]
-    return source ? [source.title] : []
-  })
-
 const PersonScreen = (props: { id: PersonId; family: Family }) => {
   const navigate = useNavigate()
   const state = () => props.family.state
@@ -53,6 +47,7 @@ const PersonScreen = (props: { id: PersonId; family: Family }) => {
     ),
   )
   const notes = () => personDetails(state(), props.id).notes
+  const toldBy = () => personDetails(state(), props.id).sources.map((source) => source.title)
   const tie = () => relationToMe(props.family.index, props.family.device.meId, props.id)
 
   onSettled(() => visit(props.id))
@@ -161,8 +156,8 @@ const PersonScreen = (props: { id: PersonId; family: Family }) => {
         </Button>
       </section>
 
-      <Show when={toldBy(props.family, props.id).length > 0}>
-        <p class="note">Told by {toldBy(props.family, props.id).join(', ')}</p>
+      <Show when={toldBy().length > 0}>
+        <p class="note">Told by {toldBy().join(', ')}</p>
       </Show>
     </Screen>
   )

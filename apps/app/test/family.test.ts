@@ -13,10 +13,17 @@ const stamp = { createdBy: FIXTURE_ACCOUNT, createdAt: FIXTURE_INSTANT }
 const named = (given: string) => createPerson({ names: [personName({ given })], ...stamp })
 const names = (state: TreeState) =>
   Object.values(state.persons)
+    .filter((p) => !p.removed)
     .map((p) => Object.values(p.names)[0]!.parts[0]!.value)
     .sort()
 
-const session = () => createTreeSession(createTreeDoc(emptyTree('Family')), () => {})
+const open = (state: TreeState) =>
+  createTreeSession(
+    createTreeDoc(state),
+    () => {},
+    () => ({ by: FIXTURE_ACCOUNT, at: FIXTURE_INSTANT }),
+  )
+const session = () => open(emptyTree('Family'))
 
 test('undo takes back its own change and keeps the later ones', () => {
   const tree = session()
@@ -25,6 +32,8 @@ test('undo takes back its own change and keeps the later ones', () => {
   expect(names(tree.state)).toEqual(['Akoth', 'Anyango'])
   if (first.ok) first.undo()
   expect(names(tree.state)).toEqual(['Anyango'])
+  // Marked removed rather than deleted, so a link made elsewhere does not dangle.
+  expect(Object.keys(tree.state.persons)).toHaveLength(2)
 })
 
 test('a refused change writes nothing', () => {
@@ -43,7 +52,11 @@ test('the tree is stored through the vault and reopens', async () => {
   // A second copy of the app saves an older document: nothing added since is lost.
   const stale = openDoc(encodeDoc(doc))
   const before = readTree(doc).state
-  const live = createTreeSession(doc, () => {})
+  const live = createTreeSession(
+    doc,
+    () => {},
+    () => ({ by: FIXTURE_ACCOUNT, at: FIXTURE_INSTANT }),
+  )
   live.commit((s) => addPerson(s, named('Zawadi')))
   await repo.saveTree(treeId, doc)
   await repo.saveTree(treeId, stale)
@@ -56,7 +69,7 @@ test('the edit form writes only what was changed', () => {
   const id = people['ochieng']!
   const unchanged = editsOf(state, id, draftOf(state, id))
   expect(unchanged).toEqual({ ok: true, steps: [] })
-  const tree = createTreeSession(createTreeDoc(state), () => {})
+  const tree = open(state)
   const draft = draftOf(tree.state, id)
   const edit = editsOf(tree.state, id, {
     ...draft,

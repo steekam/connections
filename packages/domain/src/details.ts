@@ -1,14 +1,14 @@
 /**
- * The restricted fields of a person or partnership: exact dates, places and notes, and later
- * contacts. Brief 29 moves these, for living people, into a separate "details" document under a
- * second key. Screens read and write them only through this file, so that split changes this
- * file and not the screens.
+ * The restricted fields of a person or partnership: exact dates, places, notes and who told
+ * what, and later contacts (data-schema.md 2.2). Brief 29 moves these, for living people, into
+ * a separate "details" document under a second key. Screens read and write them only through
+ * this file, so that split changes this file and not the screens.
  */
 import { addPlace } from './annotations'
 import { chain, editPerson, type CommandResult } from './commands'
 import type { FuzzyDate } from './dates'
 import type { EventId, IdSource, PersonId, PlaceId, UnionId } from './ids'
-import type { LifeEvent, Note, Place, TreeState } from './records'
+import type { LifeEvent, Note, Place, Source, TreeState } from './records'
 import { err } from './result'
 import { valuesOf } from './tree'
 
@@ -24,6 +24,8 @@ export interface PersonDetails {
   death: MomentDetails
   /** Oldest first. */
   notes: Note[]
+  /** What the person's citations point at: who told the family this. */
+  sources: Source[]
 }
 
 export interface UnionDetails {
@@ -50,6 +52,10 @@ export const personDetails = (state: TreeState, id: PersonId): PersonDetails => 
   notes: valuesOf(state.notes)
     .filter((note) => note.about.kind === 'person' && note.about.id === id)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)),
+  sources: (state.persons[id]?.citations ?? []).flatMap((citation) => {
+    const source = state.sources[citation.sourceId]
+    return source ? [source] : []
+  }),
 })
 
 export const unionDetails = (state: TreeState, id: UnionId): UnionDetails => {
