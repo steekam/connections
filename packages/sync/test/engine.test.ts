@@ -10,7 +10,7 @@ import {
 } from '../src/protocol'
 import { readTree } from '../src/index'
 import { createDevice, person, type Device } from '../src/testing'
-import { add, born, join, names, ready, setClan, setUp, sync } from './engine-helpers'
+import { add, born, join, names, ready, setUp, sync } from './engine-helpers'
 
 ready()
 
