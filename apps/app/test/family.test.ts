@@ -1,11 +1,18 @@
 import { addPerson, createPerson, emptyTree, personName, type TreeState } from '@tawi/domain'
 import { FIXTURE_ACCOUNT, FIXTURE_INSTANT, polygamousFamily } from '@tawi/domain/fixtures'
-import { createTreeDoc, encodeDoc, openDoc, readTree } from '@tawi/sync'
+import {
+  createTreeDocs,
+  encodeDoc,
+  onLocalUpdate,
+  openTreeDocs,
+  readTree,
+  type TreeDocs,
+} from '@tawi/sync'
 import 'fake-indexeddb/auto'
 import { expect, test } from 'vitest'
 import { TawiDb } from '../src/data/db'
 import { draftOf, editsOf, newPerson } from '../src/data/person-draft'
-import { createTreeRepo } from '../src/data/tree-repo'
+import { createTreeRepo, type DocUpdate } from '../src/data/tree-repo'
 import { createTreeSession } from '../src/data/tree-session'
 import { plaintextVault } from '../src/data/vault'
 
@@ -19,7 +26,7 @@ const names = (state: TreeState) =>
 
 const open = (state: TreeState) =>
   createTreeSession(
-    createTreeDoc(state),
+    createTreeDocs(state),
     () => {},
     () => ({ by: FIXTURE_ACCOUNT, at: FIXTURE_INSTANT }),
   )
@@ -44,24 +51,54 @@ test('a refused change writes nothing', () => {
   expect(names(tree.state)).toEqual(['Akoth'])
 })
 
-test('the tree is stored through the vault and reopens', async () => {
-  const repo = createTreeRepo(new TawiDb('repo'), plaintextVault)
-  const doc = createTreeDoc(polygamousFamily().state)
-  const treeId = 'tree' as Parameters<typeof repo.saveTree>[0]
-  await repo.saveTree(treeId, doc)
-  // A second copy of the app saves an older document: nothing added since is lost.
-  const stale = openDoc(encodeDoc(doc))
-  const before = readTree(doc).state
-  const live = createTreeSession(
-    doc,
+const whole = (docs: TreeDocs): DocUpdate[] => [
+  { name: 'main', update: encodeDoc(docs.main) },
+  { name: 'details', update: encodeDoc(docs.details!) },
+]
+
+/** A tab: commits to its own copy and keeps the updates each commit made. */
+const tab = (docs: TreeDocs) => {
+  const updates: DocUpdate[] = []
+  onLocalUpdate(docs, (name, update) => updates.push({ name, update }))
+  const tree = createTreeSession(
+    docs,
     () => {},
     () => ({ by: FIXTURE_ACCOUNT, at: FIXTURE_INSTANT }),
   )
-  live.commit((s) => addPerson(s, named('Zawadi')))
-  await repo.saveTree(treeId, doc)
-  await repo.saveTree(treeId, stale)
+  return { tree, updates }
+}
+
+test('each change is stored as a small update, and the tree reopens', async () => {
+  const db = new TawiDb('repo')
+  const repo = createTreeRepo(db, plaintextVault)
+  const docs = createTreeDocs(polygamousFamily().state)
+  const treeId = 'tree' as Parameters<typeof repo.loadTree>[0]
+  await repo.saveUpdates(treeId, whole(docs))
+  const before = readTree(docs).state
+  // A second copy of the app, opened before either changes anything.
+  const first = tab(docs)
+  const second = tab(openTreeDocs({ main: [encodeDoc(docs.main)], details: [] }))
+  first.tree.commit((s) => addPerson(s, named('Zawadi')))
+  second.tree.commit((s) => addPerson(s, named('Baraka')))
+  expect(Math.max(...first.updates.map((u) => u.update.length))).toBeLessThan(500)
+  await repo.saveUpdates(treeId, first.updates)
+  await repo.saveUpdates(treeId, second.updates)
   const reopened = readTree((await repo.loadTree(treeId))!).state
-  expect(Object.keys(reopened.persons)).toHaveLength(Object.keys(before.persons).length + 1)
+  expect(Object.keys(reopened.persons)).toHaveLength(Object.keys(before.persons).length + 2)
+})
+
+test('many updates are folded into one stored state', async () => {
+  const db = new TawiDb('compact')
+  const repo = createTreeRepo(db, plaintextVault)
+  const docs = createTreeDocs(emptyTree('Family'))
+  const treeId = 'tree' as Parameters<typeof repo.loadTree>[0]
+  const { tree, updates } = tab(docs)
+  await repo.saveUpdates(treeId, whole(docs))
+  for (let i = 0; i < 120; i++) tree.commit((s) => addPerson(s, named(`Akoth ${i}`)))
+  await repo.saveUpdates(treeId, updates)
+  await repo.loadTree(treeId)
+  expect(await db.updates.where('docId').equals(treeId).count()).toBe(0)
+  expect(names(readTree((await repo.loadTree(treeId))!).state)).toHaveLength(120)
 })
 
 test('the edit form writes only what was changed', () => {

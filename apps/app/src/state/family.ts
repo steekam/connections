@@ -9,13 +9,14 @@ import {
   tombstone,
   type PersonId,
   type Step,
+  type TreeId,
   type TreeIndex,
   type TreeState,
 } from '@tawi/domain'
-import { createTreeDoc, encodeDoc, mergeIntoDoc, type TreeDoc } from '@tawi/sync'
+import { createTreeDocs, encodeDoc, onLocalUpdate, type DocName, type TreeDocs } from '@tawi/sync'
 import { createSignal } from 'solid-js'
 import { TawiDb } from '../data/db'
-import { createTreeRepo, type DeviceRecord, type TreeRepo } from '../data/tree-repo'
+import { createTreeRepo, type DeviceRecord, type DocUpdate, type TreeRepo } from '../data/tree-repo'
 import { createTreeSession, type Commit, type TreeSession } from '../data/tree-session'
 import { deviceVault } from '../data/vault'
 import { requestPersistentStorage } from '../pwa/persist'
@@ -43,6 +44,8 @@ let session: TreeSession | undefined
 let saving: Promise<unknown> = Promise.resolve()
 let unwritten = 0
 let channel: BroadcastChannel | undefined
+/** Changes to the open tree that are not stored yet. A failed save leaves them here. */
+let unsaved: DocUpdate[] = []
 
 const publish = (): void => {
   setFamily(session ? { state: session.state, index: indexTree(session.state), device } : undefined)
@@ -71,24 +74,39 @@ const saveDevice = (patch: Partial<DeviceRecord>): void => {
   publish()
 }
 
-const open = (doc: TreeDoc): void => {
+const saveTree = (treeId: TreeId): void =>
+  save(async () => {
+    const updates = unsaved
+    unsaved = []
+    try {
+      await repo.saveUpdates(treeId, updates)
+    } catch (error) {
+      unsaved = [...updates, ...unsaved]
+      throw error
+    }
+    channel?.postMessage(treeId)
+  })
+
+const wholeTree = (docs: TreeDocs): DocUpdate[] =>
+  (['main', 'details'] as const).flatMap((name: DocName) => {
+    const doc = docs[name]
+    return doc ? [{ name, update: encodeDoc(doc) }] : []
+  })
+
+const open = (docs: TreeDocs): void => {
   const treeId = device.treeId!
+  onLocalUpdate(docs, (name, update) => unsaved.push({ name, update }))
   session = createTreeSession(
-    doc,
+    docs,
     () => {
       publish()
-      save(async () => {
-        await repo.saveTree(treeId, doc)
-        channel?.postMessage(treeId)
-      })
+      saveTree(treeId)
     },
     () => tombstone(device.accountId, new Date().toISOString()),
   )
   if (channel) {
     channel.onmessage = async () => {
-      const stored = await repo.loadTree(treeId)
-      if (!stored) return
-      mergeIntoDoc(doc, encodeDoc(stored))
+      await repo.mergeStored(treeId, docs)
       session?.reload()
       publish()
     }
@@ -102,7 +120,7 @@ const seed = async (): Promise<void> => {
   const { state, people } = polygamousFamily()
   const treeId = newId('tree')
   device = { ...device, treeId, meId: people['otieno'] }
-  await repo.saveTree(treeId, createTreeDoc(state))
+  await repo.saveUpdates(treeId, wholeTree(createTreeDocs(state)))
   await repo.saveDevice(device)
 }
 
@@ -113,8 +131,8 @@ export const initFamily = async (): Promise<void> => {
     const stored = await repo.loadDevice()
     device = stored ?? { accountId: newId('account'), recent: [], hidden: [] }
     if (!stored && import.meta.env.DEV) await seed()
-    const doc = device.treeId && (await repo.loadTree(device.treeId))
-    if (doc) open(doc)
+    const docs = device.treeId && (await repo.loadTree(device.treeId))
+    if (docs) open(docs)
     setStatus('ready')
   } catch (error) {
     console.error(error)
@@ -129,12 +147,11 @@ export const startFamily = (title: string): void => {
   const treeId = newId('tree')
   device = { ...device, treeId }
   const record = device
-  const doc = createTreeDoc(emptyTree(title))
-  save(async () => {
-    await repo.saveTree(treeId, doc)
-    await repo.saveDevice(record)
-  })
-  open(doc)
+  const docs = createTreeDocs(emptyTree(title))
+  unsaved = wholeTree(docs)
+  saveTree(treeId)
+  save(() => repo.saveDevice(record))
+  open(docs)
   void requestPersistentStorage()
 }
 

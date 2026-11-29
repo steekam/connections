@@ -3,7 +3,7 @@
  * which seals it with K_local (docs/architecture/crypto-design.md, 3.5). WP-08 supplies the
  * real one after unlock; no other code changes.
  */
-export type VaultStore = 'docs' | 'keyring' | 'search' | 'blobs' | 'device'
+export type VaultStore = 'docs' | 'updates' | 'keyring' | 'search' | 'blobs' | 'device'
 
 export type Vault = {
   /** `store` and `id` are bound to the ciphertext, so a record cannot be moved elsewhere. */

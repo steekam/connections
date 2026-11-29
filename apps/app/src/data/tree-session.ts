@@ -1,7 +1,7 @@
 import type { RuleViolation, Step, Tombstone, TreeState } from '@tawi/domain'
-import { readTree, writeTreeChange, type TreeDoc } from '@tawi/sync'
+import { readTree, writeTreeChange, type TreeDocs } from '@tawi/sync'
 
-export type Refusal = RuleViolation | { code: 'newer-schema' }
+export type Refusal = RuleViolation | { code: 'newer-schema' } | { code: 'needs-details' }
 
 export type Commit = { ok: true; undo: () => void } | { ok: false; violations: Refusal[] }
 
@@ -29,18 +29,18 @@ const reverted = (before: TreeState, after: TreeState, removed: Tombstone): Tree
 
 /**
  * The open tree: runs a change against the current state, writes the difference into the
- * document, and can write the opposite difference back. Undoing touches only the fields that
+ * documents, and can write the opposite difference back. Undoing touches only the fields that
  * change touched, so later edits elsewhere stay.
  */
 export const createTreeSession = (
-  doc: TreeDoc,
+  docs: TreeDocs,
   changed: (state: TreeState) => void,
   tombstone: () => Tombstone,
 ) => {
-  let state = readTree(doc).state
+  let state = readTree(docs).state
 
   const refresh = (): void => {
-    state = readTree(doc).state
+    state = readTree(docs).state
     changed(state)
   }
 
@@ -50,20 +50,20 @@ export const createTreeSession = (
     },
     /** Re-reads after another tab or device changed the document. Nothing needs saving. */
     reload(): void {
-      state = readTree(doc).state
+      state = readTree(docs).state
     },
     commit(change: Step): Commit {
       const before = state
       const result = change(before)
       if (!result.ok) return { ok: false, violations: result.error }
       const after = result.value
-      const written = writeTreeChange(doc, before, after)
-      if (!written.ok) return { ok: false, violations: [{ code: 'newer-schema' }] }
+      const written = writeTreeChange(docs, before, after)
+      if (!written.ok) return { ok: false, violations: [{ code: written.error.code }] }
       refresh()
       return {
         ok: true,
         undo: () => {
-          writeTreeChange(doc, after, reverted(before, after, tombstone()))
+          writeTreeChange(docs, after, reverted(before, after, tombstone()))
           refresh()
         },
       }
