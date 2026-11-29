@@ -1,4 +1,4 @@
-import { exports } from 'cloudflare:workers'
+import { env, exports } from 'cloudflare:workers'
 import { expect, test } from 'vitest'
 import { appFor, newId, seedAccount, seedTree, url } from './helpers'
 
@@ -34,4 +34,20 @@ test('a non-member gets 404 and never reaches the Durable Object', async () => {
     new Request(url(`/sync/${treeId}`), { headers: upgrade }),
   )
   expect(res.status).toBe(404)
+})
+
+test('a WebSocket upgrade from the Durable Object reaches the client intact', async () => {
+  const owner = await seedAccount()
+  const treeId = await seedTree(owner)
+  const [client, server] = Object.values(new WebSocketPair())
+  server!.accept()
+  const upgrading = {
+    idFromName: () => ({}),
+    get: () => ({ fetch: async () => new Response(null, { status: 101, webSocket: client }) }),
+  } as unknown as typeof env.TREE_SYNC
+  const res = await appFor(owner, { TREE_SYNC: upgrading }).fetch(
+    new Request(url(`/sync/${treeId}`), { headers: upgrade }),
+  )
+  expect(res.status).toBe(101)
+  expect(res.webSocket).toBe(client)
 })
