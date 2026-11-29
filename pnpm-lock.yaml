@@ -215,6 +215,9 @@ importers:
       '@tawi/crypto':
         specifier: workspace:*
         version: link:../../packages/crypto
+      '@tawi/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
       effect:
         specifier: 4.1.7
         version: 4.1.7

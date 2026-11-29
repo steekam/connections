@@ -31,6 +31,10 @@
       }
     },
     {
+      "files": ["apps/api/test/worker/tree.test.ts"],
+      "rules": { "no-restricted-imports": "off" }
+    },
+    {
       "files": ["packages/api-contract/**"],
       "rules": {
         "no-restricted-imports": [

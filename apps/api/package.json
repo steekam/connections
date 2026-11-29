@@ -15,6 +15,7 @@
     "@simplewebauthn/server": "14.1.0",
     "@tawi/api-contract": "workspace:*",
     "@tawi/crypto": "workspace:*",
+    "@tawi/sync": "workspace:*",
     "effect": "4.1.7"
   },
   "devDependencies": {

@@ -12,30 +12,6 @@ export const SystemHandlers = HttpApiBuilder.group(Api, 'system', (handlers) =>
   handlers.handle('health', () => Effect.succeed({ ok: true } as const)),
 )
 
-export const TreesHandlers = HttpApiBuilder.group(Api, 'trees', (handlers) =>
-  handlers.handleAll({
-    create: notImplemented,
-    list: notImplemented,
-    get: notImplemented,
-    members: notImplemented,
-    devices: notImplemented,
-    rotateKey: notImplemented,
-    membershipLog: notImplemented,
-    appendMembershipLog: notImplemented,
-  }),
-)
-
-export const InvitesHandlers = HttpApiBuilder.group(Api, 'invites', (handlers) =>
-  handlers.handleAll({
-    create: notImplemented,
-    open: notImplemented,
-    redeem: notImplemented,
-    redemptions: notImplemented,
-    decide: notImplemented,
-    revoke: notImplemented,
-  }),
-)
-
 export const GroupsHandlers = HttpApiBuilder.group(Api, 'groups', (handlers) =>
   handlers.handleAll({ create: notImplemented, get: notImplemented }),
 )
@@ -50,8 +26,6 @@ export const WaitlistHandlers = HttpApiBuilder.group(Api, 'waitlist', (handlers)
 
 export const StubHandlers = Layer.mergeAll(
   SystemHandlers,
-  TreesHandlers,
-  InvitesHandlers,
   GroupsHandlers,
   TelemetryHandlers,
   WaitlistHandlers,

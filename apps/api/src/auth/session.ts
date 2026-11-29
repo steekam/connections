@@ -132,7 +132,7 @@ export const SyncGateLive = Layer.effect(
     return SyncGate.of({
       authenticate: (request) => {
         const origin = request.headers['origin']
-        const host = request.headers['host'] ?? new URL(request.url, 'https://unknown').host
+        const host = request.headers['host'] ?? new URL(request.originalUrl, 'https://unknown').host
         if (origin === undefined || new URL(origin).host !== host) {
           return Effect.fail(new Unauthorized())
         }

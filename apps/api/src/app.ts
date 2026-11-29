@@ -23,6 +23,8 @@ import { WorkerEnv, type Env } from './env'
 import { AccountsHandlers } from './handlers/accounts'
 import { BlobsHandlers } from './handlers/blobs'
 import { DevicesHandlers } from './handlers/devices'
+import { InvitesHandlers } from './handlers/invites'
+import { TreesHandlers } from './handlers/trees'
 import { RecoveryHandlers, SessionsHandlers } from './handlers/sessions'
 import { StubHandlers } from './handlers/stubs'
 import { withSecurityHeaders } from './http/security-headers'
@@ -101,6 +103,8 @@ export const makeApp = (env: Env, options: AppOptions = {}) => {
     Layer.provide([
       StubHandlers,
       BlobsHandlers,
+      TreesHandlers,
+      InvitesHandlers,
       AccountsHandlers,
       SessionsHandlers,
       DevicesHandlers,

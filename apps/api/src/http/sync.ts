@@ -15,6 +15,7 @@ import {
 } from 'effect/http'
 import { WorkerEnv } from '../env'
 import { TreeAccess } from '../tree-access'
+import { accountHeader, deviceHeader } from '../tree-sync'
 
 /**
  * Authenticates a sync WebSocket. Browsers cannot set an Authorization header
@@ -55,7 +56,10 @@ const makeSyncRoute = Effect.gen(function* () {
     yield* access.require(treeId, session.accountId, 'viewer')
     const stub = env.TREE_SYNC.get(env.TREE_SYNC.idFromName(`tree:${treeId}`))
     const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie)
-    const response = yield* Effect.promise(() => stub.fetch(web))
+    const forwarded = new Request(web)
+    forwarded.headers.set(accountHeader, session.accountId)
+    forwarded.headers.set(deviceHeader, session.deviceId)
+    const response = yield* Effect.promise(() => stub.fetch(forwarded))
     return HttpServerResponse.raw(response)
   }).pipe(
     Effect.catchTags({

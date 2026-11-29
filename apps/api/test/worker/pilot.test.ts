@@ -44,7 +44,7 @@ test('a view link cannot be created', async () => {
     sealedPayload: b(64),
     expiresAt: Date.now() + 1000,
   }
-  expect(await call('/api/invites', send('POST', { ...invite, mode: 'join' }))).toBe(501)
+  expect(await call('/api/invites', send('POST', { ...invite, mode: 'join' }))).toBe(403)
   expect(await call('/api/invites', send('POST', { ...invite, mode: 'view' }))).toBe(400)
 })
 

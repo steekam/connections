@@ -23,7 +23,12 @@ test('the default app rejects every session with a 401 problem', async () => {
 
 test('a valid request reaches the stub and gets 501', async () => {
   const app = appFor(await seedAccount())
-  const res = await app.fetch(new Request(url('/api/trees'), json(validTree())))
+  const group = {
+    id: newId(),
+    boxPk: b64url(new Uint8Array(32)),
+    sealedProfile: b64url(new Uint8Array(32)),
+  }
+  const res = await app.fetch(new Request(url('/api/groups'), json(group)))
   expect(res.status).toBe(501)
   expect(await res.json()).toMatchObject({ type: 'urn:tawi:problem:not-implemented' })
 })
@@ -66,7 +71,7 @@ test('JSON bodies over 1 MiB are refused', async () => {
   expect(res.status).toBe(413)
 })
 
-// Crypto review 2, F11: the largest `key rotated` entry reaches the handler.
+// Crypto review 2, F11: the largest `key rotated` entry reaches the handler, which finds no tree.
 test('a rotation with the longest log entry is not too large', async () => {
   const app = appFor(await seedAccount())
   const body = {
@@ -80,7 +85,7 @@ test('a rotation with the longest log entry is not too large', async () => {
   const res = await app.fetch(
     new Request(url('/api/trees/01JDZ8Q9X3M4N5P6R7S8T9V0WX/epochs'), json(body)),
   )
-  expect(res.status).toBe(501)
+  expect(res.status).toBe(404)
 })
 
 // Crypto review 2, F9: signing in sends authKey, never the verifier the server stores.

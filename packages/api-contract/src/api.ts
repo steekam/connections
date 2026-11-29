@@ -545,7 +545,7 @@ export class TreesApi extends HttpApiGroup.make('trees')
     HttpApiEndpoint.post('create', '/', {
       payload: CreateTree,
       success: Created(TreeSummary),
-      error: [Conflict, NotImplemented],
+      error: [Forbidden, Conflict, NotImplemented],
     }),
     HttpApiEndpoint.get('list', '/', {
       success: Schema.Array(TreeSummary),
@@ -635,7 +635,7 @@ export class InvitesApi extends HttpApiGroup.make('invites')
         id: InviteId,
         targetKind: Schema.Literals(['tree', 'group']),
         targetId: Schema.String,
-        role: Schema.Literals(['editor', 'viewer', 'member']),
+        role: Schema.Literals(['owner', 'editor', 'viewer', 'member']),
         proofHash: Digest,
         sealedPayload: Ciphertext,
         mode: InviteMode,
@@ -657,7 +657,9 @@ export class InvitesApi extends HttpApiGroup.make('invites')
     HttpApiEndpoint.post('redeem', '/:inviteId/redemptions', {
       params: { inviteId: InviteId },
       payload: Schema.Struct({ proof: Digest, bindingMac: Digest }),
-      success: Created(Schema.Struct({ status: Schema.Literals(['pending', 'approved']) })),
+      success: Created(
+        Schema.Struct({ status: Schema.Literals(['pending', 'approved', 'declined']) }),
+      ),
       error: [NotFound, Conflict, NotImplemented],
     }).middleware(Authentication),
     // For the invite's creator, who alone can check the binding MACs. The keys here count for

@@ -19,12 +19,11 @@ test('the default app rejects every socket', async () => {
   expect(res.status).toBe(401)
 })
 
-test('a member reaches the TreeSync Durable Object stub', async () => {
+test('a tree the Durable Object has no log for is not found', async () => {
   const owner = await seedAccount()
   const treeId = await seedTree(owner)
   const res = await appFor(owner).fetch(new Request(url(`/sync/${treeId}`), { headers: upgrade }))
-  expect(res.status).toBe(501)
-  expect(await res.json()).toMatchObject({ type: 'urn:tawi:problem:not-implemented' })
+  expect(res.status).toBe(404)
 })
 
 test('a non-member gets 404 and never reaches the Durable Object', async () => {

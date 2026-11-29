@@ -3,7 +3,7 @@ import { Effect } from 'effect'
 import { FetchHttpClient } from 'effect/http'
 import { HttpApiClient } from 'effect/http-api'
 import { expect, test } from 'vitest'
-import { appFor, seedAccount } from './helpers'
+import { appFor, newId, seedAccount } from './helpers'
 
 // The app calls the Worker through the client derived from @tawi/api-contract.
 const run = async <A, E>(
@@ -25,6 +25,8 @@ test('the typed client decodes a success', async () => {
 })
 
 test('the typed client receives typed errors', async () => {
-  const error = await run((client) => Effect.flip(client.trees.list()))
+  const error = await run((client) =>
+    Effect.flip(client.groups.get({ params: { groupId: newId() as never } })),
+  )
   expect(error).toMatchObject({ _tag: 'NotImplemented', status: 501 })
 })
