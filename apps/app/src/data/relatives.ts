@@ -62,11 +62,12 @@ export const siblingRole = (sibling: Person, kind: SiblingKind): string => {
 
 export const relativeGroups = (family: Family, id: PersonId): RelativeGroup[] => {
   const { state, index } = family
-  const born = ({ child }: ChildEntry): number => {
-    const date = birthDate(child)
+  const born = (person: Person): number => {
+    const date = birthDate(person)
     return (date && toInterval(date, state.meta.settings)?.earliest) ?? Infinity
   }
-  const eldestFirst = (children: ChildEntry[]) => [...children].sort((a, b) => born(a) - born(b))
+  const eldestFirst = (children: ChildEntry[]) =>
+    [...children].sort((a, b) => born(a.child) - born(b.child))
   const childRelation = ({ child, link }: ChildEntry): Relation => ({
     id: child.id,
     role: childRole(child, link.type),
@@ -127,10 +128,9 @@ export const relativeGroups = (family: Family, id: PersonId): RelativeGroup[] =>
     {
       key: 'siblings',
       title: 'Brothers and sisters',
-      people: siblingsOf(index, id).map(({ sibling, kind }) => ({
-        id: sibling.id,
-        role: siblingRole(sibling, kind),
-      })),
+      people: siblingsOf(index, id)
+        .sort((a, b) => born(a.sibling) - born(b.sibling))
+        .map(({ sibling, kind }) => ({ id: sibling.id, role: siblingRole(sibling, kind) })),
     },
     { key: 'grandchildren', title: 'Grandchildren', people: [...grandchildren.values()] },
   ]

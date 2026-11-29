@@ -792,3 +792,8 @@
 .toasts[data-slot] {
   bottom: calc(var(--footer-height, 0px) + var(--space-3));
 }
+
+/* A message must never cover a choice in an open menu or sheet. */
+:root:has(.menu[data-open], .dialog[data-open]) .toasts[data-slot] {
+  visibility: hidden;
+}

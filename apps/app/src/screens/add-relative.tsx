@@ -47,6 +47,7 @@ import { Screen } from '../shell/screen'
 import { change, currentState, stamp, type Family } from '../state/family'
 import { Button } from '../ui/button'
 import { ChoiceGroup } from '../ui/choice-group'
+import { Disclosure } from '../ui/disclosure'
 import { SettingSwitch } from '../ui/switch'
 import { TextField } from '../ui/text-field'
 import { List, ListRow } from '../ui/list'
@@ -274,7 +275,8 @@ const PartnerForm = (props: Props) => {
   const guess: Sex = me.sex === 'male' ? 'female' : me.sex === 'female' ? 'male' : 'unknown'
   const form = useNewRelative(props.id, { sex: guess })
   const [kind, setKind] = createSignal<UnionKind>('marriage-customary')
-  const [status, setStatus] = createSignal<UnionStatus>('ongoing')
+  // Nothing about how things stand now is recorded unless someone says.
+  const [status, setStatus] = createSignal<UnionStatus>('unknown')
   const [start, setStart] = createSignal<DateForm>(emptyDate)
   const [startError, setStartError] = createSignal('')
   const [rank, setRank] = createSignal(existing + 1)
@@ -347,20 +349,22 @@ const PartnerForm = (props: Props) => {
           label,
         }))}
       />
-      <ChoiceGroup<UnionStatus>
-        legend="And now?"
-        value={status()}
-        onValueChange={setStatus}
-        choices={Object.entries(UNION_STATUSES)
-          .filter(([value]) => value !== 'annulled')
-          .map(([value, label]) => ({ value: value as UnionStatus, label }))}
-      />
-      <DateFields
-        label="Year they came together"
-        value={start()}
-        error={startError()}
-        onChange={(patch) => setStart((d) => ({ ...d, ...patch }))}
-      />
+      <Disclosure label="More about them together" open={startError() !== ''}>
+        <ChoiceGroup<UnionStatus>
+          legend="And now?"
+          value={status()}
+          onValueChange={setStatus}
+          choices={Object.entries(UNION_STATUSES)
+            .filter(([value]) => value !== 'annulled')
+            .map(([value, label]) => ({ value: value as UnionStatus, label }))}
+        />
+        <DateFields
+          label="Year they came together"
+          value={start()}
+          error={startError()}
+          onChange={(patch) => setStart((d) => ({ ...d, ...patch }))}
+        />
+      </Disclosure>
     </FormShell>
   )
 }

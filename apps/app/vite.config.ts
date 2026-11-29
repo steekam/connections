@@ -48,6 +48,14 @@ export default defineConfig({
       },
     }),
   ],
+  // The UI SDK import()s its bottom sheet on idle and does not handle a failure. WebKit rejects
+  // an import still loading when the page is left, so the module ships in a chunk that is
+  // loaded with the app: the import() then needs no request. Other chunks still split.
+  build: {
+    rolldownOptions: {
+      output: { codeSplitting: { groups: [{ name: 'ui', test: /[\\/]@ui-sdk[\\/]/ }] } },
+    },
+  },
   // Without this, dev pre-bundling gives the app and @ui-sdk/solid two copies of the core.
   optimizeDeps: { exclude: ['@ui-sdk/core'] },
   server: {

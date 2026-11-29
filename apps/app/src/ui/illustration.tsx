@@ -1,4 +1,11 @@
-import { lazy, Loading } from 'solid-js'
+import {
+  EmptyTree,
+  NoResults,
+  NoSharedTrees,
+  SomethingWentWrong,
+  WelcomeTree,
+} from '@tawi/illustrations'
+import type { JSX } from '@solidjs/web'
 
 export type IllustrationName =
   | 'welcome'
@@ -8,7 +15,15 @@ export type IllustrationName =
   | 'nothing-waiting'
   | 'not-found'
 
-const Art = lazy(() => import('./illustration-art'))
+const SIZE = 280
+
+const art: Partial<Record<IllustrationName, () => JSX.Element>> = {
+  welcome: () => <WelcomeTree size={SIZE} />,
+  'empty-family': () => <EmptyTree size={SIZE} />,
+  'no-results': () => <NoResults size={SIZE} />,
+  'no-shared': () => <NoSharedTrees size={SIZE} />,
+  'not-found': () => <SomethingWentWrong size={SIZE} />,
+}
 
 /**
  * A picture for an empty screen (brief 27). It is decoration: the screen's own words say the
@@ -16,8 +31,6 @@ const Art = lazy(() => import('./illustration-art'))
  */
 export const IllustrationSlot = (props: { name: IllustrationName }) => (
   <div class="illustration" data-illustration={props.name} aria-hidden="true">
-    <Loading>
-      <Art name={props.name} />
-    </Loading>
+    {art[props.name]?.()}
   </div>
 )

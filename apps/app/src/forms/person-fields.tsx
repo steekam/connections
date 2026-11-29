@@ -31,9 +31,11 @@ export type PersonFieldsProps = {
   askSex?: boolean
 }
 
-const Folded = (props: ParentProps<{ fold: boolean }>) => (
+const Folded = (props: ParentProps<{ fold: boolean; wrong: boolean }>) => (
   <Show when={props.fold} fallback={props.children}>
-    <Disclosure label="More about them">{props.children}</Disclosure>
+    <Disclosure label="More about them" open={props.wrong}>
+      {props.children}
+    </Disclosure>
   </Show>
 )
 
@@ -93,7 +95,7 @@ export const PersonFields = (props: PersonFieldsProps) => {
         />
       </Show>
 
-      <Folded fold={props.fold === true}>
+      <Folded fold={props.fold === true} wrong={Boolean(props.errors.birth ?? props.errors.death)}>
         <ChoiceGroup<LifeStatus>
           legend="Are they living?"
           value={props.draft.lifeStatus}
