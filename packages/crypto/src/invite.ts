@@ -1,0 +1,323 @@
+// Invite links (crypto-design §7, brief 21 and 22). The URL fragment carries a 32-byte secret the
+// server never sees. Join mode (default) authenticates both sides and needs the owner's approval;
+// view mode also carries the tree key for short-lived read-only access. An optional 6-digit code,
+// read aloud over the phone, is mixed into the secret so a leaked link alone is not enough.
+import { Reader, Writer, assertBytes, assertId, concat, fromBase64Url, toBase64Url } from './codec'
+import { fail } from './errors'
+import { Format, KdfContext, label, readPrefix, writePrefix } from './formats'
+import { INTERNAL, SecretHandle, reveal } from './handles'
+import type { Identity } from './identity'
+import { padToBucket, unpadBucket } from './padding'
+import {
+  KEY_BYTES,
+  NONCE_BYTES,
+  PUBLIC_KEY_BYTES,
+  aeadDecrypt,
+  aeadEncrypt,
+  hash,
+  kdf,
+  mac,
+  sha256,
+  verifyMac,
+  zero,
+} from './primitives'
+import { randomBelow, randomBytes } from './random'
+import { type TreeKey, treeKeyBytes, treeKeyFromBytes } from './tree-keys'
+import { argon2id } from './unlock'
+
+export type InviteMode = 'join' | 'view'
+export type InviteRole = 'viewer' | 'editor' | 'owner'
+
+const MODE_CODES: Record<InviteMode, number> = { join: 1, view: 2 }
+const ROLE_CODES: Record<InviteRole, number> = { viewer: 1, editor: 2, owner: 3 }
+const MODES = new Map<number, InviteMode>([
+  [1, 'join'],
+  [2, 'view'],
+])
+const ROLES = new Map<number, InviteRole>([
+  [1, 'viewer'],
+  [2, 'editor'],
+  [3, 'owner'],
+])
+
+const FRAGMENT_VERSION = '1'
+const SPOKEN_CODE_FLAG = 'c'
+export const SPOKEN_CODE_DIGITS = 6
+const FLAG_SPOKEN_CODE = 0x01
+const MAX_TEXT_BYTES = 256
+
+// Spoken-code stretching: libsodium's "interactive" Argon2id cost.
+const CODE_OPSLIMIT = 2
+const CODE_MEMLIMIT = 64 * 1024 * 1024
+
+// The fragment secret, after parsing a link.
+export class InviteLink extends SecretHandle {
+  readonly kind = 'invite-link'
+
+  constructor(
+    token: typeof INTERNAL,
+    readonly inviteId: string,
+    readonly requiresSpokenCode: boolean,
+    secret: Uint8Array,
+  ) {
+    super(token, [secret])
+  }
+}
+
+// Keys derived from the fragment secret (and spoken code, if any).
+export class InviteKeys extends SecretHandle {
+  readonly kind = 'invite-keys'
+
+  constructor(
+    token: typeof INTERNAL,
+    readonly inviteId: string,
+    readonly requiresSpokenCode: boolean,
+    // Bearer value the invitee posts to redeem; the server stores only SHA-256(proof).
+    readonly proof: Uint8Array,
+    linkKey: Uint8Array,
+    bindKey: Uint8Array,
+  ) {
+    super(token, [linkKey, bindKey])
+  }
+}
+
+export function parseInviteFragment(fragment: string): InviteLink {
+  const text = fragment.startsWith('#') ? fragment.slice(1) : fragment
+  const parts = text.split('.')
+  if (parts.length !== 3) fail('malformed', 'invite link')
+  const [version, inviteId, secretText] = parts as [string, string, string]
+  let requiresSpokenCode: boolean
+  if (version === FRAGMENT_VERSION) requiresSpokenCode = false
+  else if (version === FRAGMENT_VERSION + SPOKEN_CODE_FLAG) requiresSpokenCode = true
+  else return fail('unsupported-format')
+  assertId(inviteId, 'inviteId')
+  const secret = fromBase64Url(secretText)
+  if (secret.length !== KEY_BYTES) fail('malformed', 'invite secret')
+  return new InviteLink(INTERNAL, inviteId, requiresSpokenCode, secret)
+}
+
+function normaliseSpokenCode(code: string): string {
+  const digits = code.replace(/[\s-]/g, '')
+  if (!new RegExp(`^[0-9]{${SPOKEN_CODE_DIGITS}}$`).test(digits)) {
+    fail('invalid-argument', 'spoken code must be 6 digits')
+  }
+  return digits
+}
+
+export async function unlockInvite(link: InviteLink, spokenCode?: string): Promise<InviteKeys> {
+  if (link.requiresSpokenCode !== (spokenCode !== undefined)) {
+    fail('invalid-argument', link.requiresSpokenCode ? 'spoken code required' : 'no spoken code')
+  }
+  const secret = reveal(link)
+  let effective = secret
+  if (spokenCode !== undefined) {
+    const salt = hash(16, concat(label('invite-code-salt'), secret))
+    const stretched = await argon2id(
+      32,
+      normaliseSpokenCode(spokenCode),
+      salt,
+      CODE_OPSLIMIT,
+      CODE_MEMLIMIT,
+    )
+    effective = hash(32, concat(label('invite-code'), stretched), secret)
+    zero(stretched)
+  }
+  const keys = new InviteKeys(
+    INTERNAL,
+    link.inviteId,
+    link.requiresSpokenCode,
+    kdf(effective, 2, KdfContext.inviteProof),
+    kdf(effective, 1, KdfContext.inviteLink),
+    kdf(effective, 3, KdfContext.inviteBind),
+  )
+  if (effective !== secret) zero(effective)
+  return keys
+}
+
+export async function inviteProofHash(keys: InviteKeys): Promise<Uint8Array> {
+  return sha256(keys.proof)
+}
+
+export interface InviteDetails {
+  mode: InviteMode
+  role: InviteRole
+  inviterAccountId: string
+  inviterSignPublicKey: Uint8Array
+  inviterBoxPublicKey: Uint8Array
+  inviterName: string
+  treeTitleHint: string
+}
+
+export interface InvitePayload extends InviteDetails {
+  // View mode only.
+  treeKey?: TreeKey
+}
+
+function payloadHeader(inviteId: string, requiresSpokenCode: boolean): Uint8Array {
+  return writePrefix(new Writer(), Format.invitePayload)
+    .id(inviteId, 'inviteId')
+    .u8(requiresSpokenCode ? FLAG_SPOKEN_CODE : 0)
+    .finish()
+}
+
+function encodePayload(details: InviteDetails, treeKey: TreeKey | undefined): Uint8Array {
+  assertBytes(details.inviterSignPublicKey, PUBLIC_KEY_BYTES, 'inviterSignPublicKey')
+  assertBytes(details.inviterBoxPublicKey, PUBLIC_KEY_BYTES, 'inviterBoxPublicKey')
+  const writer = new Writer()
+    .u8(MODE_CODES[details.mode])
+    .u8(ROLE_CODES[details.role])
+    .id(details.inviterAccountId, 'inviterAccountId')
+    .fixed(details.inviterSignPublicKey, PUBLIC_KEY_BYTES)
+    .fixed(details.inviterBoxPublicKey, PUBLIC_KEY_BYTES)
+    .str(details.inviterName, MAX_TEXT_BYTES)
+    .str(details.treeTitleHint, MAX_TEXT_BYTES)
+  if (treeKey !== undefined) {
+    writer.id(treeKey.treeId, 'treeId').u32(treeKey.epoch).fixed(treeKeyBytes(treeKey), KEY_BYTES)
+  }
+  return writer.finish()
+}
+
+function decodePayload(plaintext: Uint8Array): InvitePayload {
+  const reader = new Reader(plaintext)
+  const mode = MODES.get(reader.u8())
+  const role = ROLES.get(reader.u8())
+  if (mode === undefined || role === undefined) return fail('malformed')
+  const details: InviteDetails = {
+    mode,
+    role,
+    inviterAccountId: reader.id(),
+    inviterSignPublicKey: reader.fixed(PUBLIC_KEY_BYTES),
+    inviterBoxPublicKey: reader.fixed(PUBLIC_KEY_BYTES),
+    inviterName: reader.str(MAX_TEXT_BYTES),
+    treeTitleHint: reader.str(MAX_TEXT_BYTES),
+  }
+  if (mode === 'join') {
+    reader.end()
+    return details
+  }
+  if (role !== 'viewer') fail('malformed', 'view links are read-only')
+  const treeId = reader.id()
+  const epoch = reader.u32()
+  const key = reader.fixed(KEY_BYTES)
+  reader.end()
+  return { ...details, treeKey: treeKeyFromBytes(treeId, epoch, key) }
+}
+
+export interface CreateInviteOptions {
+  inviteId: string
+  mode: InviteMode
+  role: InviteRole
+  inviter: Identity
+  inviterAccountId: string
+  inviterName: string
+  treeTitleHint: string
+  // Required in view mode, forbidden in join mode.
+  treeKey?: TreeKey
+  withSpokenCode?: boolean
+}
+
+export interface CreatedInvite {
+  // Goes after '#' in https://<app>/j#<fragment>. Keep it in the vault to check bindings later.
+  fragment: string
+  // Read aloud to the invitee; never sent with the link.
+  spokenCode?: string
+  // Uploaded to the server.
+  proofHash: Uint8Array
+  sealedPayload: Uint8Array
+  keys: InviteKeys
+}
+
+export async function createInvite(options: CreateInviteOptions): Promise<CreatedInvite> {
+  const { inviteId, mode, role, treeKey } = options
+  assertId(inviteId, 'inviteId')
+  if (mode === 'view' && (treeKey === undefined || role !== 'viewer')) {
+    fail('invalid-argument', 'view invites carry a tree key and the viewer role')
+  }
+  if (mode === 'join' && treeKey !== undefined)
+    fail('invalid-argument', 'join invites carry no key')
+  const withCode = options.withSpokenCode === true
+  const secret = randomBytes(KEY_BYTES)
+  const fragment = `${FRAGMENT_VERSION}${withCode ? SPOKEN_CODE_FLAG : ''}.${inviteId}.${toBase64Url(secret)}`
+  zero(secret)
+  let spokenCode: string | undefined
+  if (withCode) {
+    spokenCode = ''
+    for (let i = 0; i < SPOKEN_CODE_DIGITS; i++) spokenCode += String(randomBelow(10))
+  }
+  const link = parseInviteFragment(fragment)
+  const keys = await unlockInvite(link, spokenCode)
+  link.dispose()
+  const header = payloadHeader(inviteId, withCode)
+  const plaintext = padToBucket(
+    encodePayload(
+      {
+        mode,
+        role,
+        inviterAccountId: options.inviterAccountId,
+        inviterSignPublicKey: options.inviter.signPublicKey,
+        inviterBoxPublicKey: options.inviter.boxPublicKey,
+        inviterName: options.inviterName,
+        treeTitleHint: options.treeTitleHint,
+      },
+      treeKey,
+    ),
+  )
+  const { nonce, ciphertext } = aeadEncrypt(reveal(keys, 0), plaintext, header)
+  zero(plaintext)
+  const created: CreatedInvite = {
+    fragment,
+    proofHash: await inviteProofHash(keys),
+    sealedPayload: concat(header, nonce, ciphertext),
+    keys,
+  }
+  if (spokenCode !== undefined) created.spokenCode = spokenCode
+  return created
+}
+
+export function openInvitePayload(keys: InviteKeys, sealedPayload: Uint8Array): InvitePayload {
+  const reader = new Reader(sealedPayload)
+  readPrefix(reader, Format.invitePayload)
+  if (reader.id() !== keys.inviteId) fail('wrong-context')
+  const flags = reader.u8()
+  if (flags !== (keys.requiresSpokenCode ? FLAG_SPOKEN_CODE : 0)) fail('wrong-context')
+  const header = sealedPayload.slice(0, reader.position)
+  const nonce = reader.fixed(NONCE_BYTES)
+  const padded = aeadDecrypt(reveal(keys, 0), nonce, reader.rest(), header)
+  try {
+    return decodePayload(unpadBucket(padded))
+  } finally {
+    zero(padded)
+  }
+}
+
+export interface InviteeKeys {
+  accountId: string
+  signPublicKey: Uint8Array
+  boxPublicKey: Uint8Array
+}
+
+function bindingMessage(inviteId: string, invitee: InviteeKeys): Uint8Array {
+  assertBytes(invitee.signPublicKey, PUBLIC_KEY_BYTES, 'signPublicKey')
+  assertBytes(invitee.boxPublicKey, PUBLIC_KEY_BYTES, 'boxPublicKey')
+  return new Writer()
+    .raw(label('invite-binding'))
+    .id(inviteId, 'inviteId')
+    .id(invitee.accountId, 'accountId')
+    .fixed(invitee.signPublicKey, PUBLIC_KEY_BYTES)
+    .fixed(invitee.boxPublicKey, PUBLIC_KEY_BYTES)
+    .finish()
+}
+
+// Invitee: MAC over their own public keys, posted with the redemption.
+export function inviteBindingMac(keys: InviteKeys, invitee: InviteeKeys): Uint8Array {
+  return mac(bindingMessage(keys.inviteId, invitee), reveal(keys, 1))
+}
+
+// Inviter: a server that swapped the invitee's keys cannot produce a valid MAC.
+export function verifyInviteBinding(
+  keys: InviteKeys,
+  invitee: InviteeKeys,
+  bindingMac: Uint8Array,
+): boolean {
+  return verifyMac(bindingMac, bindingMessage(keys.inviteId, invitee), reveal(keys, 1))
+}

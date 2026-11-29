@@ -1,0 +1,45 @@
+export type CryptoErrorCode =
+  | 'not-initialised'
+  | 'invalid-argument'
+  | 'malformed'
+  | 'unsupported-format'
+  | 'wrong-context'
+  | 'decrypt-failed'
+  | 'bad-signature'
+  | 'bad-checksum'
+  | 'unknown-epoch'
+  | 'replay'
+  | 'weak-parameters'
+  | 'not-enough-shares'
+  | 'disposed'
+
+// Messages are fixed per code so that errors never carry secret or attacker-chosen data.
+const MESSAGES: Record<CryptoErrorCode, string> = {
+  'not-initialised': 'Call init() before using @tawi/crypto',
+  'invalid-argument': 'Invalid argument',
+  malformed: 'Malformed input',
+  'unsupported-format': 'Unsupported format or version',
+  'wrong-context': 'Data belongs to a different context',
+  'decrypt-failed': 'Decryption failed',
+  'bad-signature': 'Signature check failed',
+  'bad-checksum': 'Checksum check failed',
+  'unknown-epoch': 'No key for this epoch',
+  replay: 'Replayed or reordered message',
+  'weak-parameters': 'Key derivation parameters are below the minimum',
+  'not-enough-shares': 'Not enough recovery shares',
+  disposed: 'Key was disposed',
+}
+
+export class CryptoError extends Error {
+  readonly code: CryptoErrorCode
+
+  constructor(code: CryptoErrorCode, detail?: string) {
+    super(detail === undefined ? MESSAGES[code] : `${MESSAGES[code]}: ${detail}`)
+    this.name = 'CryptoError'
+    this.code = code
+  }
+}
+
+export function fail(code: CryptoErrorCode, detail?: string): never {
+  throw new CryptoError(code, detail)
+}

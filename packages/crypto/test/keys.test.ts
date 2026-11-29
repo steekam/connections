@@ -1,0 +1,378 @@
+import { inspect } from 'node:util'
+import fc from 'fast-check'
+import { beforeAll, describe, expect, test } from 'vitest'
+import { reveal } from '../src/handles'
+import {
+  deviceKeySeed,
+  generateDeviceKey,
+  generateIdentity,
+  issueDeviceCertificate,
+  openKeyBundle,
+  safetyCode,
+  sealKeyBundle,
+  sign,
+  unwrapDeviceKey,
+  verify,
+  verifyDeviceCertificate,
+  wrapDeviceKey,
+} from '../src/identity'
+import { init } from '../src/sodium'
+import {
+  generateBlobKey,
+  generateTreeKey,
+  keyringOf,
+  openBlobKey,
+  openKeyring,
+  rotateTreeKey,
+  sealBlobKey,
+  sealKeyring,
+  treeKeyCommitment,
+  treeSubkey,
+  unwrapTreeKey,
+  wrapTreeKey,
+} from '../src/tree-keys'
+import {
+  decryptLocal,
+  deriveVaultKey,
+  encryptLocal,
+  generateLocalKey,
+  generateUserMasterKey,
+  unlockKeyFromBytes,
+  unwrapLocalKey,
+  unwrapUserMasterKey,
+  wrapLocalKey,
+  wrapUserMasterKey,
+} from '../src/umk'
+import { bytes, errorCode, expectEveryBitFlipRejected, hex } from './helpers'
+
+beforeAll(init)
+
+describe('identity', () => {
+  test('key bundle restores the same identity', () => {
+    const umk = generateUserMasterKey()
+    const identity = generateIdentity()
+    const opened = openKeyBundle(umk, sealKeyBundle(umk, identity, 'account-1'), 'account-1')
+    expect(opened.signPublicKey).toEqual(identity.signPublicKey)
+    expect(opened.boxPublicKey).toEqual(identity.boxPublicKey)
+  })
+
+  test('key bundle rejects a wrong key, a wrong account and tampering', () => {
+    const umk = generateUserMasterKey()
+    const bundle = sealKeyBundle(umk, generateIdentity(), 'account-1')
+    expect(errorCode(() => openKeyBundle(generateUserMasterKey(), bundle, 'account-1'))).toBe(
+      'decrypt-failed',
+    )
+    expect(errorCode(() => openKeyBundle(umk, bundle, 'account-2'))).toBe('wrong-context')
+    expectEveryBitFlipRejected(bundle, (data) => openKeyBundle(umk, data, 'account-1'))
+  })
+
+  test('safety code is 12 digits in three groups and depends on both keys', () => {
+    const a = generateIdentity()
+    const b = generateIdentity()
+    const code = safetyCode(a.signPublicKey, a.boxPublicKey)
+    expect(code).toMatch(/^\d{4} \d{4} \d{4}$/)
+    expect(safetyCode(a.signPublicKey, b.boxPublicKey)).not.toBe(code)
+    expect(safetyCode(b.signPublicKey, a.boxPublicKey)).not.toBe(code)
+  })
+
+  test('device certificate chains to the identity key', () => {
+    const identity = generateIdentity()
+    const device = generateDeviceKey()
+    const fields = {
+      accountId: 'account-1',
+      deviceId: 'device-1',
+      devicePublicKey: device.publicKey,
+      createdAt: 1_795_000_000_000,
+    }
+    const certificate = issueDeviceCertificate(identity, fields)
+    expect(verifyDeviceCertificate(certificate, identity.signPublicKey)).toEqual(fields)
+    expect(
+      errorCode(() => verifyDeviceCertificate(certificate, generateIdentity().signPublicKey)),
+    ).toBe('bad-signature')
+    expectEveryBitFlipRejected(certificate, (data) =>
+      verifyDeviceCertificate(data, identity.signPublicKey),
+    )
+  })
+
+  test('general signatures are separated by purpose', () => {
+    const device = generateDeviceKey()
+    const message = bytes('member added')
+    const signature = sign(device, 'membership', message)
+    expect(verify(device.publicKey, 'membership', message, signature)).toBe(true)
+    expect(verify(device.publicKey, 'review', message, signature)).toBe(false)
+    expect(verify(generateDeviceKey().publicKey, 'membership', message, signature)).toBe(false)
+    expect(verify(device.publicKey, 'membership', bytes('member removed'), signature)).toBe(false)
+    expect(verify(device.publicKey, 'membership', message, signature.slice(1))).toBe(false)
+  })
+
+  test('callers cannot sign as an envelope or a certificate', () => {
+    const device = generateDeviceKey()
+    for (const purpose of ['envelope', 'device-cert', 'Bad Purpose', 'a:v1', '']) {
+      expect(errorCode(() => sign(device, purpose, bytes('x')))).toBe('invalid-argument')
+    }
+  })
+
+  test('any flipped bit in a message or signature fails', () => {
+    const device = generateDeviceKey()
+    fc.assert(
+      fc.property(fc.uint8Array({ minLength: 1, maxLength: 200 }), fc.nat(), (message, n) => {
+        const signature = sign(device, 'test', message)
+        const bad = signature.slice()
+        bad[n % bad.length]! ^= 1 << (n % 8)
+        const changed = message.slice()
+        changed[n % changed.length]! ^= 1 << (n % 8)
+        expect(verify(device.publicKey, 'test', message, bad)).toBe(false)
+        expect(verify(device.publicKey, 'test', changed, signature)).toBe(false)
+      }),
+    )
+  })
+})
+
+describe('user master key and local keys', () => {
+  test('wraps are bound to the method and account', () => {
+    const umk = generateUserMasterKey()
+    const secret = new Uint8Array(32).fill(7)
+    const password = unlockKeyFromBytes('password', secret.slice())
+    const passkey = unlockKeyFromBytes('passkey', secret.slice())
+    const wrapped = wrapUserMasterKey(password, umk, 'account-1')
+    expect(reveal(unwrapUserMasterKey(password, wrapped, 'account-1'))).toEqual(reveal(umk))
+    expect(errorCode(() => unwrapUserMasterKey(passkey, wrapped, 'account-1'))).toBe(
+      'wrong-context',
+    )
+    expect(errorCode(() => unwrapUserMasterKey(password, wrapped, 'account-2'))).toBe(
+      'wrong-context',
+    )
+    const other = unlockKeyFromBytes('password', new Uint8Array(32).fill(8))
+    expect(errorCode(() => unwrapUserMasterKey(other, wrapped, 'account-1'))).toBe('decrypt-failed')
+    expectEveryBitFlipRejected(wrapped, (data) => unwrapUserMasterKey(password, data, 'account-1'))
+  })
+
+  test('local key and device key wraps', () => {
+    const umk = generateUserMasterKey()
+    const localKey = generateLocalKey()
+    const device = generateDeviceKey()
+    const wrappedLocal = wrapLocalKey(umk, localKey, 'device-1')
+    const wrappedDevice = wrapDeviceKey(localKey, device, 'device-1')
+    expect(reveal(unwrapLocalKey(umk, wrappedLocal, 'device-1'))).toEqual(reveal(localKey))
+    expect(deviceKeySeed(unwrapDeviceKey(localKey, wrappedDevice, 'device-1'))).toEqual(
+      deviceKeySeed(device),
+    )
+    expect(errorCode(() => unwrapLocalKey(umk, wrappedLocal, 'device-2'))).toBe('wrong-context')
+    expect(errorCode(() => unwrapDeviceKey(localKey, wrappedDevice, 'device-2'))).toBe(
+      'wrong-context',
+    )
+    expect(errorCode(() => unwrapDeviceKey(localKey, wrappedLocal, 'device-1'))).toBe(
+      'wrong-context',
+    )
+    expect(errorCode(() => unwrapLocalKey(generateUserMasterKey(), wrappedLocal, 'device-1'))).toBe(
+      'decrypt-failed',
+    )
+    expectEveryBitFlipRejected(wrappedDevice, (data) => unwrapDeviceKey(localKey, data, 'device-1'))
+  })
+
+  test('local records are bound to their slot', () => {
+    const localKey = generateLocalKey()
+    const record = encryptLocal(localKey, 'docs:tree-1', bytes('state'))
+    expect(decryptLocal(localKey, 'docs:tree-1', record)).toEqual(bytes('state'))
+    expect(errorCode(() => decryptLocal(localKey, 'docs:tree-2', record))).toBe('wrong-context')
+    expect(errorCode(() => decryptLocal(generateLocalKey(), 'docs:tree-1', record))).toBe(
+      'decrypt-failed',
+    )
+    expectEveryBitFlipRejected(record, (data) => decryptLocal(localKey, 'docs:tree-1', data))
+  })
+
+  test('the vault key depends on the master key', () => {
+    const umk = generateUserMasterKey()
+    expect(reveal(deriveVaultKey(umk, 'a'))).toEqual(reveal(deriveVaultKey(umk, 'a')))
+    expect(reveal(deriveVaultKey(umk, 'a'))).not.toEqual(
+      reveal(deriveVaultKey(generateUserMasterKey(), 'a')),
+    )
+  })
+})
+
+describe('handles', () => {
+  test('never print their secrets', () => {
+    const umk = generateUserMasterKey()
+    const tree = generateTreeKey('tree-1')
+    for (const handle of [umk, tree]) {
+      const secret = reveal(handle)
+      const printed = `${JSON.stringify(handle)} ${inspect(handle, { showHidden: true, depth: 5 })}`
+      expect(printed).not.toContain(hex(secret))
+      expect(printed).not.toContain(secret.join(','))
+      expect(printed).not.toContain(Array.from(secret.subarray(0, 6)).join(', '))
+    }
+  })
+
+  test('dispose zeroes the bytes and makes the handle unusable', () => {
+    const umk = generateUserMasterKey()
+    const secret = reveal(umk)
+    umk.dispose()
+    umk.dispose()
+    expect(umk.disposed).toBe(true)
+    expect(secret).toEqual(new Uint8Array(32))
+    expect(errorCode(() => deriveVaultKey(umk, 'account-1'))).toBe('disposed')
+  })
+})
+
+describe('tree keys', () => {
+  function member() {
+    const identity = generateIdentity()
+    const tree = generateTreeKey('tree-1')
+    const expected = { treeId: 'tree-1', epoch: 1, commitment: treeKeyCommitment(tree) }
+    return { identity, tree, expected }
+  }
+
+  test('wrap to a recipient and unwrap', () => {
+    const { identity, tree, expected } = member()
+    const unwrapped = unwrapTreeKey(identity, wrapTreeKey(tree, identity.boxPublicKey), expected)
+    expect(reveal(unwrapped)).toEqual(reveal(tree))
+    expect(unwrapped).toMatchObject({ treeId: 'tree-1', epoch: 1 })
+  })
+
+  test('wrong recipient, context and tampering', () => {
+    const { identity, tree, expected } = member()
+    const wrapped = wrapTreeKey(tree, identity.boxPublicKey)
+    expect(errorCode(() => unwrapTreeKey(generateIdentity(), wrapped, expected))).toBe(
+      'decrypt-failed',
+    )
+    expect(errorCode(() => unwrapTreeKey(identity, wrapped, { ...expected, epoch: 2 }))).toBe(
+      'wrong-context',
+    )
+    expect(errorCode(() => unwrapTreeKey(identity, wrapped, { ...expected, treeId: 'x' }))).toBe(
+      'wrong-context',
+    )
+    expectEveryBitFlipRejected(wrapped, (data) => unwrapTreeKey(identity, data, expected))
+  })
+
+  test('a server cannot substitute a tree key of its own', () => {
+    const { identity, expected } = member()
+    const planted = wrapTreeKey(generateTreeKey('tree-1'), identity.boxPublicKey)
+    expect(errorCode(() => unwrapTreeKey(identity, planted, expected))).toBe('wrong-context')
+  })
+
+  test('subkeys differ from each other and from the tree key', () => {
+    const tree = generateTreeKey('tree-1')
+    const all = (['doc', 'inbox', 'ref', 'ring', 'blob-key'] as const).map((name) =>
+      hex(treeSubkey(tree, name)),
+    )
+    expect(new Set([...all, hex(reveal(tree))]).size).toBe(6)
+  })
+
+  test('keyring round trip, wrong key and tampering', () => {
+    const owner = generateIdentity()
+    const recipients = [{ recipientId: 'account-1', boxPublicKey: owner.boxPublicKey }]
+    const rotation = rotateTreeKey(keyringOf(generateTreeKey('tree-1')), recipients)
+    const { current } = rotation.keyring
+    expect(openKeyring(current, rotation.sealedKeyring).epochs).toEqual([1, 2])
+    expect(errorCode(() => openKeyring(generateTreeKey('tree-1', 2), rotation.sealedKeyring))).toBe(
+      'decrypt-failed',
+    )
+    expect(errorCode(() => openKeyring(generateTreeKey('tree-1', 3), rotation.sealedKeyring))).toBe(
+      'wrong-context',
+    )
+    expectEveryBitFlipRejected(rotation.sealedKeyring, (data) => openKeyring(current, data))
+  })
+
+  test('disposing a keyring leaves the keys it was built from', () => {
+    const tree = generateTreeKey('tree-1')
+    const original = reveal(tree).slice()
+    keyringOf(tree).dispose()
+    openKeyring(tree, sealKeyring(keyringOf(tree))).dispose()
+    expect(reveal(tree)).toEqual(original)
+  })
+
+  test('removing a member: they cannot read the new epoch, everyone else can', () => {
+    const owner = generateIdentity()
+    const stays = generateIdentity()
+    const removed = generateIdentity()
+    const keyring = keyringOf(generateTreeKey('tree-1'))
+    const rotation = rotateTreeKey(keyring, [
+      { recipientId: 'owner', boxPublicKey: owner.boxPublicKey },
+      { recipientId: 'stays', boxPublicKey: stays.boxPublicKey },
+    ])
+    expect(rotation.wraps.map((wrap) => wrap.recipientId)).toEqual(['owner', 'stays'])
+    const expected = { treeId: 'tree-1', epoch: 2, commitment: rotation.commitment }
+    for (const [identity, wrap] of [
+      [owner, rotation.wraps[0]!],
+      [stays, rotation.wraps[1]!],
+    ] as const) {
+      const key = unwrapTreeKey(identity, wrap.wrappedKey, expected)
+      expect(reveal(openKeyring(key, rotation.sealedKeyring).require(1))).toEqual(
+        reveal(keyring.require(1)),
+      )
+    }
+    for (const wrap of rotation.wraps) {
+      expect(errorCode(() => unwrapTreeKey(removed, wrap.wrappedKey, expected))).toBe(
+        'decrypt-failed',
+      )
+    }
+    // The old epoch key does not open the new keyring.
+    expect(errorCode(() => openKeyring(keyring.current, rotation.sealedKeyring))).toBe(
+      'wrong-context',
+    )
+    expect(reveal(rotation.keyring.current)).not.toEqual(reveal(keyring.current))
+  })
+
+  test('a rotation that loses a race can be thrown away', () => {
+    const owner = generateIdentity()
+    const keyring = keyringOf(generateTreeKey('tree-1'))
+    const original = reveal(keyring.current).slice()
+    rotateTreeKey(keyring, [
+      { recipientId: 'a', boxPublicKey: owner.boxPublicKey },
+    ]).keyring.dispose()
+    expect(reveal(keyring.current)).toEqual(original)
+  })
+
+  test('rotation rejects bad recipient lists', () => {
+    const keyring = keyringOf(generateTreeKey('tree-1'))
+    const a = { recipientId: 'a', boxPublicKey: generateIdentity().boxPublicKey }
+    expect(errorCode(() => rotateTreeKey(keyring, []))).toBe('invalid-argument')
+    expect(errorCode(() => rotateTreeKey(keyring, [a, a]))).toBe('invalid-argument')
+    expect(
+      errorCode(() =>
+        rotateTreeKey(keyring, [{ recipientId: 'b', boxPublicKey: new Uint8Array(31) }]),
+      ),
+    ).toBe('invalid-argument')
+    expect(errorCode(() => rotateTreeKey(keyringOf(generateTreeKey('t', 0xffffffff)), [a]))).toBe(
+      'invalid-argument',
+    )
+  })
+
+  test('every earlier epoch stays readable after repeated rotations', () => {
+    const owner = generateIdentity()
+    const recipients = [{ recipientId: 'owner', boxPublicKey: owner.boxPublicKey }]
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 12 }), (rotations) => {
+        let keyring = keyringOf(generateTreeKey('tree-1'))
+        const keys = [hex(reveal(keyring.current))]
+        let sealed = new Uint8Array()
+        for (let i = 0; i < rotations; i++) {
+          const rotation = rotateTreeKey(keyring, recipients)
+          keyring.dispose()
+          keyring = rotation.keyring
+          sealed = new Uint8Array(rotation.sealedKeyring)
+          keys.push(hex(reveal(keyring.current)))
+        }
+        const reopened = openKeyring(keyring.current, sealed)
+        expect(reopened.epochs.map((epoch) => hex(reveal(reopened.require(epoch))))).toEqual(keys)
+      }),
+      { numRuns: 10 },
+    )
+  })
+
+  test('blob keys are sealed under the tree key and bound to the blob', () => {
+    const keyring = keyringOf(generateTreeKey('tree-1'))
+    const blobKey = generateBlobKey()
+    const sealed = sealBlobKey(keyring.current, blobKey, 'blob-1')
+    expect(reveal(openBlobKey(keyring, sealed, 'blob-1'))).toEqual(reveal(blobKey))
+    const rotated = rotateTreeKey(keyring, [
+      { recipientId: 'a', boxPublicKey: generateIdentity().boxPublicKey },
+    ]).keyring
+    expect(reveal(openBlobKey(rotated, sealed, 'blob-1'))).toEqual(reveal(blobKey))
+    expect(errorCode(() => openBlobKey(keyring, sealed, 'blob-2'))).toBe('wrong-context')
+    expect(
+      errorCode(() => openBlobKey(keyringOf(generateTreeKey('tree-1')), sealed, 'blob-1')),
+    ).toBe('decrypt-failed')
+    expectEveryBitFlipRejected(sealed, (data) => openBlobKey(keyring, data, 'blob-1'))
+  })
+})

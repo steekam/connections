@@ -1,0 +1,31 @@
+{
+  "name": "@tawi/illustrations",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Isometric illustrations as SVG files and SolidJS components",
+  "exports": {
+    ".": "./src/index.ts",
+    "./svg/*": "./src/svg/*"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "scripts": {
+    "build:art": "node scripts/build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@solidjs/web": "^2.0.4",
+    "solid-js": "^2.0.4"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "3.0.1",
+    "@solidjs/web": "2.0.4",
+    "jsdom": "31.0.1",
+    "solid-js": "2.0.4",
+    "vite": "8.4.0"
+  }
+}

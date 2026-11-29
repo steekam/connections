@@ -1,0 +1,258 @@
+// Account identity keys (Ed25519 + X25519), per-device signing keys, device certificates,
+// the key bundle that stores identity secrets under the user master key, and safety codes.
+import { Reader, Writer, assertBytes, concat } from './codec'
+import { fail } from './errors'
+import {
+  Format,
+  KdfContext,
+  ReservedSignPurpose,
+  label,
+  readPrefix,
+  signingMessage,
+  writePrefix,
+} from './formats'
+import { INTERNAL, SecretHandle, reveal } from './handles'
+import {
+  KEY_BYTES,
+  NONCE_BYTES,
+  PUBLIC_KEY_BYTES,
+  aeadDecrypt,
+  aeadEncrypt,
+  boxPublicKey,
+  hash,
+  kdf,
+  signDetached,
+  signKeyPairFromSeed,
+  verifyDetached,
+  zero,
+} from './primitives'
+import { randomBytes } from './random'
+import {
+  KeyWrapKind,
+  type LocalKey,
+  type UserMasterKey,
+  localKeyBytes,
+  umkBytes,
+  unwrapKey,
+  wrapKey,
+} from './umk'
+import { parseDeviceCertificate } from './wire'
+
+export class Identity extends SecretHandle {
+  readonly kind = 'identity'
+
+  constructor(
+    token: typeof INTERNAL,
+    readonly signPublicKey: Uint8Array,
+    readonly boxPublicKey: Uint8Array,
+    signSeed: Uint8Array,
+    signSecretKey: Uint8Array,
+    boxSecretKey: Uint8Array,
+  ) {
+    super(token, [signSeed, signSecretKey, boxSecretKey])
+  }
+}
+
+const IDENTITY_SIGN_SEED = 0
+const IDENTITY_SIGN_SECRET = 1
+const IDENTITY_BOX_SECRET = 2
+
+export function identityBoxSecret(identity: Identity): Uint8Array {
+  return reveal(identity, IDENTITY_BOX_SECRET)
+}
+
+function identityFromSeeds(signSeed: Uint8Array, boxSecretKey: Uint8Array): Identity {
+  const sign = signKeyPairFromSeed(signSeed)
+  return new Identity(
+    INTERNAL,
+    sign.publicKey,
+    boxPublicKey(boxSecretKey),
+    signSeed,
+    sign.secretKey,
+    boxSecretKey,
+  )
+}
+
+export function generateIdentity(): Identity {
+  return identityFromSeeds(randomBytes(KEY_BYTES), randomBytes(KEY_BYTES))
+}
+
+export class DeviceKey extends SecretHandle {
+  readonly kind = 'device-key'
+
+  constructor(
+    token: typeof INTERNAL,
+    readonly publicKey: Uint8Array,
+    seed: Uint8Array,
+    secretKey: Uint8Array,
+  ) {
+    super(token, [seed, secretKey])
+  }
+}
+
+export function deviceKeyFromSeed(seed: Uint8Array): DeviceKey {
+  const pair = signKeyPairFromSeed(seed)
+  return new DeviceKey(INTERNAL, pair.publicKey, seed, pair.secretKey)
+}
+
+export function deviceKeySeed(key: DeviceKey): Uint8Array {
+  return reveal(key, 0)
+}
+
+export function generateDeviceKey(): DeviceKey {
+  return deviceKeyFromSeed(randomBytes(KEY_BYTES))
+}
+
+export function signAsDevice(key: DeviceKey, purpose: string, payload: Uint8Array): Uint8Array {
+  return signDetached(signingMessage(purpose, payload), reveal(key, 1))
+}
+
+const PURPOSE_PATTERN = /^[a-z0-9-]{1,32}$/
+const RESERVED_PURPOSES: ReadonlySet<string> = new Set(Object.values(ReservedSignPurpose))
+
+function assertPurpose(purpose: string): void {
+  if (!PURPOSE_PATTERN.test(purpose)) fail('invalid-argument', 'purpose must match [a-z0-9-]{1,32}')
+  if (RESERVED_PURPOSES.has(purpose)) fail('invalid-argument', 'purpose is reserved')
+}
+
+// General device signature, for example over membership log events. The purpose label is part of
+// the signed bytes, so a signature for one purpose never verifies for another.
+export function sign(key: DeviceKey, purpose: string, message: Uint8Array): Uint8Array {
+  assertPurpose(purpose)
+  return signAsDevice(key, purpose, message)
+}
+
+export function verify(
+  publicKey: Uint8Array,
+  purpose: string,
+  message: Uint8Array,
+  signature: Uint8Array,
+): boolean {
+  assertPurpose(purpose)
+  return verifyDetached(signature, signingMessage(purpose, message), publicKey)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Key bundle: identity secrets encrypted under kdf(UMK, 4, "bundle__"), bound to the account id.
+
+export function sealKeyBundle(
+  umk: UserMasterKey,
+  identity: Identity,
+  accountId: string,
+): Uint8Array {
+  const header = writePrefix(new Writer(), Format.keyBundle).id(accountId, 'accountId').finish()
+  const key = kdf(umkBytes(umk), 4, KdfContext.bundle)
+  const plaintext = concat(
+    reveal(identity, IDENTITY_SIGN_SEED),
+    reveal(identity, IDENTITY_BOX_SECRET),
+  )
+  const { nonce, ciphertext } = aeadEncrypt(key, plaintext, header)
+  zero(key, plaintext)
+  return concat(header, nonce, ciphertext)
+}
+
+export function openKeyBundle(umk: UserMasterKey, bundle: Uint8Array, accountId: string): Identity {
+  const reader = new Reader(bundle)
+  readPrefix(reader, Format.keyBundle)
+  if (reader.id() !== accountId) fail('wrong-context')
+  const header = bundle.slice(0, reader.position)
+  const nonce = reader.fixed(NONCE_BYTES)
+  const ciphertext = reader.rest()
+  const key = kdf(umkBytes(umk), 4, KdfContext.bundle)
+  try {
+    const plaintext = aeadDecrypt(key, nonce, ciphertext, header)
+    if (plaintext.length !== 2 * KEY_BYTES) fail('malformed')
+    const identity = identityFromSeeds(plaintext.slice(0, KEY_BYTES), plaintext.slice(KEY_BYTES))
+    zero(plaintext)
+    return identity
+  } finally {
+    zero(key)
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Device certificate: the identity key vouches for a device signing key.
+
+export interface DeviceCertificateFields {
+  accountId: string
+  deviceId: string
+  devicePublicKey: Uint8Array
+  createdAt: number
+}
+
+function encodeCertificateBody(fields: DeviceCertificateFields): Uint8Array {
+  assertBytes(fields.devicePublicKey, PUBLIC_KEY_BYTES, 'devicePublicKey')
+  return writePrefix(new Writer(), Format.deviceCertificate)
+    .id(fields.accountId, 'accountId')
+    .id(fields.deviceId, 'deviceId')
+    .fixed(fields.devicePublicKey, PUBLIC_KEY_BYTES)
+    .u64(fields.createdAt)
+    .finish()
+}
+
+export function issueDeviceCertificate(
+  identity: Identity,
+  fields: DeviceCertificateFields,
+): Uint8Array {
+  const body = encodeCertificateBody(fields)
+  const signature = signDetached(
+    signingMessage(ReservedSignPurpose.deviceCertificate, body),
+    reveal(identity, IDENTITY_SIGN_SECRET),
+  )
+  return concat(body, signature)
+}
+
+export function verifyDeviceCertificate(
+  certificate: Uint8Array,
+  identitySignPublicKey: Uint8Array,
+): DeviceCertificateFields {
+  const parsed = parseDeviceCertificate(certificate)
+  if (!verifyDetached(parsed.signature, parsed.signingMessage, identitySignPublicKey)) {
+    fail('bad-signature')
+  }
+  const { accountId, deviceId, devicePublicKey, createdAt } = parsed
+  return { accountId, deviceId, devicePublicKey, createdAt }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Device key at rest: wrapped under the device-local key.
+
+export function wrapDeviceKey(
+  localKey: LocalKey,
+  deviceKey: DeviceKey,
+  deviceId: string,
+): Uint8Array {
+  return wrapKey(localKeyBytes(localKey), KeyWrapKind.deviceKey, deviceId, deviceKeySeed(deviceKey))
+}
+
+export function unwrapDeviceKey(
+  localKey: LocalKey,
+  wrapped: Uint8Array,
+  deviceId: string,
+): DeviceKey {
+  return deviceKeyFromSeed(
+    unwrapKey(localKeyBytes(localKey), KeyWrapKind.deviceKey, deviceId, wrapped),
+  )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Safety code: 12 decimal digits shown on a profile, compared aloud at a family gathering.
+
+export function safetyCode(signPublicKey: Uint8Array, boxPublicKey: Uint8Array): string {
+  assertBytes(signPublicKey, PUBLIC_KEY_BYTES, 'signPublicKey')
+  assertBytes(boxPublicKey, PUBLIC_KEY_BYTES, 'boxPublicKey')
+  const digest = hash(32, concat(label('safety-code'), signPublicKey, boxPublicKey))
+  const value = new DataView(digest.buffer, digest.byteOffset, 8).getBigUint64(0)
+  const digits = (value % 1_000_000_000_000n).toString().padStart(12, '0')
+  return `${digits.slice(0, 4)} ${digits.slice(4, 8)} ${digits.slice(8)}`
+}
+
+// Public-key fingerprint used inside other formats (for example a membership event).
+export function identityFingerprint(
+  signPublicKey: Uint8Array,
+  boxPublicKey: Uint8Array,
+): Uint8Array {
+  assertBytes(signPublicKey, PUBLIC_KEY_BYTES, 'signPublicKey')
+  assertBytes(boxPublicKey, PUBLIC_KEY_BYTES, 'boxPublicKey')
+  return hash(32, concat(label('identity-fingerprint'), signPublicKey, boxPublicKey))
+}

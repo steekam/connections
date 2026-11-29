@@ -1,1 +1,153 @@
-export const hello = (): string => 'hello from @tawi/crypto'
+// Public API of @tawi/crypto. Secret keys are opaque handles (see handles.ts); nothing exported
+// here returns raw key bytes. Values that must leave the device by design are documented where
+// they are returned: recovery words and QR text, invite fragments and spoken codes, auth keys and
+// invite proofs sent to the server. FORMATS.md documents every byte layout.
+
+export { init, loadSumo } from './sodium'
+export { CryptoError, type CryptoErrorCode } from './errors'
+export type { SecretHandle } from './handles'
+
+export {
+  type DeviceCertificateFields,
+  type DeviceKey,
+  type Identity,
+  generateDeviceKey,
+  generateIdentity,
+  identityFingerprint,
+  issueDeviceCertificate,
+  openKeyBundle,
+  safetyCode,
+  sealKeyBundle,
+  sign,
+  unwrapDeviceKey,
+  verify,
+  verifyDeviceCertificate,
+  wrapDeviceKey,
+} from './identity'
+
+export {
+  type LocalKey,
+  type UnlockKey,
+  type UnlockMethod,
+  type UserMasterKey,
+  type VaultKey,
+  decryptLocal,
+  deriveVaultKey,
+  encryptLocal,
+  generateLocalKey,
+  generateUserMasterKey,
+  unwrapLocalKey,
+  unwrapUserMasterKey,
+  wrapLocalKey,
+  wrapUserMasterKey,
+} from './umk'
+
+export {
+  MAX_MEMLIMIT,
+  MAX_OPSLIMIT,
+  MIN_MEMLIMIT,
+  MIN_OPSLIMIT,
+  type PasswordParams,
+  type PasswordUnlock,
+  createPasswordParams,
+  createPrfSalt,
+  derivePasskeyUnlock,
+  derivePasswordUnlock,
+} from './unlock'
+
+export {
+  type BlobKey,
+  type Recipient,
+  type Rotation,
+  type TreeKey,
+  type TreeKeyring,
+  type UnwrapExpectation,
+  generateBlobKey,
+  generateTreeKey,
+  keyringOf,
+  openBlobKey,
+  openKeyring,
+  rotateTreeKey,
+  sealBlobKey,
+  sealKeyring,
+  treeKeyCommitment,
+  unwrapTreeKey,
+  wrapTreeKey,
+} from './tree-keys'
+
+export {
+  type EnvelopeContent,
+  type EnvelopeSigner,
+  type OpenEnvelopeOptions,
+  type OpenedEnvelope,
+  ReplayGuard,
+  type SealEnvelopeInput,
+  openEnvelope,
+  sealEnvelope,
+} from './envelope'
+export { type EnvelopeHeader, type EnvelopeKind, parseEnvelopeHeader } from './wire'
+
+export { type BlobContext, decryptBlob, encryptBlob } from './blob'
+
+export {
+  RECOVERY_WORD_COUNT,
+  type RecoveryKit,
+  type RecoveryKitKeys,
+  type RecoveryWordCheck,
+  checkRecoveryWords,
+  generateRecoveryKit,
+  recoveryKitFromQrText,
+  recoveryKitFromWords,
+  recoveryKitKeys,
+  recoveryKitQrText,
+  recoveryKitWords,
+  suggestRecoveryWords,
+} from './recovery-kit'
+
+export {
+  type RecoveryRequest,
+  type SocialRecoverySetup,
+  type Trustee,
+  combineRecoveryShares,
+  createRecoveryRequest,
+  createSocialRecovery,
+  recoveryRequestWords,
+  resealShareForRequest,
+} from './social-recovery'
+
+export {
+  type DeviceLinkRequest,
+  type ScannedDeviceLink,
+  createDeviceLinkRequest,
+  deviceLinkQrText,
+  openDeviceLink,
+  parseDeviceLinkQrText,
+  sealDeviceLink,
+} from './device-link'
+
+export {
+  type CreateInviteOptions,
+  type CreatedInvite,
+  type InviteDetails,
+  type InviteKeys,
+  type InviteLink,
+  type InviteMode,
+  type InvitePayload,
+  type InviteRole,
+  type InviteeKeys,
+  createInvite,
+  inviteBindingMac,
+  inviteProofHash,
+  openInvitePayload,
+  parseInviteFragment,
+  unlockInvite,
+  verifyInviteBinding,
+} from './invite'
+
+export {
+  type BackupInfo,
+  type BackupSecret,
+  decryptBackup,
+  encryptBackup,
+  inspectBackup,
+} from './backup'

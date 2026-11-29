@@ -30,6 +30,7 @@ Builders record here the choices they made when the docs conflicted or something
 11. **Six hand-built families, not 50.** The roadmap asks for 50; the WP-03 brief asked for reusable named cases plus the 5,000-person generator. WP-04 adds golden families as it needs them.
 12. **Not built yet:** commands for places, sources, notes and media (WP-12 can add them beside the existing commands), merging duplicate people, and Hebrew date intervals (stored, not converted).
 13. **The 5,000-person document is larger than `data-schema.md` §2.7 estimates:** 5.8 MB, 1.2 MB gzipped, against 1.42 MB and 164 KB. The synthetic tree has birth and death events, 7,800 parent links and random ids. WP-06 should measure load and snapshot cost on a low-end phone.
+
 ## WP-07 API skeleton (2026-11-29)
 
 1. **Effect replaces Hono and Kysely** (brief 26). `@tawi/api-contract` defines the HTTP API with `effect/http-api`; `apps/api` implements it and queries D1 through `@effect/sql-d1`. `effect/http`, `effect/http-api` and `effect/sql` are marked unstable, so `effect` and `@effect/sql-d1` are pinned to 4.1.7. Upgrade them together.
@@ -45,6 +46,46 @@ Builders record here the choices they made when the docs conflicted or something
 11. **Tree access checks direct membership only.** WP-14 adds `tree_group_grants`.
 12. **Lint is stricter:** `apps/api` may not call any `console` method outside the two marked lines in `src/log.ts`, and `packages/api-contract` may not import server-only modules or `@tawi/crypto`.
 13. **A truncated upload makes workerd print `Network connection lost`** from inside the runtime. The request still gets a 400, nothing is stored, and the message holds no content.
+
+## WP-02 Crypto core (2026-11-29)
+
+Byte layouts are in `packages/crypto/FORMATS.md`. To reverse a format choice, add a new version
+byte and keep the old reader.
+
+**Differences from the specs**
+
+1. **Formats are a fixed binary layout, not CBOR** (`crypto-design.md` §3, `data-schema.md` §2.3). This keeps one encoding per value and no CBOR dependency in the audited code.
+2. **The envelope header has a `counter`** (per kind, stream and device) and a zero `flags` byte. The counter lets a receiver reject replayed and reordered envelopes. WP-06 and WP-09 must persist it.
+3. **The crypto package does not compress snapshots.** The envelope body is opaque; WP-06 deflates snapshots before sealing.
+4. **The key bundle uses `kdf(UMK, 4, "bundle__")`**, not the UMK itself, so each use of the UMK has its own key.
+5. **Invite links are `#1.<inviteId>.<secret>`** (`1c.` with a spoken code), so the format can change later. The binding MAC also covers the invitee's account id.
+6. **Documents store the blob key sealed under the tree key** (`sealBlobKey`), not raw, so callers never hold key bytes. `MediaAsset.blobKey` in `@tawi/domain` is a `Uint8Array` and fits the sealed value, but its comment says "32-byte secretstream key". WP-12 should update the comment. The reviewer may prefer raw keys, which would need an export function.
+7. **`unwrapTreeKey` requires a tree-key commitment.** A sealed box is anonymous, so without it a server could hand a member a key it knows. **WP-08 and WP-14 must put the commitment in the `MemberAdded` and `KeyRotated` log events**, which `data-schema.md` §3.1 does not yet mention.
+8. **The safety code carries about 40 bits, not 60** (`crypto-design.md` §4). 60 bits do not fit in the 12 digits the same sentence asks for. The reviewer should pick one.
+9. **Function names differ from the roadmap**: `derivePasswordUnlock` for `deriveFromPhrase`, `sealEnvelope` and `openEnvelope` for `seal` and `open`.
+
+**Choices**
+
+10. **Shamir uses `shamir-secret-sharing` 0.0.4** (Privy, Apache-2.0, no dependencies, pinned). Its README links audits by Cure53 and Zellic. Nobody here has read those reports yet; `crypto-design.md` §1 asks for that before adoption. Its last npm release was in early 2025.
+11. **The recovery kit is 24 BIP39 English words plus a QR code**, and accepts four-letter prefixes. The kit also keys backups (brief 25).
+12. **`crypto` is plain TypeScript, no Effect** (brief 26). Secret keys are opaque handles; callers never get the bytes. Values that must leave the device (recovery words, invite fragment, auth keys, invite proof) are returned on purpose.
+
+**Not done**
+
+13. **Argon2id is not benchmarked on a low-end Android phone** (roadmap WP-02 asks for under 1.5 s). On an M-series Mac in Node, 64 MiB with 3 passes takes about 190 ms. Test on real devices before WP-08 ships.
+14. **Group keys (`crypto-design.md` §10) and sealed same-person references (§8) are not implemented.** They belong to later packages. The `ref` subkey is reserved.
+15. **`apps/api` still cannot import any of `@tawi/crypto`.** `@tawi/crypto/wire` is server-safe. WP-08 or WP-09 should narrow the rule in `.oxlintrc.json` when the Worker needs it.
+
+**Where the merged API contract (WP-07) needs to change in WP-08**
+
+- `NewDevice.certificate` is typed as a 64-byte `Signature`. `issueDeviceCertificate` returns the signed fields followed by the signature (about 150 bytes), so a client can verify it without rebuilding the fields.
+- The login, account and kit payloads call the field `authVerifier`. The client must send `authKey` and the server must store and compare `SHA-256(authKey)`. If the client sent the verifier itself, a leaked database would be enough to log in.
+- Blob uploads fit the contract: a whole encrypted blob has a Padmé length, and a test checks this against `isPadmeSize`.
+
+**Design gaps for the crypto review**
+
+16. **A malicious server can forge a whole trusted-relative recovery.** It knows the request's public key, and sealed boxes are anonymous, so it can send shares of a secret it chose, with matching wrapped keys and identity keys. Suggested fix for WP-11: after recovery, show the safety code and have a trustee confirm it matches the one they already hold.
+17. **A 6-digit spoken code does not resist offline guessing** by someone who holds both the link and the sealed payload: 10^6 Argon2id runs at about 80 ms each is roughly a day on one core.
 
 ## WP-10 App shell (2026-11-29)
 
