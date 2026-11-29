@@ -34,19 +34,19 @@ export const createChallenge = async (env: Env): Promise<Uint8Array> => {
 }
 
 /** True once for a challenge this server issued in the last five minutes. */
-const useChallenge =
-  (env: Env) =>
-  async (challenge: string): Promise<boolean> => {
-    const raw = Uint8Array.from(atob(challenge.replaceAll('-', '+').replaceAll('_', '/')), (c) =>
-      c.charCodeAt(0),
-    )
-    const { meta } = await env.DB.prepare(
-      'DELETE FROM webauthn_challenges WHERE challenge_hash = ? AND expires_at > ?',
-    )
-      .bind(await sha256(raw), Date.now())
-      .run()
-    return meta.changes === 1
-  }
+export const useChallenge = async (env: Env, challenge: Uint8Array): Promise<boolean> => {
+  const { meta } = await env.DB.prepare(
+    'DELETE FROM webauthn_challenges WHERE challenge_hash = ? AND expires_at > ?',
+  )
+    .bind(await sha256(challenge), Date.now())
+    .run()
+  return meta.changes === 1
+}
+
+const fromB64url = (text: string): Uint8Array =>
+  Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
+
+const fromClient = (env: Env) => (challenge: string) => useChallenge(env, fromB64url(challenge))
 
 export const verifyNewPasskey = async (
   env: Env,
@@ -66,7 +66,7 @@ export const verifyNewPasskey = async (
           attestationObject: b64url(passkey.attestationObject),
         },
       },
-      expectedChallenge: useChallenge(env),
+      expectedChallenge: fromClient(env),
       expectedOrigin: party.origin,
       expectedRPID: party.id,
       requireUserVerification: true,
@@ -74,10 +74,7 @@ export const verifyNewPasskey = async (
     if (!result.verified) return undefined
     const { credential } = result.registrationInfo
     return {
-      credentialId: Uint8Array.from(
-        atob(credential.id.replaceAll('-', '+').replaceAll('_', '/')),
-        (c) => c.charCodeAt(0),
-      ),
+      credentialId: fromB64url(credential.id),
       publicKey: credential.publicKey,
       signCount: credential.counter,
     }
@@ -121,7 +118,7 @@ export const verifyPasskey = async (env: Env, party: RelyingParty, assertion: As
           signature: b64url(assertion.signature),
         },
       },
-      expectedChallenge: useChallenge(env),
+      expectedChallenge: fromClient(env),
       expectedOrigin: party.origin,
       expectedRPID: party.id,
       requireUserVerification: true,

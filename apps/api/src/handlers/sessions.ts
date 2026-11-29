@@ -1,11 +1,12 @@
 import { Api, CurrentSession, Unauthorized, type AccountId } from '@tawi/api-contract'
+import { signingMessage } from '@tawi/crypto/wire'
 import { Effect } from 'effect'
 import { HttpApiBuilder } from 'effect/http-api'
-import { bytes, equal, normaliseLogin, pepper, sha256 } from '../auth/hash'
+import { bytes, equal, normaliseLogin, pepper, sha256, verifyEd25519 } from '../auth/hash'
 import { guessLimit } from '../auth/limits'
 import { passwordVerifier } from '../auth/proof'
 import { endCookie, startSession } from '../auth/session'
-import { createChallenge, verifyPasskey } from '../auth/webauthn'
+import { createChallenge, useChallenge, verifyPasskey } from '../auth/webauthn'
 import { WorkerEnv, type Env } from '../env'
 import { party } from './request'
 
@@ -92,6 +93,31 @@ export const SessionsHandlers = HttpApiBuilder.group(Api, 'sessions', (handlers)
             ...(yield* enrolment(env, passkey.accountId)),
             wrappedUmk: passkey.wrappedUmk,
           }
+        }),
+      )
+      .handle('device', ({ payload }) =>
+        Effect.gen(function* () {
+          const row = yield* Effect.promise(() =>
+            env.DB.prepare(
+              `SELECT d.account_id, d.sign_pk FROM devices d JOIN accounts a ON a.id = d.account_id
+               WHERE d.id = ? AND d.revoked_at IS NULL AND a.deleted_at IS NULL`,
+            )
+              .bind(payload.deviceId)
+              .first<{ account_id: string; sign_pk: ArrayBuffer }>(),
+          )
+          const signed =
+            row !== null &&
+            (yield* Effect.promise(
+              async () =>
+                (await verifyEd25519(
+                  bytes(row.sign_pk),
+                  signingMessage('session', payload.challenge),
+                  payload.signature,
+                )) && useChallenge(env, payload.challenge),
+            ))
+          if (!signed) return yield* new Unauthorized()
+          const expiresAt = yield* startSession(env, 'full', row!.account_id, payload.deviceId)
+          return { accountId: row!.account_id as AccountId, expiresAt }
         }),
       )
       .handle('signOut', () =>

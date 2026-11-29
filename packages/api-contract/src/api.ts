@@ -36,6 +36,7 @@ import {
   RecoveryRequestId,
   Salt,
   Seq,
+  Signature,
   // Account public keys are never served to other accounts: there is no key directory. Clients
   // take them from the verified membership log, an invite binding or a QR scan.
   Timestamp,
@@ -237,6 +238,17 @@ export class SessionsApi extends HttpApiGroup.make('sessions')
       success: Created(
         Schema.Struct({ ...EnrolmentSession.fields, wrappedUmk: Schema.NullOr(Ciphertext) }),
       ),
+      error: Unauthorized,
+    }).middleware(AuthRateLimit),
+    // An enrolled phone signs in again by signing a challenge from passkeyOptions with its device
+    // key, which only the unlocked app can use.
+    HttpApiEndpoint.post('device', '/device', {
+      payload: Schema.Struct({
+        deviceId: DeviceId,
+        challenge: Bytes(32, 32),
+        signature: Signature,
+      }),
+      success: Created(NewSession),
       error: Unauthorized,
     }).middleware(AuthRateLimit),
     HttpApiEndpoint.delete('signOut', '/current', {

@@ -1,4 +1,4 @@
-import { masterKeyRotationMessage } from '@tawi/crypto/wire'
+import { masterKeyRotationMessage, signingMessage } from '@tawi/crypto/wire'
 import { env } from 'cloudflare:workers'
 import { expect, test } from 'vitest'
 import { b64url, newId } from './helpers'
@@ -316,6 +316,33 @@ test('a pairing request expires after two minutes', async () => {
     sealed: b64url(random(200)),
   })
   expect(response.status).toBe(409)
+})
+
+test('an enrolled phone signs in again with its device key, once per challenge', async () => {
+  const account = await newAccount()
+  const key = await signingKey()
+  const deviceId = newId()
+  const device = {
+    id: deviceId,
+    signPk: b64url(key.publicKey),
+    certificate: b64url(
+      await certificate(account.identity, account.accountId, deviceId, key.publicKey),
+    ),
+  }
+  const phone = browser()
+  await phone.call('POST', '/api/accounts', {
+    ...account.create,
+    device,
+    password: passwordLogin(`${account.accountId}@x.org`),
+  })
+  const later = browser()
+  const value = await challenge(later)
+  const signature = b64url(await key.sign(signingMessage('session', fromB64url(value))))
+  const signIn = () =>
+    later.call('POST', '/api/sessions/device', { deviceId, challenge: value, signature })
+  expect((await signIn()).status).toBe(201)
+  expect((await later.call('GET', '/api/accounts/me')).status).toBe(200)
+  expect((await signIn()).status).toBe(401)
 })
 
 test('trusted-relative recovery is not routed', async () => {
