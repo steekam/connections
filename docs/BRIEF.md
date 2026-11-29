@@ -84,6 +84,8 @@ People sign up, build their family tree (by tapping or by talking), share it pri
     - **No pruning of old updates in the pilot** (orchestrator): the sync server keeps every encrypted update; snapshots are only a cache. This removes review #3's M4 and lowers the stakes of H1. WP-06 must first make edits produce small updates (see Risks).
     - The deferred code stays in `@tawi/crypto` with its tests but is not wired into the app or the API for the pilot. A short check of the round-3 fixes (H1, M1, M2, M3) replaces a full fourth review.
 
+33. **Shared trees need two owners in the pilot (from crypto fixes round 3).** A sole owner cannot get new keys into their own tree, because nobody can remove and re-invite them. So a tree can be shared only after a second owner is added; the app guides the keeper to pick one (often a sibling or adult child). Private, unshared trees may have one owner. Account key replacement stays possible; only the in-tree `identity changed` entry is disabled.
+
 ## Open decisions
 
 None right now. New questions go here.
