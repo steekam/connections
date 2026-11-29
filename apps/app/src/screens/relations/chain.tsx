@@ -33,14 +33,8 @@ export const Chain = (props: { family: Family; route: Route; label: string }) =>
     <ol class={apex() ? 'chain chain-fork' : 'chain'} aria-label={props.label}>
       <For each={props.route.path}>
         {(step, at) => (
-          <li
-            class={apex() && at() === apex() ? 'chain-apex' : undefined}
-            style={place(at())}
-          >
-            <a
-              class="chain-person"
-              href={`/family/person/${step.personId}`}
-            >
+          <li class={apex() && at() === apex() ? 'chain-apex' : undefined} style={place(at())}>
+            <a class="chain-person" href={`/family/person/${step.personId}`}>
               <span>
                 {nameOf(state(), step.personId)}
                 {step.personId === props.family.device.meId ? ' (you)' : ''}

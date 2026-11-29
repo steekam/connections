@@ -344,3 +344,7 @@
     min-height: var(--tap-min);
   }
 }
+
+.screen-fill h1 {
+  font-size: var(--text-lg);
+}

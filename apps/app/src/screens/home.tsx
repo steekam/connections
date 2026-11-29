@@ -59,7 +59,9 @@ const Dashboard = (props: { family: Family }) => {
                 <li>
                   <a href="/family/check">
                     <strong>
-                      {toCheck() === 1 ? 'Please check 1 thing' : `Please check ${toCheck()} things`}
+                      {toCheck() === 1
+                        ? 'Please check 1 thing'
+                        : `Please check ${toCheck()} things`}
                     </strong>
                   </a>
                 </li>
