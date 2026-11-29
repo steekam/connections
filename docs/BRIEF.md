@@ -84,6 +84,8 @@ None right now. New questions go here.
 
 ## Risks to watch
 
+- **The app rewrites the whole tree document on every change (found in WP-12)**, and the first-load JavaScript grew to about 307 KB gzipped. WP-06 must make edits produce small Yjs updates (use `writeTreeChange` diffs end to end), since each update is encrypted, signed and synced. A bundle-size budget belongs in CI.
+
 - **Relationship finder slows down in intermarried villages (found in WP-04):** path enumeration takes about 20 ms at 9 generations, 100 ms at 10 and over 1 s at 12+ in a 1,000-person tree where villages of 20 marry among themselves. Before WP-16 ships the finder UI, compute `r` with a memoised kinship-coefficient recursion (independent of path count) and enumerate only the top few shortest paths for display; run it in a Web Worker.
 
 - **Tree document size (found in WP-03):** a 5,000-person Yjs document is 5.8 MB (1.2 MB gzipped), about 7x the architecture estimate; it reads in 170 ms on a Mac. WP-06 must slim the Yjs layout (fewer nested maps, shorter keys, snapshots) and measure load on a low-end Android phone before WP-09 builds on it.
