@@ -1,16 +1,19 @@
 import { useParams } from '@solidjs/router'
 import { For, Show } from 'solid-js'
 import { Screen } from '../shell/screen'
+import { family } from '../state/family'
 import { settings } from '../state/settings'
 import { Button } from '../ui/button'
 import { IllustrationSlot } from '../ui/illustration'
 import { List, ListRow } from '../ui/list'
-import { familyMenu, type Params, type ScreenSpec } from './registry'
+import { FAMILY, familyMenu, type Params, type ScreenSpec } from './registry'
 
 export const Placeholder = (props: { spec: ScreenSpec }) => {
   const params = useParams() as Params
+  const named = (value: string) =>
+    value.replace(FAMILY, family()?.state.meta.title ?? 'Your family')
   const text = (value: string | ((params: Params) => string)) =>
-    typeof value === 'function' ? value(params) : value
+    named(typeof value === 'function' ? value(params) : value)
   const links = () => {
     const all =
       typeof props.spec.links === 'function' ? props.spec.links(params) : (props.spec.links ?? [])
@@ -27,7 +30,7 @@ export const Placeholder = (props: { spec: ScreenSpec }) => {
   return (
     <Screen
       title={text(props.spec.title)}
-      crumbs={props.spec.crumbs}
+      crumbs={props.spec.crumbs?.map(named)}
       parent={text(props.spec.parent)}
       tab={props.spec.tab}
       menu={props.spec.tab === 'family' ? familyMenu : undefined}

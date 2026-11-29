@@ -9,6 +9,8 @@
   },
   "devDependencies": {
     "@tawi/api": "workspace:*",
+    "@tawi/domain": "workspace:*",
+    "@tawi/sync": "workspace:*",
     "axe-core": "4.12.1",
     "flashwright": "1.64.1-flashwright.12"
   }

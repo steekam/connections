@@ -3,17 +3,26 @@ import { createEffect } from 'solid-js'
 import { stopReading } from '../state/read-aloud'
 
 let moves = 0
+/** The path at each depth of the browser's history, as the router numbers it. */
+const paths = new Map<number, string>()
+
+const depth = (): number | undefined => (window.history.state as { _depth?: number } | null)?._depth
 
 /** Call once, inside the router: counts in-app navigations and stops reading aloud. */
 export const trackNavigation = (): void => {
   const location = useLocation()
+  let first = true
   createEffect(
     () => location.pathname,
-    () => {
-      moves += 1
-      stopReading()
+    (pathname) => {
+      const at = depth()
+      if (at !== undefined) paths.set(at, pathname)
+      if (!first) {
+        moves += 1
+        stopReading()
+      }
+      first = false
     },
-    { defer: true },
   )
 }
 
@@ -25,5 +34,24 @@ export const useBack = () => {
   return (parent: string): void => {
     if (hasNavigated()) window.history.back()
     else navigate(parent, { replace: true })
+  }
+}
+
+/** Addresses of forms and choosers: places to pass over when a task is done. */
+const TASK = /\/(add|add-relative|edit|relationship|links|note|first-person)(\/|$)/
+
+/** After a task is done: goes back to where it was started from, or opens `fallback`. */
+export const useReturn = () => {
+  const navigate = useNavigate()
+  return (fallback: string): void => {
+    const now = depth() ?? 0
+    for (let at = now - 1; at >= 0; at -= 1) {
+      const path = paths.get(at)
+      if (path === undefined) break
+      if (TASK.test(path)) continue
+      window.history.go(at - now)
+      return
+    }
+    navigate(fallback, { replace: true })
   }
 }

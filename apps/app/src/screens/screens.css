@@ -95,6 +95,110 @@
   }
 }
 
+/* ---------- Family: person page, list and forms ---------- */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* A new group of people starts further from the one before than from its own heading. */
+.screen-body > .section + .section {
+  margin-top: var(--space-3);
+}
+
+.portrait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.facts {
+  display: flex;
+  flex: 1 1 12ch;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.task-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.task-form:empty {
+  display: none;
+}
+
+.date-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.problem {
+  padding: var(--space-4);
+  border: 2px solid var(--color-danger);
+  border-radius: var(--radius-md);
+  background: var(--color-danger-soft);
+  font-weight: var(--weight-strong);
+}
+
+.hint-card {
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-sunk);
+}
+
+.check-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.check-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-2);
+}
+
+.check-card .row-title,
+.check-card .row-detail {
+  display: block;
+}
+
+.check-message {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.check-message .icon {
+  margin-top: 0.15em;
+  color: var(--color-danger);
+}
+
+.check-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tap-gap);
+}
+
+.cannot-open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 640px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--gutter);
+}
+
 /* ---------- Welcome: the whole screen is one kanga ---------- */
 .welcome {
   display: grid;

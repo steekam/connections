@@ -1,4 +1,5 @@
 import { createSignal } from 'solid-js'
+import { undoable, undoStack } from '../state/app-undo'
 import { canReadAloud, reading, readScreen, stopReading } from '../state/read-aloud'
 import { MenuIcon, SpeakerIcon, TextSizeIcon } from '../ui/icons'
 import { ActionMenu, type MenuAction } from '../ui/menu'
@@ -18,6 +19,9 @@ export const HeaderMenu = (props: { extra?: MenuAction[] }) => {
         ]
       : []),
     { label: 'Writing size', icon: TextSizeIcon, onSelect: () => setSizeOpen(true) },
+    ...(undoable() > 0
+      ? [{ label: 'Undo the last change', onSelect: () => void undoStack.undoLast() }]
+      : []),
     ...(props.extra ?? []),
   ]
 

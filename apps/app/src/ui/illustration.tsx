@@ -1,4 +1,4 @@
-import type { JSX } from '@solidjs/web'
+import { lazy, Loading } from 'solid-js'
 
 export type IllustrationName =
   | 'welcome'
@@ -8,12 +8,16 @@ export type IllustrationName =
   | 'nothing-waiting'
   | 'not-found'
 
-// The seam for @tawi/illustrations (brief 27): fill this map and every slot draws itself.
-const art: Partial<Record<IllustrationName, () => JSX.Element>> = {}
+const Art = lazy(() => import('./illustration-art'))
 
-/** Takes no room until the map above has art for `name`. */
+/**
+ * A picture for an empty screen (brief 27). It is decoration: the screen's own words say the
+ * same thing. Takes no room when there is no art for `name`.
+ */
 export const IllustrationSlot = (props: { name: IllustrationName }) => (
   <div class="illustration" data-illustration={props.name} aria-hidden="true">
-    {art[props.name]?.()}
+    <Loading>
+      <Art name={props.name} />
+    </Loading>
   </div>
 )

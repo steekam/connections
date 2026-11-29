@@ -7,6 +7,8 @@ export type ChoiceGroupProps<T extends string> = {
   choices: (Choice & { value: T })[]
   value: T
   onValueChange: (value: T) => void
+  /** Say what is missing. It marks the group invalid. */
+  error?: string
 }
 
 /** A few choices, all in view, exactly one chosen. */
@@ -15,9 +17,15 @@ export const ChoiceGroup = <T extends string>(props: ChoiceGroupProps<T>) => {
   return (
     <div class="choice-group">
       <h2 id={id}>{props.legend}</h2>
+      <Show when={props.error}>
+        <p class="field-error" id={`${id}-error`} role="alert" tabindex="-1">
+          {props.error}
+        </p>
+      </Show>
       <RadioGroup
         class="choice-group-list"
         aria-labelledby={id}
+        aria-describedby={props.error ? `${id}-error` : undefined}
         value={props.value}
         onValueChange={(value) => value && props.onValueChange(value as T)}
       >

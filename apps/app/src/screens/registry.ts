@@ -2,9 +2,10 @@
 // an entry with a real component in app.tsx and delete it here.
 import type { TabId } from '../shell/tab-bar'
 import type { IllustrationName } from '../ui/illustration'
-import { family, personName, suggestion } from '../data/sample'
 
 export type Params = Record<string, string | undefined>
+/** Stands for the family's name in titles and crumbs. */
+export const FAMILY = '{family}'
 export type Link = { href: string; title: string; detail?: string }
 type Action = { label: string; href: string | ((params: Params) => string) }
 
@@ -25,8 +26,7 @@ export type ScreenSpec = {
   illustration?: IllustrationName
 }
 
-const person = (params: Params) => `/family/person/${params.personId}`
-const inFamily = [family.name]
+const inFamily = [FAMILY]
 const inConnections = ['Connections']
 const inSettings = ['Me']
 
@@ -75,17 +75,9 @@ export const screens: ScreenSpec[] = [
     secondary: { label: 'Remind me later', href: '/' },
   },
   {
-    path: '/first-person',
-    illustration: 'empty-family',
-    title: 'Let’s start with you',
-    parent: '/recovery-kit',
-    purpose: 'Type your name the way your family says it. Then add your parents and children.',
-    primary: { label: 'Next', href: '/' },
-  },
-  {
     spec: '5',
     path: '/family/tree',
-    title: family.name,
+    title: FAMILY,
     parent: '/',
     tab: 'family',
     purpose: 'See the shape of your family. Tap a person to open their page.',
@@ -93,75 +85,16 @@ export const screens: ScreenSpec[] = [
     secondary: { label: 'Show as a list', href: '/family/list' },
   },
   {
-    spec: '8',
-    path: '/family/add',
-    title: 'Add someone',
-    crumbs: inFamily,
-    parent: '/family',
-    tab: 'family',
-    purpose: 'A first name is enough. Everything else can come later.',
-    primary: { label: 'Save', href: '/family' },
-  },
-  {
-    spec: '7',
-    path: '/family/person/:personId',
-    title: (params) => personName(params.personId),
-    crumbs: inFamily,
-    parent: '/family',
-    tab: 'family',
-    purpose: 'Everything about this person: dates, places, relatives and notes.',
-    links: (params) => [
-      { href: `${person(params)}/edit`, title: 'Change their details' },
-      { href: `${person(params)}/relationship`, title: 'Link to someone already here' },
-      { href: '/connections/matches/sample', title: 'Is this the same person as someone else?' },
-    ],
-    primary: { label: 'Add a relative', href: (params) => `${person(params)}/add-relative` },
-  },
-  {
-    spec: '8',
-    path: '/family/person/:personId/edit',
-    title: (params) => `Change ${personName(params.personId)}`,
-    crumbs: inFamily,
-    parent: person,
-    tab: 'family',
-    purpose: 'Change names, dates and places. You can undo any change.',
-    primary: { label: 'Save', href: person },
-  },
-  {
-    path: '/family/person/:personId/add-relative',
-    title: (params) => `Add a relative of ${personName(params.personId)}`,
-    crumbs: inFamily,
-    parent: person,
-    tab: 'family',
-    purpose: 'Who would you like to add?',
-    links: [
-      { href: '/family/add', title: 'A parent' },
-      { href: '/family/add', title: 'A husband, wife or partner' },
-      { href: '/family/add', title: 'A child' },
-      { href: '/family/add', title: 'A brother or sister' },
-    ],
-    primary: { label: 'Done', href: person },
-  },
-  {
-    spec: '9',
-    path: '/family/person/:personId/relationship',
-    title: 'Link two people',
-    crumbs: inFamily,
-    parent: person,
-    tab: 'family',
-    purpose: 'Choose a husband, wife, parent or child who is already in your family.',
-    primary: { label: 'Link them', href: person },
-  },
-  {
     spec: '10',
     path: '/family/review',
     illustration: 'nothing-waiting',
-    title: `${suggestion.from} suggested ${suggestion.count} changes`,
+    title: 'Suggested changes',
     crumbs: inFamily,
     parent: '/',
     tab: 'family',
-    purpose: 'Say yes or no to each change. Nothing changes until you do.',
-    primary: { label: 'Add the ones I said yes to', href: '/' },
+    purpose:
+      'Nothing to review. When a relative suggests a change, you will say yes or no to it here.',
+    primary: { label: 'Back to your family', href: '/' },
   },
   {
     spec: '13',
@@ -241,7 +174,7 @@ export const screens: ScreenSpec[] = [
   {
     spec: '16',
     path: '/connections/groups',
-    illustration: 'empty-family',
+    illustration: 'no-shared',
     title: 'Groups',
     crumbs: inConnections,
     parent: '/connections',
@@ -356,7 +289,6 @@ export const screens: ScreenSpec[] = [
       ['profile', 'My name', 'Change how your name appears to relatives.'],
       ['security', 'Security and recovery page', 'Check your recovery page and passwords.'],
       ['devices', 'My phones', 'See which phones can open your family.'],
-      ['removed', 'Recently removed', 'Bring back anything removed in the last 30 days.'],
       ['export', 'Save a backup', 'Save a locked copy to keep somewhere safe.'],
       ['delete', 'Delete my account', 'Remove your account and your family from Tawi.'],
     ] as const

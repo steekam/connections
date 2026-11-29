@@ -240,6 +240,15 @@ importers:
       '@solidjs/web':
         specifier: 2.0.4
         version: 2.0.4(solid-js@2.0.4)
+      '@tawi/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@tawi/illustrations':
+        specifier: workspace:*
+        version: link:../../packages/illustrations
+      '@tawi/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
       '@ui-sdk/core':
         specifier: 0.1.0-beta.17
         version: 0.1.0-beta.17
@@ -295,6 +304,12 @@ importers:
       '@tawi/api':
         specifier: workspace:*
         version: link:../apps/api
+      '@tawi/domain':
+        specifier: workspace:*
+        version: link:../packages/domain
+      '@tawi/sync':
+        specifier: workspace:*
+        version: link:../packages/sync
       axe-core:
         specifier: 4.12.1
         version: 4.12.1

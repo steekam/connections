@@ -2,7 +2,19 @@ import { expect, test } from 'vitest'
 import { familyMenu, screens, type Params } from '../src/screens/registry'
 
 // The routes app.tsx adds beside the placeholders.
-const built = ['/', '/welcome', '/family', '/family/list', '/search', '/me/text-size', '/kit']
+const built = [
+  '/',
+  '/welcome',
+  '/first-person',
+  '/family',
+  '/family/list',
+  '/family/add',
+  '/family/person/:personId',
+  '/search',
+  '/me/text-size',
+  '/me/removed',
+  '/kit',
+]
 const routes = [...built, ...screens.map((screen) => screen.path)].map(
   (path) => new RegExp(`^${path.replace(/:\w+/g, '[^/]+')}$`),
 )

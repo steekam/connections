@@ -8,10 +8,12 @@ import './screens/screens.css'
 import { App } from './app'
 import { watchInstallPrompt } from './pwa/install'
 import { registerServiceWorker } from './pwa/register'
+import { initFamily } from './state/family'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root element')
 
 watchInstallPrompt()
+void initFamily()
 render(() => <App />, root)
 void registerServiceWorker()

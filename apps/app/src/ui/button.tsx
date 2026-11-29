@@ -13,9 +13,12 @@ export type ButtonProps = ParentProps<{
   block?: boolean
   class?: string
   type?: 'button' | 'submit' | 'reset'
+  /** The id of the form this button submits, when it sits outside it. */
+  form?: string
   disabled?: boolean
   onClick?: (event: MouseEvent) => unknown
   'aria-describedby'?: string
+  'aria-label'?: string
 }>
 
 export const Button = (props: ButtonProps) => {

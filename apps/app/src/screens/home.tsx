@@ -1,25 +1,45 @@
 import { useNavigate } from '@solidjs/router'
-import { For, Show } from 'solid-js'
-import { continueWith, family, recentPeople, recoveryKitSaved, suggestion } from '../data/sample'
+import { valuesOf } from '@tawi/domain'
+import { createMemo, For, Show } from 'solid-js'
+import { openIssues } from '../data/relatives'
+import { relationToMe, nameOf, shortName } from '../data/words'
 import { Screen } from '../shell/screen'
+import type { Family } from '../state/family'
+import { settings } from '../state/settings'
 import { PersonAvatar } from '../ui/avatar'
 import { Button } from '../ui/button'
-import { LockIcon, PencilIcon, PlusIcon, ShareIcon, WarningIcon } from '../ui/icons'
+import { LockIcon, PlusIcon, ShareIcon, WarningIcon } from '../ui/icons'
 import { List, ListRow } from '../ui/list'
 import { ForkIcon } from '../ui/mark'
 import { SearchField } from '../ui/search-field'
+import { WithFamily } from './guards'
+import { ListScreen, startingPerson } from './list'
+import { PersonRow, toneOf } from './person-row'
+import { familyMenu } from './registry'
 
-export const Home = () => {
+// WP-11 sets this once the recovery page has been saved.
+const recoveryKitSaved = false
+
+const Dashboard = (props: { family: Family }) => {
   const navigate = useNavigate()
+  const people = createMemo(() => valuesOf(props.family.state.persons).filter((p) => !p.removed))
+  const toCheck = createMemo(() => openIssues(props.family).length)
+  const continueWith = () =>
+    props.family.device.recent.find((id) => props.family.index.person(id)) ??
+    startingPerson(props.family)
+  const recent = createMemo(() =>
+    [...people()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 4),
+  )
 
   return (
     <Screen
-      title={family.name}
+      title={props.family.state.meta.title}
+      menu={familyMenu}
       summary={
         <p class="summary">
           <LockIcon />
           <span>
-            {family.people} people · shared with {family.sharedWith} relatives · {family.lastChange}
+            {people().length === 1 ? '1 person' : `${people().length} people`} · not shared yet
           </span>
         </p>
       }
@@ -37,6 +57,19 @@ export const Home = () => {
       <div class="home-columns">
         <div class="home-column">
           <List label="Things to do">
+            <Show when={toCheck() > 0}>
+              <ListRow
+                href="/family/check"
+                title={
+                  toCheck() === 1 ? 'Please check 1 thing' : `Please check ${toCheck()} things`
+                }
+                leading={
+                  <span class="tile tile-saffron">
+                    <WarningIcon />
+                  </span>
+                }
+              />
+            </Show>
             <ListRow
               href="/family/add"
               title="Add someone"
@@ -78,43 +111,37 @@ export const Home = () => {
               </div>
             </section>
           </Show>
-
-          <List label="Waiting for you">
-            <ListRow
-              href="/family/review"
-              title={`${suggestion.from} suggested ${suggestion.count} changes`}
-              detail="Check them before they are added"
-              leading={
-                <span class="tile tile-ink">
-                  <PencilIcon />
-                </span>
-              }
-            />
-          </List>
         </div>
 
         <div class="home-column">
           <section class="home-section" aria-labelledby="continue-title">
             <h2 id="continue-title">Continue where you left off</h2>
             <List>
-              <ListRow
-                href={`/family/person/${continueWith.id}`}
-                title={continueWith.name}
-                detail={continueWith.relation}
-                leading={<PersonAvatar name={continueWith.name} tone="saffron" />}
-              />
+              <PersonRow family={props.family} id={continueWith()} />
             </List>
           </section>
 
           <section class="home-section" aria-labelledby="recent-title">
             <h2 id="recent-title">Recently added</h2>
             <ul class="faces">
-              <For each={recentPeople}>
+              <For each={recent()}>
                 {(person) => (
                   <li>
-                    <a class="face" href={`/family/person/${person.id}`}>
-                      <PersonAvatar name={person.name} tone={person.tone} />
-                      <span>{person.name}</span>
+                    <a
+                      class="face"
+                      href={`/family/person/${person.id}`}
+                      title={[
+                        nameOf(props.family.state, person.id),
+                        relationToMe(props.family.index, props.family.device.meId, person.id),
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
+                    >
+                      <PersonAvatar
+                        name={nameOf(props.family.state, person.id)}
+                        tone={toneOf(props.family, person.id)}
+                      />
+                      <span>{shortName(props.family.state, person.id)}</span>
                     </a>
                   </li>
                 )}
@@ -126,3 +153,14 @@ export const Home = () => {
     </Screen>
   )
 }
+
+/** In simple mode Home is the list itself (screens.md, 4). */
+export const Home = () => (
+  <WithFamily>
+    {(family) => (
+      <Show when={settings().simpleMode} fallback={<Dashboard family={family()} />}>
+        <ListScreen id={startingPerson(family())} family={family()} home />
+      </Show>
+    )}
+  </WithFamily>
+)

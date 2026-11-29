@@ -24,3 +24,15 @@ const locked = async (): Promise<never> => {
 
 /** Refuses everything, so nothing can be stored unencrypted by accident. */
 export const lockedVault: Vault = { seal: locked, open: locked }
+
+/**
+ * WP-12 stores trees as they are, so that the editor works before unlock exists. Nothing here
+ * is encrypted: no real family may use a build until WP-11 replaces `deviceVault`.
+ */
+export const plaintextVault: Vault = {
+  seal: async (_store, _id, plain) => plain,
+  open: async (_store, _id, sealed) => sealed,
+}
+
+/** The one place the app chooses its vault. */
+export const deviceVault: Vault = plaintextVault
