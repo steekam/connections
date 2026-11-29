@@ -73,6 +73,11 @@ People sign up, build their family tree (by tapping or by talking), share it pri
 
 30. **Editors can invite, owners admit (from crypto fixes).** An editor may create a join invite, but the newcomer is admitted only when an owner signs them into the membership log (join mode already needs owner approval, item 21). This replaces "owners and editors can re-share" in item 13. A second crypto review (#2) checks the fixes before WP-06, WP-08 and WP-09 build on them.
 
+31. **Crypto review #2 decisions** (docs/architecture/crypto-review-2.md: 0 critical, 3 high, 5 medium):
+    - **F5: identity keys are replaced whenever access must be revoked**: removing a lost or stolen device, a leaked password, removing a trustee, replacing the recovery kit, and after any recovery. Master-key-only rotation is kept for routine hygiene and never presented as revoking anyone. This needs F4 (certificate history; keep the old identity until every tree has moved).
+    - **F8: editor invites follow the review's suggested design**: the invite carries the inviter's log head; the editor posts a signed inbox attestation with the newcomer's keys (never the link secret); an owner admits after comparing the safety code; the owner caps the newcomer's role and details access at what the editor holds.
+    - Everything on review #2's "must fix" lists is fixed in one round (WP-02c) before WP-06, WP-08 and WP-09 start.
+
 ## Open decisions
 
 None right now. New questions go here.
