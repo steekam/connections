@@ -394,3 +394,42 @@ and finish each item before the package that depends on it.
 
 A fourth full review is not needed. A short check of the H1, M1, M2 and M3 changes is, because each
 changes what clients accept or what the server stores.
+
+---
+
+## Fix status
+
+Fixed on branch `crypto-review-3-fixes`, under the pilot scope (brief 32). Not reviewed
+independently yet; this review asks for a short check of H1, M1, M2 and M3.
+
+"**Code and test**" means the behaviour exists now. "**Rule and test**" means a pure function in
+`@tawi/crypto`, the API contract and the spec exist, but the Worker or Durable Object that must call
+it is not built yet. Each guard was reverted one at a time in a scratch worktree: all 62 reverts
+made a test fail.
+
+| Finding | Status | What changed |
+|---|---|---|
+| H1 `conflicts` and warnings | Code and test | `ReplayGuard` keeps the last envelope of every epoch, so `conflicts` reports streams a rotation left out or cut short, also after the stream went on. A refused closed-epoch envelope names its author |
+| H1 server rules | Rule and test (WP-09) | `checkRotation` needs a cutoff at the end of every stream of the closing epoch, or its name in `dropped` (`RotateKey.dropped`, `OmittedStreams`). Nothing is deleted: cut-off envelopes are marked |
+| M1 client | Code and test | With several accounts certifying the signing key, the encrypted author picks; certificate order does not matter |
+| M1 server | Rule, migration and test (WP-08) | `checkDeviceRegistration`; unique index on `devices.sign_pk` (`0002`) |
+| M2 | Code and test | Only keys recorded **now** can refuse the reader; earlier ones are reported (`foreignKeyRecords`, `isNotMine`, verdict `notMine`). A `created-by-me` log must hold the reader's keys in entry 0. In the pilot, readers and server refuse `identity changed`; remove and invite again |
+| M3 | Code and test; Worker call is WP-08/WP-09 | One state machine (`log-state.ts`) for readers and `checkLogAppend`, which now takes all the entries of a request |
+| M4 | Moot in the pilot | Nothing is pruned. data-schema §2.6 says what to fix before pruning returns |
+| M5 | Contract, rule and test (WP-08 verifies) | `PUT /accounts/me/master-key` requires `proof` (passkey, password or kit) and `identitySignature` (`signMasterKeyRotation`) |
+| M6 | Deferred | Trusted-relative recovery is not routed. Notes under WP-11 in the roadmap |
+| L1 | Moot in the pilot | No pruning, so no client calls `startFromSnapshot`. Fix before pruning returns |
+| L2 | Tests | All five unguarded checks have a test |
+| L3 | Spec (WP-06) | Persist the `ReplayGuard` when opening throws; show the refusal naming the editor |
+| L4 | Rule and test (WP-09) | `rotationHolds` and `heldByRotation`; `checkEnvelopePush` answers `held` |
+| L5 | Deferred | Editor invites are off (`mayCreateInvite`: owners only). Note under WP-14 |
+| L6 | Documented | threat-model.md |
+| N1 | Deferred | Note under WP-11 |
+| N2 | Documented | crypto-design §3.4 and §9.1 |
+
+**Pilot gating.** Trusted-relative recovery routes answer 404 (`SocialRecoveryApi` is not part of
+`Api`). A view link is refused as a bad request. Editor invites: the invite endpoints are still 501
+stubs, and WP-14 must apply `mayCreateInvite`. `identity changed` is refused by readers and by
+`checkLogAppend`. Replacing an **account's** keys stays possible (`PUT /accounts/me/master-key` and
+`devices/:id/certificates`), because removing and inviting someone again is only useful with new
+keys.
