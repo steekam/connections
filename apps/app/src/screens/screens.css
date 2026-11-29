@@ -17,7 +17,7 @@
 /* ---------- Home ---------- */
 .home-columns {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-6);
   align-items: start;
 }
 
@@ -28,70 +28,61 @@
   min-width: 0;
 }
 
-.home-section {
+.home-menu a {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  justify-content: center;
+  min-height: 72px;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.home-menu a:hover strong {
+  text-decoration: underline;
+}
+
+.home-menu strong {
+  font-family: var(--font-display);
+  font-stretch: var(--stretch-display);
+  font-weight: var(--weight-heading);
+  font-size: calc(22px * var(--text-scale));
+}
+
+.home-menu span {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.home-lately strong {
+  font-family: var(--font-body);
+  font-stretch: normal;
+  font-size: var(--text-md);
 }
 
 .notice {
   display: flex;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border-radius: var(--radius-lg);
-}
-
-.notice-warning {
-  background: var(--color-danger-soft);
-}
-
-.notice-warning > .icon {
-  width: 32px;
-  height: 32px;
-  color: var(--color-danger);
-}
-
-.notice-text {
-  display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-3);
-  min-width: 0;
+  padding: var(--space-5) var(--space-4);
+  background: var(--color-surface-sunk);
 }
 
-.notice-text h2 {
+.notice h2,
+.home-section h2 {
   font-size: var(--text-md);
 }
 
-.faces {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(max(72px, 3.8em), 1fr));
-  gap: var(--tap-gap) var(--space-2);
-}
-
-.face {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--tap-min);
-  padding: var(--space-1);
-  border-radius: var(--radius-md);
-  font-weight: var(--weight-strong);
-  font-size: var(--text-sm);
-  line-height: 1.25;
-  text-align: center;
-  text-decoration: none;
-}
-
-.face:hover span:last-child {
-  text-decoration: underline;
+.notice h2 {
+  color: var(--color-accent);
 }
 
 @media (min-width: 1100px) {
   .home-columns {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    gap: var(--space-6);
+    grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+    gap: var(--space-7);
   }
 }
 
@@ -295,21 +286,6 @@
   font-size: var(--text-sm);
 }
 
-.proverb {
-  padding-top: var(--space-4);
-  border-top: 2px solid var(--color-field-line);
-  font-size: var(--text-sm);
-}
-
-.proverb strong {
-  margin-right: var(--space-2);
-  color: var(--color-field-accent);
-  font-family: var(--font-display);
-  font-stretch: 87%;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-}
-
 .relation {
   --color-text: var(--nb-indigo);
 
@@ -491,10 +467,6 @@
     align-items: flex-start;
   }
 
-  .proverb {
-    align-self: stretch;
-  }
-
   .welcome h1 {
     font-size: min(calc(var(--text-4xl) * 1.1), 6rem);
   }
@@ -610,10 +582,16 @@
   gap: var(--space-2);
 }
 
+.pair-slot h2 {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
 .pair-chosen {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .pair-chosen > .row-text {
@@ -627,48 +605,113 @@
   gap: var(--space-5);
 }
 
-.result > .illustration {
-  align-self: center;
+/* The finding sits on the night field, closed by the one printed band. */
+.answer {
+  margin-inline: calc(-1 * var(--gutter));
+  background: var(--color-field);
+  color: var(--color-on-field);
+}
+
+.answer-words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--gutter) var(--space-6);
 }
 
 .verdict {
-  font-size: var(--text-xl);
-  font-weight: 700;
-  text-align: center;
+  font-family: var(--font-display);
+  font-stretch: var(--stretch-display);
+  font-weight: var(--weight-display);
+  font-size: var(--text-2xl);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-display);
   text-wrap: balance;
 }
 
-.percent {
-  font-size: var(--text-xl);
-  font-weight: 700;
+.limits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border-strong);
 }
 
+/* Lines of descent, drawn like a register: names, plain words and thin rules. */
 .chain {
   display: flex;
   flex-direction: column;
-  list-style: none;
+  margin: 0;
   padding: 0;
+  list-style: none;
+  text-align: center;
 }
 
-.chain-tie {
-  margin-left: var(--space-5);
-  padding: var(--space-2) var(--space-4);
-  border-left: 3px solid var(--color-text-muted);
-  color: var(--color-text-muted);
+.chain li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.chain li::before {
+  content: '';
+  width: 1.5px;
+  height: 22px;
+  margin-block: var(--space-1);
+  background: var(--color-accent);
+}
+
+.chain:not(.chain-fork) li:first-child::before {
+  display: none;
 }
 
 .chain-person {
   display: flex;
+  flex-direction: column;
+  justify-content: center;
   align-items: center;
-  gap: var(--space-3);
-  min-height: 56px;
-  padding: var(--space-2) var(--space-3);
-  border: 2px solid var(--color-text-muted);
-  border-radius: var(--radius-lg);
-  color: inherit;
+  min-height: var(--tap-min);
+  font-weight: var(--weight-strong);
   text-decoration: none;
 }
 
-.chain-shared {
-  border-width: 4px;
+.chain-person:hover {
+  text-decoration: underline;
+}
+
+.chain-years,
+.chain-tie {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-body);
+}
+
+/* Two lines of descent hang side by side from the shared relative. */
+.chain-fork {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: var(--space-3);
+  align-items: start;
+}
+
+.chain-fork .chain-apex {
+  grid-column: 1 / -1;
+  padding-bottom: var(--space-3);
+  border-bottom: 1.5px solid var(--color-accent);
+}
+
+.chain-fork .chain-apex::before {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .answer {
+    margin-inline: 0;
+  }
+
+  .answer-words {
+    padding-inline: var(--space-6);
+  }
 }

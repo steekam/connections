@@ -24,6 +24,9 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   // Unlocking stretches a password on purpose, so screens that reload take longer.
   timeout: 60_000,
+  // Password stretching and WASM loading are work Flashwright cannot see, so it must not decide
+  // that a quiet page will never change.
+  use: { failFastWhenIdle: false },
   projects: [
     { name: 'chromium', use: { ...devices['Pixel 7'], viewport, baseURL } },
     {

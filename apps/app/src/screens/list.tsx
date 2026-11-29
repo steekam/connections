@@ -83,7 +83,7 @@ export const ListScreen = (props: { id: PersonId; family: Family; home?: boolean
             href="/family/check"
             title={toCheck() === 1 ? 'Please check 1 thing' : `Please check ${toCheck()} things`}
             leading={
-              <span class="tile tile-saffron">
+              <span class="tile">
                 <WarningIcon />
               </span>
             }
@@ -119,7 +119,7 @@ export const ListScreen = (props: { id: PersonId; family: Family; home?: boolean
               href={`/family/person/${props.id}/add/child`}
               title="Add a child"
               leading={
-                <span class="tile tile-saffron">
+                <span class="tile">
                   <PlusIcon />
                 </span>
               }

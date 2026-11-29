@@ -41,8 +41,9 @@ test.each([
   expect(env.ratelimits?.map((r) => r.name)).toEqual(['AUTH_LIMIT', 'API_LIMIT'])
 })
 
-// Production's database was created for the pilot, so only dev and preview must stay blank.
-test('holds no real account or resource ids outside production', () => {
+// Production holds the real pilot D1 id (not a secret without account credentials);
+// dev and preview stay on placeholders.
+test('holds no account id, and only production has real resource ids', () => {
   const ids = [config, config.env.preview].flatMap((env) =>
     (env.d1_databases ?? []).map((d) => d.database_id),
   )

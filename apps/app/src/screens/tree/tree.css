@@ -1,7 +1,7 @@
 /*
- * The chart is drawn in the kanga's colours: each household is a cloth with a saffron border
- * that names it, partners are joined by a saffron band edged in indigo, and children hang from
- * plain lines whose pattern says how they came into the family.
+ * The chart is drawn like a family register: each household is a clay column headed in one dyed
+ * colour, partners are joined by a thin double rule, and children hang from fine lines whose
+ * pattern says how they came into the family.
  */
 
 .tree-stage {
@@ -58,24 +58,22 @@
 
 .chart-card-box {
   fill: var(--color-surface);
-  stroke: var(--color-border-strong);
-  stroke-width: 2;
+  stroke: var(--color-control-border);
+  stroke-width: 1;
 }
 
 .chart-card:hover .chart-card-box {
-  stroke-width: 4;
+  stroke-width: 2;
 }
 
 .chart-card[data-focus] .chart-card-box {
-  stroke-width: 6;
+  stroke: var(--color-border-strong);
+  stroke-width: 2.5;
 }
 
 .chart-card[data-me] .chart-card-box {
-  fill: var(--color-frame);
-}
-
-.chart-card[data-me] text {
-  fill: var(--color-on-frame);
+  stroke: var(--color-accent);
+  stroke-width: 3;
 }
 
 /*
@@ -92,8 +90,13 @@
   fill: var(--color-text);
 }
 
+.chart-card[data-me] .chart-rest {
+  fill: var(--color-accent);
+  font-weight: var(--weight-strong);
+}
+
 .chart-years,
-.chart-rest {
+.chart-card:not([data-me]) .chart-rest {
   fill: var(--color-text-muted);
 }
 
@@ -112,7 +115,7 @@
 .chart-more:focus-visible rect,
 .chart-ghost:focus-visible rect {
   stroke: var(--color-focus);
-  stroke-width: 7;
+  stroke-width: 4;
 }
 
 .chart-more rect {
@@ -152,11 +155,11 @@
 }
 
 .chart-band {
-  fill: var(--color-frame);
+  fill: var(--color-house);
 }
 
 .chart-band-text {
-  fill: var(--color-on-frame);
+  fill: var(--color-on-house);
 }
 
 .chart-line,
@@ -168,44 +171,34 @@
 
 .chart-line {
   stroke: var(--line-biological);
-  stroke-width: 3;
+  stroke-width: 1.5;
 }
 
 .chart-line-dashed {
   stroke: var(--line-adopted);
-  stroke-width: 4;
+  stroke-width: 2;
   stroke-dasharray: 11 7;
 }
 
 .chart-line-dotted {
   stroke: var(--line-unknown);
-  stroke-width: 4.5;
+  stroke-width: 3;
   stroke-linecap: round;
   stroke-dasharray: 1 9;
 }
 
 .chart-partner {
-  stroke: var(--color-border-strong);
-  stroke-width: 9;
+  stroke: var(--line-partner);
+  stroke-width: 6;
 }
 
 .chart-partner-core {
-  stroke: var(--line-partner);
-  stroke-width: 4;
+  stroke: var(--color-bg);
+  stroke-width: 3;
 }
 
 .chart-partner-dashed {
   stroke-dasharray: 12 8;
-}
-
-:root[data-theme='dark'] .chart-partner {
-  stroke: var(--color-bg);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .chart-partner {
-    stroke: var(--color-bg);
-  }
 }
 
 .tree-key {
@@ -228,19 +221,19 @@
 .tree-key-line {
   width: 28px;
   flex: none;
-  border-top: 3px solid var(--line-biological);
+  border-top: 1.5px solid var(--line-biological);
 }
 
 .tree-key-dashed {
-  border-top: 4px dashed var(--line-adopted);
+  border-top: 2px dashed var(--line-adopted);
 }
 
 .tree-key-dotted {
-  border-top: 4px dotted var(--line-unknown);
+  border-top: 3px dotted var(--line-unknown);
 }
 
 .tree-key-unmarried {
-  border-top: 4px dashed var(--color-border-strong);
+  border-top: 2px dashed var(--color-border-strong);
 }
 
 .tree-tools {
@@ -253,10 +246,16 @@
 
 .tree-tools .icon-button {
   flex: 1 1 var(--tap-min);
-  max-width: 120px;
-  border: 2px solid var(--color-control-border);
+  flex-direction: row;
+  max-width: 160px;
+}
+
+@media (max-width: 560px) {
+  .tree-tools .icon {
+    display: none;
+  }
 }
 
 .screen-fill .screen-actions-inner {
-  padding-block: var(--space-2);
+  padding-block: 0;
 }

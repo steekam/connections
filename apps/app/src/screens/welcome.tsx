@@ -84,9 +84,6 @@ export const Welcome = () => {
 
           <div class="welcome-extra">
             <InstallHint />
-            <p class="proverb">
-              <strong>Mtu ni watu</strong> <span>A person is people.</span>
-            </p>
           </div>
         </main>
       </div>

@@ -317,5 +317,5 @@ applies migration `0003_accounts`.
 15. **Two births or deaths from two phones no longer block edits.** They show under "Please check", and setting the date again keeps one.
 16. **First-load budget raised from 320 to 335 kB** (329 kB now). The typed API client adds about 20 kB of Effect to the first load; a hand-written client would save it.
 17. **Tests:** WebKit has no virtual passkey authenticator, so the passkey flow runs in Chromium only. The add-a-phone test replaces the camera with a canvas, and the backup test takes the download path, not the share sheet. No real phone was tried.
-18. **`wrangler-config.test.ts` failed on main** after the production database id was committed; it now requires blank ids only for dev and preview.
-19. **`log-wire.ts` uses `crypto.subtle`** without `globalThis`, so that the Worker's types accept `@tawi/crypto/wire`.
+18. **`log-wire.ts` uses `crypto.subtle`** without `globalThis`, so that the Worker's types accept `@tawi/crypto/wire`.
+19. **`failFastWhenIdle` is off in the end-to-end config:** Flashwright gave up on unlocks that were still stretching the password on a busy machine. The WebKit offline test of WP-12 note 16 still hangs now and then under load.

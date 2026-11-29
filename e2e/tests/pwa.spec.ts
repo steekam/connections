@@ -13,7 +13,7 @@ test('the manifest makes Tawi installable', async ({ page, request }) => {
     start_url: '/',
     scope: '/',
     display: 'standalone',
-    theme_color: '#f4b400',
+    theme_color: '#172f2c',
   })
   type Icon = { src: string; sizes: string; type: string; purpose?: string }
   const pngs = (manifest.icons as Icon[]).filter((icon) => icon.type === 'image/png')

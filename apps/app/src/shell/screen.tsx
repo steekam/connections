@@ -22,12 +22,14 @@ export type ScreenProps = ParentProps<{
   menu?: MenuAction[]
   /** One primary button and at most one quiet link (screens.md, rule 1). */
   actions?: JSX.Element
+  /** Home only: the night header with one printed band under it. */
+  hero?: boolean
   /** The body takes all the room between header and footer, as the tree view's canvas does. */
   fill?: boolean
 }>
 
 /**
- * The layout every screen follows: the kanga header says where you are, one task in the
+ * The layout every screen follows: the header says where you are, one task in the
  * middle, one primary button at the bottom within thumb reach, then the four tabs.
  */
 export const Screen = (props: ScreenProps) => {
@@ -56,7 +58,7 @@ export const Screen = (props: ScreenProps) => {
 
   return (
     <div class={props.fill ? 'screen screen-fill' : 'screen'}>
-      <header class="appbar pindo">
+      <header class={props.hero ? 'appbar appbar-night' : 'appbar'}>
         <div class="appbar-field">
           <div class="appbar-inner">
             <div class="appbar-row">
@@ -103,6 +105,9 @@ export const Screen = (props: ScreenProps) => {
             </div>
           </div>
         </div>
+        <Show when={props.hero}>
+          <div class="band" aria-hidden="true" />
+        </Show>
       </header>
 
       <main class="screen-body" data-read>

@@ -89,7 +89,6 @@ const Slot = (props: {
       >
         {(id) => (
           <div class="pair-chosen">
-            {face(id())}
             <span class="row-text">
               <span class="row-title">
                 {nameOf(props.family.state, id())}
