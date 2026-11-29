@@ -11,6 +11,7 @@ const expectedTables = [
   'device_certificates',
   'device_pairings',
   'devices',
+  'feedback',
   'group_key_wraps',
   'group_members',
   'groups',

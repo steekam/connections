@@ -42,7 +42,11 @@
   "ratelimits": [
     { "name": "AUTH_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
     { "name": "API_LIMIT", "namespace_id": "1002", "simple": { "limit": 300, "period": 60 } },
+    { "name": "FEEDBACK_LIMIT", "namespace_id": "1003", "simple": { "limit": 5, "period": 60 } },
   ],
+
+  // Telemetry events (brief 39). Without a `send_email` binding, feedback is only stored in D1.
+  "analytics_engine_datasets": [{ "binding": "EVENTS", "dataset": "tawi_events_dev" }],
 
   "env": {
     // LOG_HASH_KEY and AUTH_PEPPER are secrets in preview and production:
@@ -50,6 +54,7 @@
     "preview": {
       "routes": [{ "pattern": "preview.app.example.invalid", "custom_domain": true }],
       "vars": { "ENVIRONMENT": "preview" },
+      "analytics_engine_datasets": [{ "binding": "EVENTS", "dataset": "tawi_events_preview" }],
       "d1_databases": [
         {
           "binding": "DB",
@@ -63,6 +68,11 @@
       "ratelimits": [
         { "name": "AUTH_LIMIT", "namespace_id": "2001", "simple": { "limit": 10, "period": 60 } },
         { "name": "API_LIMIT", "namespace_id": "2002", "simple": { "limit": 300, "period": 60 } },
+        {
+          "name": "FEEDBACK_LIMIT",
+          "namespace_id": "2003",
+          "simple": { "limit": 5, "period": 60 },
+        },
       ],
     },
     // Pilot: served from workers.dev until a domain is chosen (no custom domain yet).
@@ -70,7 +80,15 @@
       "name": "tawi",
       "workers_dev": true,
       "preview_urls": false,
-      "vars": { "ENVIRONMENT": "production" },
+      "vars": {
+        "ENVIRONMENT": "production",
+        "SUPPORT_EMAIL": "kamauwanyee+tawi-support@gmail.com",
+      },
+      "analytics_engine_datasets": [{ "binding": "EVENTS", "dataset": "tawi_events" }],
+      // Add once Email Routing is on for steekam.me (docs/delivery/deployment.md, "Feedback email"):
+      // "send_email": [
+      //   { "name": "SUPPORT_MAIL", "destination_address": "kamauwanyee+tawi-support@gmail.com" },
+      // ],
       "d1_databases": [
         {
           "binding": "DB",
@@ -84,6 +102,11 @@
       "ratelimits": [
         { "name": "AUTH_LIMIT", "namespace_id": "3001", "simple": { "limit": 10, "period": 60 } },
         { "name": "API_LIMIT", "namespace_id": "3002", "simple": { "limit": 300, "period": 60 } },
+        {
+          "name": "FEEDBACK_LIMIT",
+          "namespace_id": "3003",
+          "simple": { "limit": 5, "period": 60 },
+        },
       ],
     },
   },

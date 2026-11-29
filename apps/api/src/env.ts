@@ -13,6 +13,11 @@ export interface Env {
   readonly TREE_SYNC: DurableObjectNamespace<TreeSync>
   readonly AUTH_LIMIT: RateLimit
   readonly API_LIMIT: RateLimit
+  readonly FEEDBACK_LIMIT: RateLimit
+  readonly EVENTS: AnalyticsEngineDataset
+  /** Absent until Email Routing is set up (docs/delivery/deployment.md). Feedback is then only stored. */
+  readonly SUPPORT_MAIL?: SendEmail
+  readonly SUPPORT_EMAIL?: string
 }
 
 /** The Worker's bindings, provided once per isolate. */
