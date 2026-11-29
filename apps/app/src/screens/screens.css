@@ -286,20 +286,6 @@
   font-size: var(--text-sm);
 }
 
-.proverb {
-  padding-top: var(--space-4);
-  border-top: 2px solid var(--color-field-line);
-  font-size: var(--text-sm);
-}
-
-.proverb strong {
-  margin-right: var(--space-2);
-  color: var(--color-field-accent);
-  font-family: var(--font-display);
-  font-stretch: 87%;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-}
 
 .relation {
   --color-text: var(--nb-indigo);
@@ -480,10 +466,6 @@
   .welcome-extra {
     grid-area: extra;
     align-items: flex-start;
-  }
-
-  .proverb {
-    align-self: stretch;
   }
 
   .welcome h1 {
