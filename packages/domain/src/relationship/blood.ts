@@ -4,7 +4,8 @@ import { DESCENT_TYPES, type TreeIndex } from '../tree'
 import type { Halfness, PathStep } from './types'
 
 export const MAX_GENERATIONS = 12
-export const MAX_PATHS_PER_ANCESTOR = 64
+/** Paths kept to each ancestor, shortest first: enough to show; `r` does not depend on them. */
+export const MAX_PATHS_PER_ANCESTOR = 8
 export const MAX_LISTED_PER_TYPE = 100
 
 /** One descent parent of a child, however many links join them. */

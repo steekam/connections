@@ -2,6 +2,7 @@ import type { PersonId } from '../ids'
 import type { Sex } from '../records'
 import type { TreeIndex } from '../tree'
 import { bloodSearch, compareIds, MAX_LISTED_PER_TYPE, type BloodTie } from './blood'
+import { coefficient } from './coefficient'
 import { connection, marriageTies, type Tie } from './marriage'
 import { englishNamer } from './naming/english'
 import type { KinshipNamer, NamingContext } from './naming/namer'
@@ -144,10 +145,11 @@ export const findRelationships = (
     r = rUpperBound = 1
   } else if (known) {
     const blood = search.ties(a, b)
-    for (const tie of blood) {
-      r += tie.r
-      rUpperBound += tie.halfness === 'unknown' ? tie.r * 2 : tie.r
-    }
+    r =
+      coefficient(search, a, b, options.maxGenerations) ??
+      blood.reduce((sum, tie) => sum + tie.r, 0)
+    rUpperBound = r
+    for (const tie of blood) if (tie.halfness === 'unknown') rUpperBound += tie.r
     found.push(...mergeDoubles(blood))
     const fromTie = ({ kin, route }: Tie): Unnamed => ({ kin, routes: [route], r: 0 })
     found.push(...marriageTies(index, search, a, b, blood).map(fromTie))

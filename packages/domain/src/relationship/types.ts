@@ -79,7 +79,7 @@ export interface RelationshipReport {
   to: PersonId
   /** Every distinct way B is related to A, closest first. */
   relationships: Relationship[]
-  /** Total coefficient of relationship over all blood routes, at most 1. */
+  /** Coefficient of relationship over every blood path, listed or not, at most 1. */
   r: number
   /** The total if every "may be half" relationship turned out to be full. */
   rUpperBound: number
@@ -96,7 +96,7 @@ export interface FinderOptions {
   namer?: KinshipNamer
   /** Default 12. */
   maxGenerations?: number
-  /** Default 64. */
+  /** Listed paths only; `r` counts every path. Default 8. */
   maxPathsPerAncestor?: number
   /** Entries to list of each type, closest first. Default 100. `r` still counts the rest. */
   maxRelationships?: number
