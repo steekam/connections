@@ -202,3 +202,4 @@ Screenshots at 390px are in `docs/delivery/screens/wp12/`.
 14. **A second Save is ignored while the form is closing**, because a double tap could add a person twice.
 15. **E2E tests choose from the header menu with the keyboard.** On phones the menu is a sheet, and a scripted tap during its slide is ignored or drags it closed.
 16. **Open: the WebKit offline test failed twice** in early full-suite runs ("FetchEvent.respondWith received an error"). It did not fail in later runs, including 40 parallel repeats, and the cause is not known.
+17. **The finder's 50 ms timing test (WP-04) is sensitive to load.** `relationship.perf.test.ts` failed twice in `mise run test` with the machine's load average near 20 (50.4 ms), then passed. WP-12 did not change the finder.
