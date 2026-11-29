@@ -1,0 +1,311 @@
+import { Schema, Struct } from 'effect'
+import {
+  addParentLink,
+  addPerson,
+  addSameAsLink,
+  addUnion,
+  editParentLink,
+  editPerson,
+  editUnion,
+  removeRecord,
+  type CommandResult,
+} from './commands'
+import {
+  AccountId,
+  IdString,
+  IsoInstant,
+  MediaId,
+  ParentLinkId,
+  PersonId,
+  SuggestionId,
+  UnionId,
+} from './ids'
+import {
+  ParentLink,
+  MemberRole,
+  ParentLinkPatch,
+  Person,
+  PersonPatch,
+  RecordKind,
+  SameAsLink,
+  Union,
+  UnionPatch,
+  type TreeState,
+} from './records'
+import { err, ok, type Result } from './result'
+import type { RuleViolation } from './rules'
+
+/**
+ * Where a suggestion came from (brief 11). 'relative' is any member's suggested edit (a viewer's
+ * correction, a relative adding a branch). 'match' comes from on-device matching, 'same-as' from
+ * a same-person proposal, 'import' from a file. 'voice' is reserved and refused in the MVP.
+ */
+export const SuggestionSource = Schema.Literals(['relative', 'match', 'same-as', 'import', 'voice'])
+export type SuggestionSource = typeof SuggestionSource.Type
+
+export const ENABLED_SUGGESTION_SOURCES: ReadonlySet<SuggestionSource> = new Set([
+  'relative',
+  'match',
+  'same-as',
+  'import',
+])
+
+const PersonDraft = Person.mapFields(Struct.omit(['createdBy', 'createdAt']))
+/** One typed command inside a suggestion. Drafts carry their final ids. */
+export const Change = Schema.Union([
+  Schema.Struct({ op: Schema.Literal('addPerson'), draft: PersonDraft }),
+  Schema.Struct({ op: Schema.Literal('editPerson'), id: PersonId, patch: PersonPatch }),
+  Schema.Struct({ op: Schema.Literal('addUnion'), draft: Union }),
+  Schema.Struct({ op: Schema.Literal('editUnion'), id: UnionId, patch: UnionPatch }),
+  Schema.Struct({ op: Schema.Literal('addParentLink'), draft: ParentLink }),
+  Schema.Struct({ op: Schema.Literal('editParentLink'), id: ParentLinkId, patch: ParentLinkPatch }),
+  Schema.Struct({ op: Schema.Literal('removeRecord'), kind: RecordKind, id: IdString }),
+  Schema.Struct({
+    op: Schema.Literal('addSameAsLink'),
+    draft: SameAsLink.mapFields(Struct.omit(['approvedBy', 'approvedAt'])),
+  }),
+])
+export type Change = typeof Change.Type
+
+export const Evidence = Schema.Struct({
+  text: Schema.optionalKey(Schema.String),
+  mediaIds: Schema.optionalKey(Schema.Array(MediaId)),
+})
+export type Evidence = typeof Evidence.Type
+
+export const Suggestion = Schema.Struct({
+  type: Schema.Literal('suggestion'),
+  id: SuggestionId,
+  source: SuggestionSource,
+  proposedBy: AccountId,
+  createdAt: IsoInstant,
+  /** Immutable once posted. To change them, post a new suggestion that supersedes this one. */
+  changes: Schema.Array(Change),
+  evidence: Schema.optionalKey(Evidence),
+  supersedes: Schema.optionalKey(SuggestionId),
+})
+export type Suggestion = typeof Suggestion.Type
+
+export const ReviewOutcome = Schema.Literals(['applied', 'partly-applied', 'rejected'])
+export type ReviewOutcome = typeof ReviewOutcome.Type
+
+export const ReviewRecord = Schema.Struct({
+  type: Schema.Literal('review'),
+  suggestionId: SuggestionId,
+  by: AccountId,
+  at: IsoInstant,
+  outcome: ReviewOutcome,
+  appliedChangeIndexes: Schema.Array(Schema.Int),
+  comment: Schema.optionalKey(Schema.String),
+})
+export type ReviewRecord = typeof ReviewRecord.Type
+
+export const WithdrawRecord = Schema.Struct({
+  type: Schema.Literal('withdraw'),
+  suggestionId: SuggestionId,
+  by: AccountId,
+  at: IsoInstant,
+})
+export type WithdrawRecord = typeof WithdrawRecord.Type
+
+/** One item of a tree's inbox stream (data-schema §2.5). */
+export const InboxItem = Schema.Union([Suggestion, ReviewRecord, WithdrawRecord])
+export type InboxItem = typeof InboxItem.Type
+
+export type SuggestionStatus =
+  | 'pending'
+  | 'applied'
+  | 'partly-applied'
+  | 'rejected'
+  | 'withdrawn'
+  | 'superseded'
+
+export type SuggestionError =
+  | { code: 'source-not-enabled'; source: SuggestionSource }
+  | { code: 'no-changes' }
+  | { code: 'not-allowed'; reason: 'needs-editor' | 'needs-proposer' | 'not-a-member' }
+  | { code: 'already-decided'; status: SuggestionStatus }
+  | { code: 'bad-change-index'; index: number }
+
+export interface ProposeInput {
+  id: SuggestionId
+  source: SuggestionSource
+  proposedBy: AccountId
+  proposerRole: MemberRole | undefined
+  createdAt: IsoInstant
+  changes: readonly Change[]
+  evidence?: Evidence
+  supersedes?: SuggestionId
+}
+
+/** Step 1, Propose: any member (viewer or above) may post a suggestion to the inbox. */
+export const proposeSuggestion = (input: ProposeInput): Result<Suggestion, SuggestionError> => {
+  if (!ENABLED_SUGGESTION_SOURCES.has(input.source)) {
+    return err({ code: 'source-not-enabled', source: input.source })
+  }
+  if (input.proposerRole === undefined) return err({ code: 'not-allowed', reason: 'not-a-member' })
+  if (input.changes.length === 0) return err({ code: 'no-changes' })
+  return ok({
+    type: 'suggestion',
+    id: input.id,
+    source: input.source,
+    proposedBy: input.proposedBy,
+    createdAt: input.createdAt,
+    changes: input.changes,
+    ...(input.evidence ? { evidence: input.evidence } : {}),
+    ...(input.supersedes ? { supersedes: input.supersedes } : {}),
+  })
+}
+
+export interface SuggestionView {
+  suggestion: Suggestion
+  status: SuggestionStatus
+  review?: ReviewRecord
+}
+
+/**
+ * Derives every suggestion's status from the inbox stream, in stream order. The first valid
+ * review or withdrawal decides (brief 13); later ones are ignored. `roleAt` answers whether the
+ * author of a review held owner or editor rights, so forged reviews by viewers do not count.
+ */
+export const foldInbox = (
+  items: InboxItem[],
+  roleAt: (account: AccountId, at: IsoInstant) => MemberRole | undefined,
+): Map<SuggestionId, SuggestionView> => {
+  const views = new Map<SuggestionId, SuggestionView>()
+  for (const item of items) {
+    if (item.type === 'suggestion') {
+      if (!views.has(item.id)) views.set(item.id, { suggestion: item, status: 'pending' })
+      continue
+    }
+    const view = views.get(item.suggestionId)
+    if (!view || view.status !== 'pending') continue
+    if (item.type === 'withdraw') {
+      if (item.by === view.suggestion.proposedBy) view.status = 'withdrawn'
+      continue
+    }
+    const role = roleAt(item.by, item.at)
+    if (role !== 'owner' && role !== 'editor') continue
+    view.status = item.outcome
+    view.review = item
+  }
+  for (const view of views.values()) {
+    const replaced = view.suggestion.supersedes
+    const old = replaced ? views.get(replaced) : undefined
+    if (
+      old &&
+      old.status === 'pending' &&
+      old.suggestion.proposedBy === view.suggestion.proposedBy
+    ) {
+      old.status = 'superseded'
+    }
+  }
+  return views
+}
+
+/** Turns one change into the ordinary command; the same hard rules apply as for direct edits. */
+export const applyChange = (
+  state: TreeState,
+  change: Change,
+  ctx: { by: AccountId; at: IsoInstant },
+): CommandResult => {
+  switch (change.op) {
+    case 'addPerson':
+      return addPerson(state, { ...change.draft, createdBy: ctx.by, createdAt: ctx.at })
+    case 'editPerson':
+      return editPerson(state, change.id, change.patch)
+    case 'addUnion':
+      return addUnion(state, change.draft)
+    case 'editUnion':
+      return editUnion(state, change.id, change.patch)
+    case 'addParentLink':
+      return addParentLink(state, change.draft)
+    case 'editParentLink':
+      return editParentLink(state, change.id, change.patch)
+    case 'removeRecord':
+      return removeRecord(state, change.kind, change.id, { by: ctx.by, at: ctx.at })
+    case 'addSameAsLink':
+      return addSameAsLink(state, { ...change.draft, approvedBy: ctx.by, approvedAt: ctx.at })
+  }
+}
+
+export interface ReviewDecision {
+  reviewer: AccountId
+  reviewerRole: MemberRole | undefined
+  at: IsoInstant
+  /** Indexes of the changes the editor accepts. Empty means reject. */
+  accept: readonly number[]
+  /** "Edit then accept": the editor's corrected version of an accepted change, by index. */
+  edits?: Readonly<Record<number, Change>>
+  comment?: string
+}
+
+export interface AppliedReview {
+  state: TreeState
+  review: ReviewRecord
+  /** Accepted changes that broke a hard rule when applied; they are left out. */
+  failed: { index: number; violations: RuleViolation[] }[]
+}
+
+/**
+ * Steps 2 and 3, Review and Apply. The editor's client runs the accepted changes in order as
+ * ordinary commands, so the document update is the editor's. A change that breaks a hard rule
+ * is skipped and reported, and the outcome becomes 'partly-applied'.
+ */
+export const reviewSuggestion = (
+  state: TreeState,
+  view: SuggestionView,
+  decision: ReviewDecision,
+): Result<AppliedReview, SuggestionError> => {
+  if (decision.reviewerRole !== 'owner' && decision.reviewerRole !== 'editor') {
+    return err({ code: 'not-allowed', reason: 'needs-editor' })
+  }
+  if (view.status !== 'pending') return err({ code: 'already-decided', status: view.status })
+  const { changes } = view.suggestion
+  const accepted = [...new Set(decision.accept)].sort((a, b) => a - b)
+  const bad = accepted.find((i) => !Number.isInteger(i) || i < 0 || i >= changes.length)
+  if (bad !== undefined) return err({ code: 'bad-change-index', index: bad })
+
+  let current = state
+  const applied: number[] = []
+  const failed: AppliedReview['failed'] = []
+  for (const index of accepted) {
+    const change = decision.edits?.[index] ?? changes[index]
+    if (!change) continue
+    const result = applyChange(current, change, { by: decision.reviewer, at: decision.at })
+    if (result.ok) {
+      current = result.value
+      applied.push(index)
+    } else {
+      failed.push({ index, violations: result.error })
+    }
+  }
+  const outcome: ReviewOutcome =
+    applied.length === 0
+      ? 'rejected'
+      : applied.length === changes.length
+        ? 'applied'
+        : 'partly-applied'
+  const review: ReviewRecord = {
+    type: 'review',
+    suggestionId: view.suggestion.id,
+    by: decision.reviewer,
+    at: decision.at,
+    outcome,
+    appliedChangeIndexes: applied,
+    ...(decision.comment === undefined ? {} : { comment: decision.comment }),
+  }
+  return ok({ state: current, review, failed })
+}
+
+/** Only the proposer may withdraw, and only while the suggestion is pending. */
+export const withdrawSuggestion = (
+  view: SuggestionView,
+  by: AccountId,
+  at: IsoInstant,
+): Result<WithdrawRecord, SuggestionError> => {
+  if (by !== view.suggestion.proposedBy)
+    return err({ code: 'not-allowed', reason: 'needs-proposer' })
+  if (view.status !== 'pending') return err({ code: 'already-decided', status: view.status })
+  return ok({ type: 'withdraw', suggestionId: view.suggestion.id, by, at })
+}

@@ -1,0 +1,62 @@
+import { Schema } from 'effect'
+import { HttpApiError } from 'effect/http-api'
+
+// Every error is an RFC 9457 problem (application/problem+json). `type` is a
+// stable URN that clients switch on; `title` is fixed per type. Error bodies
+// never echo request values back.
+
+export const ProblemPath = Schema.Array(Schema.Union([Schema.String, Schema.Number]))
+
+export class BadRequest extends HttpApiError.Problem<BadRequest>()(
+  'BadRequest',
+  { type: 'urn:tawi:problem:bad-request', status: 400, title: 'The request is not valid.' },
+  { errors: Schema.optionalKey(Schema.Array(Schema.Struct({ path: ProblemPath }))) },
+) {}
+
+export class Unauthorized extends HttpApiError.Problem<Unauthorized>()('Unauthorized', {
+  type: 'urn:tawi:problem:unauthorized',
+  status: 401,
+  title: 'Sign in to continue.',
+}) {}
+
+export class Forbidden extends HttpApiError.Problem<Forbidden>()('Forbidden', {
+  type: 'urn:tawi:problem:forbidden',
+  status: 403,
+  title: 'You do not have access to this.',
+}) {}
+
+export class NotFound extends HttpApiError.Problem<NotFound>()('NotFound', {
+  type: 'urn:tawi:problem:not-found',
+  status: 404,
+  title: 'Not found.',
+}) {}
+
+export class Conflict extends HttpApiError.Problem<Conflict>()('Conflict', {
+  type: 'urn:tawi:problem:conflict',
+  status: 409,
+  title: 'This already exists.',
+}) {}
+
+export class PayloadTooLarge extends HttpApiError.Problem<PayloadTooLarge>()('PayloadTooLarge', {
+  type: 'urn:tawi:problem:payload-too-large',
+  status: 413,
+  title: 'The upload is too large.',
+}) {}
+
+export class RateLimited extends HttpApiError.Problem<RateLimited>()('RateLimited', {
+  type: 'urn:tawi:problem:rate-limited',
+  status: 429,
+  title: 'Too many requests. Try again in a minute.',
+}) {}
+
+export class InternalError extends HttpApiError.Problem<InternalError>()('InternalError', {
+  type: 'urn:tawi:problem:internal',
+  status: 500,
+  title: 'Something went wrong on our side.',
+}) {}
+
+export class NotImplemented extends HttpApiError.Problem<NotImplemented>()('NotImplemented', {
+  type: 'urn:tawi:problem:not-implemented',
+  status: 501,
+  title: 'Not available yet.',
+}) {}
