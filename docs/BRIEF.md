@@ -101,6 +101,8 @@ People sign up, build their family tree (by tapping or by talking), share it pri
 
 37. **Visual direction: Pindo (docs/design/direction-3.html) with Direction 1's thin-ruled tree and relationship layouts (user, 2026-11-29).** Replaces the Kanga visual direction of item 18 (name, Fork mark and tagline stay). All co-wives' house headers share one colour so colour never ranks wives. The isometric illustrations (item 27) stay, restyled to the Pindo palette with thin lines and muted shading, and used only on the landing page and a few empty screens. The landing page becomes a full page built from the Direction 3 mockup.
 
+38. **Proof on the real platform after each production deploy (user, 2026-11-29).** Passing tests are not enough: after deploying, drive the live app (https://tawi.steekam.workers.dev) on a real iOS Simulator (Safari, installed to the home screen) and a real Android emulator (Chrome), through the T3 device tools. Walk the pilot flows: sign up, recovery kit, add a three-wife family, tree view, search, "How are we related?", lock and unlock, offline use, and (once B ships) share between the two devices and watch an edit sync. Save screenshots and a screen recording per flow, plus a short pass/fail report, in docs/delivery/proof/<date>/. The Swahili saying is dropped from the app and site (user); the band shows the tagline instead. CI is optimised for speed (fast gate first, affected-only on PRs, build once, e2e only when app code changes, perf tests nightly).
+
 ## Open decisions
 
 None right now. New questions go here.
