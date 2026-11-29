@@ -203,3 +203,34 @@ Screenshots at 390px are in `docs/delivery/screens/wp12/`.
 15. **E2E tests choose from the header menu with the keyboard.** On phones the menu is a sheet, and a scripted tap during its slide is ignored or drags it closed.
 16. **Open: the WebKit offline test failed twice** in early full-suite runs ("FetchEvent.respondWith received an error"). It did not fail in later runs, including 40 parallel repeats, and the cause is not known.
 17. **The finder's 50 ms timing test (WP-04) is sensitive to load.** `relationship.perf.test.ts` failed twice in `mise run test` with the machine's load average near 20 (50.4 ms), then passed. WP-12 did not change the finder.
+
+## WP-13 Tree view (2026-11-29)
+
+Screenshots are in `docs/delivery/screens/wp13/` (390px and 1280px; light, dark, biggest writing).
+
+**Layout**
+
+1. **Dagre places blocks, not single people** (`apps/app/src/chart/`). A couple is one block, so partners always stand side by side. A person with several partners stands above them, with one block per household, in rank order. Brothers and sisters with no family of their own stack in one column. We then draw our own lines.
+2. **Each household has its own saffron-banded panel** that holds the partner, that household's children and their descendants. The band says "First wife", "Second wife". In a wide household the band's title slides to stay on screen and adds the partner's name.
+3. **Dagre's rows are moved up after layout** (`closeUp`), because a tall column of one mother's children would otherwise push everyone else's grandchildren far down.
+4. **What is drawn:** 2 generations up and down (1 to 4 from the menu, "Generations shown"), partners, brothers and sisters, and co-wives with their children. Hidden relatives show as a "+ 4 children" button under the card. At most 300 people are drawn.
+5. **A child's line** is solid when born to both parents, dashed and labelled for adopted, step, foster or guardian, and dotted for "not sure". A dashed saffron partner line means no marriage is recorded.
+
+**Screen**
+
+6. **Our own pointer, wheel and keyboard handling instead of d3-zoom** (`stack.md`). It is about 100 lines and nothing but Solid touches the SVG.
+7. **Layout always runs in a Web Worker** (`chart/layout.worker.ts`). `pwa/trusted-types.ts` now signs the worker's address as well as `/sw.js`, and `vite.config.ts` builds workers as ES modules.
+8. **The bottom bar has four buttons** (Find, Me, Smaller, Bigger) instead of one primary button (screens.md rule 1). "Add someone" moved to the header menu. The `/family/tree` placeholder left `screens/registry.ts`.
+9. **Tap opens the person's page.** To centre someone else, use Find, "Show in the tree" on their page, or "Show the tree" from the list. Back returns to the same view.
+10. **Opening zoom is 85% to 100%**, so names stay near full size; a large family does not fit the screen. The writing-size setting also enlarges the cards.
+11. **One person alone** is offered "Add a parent", "Add a partner" and "Add a child"; screens.md asks for separate mother and father cards, but the parent form already asks.
+12. **Cards show no photo**, since photos are not built.
+13. **Not an ARIA tree.** A child has two parents, so tree roles would mislead. Each card is a link with a spoken description of its ties; one card is in the Tab order and arrow keys move to relatives. The list view is the parallel structure.
+
+**Checks and fixes**
+
+14. **Bundle budget:** `scripts/check-bundle.mjs` runs in `mise run build` and fails above 320 kB of gzipped first-load JavaScript, or if the tree view joins the first load. Today it is 304.4 kB. The tree view is 9 kB plus a 54 kB (about 17 kB gzipped) worker, loaded on demand.
+15. **Chrome draws an inherited SVG fill black on visited links.** Set `fill` on the text itself.
+16. **Timings on this Mac** (5,000-person synthetic tree, 390px, production build): the widest 2-generation view (118 people) is on screen 343 ms after navigation; layout 19 to 28 ms in the worker; 60 fps while dragging, 95th percentile frame 16.7 ms. 4 generations (264 people): layout 18 ms. With the main thread slowed 4 times: 1.1 s to the chart, 60 fps. The slowdown does not reach the worker. Not measured on a real low-end phone.
+17. `home.spec.ts` now matches "Back" exactly, because "Back to me" also contains it.
+18. The WebKit offline test (WP-12 item 16) failed once in a full run during this work, then passed 16 of 16 repeats.

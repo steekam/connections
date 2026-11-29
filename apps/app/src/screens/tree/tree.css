@@ -78,8 +78,18 @@
   fill: var(--color-on-frame);
 }
 
+/*
+ * Set the fill on the text itself. A visited link takes its colours from a second style in which
+ * an inherited fill comes out black.
+ */
 .chart-name {
+  fill: var(--color-text);
   font-weight: var(--weight-strong);
+}
+
+.chart-more text,
+.chart-ghost text {
+  fill: var(--color-text);
 }
 
 .chart-years,
