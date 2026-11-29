@@ -2,9 +2,12 @@
 import { useNavigate } from '@solidjs/router'
 import { createSignal, Show } from 'solid-js'
 import { createAccount } from '../../account/account'
+import { CONSENT_SENTENCE, offeredAtSignUp, setSharing } from '../../support/consent'
+import { track } from '../../support/telemetry'
 import { Screen } from '../../shell/screen'
 import { status } from '../../state/family'
 import { Button } from '../../ui/button'
+import { SettingSwitch } from '../../ui/switch'
 import { TextField } from '../../ui/text-field'
 import { ChooseLock } from './choose-lock'
 import { AlreadyHere } from './sign-in'
@@ -16,11 +19,21 @@ const SignUp = () => {
   const [error, setError] = createSignal('')
   // Decided on arrival: making the account must not swap the screen under the person.
   const hadAccount = status() !== 'new'
-  const done = () => navigate('/recovery-kit', { replace: true })
+  const [share, setShare] = createSignal(offeredAtSignUp())
+  const make = async (account: Parameters<typeof createAccount>[0]) => {
+    const started = Date.now()
+    await createAccount(account)
+    track({ event: 'signup_done', lock: 'passkey' in account ? 'passkey' : 'password' })
+    const ms = Math.min(Math.round((Date.now() - started) / 100) * 100, 600_000)
+    track({ event: 'timing', name: 'signup', ms })
+    navigate('/recovery-kit', { replace: true })
+  }
 
   const next = (event: Event) => {
     event.preventDefault()
     if (!name().trim()) return setError('Type your first name.')
+    // Continuing with the switch shown is the agreement. Nothing is sent before this.
+    setSharing(share())
     setNamed(true)
   }
 
@@ -39,6 +52,12 @@ const SignUp = () => {
                 autocomplete="given-name"
                 error={error()}
               />
+              <SettingSwitch
+                label="Send reports"
+                hint={CONSENT_SENTENCE}
+                checked={share()}
+                onCheckedChange={setShare}
+              />
               <Button block type="submit">
                 Continue
               </Button>
@@ -51,12 +70,10 @@ const SignUp = () => {
           <ChooseLock
             askLogin
             onPasskey={async () => {
-              await createAccount({ name: name().trim(), passkey: true })
-              done()
+              await make({ name: name().trim(), passkey: true })
             }}
             onPassword={async (password, login) => {
-              await createAccount({ name: name().trim(), login, password })
-              done()
+              await make({ name: name().trim(), login, password })
             }}
           />
         </Show>

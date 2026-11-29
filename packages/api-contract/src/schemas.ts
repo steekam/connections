@@ -64,5 +64,4 @@ export type GroupRole = typeof GroupRole.Type
 
 export const sessionCookie = '__Host-tawi_session'
 export const enrolmentCookie = '__Host-tawi_enrol'
-/** State-changing requests must carry this header (brief 28). */
-export const requestHeader = 'x-tawi-request'
+export { requestHeader } from './names'

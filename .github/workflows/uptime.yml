@@ -1,0 +1,27 @@
+# Daily check that the pilot is up (brief 39). GitHub emails the repository owner when it fails.
+name: Uptime
+
+on:
+  schedule:
+    - cron: '0 5 * * *' # 08:00 in Nairobi
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every address answers 200
+        run: |
+          failed=0
+          for url in \
+            https://tawi.steekam.workers.dev/api/health \
+            https://tawi.steekam.workers.dev/ \
+            https://tawi-site.steekam.workers.dev; do
+            status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 --retry 2 --retry-all-errors "$url" || true)
+            echo "$status $url"
+            [ "$status" = 200 ] || failed=1
+          done
+          exit "$failed"

@@ -1,8 +1,24 @@
+import { execFileSync } from 'node:child_process'
 import solid from '@solidjs/vite-plugin'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import pkg from './package.json' with { type: 'json' }
+
+const commit = (): string => {
+  try {
+    return execFileSync('git', ['rev-parse', '--short=8', 'HEAD'], { encoding: 'utf8' }).trim()
+  } catch {
+    return 'dev'
+  }
+}
 
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __APP_BUILD__: JSON.stringify(commit()),
+    // Only for the email offered when the app cannot send feedback itself. It is public.
+    __SUPPORT_EMAIL__: JSON.stringify('kamauwanyee+tawi-support@gmail.com'),
+  },
   plugins: [
     solid(),
     VitePWA({

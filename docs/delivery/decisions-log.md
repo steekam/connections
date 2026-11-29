@@ -351,3 +351,14 @@ e2e time barely moves, because its work is the same. The CI savings come from ru
 - Some load-sensitive tests use Vitest's default 5 s timeout and failed once each under load of 30 to 80: `relationship.properties.test.ts` (domain, a property test that took 5.97 s), `membership.test.ts` (crypto), and the WebKit tests `family.spec.ts` "a second wife" and `pwa.spec.ts`. Each passed when rerun alone. Raising their timeouts or moving them to `test:perf` is a follow-up.
 - A workflow with `paths-ignore` reports no check on a docs-only pull request. If the branch protection requires these checks, the merge waits forever. Mark them as not required, or add a no-op job that always reports.
 - Line 269 of this file, `||||||| 5491581`, is a merge-conflict marker left in `main` before this change. It is not part of this change.
+
+## Telemetry, error reports and feedback (brief 39, 2026-11-29)
+
+1. **Feedback email is not live.** `steekam.me` already has an MX record, so Email Routing was not enabled (deployment.md, "Feedback email"). Messages are stored in D1 until the owner decides. The `send_email` binding is commented out in `env.production`.
+2. **Built before package B finished**, against the brief's "after package B", on the orchestrator's instruction. `reportSyncFailure` and the `sync_failure` event exist but nothing calls them yet: sync should call it where a push or pull fails.
+3. **`/api/telemetry` changed shape.** The stub's `{code, appVersion, frames}` became a union of named events, each refusing unknown fields.
+4. **The consent switch starts on at sign-up**, and nothing is sent until the person continues. Phones that already have an account send nothing until the switch in Me → Privacy is turned on.
+5. **The offline fallback needs an address in the app**, so `apps/app/vite.config.ts` puts the support address into the public bundle. The WhatsApp link has no number: the person chooses who gets it.
+6. **A locked phone cannot open the form**, because the lock screen has no menu. A person who cannot unlock has no in-app way to report it.
+7. **Plain names live in `@tawi/api-contract/names`**, a module with no imports, so that first load stays inside the 335 kB budget (333.5 kB now).
+8. **App version** is `apps/app/package.json` (0.0.0) and the build is the short git commit.

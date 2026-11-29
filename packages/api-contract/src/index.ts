@@ -1,6 +1,18 @@
 export * from './api'
 export * from './errors'
 export * from './middleware'
+export {
+  apiErrorCodes,
+  errorTypes,
+  feedbackKinds,
+  MAX_FEEDBACK_LENGTH,
+  screenTemplates,
+  syncFailureKinds,
+  type ErrorType,
+  type FeedbackKind,
+  type ScreenTemplate,
+  type SyncFailureKind,
+} from './names'
 export * from './padme'
 export * from './schemas'
 export * from './telemetry'

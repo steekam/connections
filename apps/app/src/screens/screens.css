@@ -715,3 +715,18 @@
     padding-inline: var(--space-6);
   }
 }
+
+.sent-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.sent-details dt {
+  font-weight: 700;
+}
+
+.sent-details dd {
+  margin: 0;
+}
