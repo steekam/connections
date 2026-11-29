@@ -2,6 +2,27 @@
 
 Status: proposal from the architecture worker. Assumes the designs in `crypto-design.md` and `data-schema.md`.
 
+## Pilot scope (brief 32, after crypto review #3)
+
+The pilot ships two owners per tree, editors and viewers, owner-only join invites with approval, the printed kit, passkey or password, add-a-phone by QR and encrypted backups. Trusted-relative recovery, editor invites, view links and in-place identity change are **not reachable**: the API does not route or accept them, and readers and server refuse `identity changed`. Where the sections below mention them, they describe the later product.
+
+**Protected in the pilot**
+- Content from the server and anyone who breaches it; no forged edits, members or keys without an owner's signature.
+- A removed member cannot get new content from an honest server, cannot get their new writing accepted by devices that have seen the rotation, cannot rewrite closed epochs and cannot delay their removal.
+- A member cannot silence another by certifying their device.
+- One wrong or scammed membership entry does not lock a member out for good; they are told who recorded it.
+- The server stores no log entry that would make a tree unreadable.
+- A stolen session alone cannot replace an account's keys.
+- Nothing is pruned or deleted, so a rotation that leaves work out loses no ciphertext, and devices that had it say so.
+
+**Not protected in the pilot**
+- A **device kept from seeing a rotation** still accepts the removed editor's new envelopes, because its log says they are an editor. It finds out when the rotation arrives (`conflicts`).
+- A **malicious server** can leave a member's stream out of a rotation. New devices then refuse that work and warn; only devices that already had it keep it.
+- **Replacing keys after a theft is not automatic.** Each tree keeps the old keys until another owner removes and re-invites the member; whoever copied them keeps access to that tree until then. A tree with one owner cannot replace that owner's keys at all: two owners are required, not just advised.
+- **A person who loses every phone and the kit** cannot recover the account (no trusted-relative recovery). The other owner keeps the tree and invites them again.
+- An owner who is talked into admitting a stranger, or an invite sent to the wrong person.
+- Everything in §5.
+
 ## Summary
 
 - **We protect** the content of every tree (names, dates, places, relationships, notes, photos) from the server operator, Cloudflare, anyone who breaches them, and people not invited.
@@ -36,8 +57,8 @@ Status: proposal from the architecture worker. Assumes the designs in `crypto-de
 |---|---|---|---|---|---|---|
 | Login | Password guessing → rate limits, Argon2id; passkeys resist phishing | — | Login events kept 30 days | Account existence → fake salts for unknown logins | Credential stuffing → Turnstile on repeated failures | — |
 | Key delivery | Server swaps a public key → no directory (only the verified log, an invite binding or a QR scan, enforced in code); 30-digit safety codes | Server substitutes a tree key → commitment in the signed log, older keys included | — | — | — | Server adds itself as member → membership log needs an owner's signature; server invents a whole tree → the log is believed only with an anchor (own key, known head, pinned inviter) |
-| Sync (DO) | Forged update → device signature + log check on every client | Server alters ciphertext → AEAD fails; server reorders → consecutive counters hold later ones back | Signed envelopes attribute every batch to a device; client ids belong to one device | Sizes and timing → padding; no content | Server drops or withholds updates → partial detection via counters, log head and state vector in each signed body | Viewer, demoted or removed member writes → DO rejects; clients reject anyway (role per epoch, cutoffs) |
-| Snapshots | — | Malicious editor uploads a lossy or misattributed snapshot → state-vector check; owners' snapshots preferred; nothing in a snapshot can make a reader refuse another member's envelopes; history from a snapshot labelled unverified; updates pruned only behind an owner's snapshot, after 30 days; last three snapshots kept | Signed by the editor's device | — | — | — |
+| Sync (DO) | Forged update → device signature + log check on every client; certifying another's device → refused by the server, and clients pick the signer by the encrypted author | Server alters ciphertext → AEAD fails; server reorders → consecutive counters hold later ones back; a rotation that leaves a stream out → refused by an honest server, reported to devices that held it | Signed envelopes attribute every batch to a device; client ids belong to one device | Sizes and timing → padding; no content | Server drops or withholds updates → partial detection via counters, log head and state vector in each signed body; a member pushing to delay their removal → held | Viewer, demoted or removed member writes → DO rejects; clients that have seen the change reject (role per epoch, cutoffs) |
+| Snapshots | — | Malicious editor uploads a lossy or misattributed snapshot → state-vector check; owners' snapshots preferred; nothing in a snapshot can make a reader refuse another member's envelopes; history from a snapshot labelled unverified; nothing is pruned in the pilot, so the updates behind every snapshot remain | Signed by the editor's device | — | — | — |
 | Inbox / suggestions | Forged proposer → signatures | Editor alters a suggestion → immutable, signed; edits make a new one | Review records signed | Same-person linkage across trees → §8 of crypto design | Spam from a viewer → per-member rate limit; owner can demote | — |
 | Blobs (R2) | — | Truncation/reordering → secretstream `TAG_FINAL` and AEAD | — | Photo count and rough size per tree → Padmé padding | Storage abuse → per-tree quota | Download without access → Worker checks role |
 | Invites | Forwarded/phished link → join mode needs owner approval | — | Redemption recorded | View-mode link leaks via history/screenshots → 24 h expiry, warning | Invite flooding → owner and editor creation only, rate limit | Role escalation → an owner admits, comparing the safety code when an editor invited; role and details access ≤ the inviter's |
@@ -63,7 +84,7 @@ Status: proposal from the architecture worker. Assumes the designs in `crypto-de
 
 ### 4.3 Revoked relative keeps an old copy
 - They keep everything they synced before removal and the old keys. We cannot prevent this; no system can.
-- They cannot write anything others accept, even backdated with the server's help, and cannot rewrite what they wrote: for a closed epoch clients accept only the chain of envelopes that ends at the hash the rotation recorded. A client shown a different version while the author was still a member notices at the rotation and rebuilds.
+- A device that has seen the rotation accepts nothing more from them, even backdated with the server's help, and they cannot rewrite what they wrote: for a closed epoch clients accept only the chain of envelopes that ends at the hash the rotation recorded. A client shown a different version while the author was still a member notices at the rotation and rebuilds. **A device the server keeps from seeing the rotation still accepts their new edits** until the rotation reaches it (review 3, L6).
 - They lose server access at once, and all future changes are under a new key. Deep rotation re-encrypts photos if the server's ciphertext might also reach them.
 - UX states this plainly at removal: "Kamau will keep what he has already seen."
 
