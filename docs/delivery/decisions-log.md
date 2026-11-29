@@ -134,3 +134,25 @@ bundles that do not import it do not carry it.
 
 15. **Swahili and Kikuyu namers.** `naming/locales.ts` has one empty slot per concept and `namerFor` falls back to English. Both need native speakers, and both will need a function over the path, not a word list.
 16. **Heavy intermarriage can exceed 50 ms.** The synthetic tree answers in under 5 ms. A 1,000-person tree where villages of 20 marry each other takes about 20 ms at 9 recorded generations, 100 ms at 10 and over 1 s at 12 or more. WP-16 should run the finder in a Web Worker.
+
+## WP-05 Name search (2026-11-29)
+
+Rules, ranking and timings are in `packages/search/README.md`.
+
+**Differences from the specs**
+
+1. **Search is its own package, `packages/search` (`@tawi/search`).** `repo-layout.md`, `stack.md` and the roadmap put `normaliseName()` and the index builder in `domain`. A separate package keeps MiniSearch out of bundles that only need types. `normaliseName` is exported from `@tawi/search`.
+2. **Only MiniSearch's radix tree (`minisearch/SearchableMap`) is used, not its `MiniSearch` class** (`search-and-matching.md` §1 and §2.6). The package keeps the postings and ranks hits itself. With `MiniSearch.search()`, a query on 50,000 people took 45–315 ms, because it scores and allocates a result for every match; now the slowest takes under 30 ms. Strict exact > prefix > phonetic > fuzzy tiers leave no use for its BM25 score or field boosts. To reverse: rewrite `postings.ts` and `match.ts` over `MiniSearch`.
+3. **The saved index is the package's own JSON, not `MiniSearch.toJSON()`.** It holds each person's strings; keys are recomputed on load. `INDEX_VERSION` must be bumped when folding, keys, aliases or entry contents change.
+4. **Caching the index (`search-and-matching.md` §2.7) buys little.** Loading (1.1–1.6 s for 50,000) costs nearly as much as building (1.3–1.9 s), and the app still calls `setTree` afterwards. No state vectors are needed: `setTree` compares entries and re-indexes only what changed.
+5. **Incremental updates go through `setTree(treeId, wholeState)`**, not per-person add and remove calls. `sync` reads a fresh tree after each change, and a rename also changes the relatives' entries. An update costs about 35 ms at 5,000 people and 350 ms at 50,000, so run it in a Web Worker.
+6. **Particles are kept and made optional in queries**, not dropped (§2.1.6), because Ben, Le and Wa are also names.
+7. **Typos allowed:** 1 for words of 4–5 letters and 2 from 6, plus swapped letters, instead of `fuzzy: 0.2` for words over 4 letters.
+8. **A spelling-variant key was added above the African consonant key** (§2.3). The consonant key is built from it and needs 3 letters. Double Metaphone codes need 3 letters too.
+9. **No `any-ascii` and no Wade–Giles rules** (§2.1.5, §2.4). `createSearchIndex({ transliterate })` accepts a transliterator, so the app can load one lazily. Alias clusters cover common surnames.
+10. **Years** are the written birth years plus the years of an approximate range and of death, not `b1938` and decade tokens.
+
+**Not done**
+
+11. **The alias clusters need review by native speakers.** Pairs that were doubtful were left out.
+12. **Not measured on a low-end phone.** At 50,000 people the index alone takes about 100 MB of heap on a Mac; check this on a 2 GB Android phone with brief 12's test.

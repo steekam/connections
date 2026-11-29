@@ -1,0 +1,25 @@
+{
+  "name": "@tawi/search",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "description": "On-device name search with spelling-variant, phonetic and fuzzy matching",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "bench": "vitest run -c vitest.bench.config.ts"
+  },
+  "dependencies": {
+    "@tawi/domain": "workspace:*",
+    "double-metaphone": "2.0.1",
+    "minisearch": "7.2.0"
+  },
+  "devDependencies": {
+    "fast-check": "4.11.0"
+  }
+}
