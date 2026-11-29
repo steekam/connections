@@ -364,3 +364,89 @@ that takes the view and the pending changes and returns both rotations and their
 
 **Also:** F3 before WP-11 or any recovery screen; F8 before WP-14; F9 with whichever change touches
 those rules next.
+
+---
+
+## Fix status
+
+Added by the implementer. **These fixes have not been independently re-reviewed.** The text above is
+unchanged.
+
+**Fixed** means code with tests in `@tawi/crypto` or `@tawi/api-contract`. **Spec-only** means the
+design docs say what to build and no code enforces it yet. **Deferred to WP-xx** names the work left
+for that package. A revert pass undid the guards one at a time in a scratch copy and required a
+failing test for each.
+
+| Finding | Status | Commit | What is left |
+|---|---|---|---|
+| F1 rewriting after removal | Fixed | `9a44a5f`, `91c2ef8` | The Durable Object's `prevHash` check exists as `checkEnvelopePush`; deferred to WP-09 to call it. WP-06 persists chain positions and rebuilds on `broken-chain` or a conflict |
+| F2 snapshot trust and pruning | Fixed in `@tawi/crypto`; pruning is a helper | `9a44a5f` | WP-06 supplies `startingClientIds`; WP-09 calls `prunableUpdates` |
+| F3 one lying helper | Fixed | `6f4ac85` | WP-11: the "second helper" and "old trees missing, stop" screens |
+| F4 identity replacement | Fixed in `@tawi/crypto` | `80cc90e`, `eded5ee` | WP-08 stores certificate and identity history; WP-09 calls `checkLogAppend` and refuses `uncertified` pushes |
+| F5 master key alone | Fixed | `80cc90e`, `e50cd7e` | WP-08, WP-11: screens never present hygiene rotation or device revocation as shutting someone out |
+| F6 scoped identities | Fixed | `80cc90e`, `e50cd7e` | WP-08, WP-14: show `identityChanges` and ask to compare safety codes |
+| F7 push during a rotation | Spec-only, with helpers | `9a44a5f`, `eded5ee` | Deferred to WP-09: the Durable Object sequence in data-schema §2.4.1 |
+| F8 editor invites | Fixed in `@tawi/crypto` | `80cc90e` | Deferred to WP-14: endpoints, inbox item, screens, revoking a removed member's invites |
+| F9 tests that passed anyway | Fixed | `6f4ac85` | |
+| F10 share sets and cancel rule | Fixed (numbered sets, cancel rule as a helper) | `80cc90e` | WP-08: server stores generations and cancellations, and the request limits of data-schema §4 |
+| F11 large rotation | Fixed | `9a44a5f` | |
+| F12 forks anchors do not stop | `created-by-me` takes a head; the rest documented | `80cc90e` | WP-14 revokes invites. The two server-assisted rollbacks remain accepted limits |
+| F13 fork warnings | Fixed (the error names the author) | `e50cd7e` | WP-06: the warning text |
+| F14 new phone's account | Fixed | `80cc90e`, `91c2ef8` | WP-08: the "Is this you?" screen and the pairing endpoints |
+| F15 rotation recipients | Fixed | `9a44a5f` | |
+| N1 revocation and thieves | Documented | `80cc90e` | |
+| N2 leftovers | Partly | `80cc90e`, `eded5ee` | Contract stubs, vault push check, distinct trustees, `dispose` done. An invite still cannot ask for the owner role; D1 migrations are WP-08's |
+| N3 | No action | | |
+
+### One departure from the review
+
+F2 suggested seeding client-id owners from owner-signed snapshots. The fix round's instruction was
+stricter: **nothing** is taken from any snapshot. An update owns the client ids it starts, and a
+reader who began from a snapshot owns no earlier id. The cost: such a reader does not notice a
+current editor writing under another member's earlier id, which older readers refuse.
+
+### Limits that remain
+
+- Two false identity checks that agree, plus the server, can still forge a recovery (F3).
+- A newcomer trusts whoever invited them to name the right tree (F8).
+- A busy tree can make a rotation's `seenSeq` check fail repeatedly; WP-09 may add a short hold.
+- `checkLogAppend` does not repeat every replay rule, so an owner can append an entry that every
+  reader then refuses.
+- The sync package must verify that every Yjs struct of an update carries a listed client id and
+  report started ids truthfully (WP-06); this package cannot parse updates.
+
+### Changes to formats and the API contract
+
+**Envelope and log formats (WP-06, WP-09).** Version bytes are unchanged, since nothing has shipped.
+
+- Envelope header gains `prevHash[32]` after `counter`; zeros exactly when `counter` is 1. Hash:
+  SHA-512 of the label and the envelope, cut to 32 bytes (`envelopeHash`, `envelopeDigest`).
+- Cutoffs gain the envelope hash (73 bytes each); a log entry is at most 320 KiB.
+- `sealEnvelope` takes `after` (a chain position), not `counter`.
+- `ReplayGuard` state is new; `advanceTo` is gone (`startFromSnapshot`, `skipTo`, `conflicts`).
+- `openTreeEnvelope` takes `certificates` (a list), `startingClientIds` and `confirmed`, and can
+  hold with `unconfirmed`.
+- `planRotation` replaces `rotateTreeKey` in the public API.
+- Push rejections gain `chain`, `rotating`, `uncertified`; the vault uses `checkVaultPush`.
+
+**Other formats (WP-08, WP-11, WP-14).**
+
+- Key bundle holds the current identity, replaced ones and retired public keys.
+- Join invites carry the inviter's log head; new format `10`, the invite attestation.
+- Recovery share records gain `generation`; device link boxes gain `accountName`; new derivation
+  `linkprof` (`deviceLinkProof`).
+- `replayMembershipLog` takes `me`; the `invite` and `created-by-me` anchors changed shape.
+- `rotateMasterKey` takes the opened bundle and a reason; `combineRecoveryShares` takes
+  `identityChecks`; `openDeviceLink` returns a pending link to confirm.
+
+**API contract.**
+
+| Change | For |
+|---|---|
+| `LogEntry` up to 320 KiB; JSON bodies up to 1 MiB | WP-08, WP-09 |
+| `RotateKey.seenSeq` (required); rotation runs through the Durable Object | WP-09 |
+| `PUT /api/accounts/me/master-key`; still needs a re-authentication field | WP-08 |
+| `POST /api/devices/:deviceId/certificates`; `GET /api/trees/:treeId/devices` returns `identityPk`, several per device | WP-08 |
+| `POST /api/devices/pairings`, `…/pairings/:requestId`, `…/pairings/:requestId/collect` (proof required) | WP-08 |
+| `SocialRecoveryConfig.generation`; each trustee once; cancelling takes a device or two trustees | WP-08, WP-11 |
+| `GET /api/invites/:inviteId/redemptions`; editors create invites, owners decide | WP-14 |
