@@ -50,6 +50,8 @@ function setup() {
     authorAccountId: 'account-1',
     createdAt: 1_795_000_000_000,
     clientIds: [42],
+    logHead: { seq: 3, hash: new Uint8Array(32).fill(5) },
+    stateVector: bytes('state'),
     body: bytes('update'),
   } as const
   // A fresh guard and every tree kind, for tests that are not about replay.
@@ -88,7 +90,13 @@ describe('round trip', () => {
           createdAt: fc.nat(Number.MAX_SAFE_INTEGER),
         }),
         (fields) => {
-          const input = { ...fields, deviceId: 'device-1', authorAccountId: 'account-1' }
+          const input = {
+            ...fields,
+            deviceId: 'device-1',
+            authorAccountId: 'account-1',
+            logHead: { seq: fields.counter % 100, hash: new Uint8Array(32).fill(1) },
+            stateVector: fields.body.slice(0, 8),
+          }
           const opened = openEnvelope(
             sealEnvelope(tree, device, input),
             openAt(fields.counter, fields.kind as EnvelopeKind),
@@ -97,6 +105,8 @@ describe('round trip', () => {
             body: fields.body,
             clientIds: fields.clientIds,
             createdAt: fields.createdAt,
+            logHead: input.logHead,
+            stateVector: input.stateVector,
             authorAccountId: 'account-1',
           })
           expect(opened.header).toMatchObject({

@@ -1,7 +1,7 @@
 import { inspect } from 'node:util'
 import fc from 'fast-check'
 import { beforeAll, describe, expect, test } from 'vitest'
-import { reveal } from '../src/handles'
+import { INTERNAL, reveal } from '../src/handles'
 import {
   deviceKeySeed,
   generateDeviceKey,
@@ -18,7 +18,11 @@ import {
 } from '../src/identity'
 import { init } from '../src/sodium'
 import {
+  type KeyCommitments,
+  type TreeKey,
+  TreeKeyring,
   generateBlobKey,
+  generateDetailsKey,
   generateTreeKey,
   keyringOf,
   openBlobKey,
@@ -126,17 +130,25 @@ describe('identity', () => {
   test('general signatures are separated by purpose', () => {
     const device = generateDeviceKey()
     const message = bytes('member added')
-    const signature = sign(device, 'membership', message)
-    expect(verify(device.publicKey, 'membership', message, signature)).toBe(true)
+    const signature = sign(device, 'note', message)
+    expect(verify(device.publicKey, 'note', message, signature)).toBe(true)
     expect(verify(device.publicKey, 'review', message, signature)).toBe(false)
-    expect(verify(generateDeviceKey().publicKey, 'membership', message, signature)).toBe(false)
-    expect(verify(device.publicKey, 'membership', bytes('member removed'), signature)).toBe(false)
-    expect(verify(device.publicKey, 'membership', message, signature.slice(1))).toBe(false)
+    expect(verify(generateDeviceKey().publicKey, 'note', message, signature)).toBe(false)
+    expect(verify(device.publicKey, 'note', bytes('member removed'), signature)).toBe(false)
+    expect(verify(device.publicKey, 'note', message, signature.slice(1))).toBe(false)
   })
 
   test('callers cannot sign as an envelope or a certificate', () => {
     const device = generateDeviceKey()
-    for (const purpose of ['envelope', 'device-cert', 'Bad Purpose', 'a:v1', '']) {
+    for (const purpose of [
+      'envelope',
+      'device-cert',
+      'membership',
+      'recovery-share',
+      'Bad Purpose',
+      'a:v1',
+      '',
+    ]) {
       expect(errorCode(() => sign(device, purpose, bytes('x')))).toBe('invalid-argument')
     }
   })
@@ -260,6 +272,14 @@ describe('handles', () => {
   })
 })
 
+// Stands in for a MembershipView: the commitments the log would hold for these keys.
+function commitmentsOf(keyring: TreeKeyring): KeyCommitments {
+  const map = new Map(
+    keyring.epochs.map((epoch) => [epoch, treeKeyCommitment(keyring.require(epoch))]),
+  )
+  return { commitment: (epoch) => map.get(epoch) }
+}
+
 describe('tree keys', () => {
   function member() {
     const identity = generateIdentity()
@@ -308,26 +328,79 @@ describe('tree keys', () => {
     const recipients = [verified(generateIdentity(), 'account-1')]
     const rotation = rotateTreeKey(keyringOf(generateTreeKey('tree-1')), recipients)
     const { current } = rotation.keyring
-    expect(openKeyring(current, rotation.sealedKeyring).epochs).toEqual([1, 2])
-    expect(errorCode(() => openKeyring(generateTreeKey('tree-1', 2), rotation.sealedKeyring))).toBe(
-      'decrypt-failed',
-    )
-    expect(errorCode(() => openKeyring(generateTreeKey('tree-1', 3), rotation.sealedKeyring))).toBe(
-      'wrong-context',
-    )
-    expectEveryBitFlipRejected(rotation.sealedKeyring, (data) => openKeyring(current, data))
+    const log = commitmentsOf(rotation.keyring)
+    const open = (key: TreeKey, data = rotation.sealedKeyring) => openKeyring(key, data, log)
+    expect(open(current).epochs).toEqual([1, 2])
+    expect(errorCode(() => open(generateTreeKey('tree-1', 2)))).toBe('decrypt-failed')
+    expect(errorCode(() => open(generateTreeKey('tree-1', 3)))).toBe('wrong-context')
+    expectEveryBitFlipRejected(rotation.sealedKeyring, (data) => open(current, data))
     // A keyring relabelled for another tree, under a key claiming to be that tree's.
     const other = treeKeyFromBytes('tree-2', 2, new Uint8Array(reveal(current)))
-    expect(
-      errorCode(() => openKeyring(other, relabel(rotation.sealedKeyring, 'tree-1', 'tree-2'))),
-    ).toBe('decrypt-failed')
+    expect(errorCode(() => open(other, relabel(rotation.sealedKeyring, 'tree-1', 'tree-2')))).toBe(
+      'decrypt-failed',
+    )
+  })
+
+  // A member who holds the current key, working with the server, cannot invent history.
+  test('a keyring must hold every earlier epoch, each matching the log', () => {
+    const recipients = [verified(generateIdentity(), 'account-1')]
+    const first = rotateTreeKey(keyringOf(generateTreeKey('tree-1')), recipients)
+    const second = rotateTreeKey(first.keyring, recipients)
+    const { current } = second.keyring
+    const log = commitmentsOf(second.keyring)
+    expect(openKeyring(current, second.sealedKeyring, log).epochs).toEqual([1, 2, 3])
+
+    // False older keys under the real current key.
+    const forged = sealKeyring(
+      new TreeKeyring(INTERNAL, 'tree-1', current, [
+        generateTreeKey('tree-1', 1),
+        second.keyring.require(2),
+      ]),
+    )
+    expect(errorCode(() => openKeyring(current, forged, log))).toBe('wrong-context')
+    // Missing epochs.
+    for (const older of [[], [second.keyring.require(2)], [second.keyring.require(1)]]) {
+      const partial = sealKeyring(new TreeKeyring(INTERNAL, 'tree-1', current, older))
+      expect(errorCode(() => openKeyring(current, partial, log))).toBe('malformed')
+    }
+    // The log knows nothing about an epoch.
+    const silent = { commitment: () => undefined }
+    expect(errorCode(() => openKeyring(current, second.sealedKeyring, silent))).toBe(
+      'wrong-context',
+    )
+  })
+
+  test('the details key is a separate key that cannot pass for the main one', () => {
+    const identity = generateIdentity()
+    const card = verified(identity, 'a')
+    const details = generateDetailsKey('tree-1')
+    const expected = { treeId: 'tree-1', epoch: 1, commitment: treeKeyCommitment(details) }
+    const wrapped = wrapTreeKey(details, card)
+    expect(errorCode(() => unwrapTreeKey(identity, wrapped, expected))).toBe('wrong-context')
+    expect(unwrapTreeKey(identity, wrapped, { ...expected, scope: 'details' }).scope).toBe(
+      'details',
+    )
+    const main = treeKeyFromBytes('tree-1', 1, new Uint8Array(reveal(details)))
+    expect(treeKeyCommitment(main)).not.toEqual(treeKeyCommitment(details))
+
+    const rotation = rotateTreeKey(keyringOf(details), [card])
+    expect(rotation.keyring.current.scope).toBe('details')
+    const log = commitmentsOf(rotation.keyring)
+    expect(openKeyring(rotation.keyring.current, rotation.sealedKeyring, log).scope).toBe('details')
+    const asMain = treeKeyFromBytes('tree-1', 2, new Uint8Array(reveal(rotation.keyring.current)))
+    expect(errorCode(() => openKeyring(asMain, rotation.sealedKeyring, log))).toBe('wrong-context')
+
+    const blobKey = generateBlobKey()
+    const sealed = sealBlobKey(details, blobKey, 'blob-1')
+    expect(errorCode(() => openBlobKey(keyringOf(main), sealed, 'blob-1'))).toBe('wrong-context')
+    expect(reveal(openBlobKey(keyringOf(details), sealed, 'blob-1'))).toEqual(reveal(blobKey))
   })
 
   test('disposing a keyring leaves the keys it was built from', () => {
     const tree = generateTreeKey('tree-1')
     const original = reveal(tree).slice()
     keyringOf(tree).dispose()
-    openKeyring(tree, sealKeyring(keyringOf(tree))).dispose()
+    openKeyring(tree, sealKeyring(keyringOf(tree)), { commitment: () => undefined }).dispose()
     expect(reveal(tree)).toEqual(original)
   })
 
@@ -344,9 +417,8 @@ describe('tree keys', () => {
       [stays, rotation.wraps[1]!],
     ] as const) {
       const key = unwrapTreeKey(identity, wrap.wrappedKey, expected)
-      expect(reveal(openKeyring(key, rotation.sealedKeyring).require(1))).toEqual(
-        reveal(keyring.require(1)),
-      )
+      const opened = openKeyring(key, rotation.sealedKeyring, commitmentsOf(rotation.keyring))
+      expect(reveal(opened.require(1))).toEqual(reveal(keyring.require(1)))
     }
     for (const wrap of rotation.wraps) {
       expect(errorCode(() => unwrapTreeKey(removed, wrap.wrappedKey, expected))).toBe(
@@ -354,9 +426,11 @@ describe('tree keys', () => {
       )
     }
     // The old epoch key does not open the new keyring.
-    expect(errorCode(() => openKeyring(keyring.current, rotation.sealedKeyring))).toBe(
-      'wrong-context',
-    )
+    expect(
+      errorCode(() =>
+        openKeyring(keyring.current, rotation.sealedKeyring, commitmentsOf(rotation.keyring)),
+      ),
+    ).toBe('wrong-context')
     expect(reveal(rotation.keyring.current)).not.toEqual(reveal(keyring.current))
   })
 
@@ -392,7 +466,7 @@ describe('tree keys', () => {
           sealed = new Uint8Array(rotation.sealedKeyring)
           keys.push(hex(reveal(keyring.current)))
         }
-        const reopened = openKeyring(keyring.current, sealed)
+        const reopened = openKeyring(keyring.current, sealed, commitmentsOf(keyring))
         expect(reopened.epochs.map((epoch) => hex(reveal(reopened.require(epoch))))).toEqual(keys)
       }),
       { numRuns: 10 },

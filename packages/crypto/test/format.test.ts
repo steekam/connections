@@ -99,11 +99,11 @@ describe('signatures', () => {
     await api.init()
     const device = api.generateDeviceKey()
     const message = bytes('member added')
-    const signature = api.sign(device, 'membership', message)
+    const signature = api.sign(device, 'review', message)
     const key = await crypto.subtle.importKey('raw', device.publicKey.slice(), 'Ed25519', false, [
       'verify',
     ])
-    const signed = signingMessage('membership', message).slice()
+    const signed = signingMessage('review', message).slice()
     expect(await crypto.subtle.verify('Ed25519', key, signature.slice(), signed)).toBe(true)
   })
 })
@@ -128,6 +128,6 @@ describe('package surface', () => {
     }
     visit('wire')
     expect(external).toEqual([])
-    expect([...seen].sort()).toEqual(['codec', 'errors', 'formats', 'wire'])
+    expect([...seen].sort()).toEqual(['codec', 'errors', 'formats', 'log-wire', 'wire'])
   })
 })

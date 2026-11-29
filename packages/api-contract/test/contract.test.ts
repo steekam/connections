@@ -10,6 +10,8 @@ import {
   KdfOpslimit,
   padme,
   PasswordLogin,
+  RedemptionDecision,
+  RotateKey,
   SocialRecoveryConfig,
   TreeId,
 } from '../src/index'
@@ -119,5 +121,26 @@ describe('accounts and sign-in', () => {
     const paths = endpoints().map((endpoint) => `${endpoint.method} ${endpoint.path}`)
     expect(paths).toContain('POST /api/recovery/requests/:requestId/collect')
     expect(paths).toContain('PUT /api/recovery/social')
+  })
+
+  test('a rotation and an approval carry their log entries and wraps', () => {
+    const wrap = {
+      recipientKind: 'account',
+      recipientId: 'a',
+      scope: 'details',
+      wrappedKey: b64(80),
+    }
+    const rotation = {
+      logEntries: [b64(300), b64(300)],
+      keyWraps: [wrap],
+      sealedKeyrings: { main: b64(100), details: b64(100) },
+    }
+    expect(accepts(RotateKey, rotation)).toBe(true)
+    expect(accepts(RotateKey, { ...rotation, logEntries: [] })).toBe(false)
+    expect(accepts(RotateKey, { ...rotation, keyWraps: [{ ...wrap, scope: 'all' }] })).toBe(false)
+    expect(accepts(RedemptionDecision, { decision: 'declined' })).toBe(true)
+    expect(accepts(RedemptionDecision, { decision: 'approved' })).toBe(false)
+    const approved = { decision: 'approved', logEntry: b64(300), keyWraps: [wrap] }
+    expect(accepts(RedemptionDecision, approved)).toBe(true)
   })
 })

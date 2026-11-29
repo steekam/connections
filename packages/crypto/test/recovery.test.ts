@@ -298,28 +298,34 @@ describe('trusted-relative recovery', () => {
     expect(await asyncErrorCode(() => recover([a, a, a]))).toBe('not-enough-shares')
   })
 
-  test('the requester refuses a share set that claims a threshold of 2', async () => {
-    const { owner, trustees, request, recover, identityCheck } = await recovery()
+  test('a share set that claims a threshold of 2 is refused by trustee and requester', async () => {
+    const { owner, ownerCard, trustees, request, recover, identityCheck } = await recovery()
     // Signed by the real owner key, as if an old or modified app had made it.
-    const body = new Writer()
-      .u8(0x0c)
-      .u8(1)
-      .id('account-1', 'accountId')
-      .fixed(new Uint8Array(16), 16)
-      .u8(2)
-      .u8(2)
-      .u32(0)
-      .fixed(owner.signPublicKey, 32)
-      .fixed(owner.boxPublicKey, 32)
-      .fixed(trustees[0]!.identity.signPublicKey, 32)
-      .fixed(new Uint8Array(33).fill(1), 33)
-      .finish()
-    const signed = concat(body, signAsIdentity(owner, 'recovery-share', body))
-    const weak = seal(signed, request.publicKey)
-    expect(
-      identityCheck.matches(identityFingerprint(owner.signPublicKey, owner.boxPublicKey)),
-    ).toBe(true)
-    expect(await asyncErrorCode(() => recover([weak, weak]))).toBe('not-enough-shares')
+    const record = (x: number) => {
+      const body = new Writer()
+        .u8(0x0c)
+        .u8(1)
+        .id('account-1', 'accountId')
+        .fixed(new Uint8Array(16), 16)
+        .u8(2)
+        .u8(5)
+        .u32(0)
+        .fixed(owner.signPublicKey, 32)
+        .fixed(owner.boxPublicKey, 32)
+        .fixed(verified(trustees[0]!.identity, 't').fingerprint, 32)
+        .fixed(new Uint8Array(33).fill(x), 33)
+        .finish()
+      return concat(body, signAsIdentity(owner, 'recovery-share', body))
+    }
+    const card = identityFingerprint(owner.signPublicKey, owner.boxPublicKey)
+    expect(identityCheck.matches(card)).toBe(true)
+    const weak = [1, 2, 3].map((x) => seal(record(x), request.publicKey))
+    expect(await asyncErrorCode(() => recover(weak))).toBe('not-enough-shares')
+    const [trustee] = trustees
+    const toTrustee = seal(record(1), trustee!.identity.boxPublicKey)
+    expect(errorCode(() => acceptRecoveryShare(trustee!.identity, toTrustee, ownerCard))).toBe(
+      'malformed',
+    )
   })
 
   test('bad shares are named and do not stop recovery', async () => {

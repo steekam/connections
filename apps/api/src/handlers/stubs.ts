@@ -50,6 +50,7 @@ export const TreesHandlers = HttpApiBuilder.group(Api, 'trees', (handlers) =>
     list: notImplemented,
     get: notImplemented,
     members: notImplemented,
+    devices: notImplemented,
     rotateKey: notImplemented,
     membershipLog: notImplemented,
     appendMembershipLog: notImplemented,

@@ -260,6 +260,7 @@ describe('invite codes', () => {
       role: 'viewer',
       inviter: generateIdentity(),
       inviterAccountId: 'account-1',
+      treeId: 'tree-1',
       inviterName: 'Wanjiru',
       treeTitleHint: 'Kamau',
       withSpokenCode: true,

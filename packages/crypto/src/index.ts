@@ -81,11 +81,13 @@ export {
 
 export {
   type BlobKey,
+  type KeyCommitments,
   type Rotation,
   type TreeKey,
   type TreeKeyring,
   type UnwrapExpectation,
   generateBlobKey,
+  generateDetailsKey,
   generateTreeKey,
   keyringOf,
   openBlobKey,
@@ -101,14 +103,40 @@ export {
 export {
   type EnvelopeContent,
   type EnvelopeSigner,
-  type OpenEnvelopeOptions,
   type OpenedEnvelope,
+  NO_LOG_HEAD,
   ReplayGuard,
   type SealEnvelopeInput,
-  openEnvelope,
   sealEnvelope,
 } from './envelope'
-export { type EnvelopeHeader, type EnvelopeKind, parseEnvelopeHeader } from './wire'
+export {
+  ClientIdRegistry,
+  type EnvelopeVerdict,
+  type TreeEnvelopeContext,
+  openTreeEnvelope,
+  openVaultEnvelope,
+} from './acceptance'
+export {
+  type EpochGrant,
+  type LogAnchor,
+  type LogHead,
+  type Member,
+  type MembershipView,
+  type NewLogEvent,
+  createLogEntry,
+  logHeadOf,
+  replayMembershipLog,
+} from './membership'
+export {
+  type Cutoff,
+  type EnvelopeHeader,
+  type EnvelopeKind,
+  type KeyScope,
+  type MemberRole,
+  envelopeScope,
+  mayWrite,
+  parseEnvelopeHeader,
+} from './wire'
 
 export { type BlobContext, type EncryptedBlob, blobHash, decryptBlob, encryptBlob } from './blob'
 

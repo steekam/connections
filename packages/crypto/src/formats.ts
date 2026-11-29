@@ -18,6 +18,7 @@ export const Format = {
   recoveryShare: 0x0c,
   deviceLink: 0x0d,
   backup: 0x0e,
+  logEntry: 0x0f,
 } as const
 
 export type FormatId = (typeof Format)[keyof typeof Format]
@@ -72,6 +73,7 @@ export const ReservedSignPurpose = {
   deviceCertificate: 'device-cert',
   // Signed with the identity key, not a device key.
   recoveryShare: 'recovery-share',
+  membership: 'membership',
 } as const
 
 // Labels for BLAKE2b and MAC inputs, same shape as signing messages.

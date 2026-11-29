@@ -1,0 +1,518 @@
+// The tree membership log (crypto-design §6): signed, hash-chained entries that say who belongs,
+// with which keys and rights, which tree key is which, and how far each device had written when a
+// key was retired. Clients decide everything about envelopes from this, never from server tables.
+import { assertId, concat, toBase64Url } from './codec'
+import { fail } from './errors'
+import { INTERNAL } from './handles'
+import { type DeviceKey, type Identity, signAsDevice, verifyDeviceCertificate } from './identity'
+import { ReservedSignPurpose } from './formats'
+import {
+  type Cutoff,
+  type EnvelopeKind,
+  GENESIS_PREV_HASH,
+  type KeyScope,
+  type LogEvent,
+  type MemberRole,
+  ROLE_CODES,
+  encodeLogBody,
+  logEntryHash,
+  parseLogEntry,
+} from './log-wire'
+import { equalBytes, verifyDetached } from './primitives'
+import { type TreeKey, treeKeyCommitment } from './tree-keys'
+import { VerifiedIdentity, assertVerified } from './verified-identity'
+import { parseDeviceCertificate } from './wire'
+
+export interface LogHead {
+  seq: number
+  hash: Uint8Array
+}
+
+export async function logHeadOf(entry: Uint8Array): Promise<LogHead> {
+  return { seq: parseLogEntry(entry).seq, hash: await logEntryHash(entry) }
+}
+
+// --- Writing ----------------------------------------------------------------------------------
+
+// What an owner can append. Events that bring in keys take only a VerifiedIdentity or the owner's
+// own Identity, and commitments are computed from the keys themselves.
+export type NewLogEvent =
+  | {
+      type: 'tree-created'
+      accountId: string
+      owner: Identity
+      treeKey: TreeKey
+      detailsKey: TreeKey
+    }
+  | {
+      type: 'member-added'
+      member: VerifiedIdentity
+      role: MemberRole
+      // Whether they get the details key (living people's restricted fields).
+      details: boolean
+      treeKey: TreeKey
+      detailsKey: TreeKey
+    }
+  | { type: 'role-changed'; accountId: string; role: MemberRole; details: boolean }
+  | { type: 'member-removed'; accountId: string }
+  | { type: 'key-rotated'; treeKey: TreeKey; detailsKey: TreeKey; cutoffs: readonly Cutoff[] }
+  | { type: 'device-revoked'; accountId: string; deviceId: string; devicePublicKey: Uint8Array }
+  // From a fresh scan of the person's new identity QR, never from a server update.
+  | { type: 'identity-changed'; identity: VerifiedIdentity }
+
+function commitments(treeId: string, treeKey: TreeKey, detailsKey: TreeKey) {
+  if (
+    treeKey.treeId !== treeId ||
+    detailsKey.treeId !== treeId ||
+    treeKey.scope !== 'main' ||
+    detailsKey.scope !== 'details' ||
+    treeKey.epoch !== detailsKey.epoch
+  ) {
+    fail('invalid-argument', 'keys must be the main and details keys of one tree and epoch')
+  }
+  return {
+    commitment: treeKeyCommitment(treeKey),
+    detailsCommitment: treeKeyCommitment(detailsKey),
+  }
+}
+
+function subjectOf(identity: VerifiedIdentity) {
+  assertVerified(identity)
+  const { accountId, signPublicKey, boxPublicKey } = identity
+  return { accountId, signPublicKey, boxPublicKey }
+}
+
+function toEvent(treeId: string, input: NewLogEvent): LogEvent {
+  switch (input.type) {
+    case 'tree-created': {
+      const { signPublicKey, boxPublicKey } = input.owner
+      if (input.treeKey.epoch !== 1) fail('invalid-argument', 'a tree starts at epoch 1')
+      return {
+        type: input.type,
+        accountId: input.accountId,
+        signPublicKey,
+        boxPublicKey,
+        ...commitments(treeId, input.treeKey, input.detailsKey),
+      }
+    }
+    case 'member-added':
+      return {
+        type: input.type,
+        ...subjectOf(input.member),
+        role: input.role,
+        details: input.details,
+        epoch: input.treeKey.epoch,
+        ...commitments(treeId, input.treeKey, input.detailsKey),
+      }
+    case 'key-rotated':
+      return {
+        type: input.type,
+        epoch: input.treeKey.epoch,
+        cutoffs: [...input.cutoffs],
+        ...commitments(treeId, input.treeKey, input.detailsKey),
+      }
+    case 'identity-changed':
+      return { type: input.type, ...subjectOf(input.identity) }
+    default:
+      return input
+  }
+}
+
+// Signs one entry with the owner's device key. `after` is the head it follows (view.head, or
+// logHeadOf the previous entry of the same batch).
+export function createLogEntry(options: {
+  treeId: string
+  after: LogHead | undefined
+  deviceKey: DeviceKey
+  certificate: Uint8Array
+  at: number
+  event: NewLogEvent
+}): Uint8Array {
+  const { treeId, after, deviceKey, certificate, at } = options
+  assertId(treeId, 'treeId')
+  const body = encodeLogBody({
+    treeId,
+    seq: after === undefined ? 0 : after.seq + 1,
+    prevHash: after === undefined ? GENESIS_PREV_HASH : after.hash,
+    at,
+    certificate,
+    event: toEvent(treeId, options.event),
+  })
+  return concat(body, signAsDevice(deviceKey, ReservedSignPurpose.membership, body))
+}
+
+// --- Reading ----------------------------------------------------------------------------------
+
+export interface Member {
+  accountId: string
+  role: MemberRole
+  details: boolean
+  identity: VerifiedIdentity
+}
+
+export interface EpochGrant {
+  // The most the account held during the epoch. Every reduction starts a new epoch.
+  role: MemberRole
+  details: boolean
+  // The identity signing key in force during the epoch.
+  signPublicKey: Uint8Array
+}
+
+interface MemberState {
+  role: MemberRole
+  details: boolean
+  signPublicKey: Uint8Array
+  boxPublicKey: Uint8Array
+}
+
+interface LogState {
+  treeId: string
+  head: LogHead
+  epoch: number
+  members: Map<string, MemberState>
+  // Per epoch, the grant of each account that held one.
+  grants: Map<number, Map<string, EpochGrant>>
+  commitments: Map<number, { main: Uint8Array; details: Uint8Array }>
+  // Per closed epoch, the last accepted counter by `${device key}/${kind}`.
+  cutoffs: Map<number, Map<string, number>>
+  // First epoch from which a device (by key, and by account and device id) writes nothing.
+  revoked: Map<string, number>
+  hashes: Uint8Array[]
+}
+
+const deviceSlot = (accountId: string, deviceId: string): string => `${accountId}/${deviceId}`
+
+export class MembershipView {
+  readonly #state: LogState
+
+  constructor(token: typeof INTERNAL, state: LogState) {
+    if (token !== INTERNAL) fail('invalid-argument', 'views are made by replayMembershipLog only')
+    this.#state = state
+  }
+
+  get treeId(): string {
+    return this.#state.treeId
+  }
+
+  // Remember it (in the vault): the next replay must extend it.
+  get head(): LogHead {
+    const { seq, hash } = this.#state.head
+    return { seq, hash: new Uint8Array(hash) }
+  }
+
+  get epoch(): number {
+    return this.#state.epoch
+  }
+
+  member(accountId: string): Member | undefined {
+    const state = this.#state.members.get(accountId)
+    if (state === undefined) return undefined
+    const identity = new VerifiedIdentity(
+      INTERNAL,
+      'membership-log',
+      accountId,
+      state.signPublicKey,
+      state.boxPublicKey,
+    )
+    return { accountId, role: state.role, details: state.details, identity }
+  }
+
+  members(): Member[] {
+    return [...this.#state.members.keys()].map((accountId) => this.member(accountId)!)
+  }
+
+  // Who the current key of a scope is wrapped to: the only recipient list to rotate to.
+  recipients(scope: KeyScope): VerifiedIdentity[] {
+    return this.members()
+      .filter((member) => scope === 'main' || member.details)
+      .map((member) => member.identity)
+  }
+
+  // The getters below return copies, so that a caller cannot edit what the log said.
+  commitment(epoch: number, scope: KeyScope): Uint8Array | undefined {
+    const commitment = this.#state.commitments.get(epoch)?.[scope]
+    return commitment && new Uint8Array(commitment)
+  }
+
+  grant(accountId: string, epoch: number): EpochGrant | undefined {
+    const grant = this.#state.grants.get(epoch)?.get(accountId)
+    return grant && { ...grant, signPublicKey: new Uint8Array(grant.signPublicKey) }
+  }
+
+  // The last counter accepted from a device in a closed epoch. 0 means nothing.
+  cutoff(epoch: number, devicePublicKey: Uint8Array, kind: EnvelopeKind): number {
+    return this.#state.cutoffs.get(epoch)?.get(`${toBase64Url(devicePublicKey)}/${kind}`) ?? 0
+  }
+
+  isRevoked(
+    device: { accountId: string; deviceId: string; devicePublicKey: Uint8Array },
+    epoch: number,
+  ): boolean {
+    const { revoked } = this.#state
+    return [
+      revoked.get(toBase64Url(device.devicePublicKey)),
+      revoked.get(deviceSlot(device.accountId, device.deviceId)),
+    ].some((from) => from !== undefined && epoch >= from)
+  }
+
+  hashAt(seq: number): Uint8Array | undefined {
+    const hash = this.#state.hashes[seq]
+    return hash && new Uint8Array(hash)
+  }
+}
+
+// Why the reader believes this log is the tree's real one. A server can write a well-formed log of
+// its own, so a log is never accepted on its own word.
+export type LogAnchor =
+  // The reader created the tree.
+  | { type: 'created-by-me'; accountId: string; identity: Identity }
+  // The reader's vault holds the head it saw last (also how a second device gets its anchor).
+  | { type: 'known'; head: LogHead }
+  // First read after joining: the pinned inviter, from the invite payload, must have signed the
+  // entry that adds the reader. That signature fixes the whole history before it.
+  | {
+      type: 'invite'
+      inviter: { accountId: string; signPublicKey: Uint8Array }
+      invitee: { accountId: string; signPublicKey: Uint8Array; boxPublicKey: Uint8Array }
+    }
+  // A view-only link carries the tree key, which the server does not know: the log must commit to
+  // it.
+  | { type: 'view-link'; treeKey: TreeKey }
+
+const sameKeys = (
+  a: { signPublicKey: Uint8Array; boxPublicKey: Uint8Array },
+  b: { signPublicKey: Uint8Array; boxPublicKey: Uint8Array },
+): boolean =>
+  equalBytes(a.signPublicKey, b.signPublicKey) && equalBytes(a.boxPublicKey, b.boxPublicKey)
+
+const bad = (detail: string): never => fail('bad-log', detail)
+
+// Verifies every entry and returns what the log says. Throws `bad-log` (or `bad-signature`) if any
+// rule is broken and `fork` if it does not extend what the reader already trusts: keep the last
+// good view and warn.
+export async function replayMembershipLog(
+  entries: readonly Uint8Array[],
+  options: { treeId: string; anchor: LogAnchor },
+): Promise<MembershipView> {
+  const { treeId, anchor } = options
+  if (entries.length === 0) bad('empty log')
+  const state: LogState = {
+    treeId,
+    head: { seq: -1, hash: GENESIS_PREV_HASH },
+    epoch: 1,
+    members: new Map(),
+    grants: new Map(),
+    commitments: new Map(),
+    cutoffs: new Map(),
+    revoked: new Map(),
+    hashes: [],
+  }
+  // Changes that took something away and still wait for their key rotation.
+  let rotationPending = false
+  // The inviter signed the entry that added the reader, and nothing re-added them since.
+  let inviteSatisfied = false
+
+  const grantNow = (accountId: string, member: MemberState): void => {
+    const epoch = state.grants.get(state.epoch)!
+    const held = epoch.get(accountId)
+    const role =
+      held !== undefined && ROLE_CODES[held.role] > ROLE_CODES[member.role]
+        ? held.role
+        : member.role
+    epoch.set(accountId, {
+      role,
+      details: member.details || held?.details === true,
+      signPublicKey: held?.signPublicKey ?? member.signPublicKey,
+    })
+  }
+
+  for (const [index, entry] of entries.entries()) {
+    const parsed = parseLogEntry(entry)
+    const { event } = parsed
+    if (parsed.treeId !== treeId) bad('entry of another tree')
+    if (parsed.seq !== index) bad('sequence')
+    if (!equalBytes(parsed.prevHash, state.head.hash)) bad('broken chain')
+    if ((index === 0) !== (event.type === 'tree-created')) bad('tree-created must come first, once')
+
+    // Who signed it, and with what right.
+    let signerAccountId: string
+    let signerIdentityKey: Uint8Array
+    if (event.type === 'tree-created') {
+      signerAccountId = event.accountId
+      signerIdentityKey = event.signPublicKey
+    } else {
+      signerAccountId = certificateAccount(parsed.certificate)
+      const signer = state.members.get(signerAccountId)
+      if (signer?.role !== 'owner') return bad('signer is not an owner')
+      signerIdentityKey = signer.signPublicKey
+    }
+    const certificate = verifyDeviceCertificate(parsed.certificate, signerIdentityKey)
+    if (certificate.accountId !== signerAccountId) bad('signer certificate')
+    const { devicePublicKey, deviceId } = certificate
+    if (
+      state.revoked.has(toBase64Url(devicePublicKey)) ||
+      state.revoked.has(deviceSlot(signerAccountId, deviceId))
+    ) {
+      bad('signer device is revoked')
+    }
+    if (!verifyDetached(parsed.signature, parsed.signingMessage, devicePublicKey)) {
+      fail('bad-signature', 'log entry')
+    }
+
+    if (rotationPending && (event.type === 'tree-created' || event.type === 'member-added')) {
+      bad('a key rotation must come first')
+    }
+
+    switch (event.type) {
+      case 'tree-created': {
+        const member: MemberState = {
+          role: 'owner',
+          details: true,
+          signPublicKey: event.signPublicKey,
+          boxPublicKey: event.boxPublicKey,
+        }
+        state.members.set(event.accountId, member)
+        state.commitments.set(1, {
+          main: event.commitment,
+          details: event.detailsCommitment,
+        })
+        state.grants.set(1, new Map())
+        grantNow(event.accountId, member)
+        break
+      }
+      case 'member-added': {
+        if (state.members.has(event.accountId)) bad('already a member')
+        if (event.role === 'owner' && !event.details) bad('owners hold the details key')
+        const current = state.commitments.get(state.epoch)!
+        if (
+          event.epoch !== state.epoch ||
+          !equalBytes(event.commitment, current.main) ||
+          !equalBytes(event.detailsCommitment, current.details)
+        ) {
+          bad('commitment of another key')
+        }
+        const member: MemberState = {
+          role: event.role,
+          details: event.details,
+          signPublicKey: event.signPublicKey,
+          boxPublicKey: event.boxPublicKey,
+        }
+        state.members.set(event.accountId, member)
+        grantNow(event.accountId, member)
+        if (anchor.type === 'invite' && event.accountId === anchor.invitee.accountId) {
+          inviteSatisfied =
+            sameKeys(event, anchor.invitee) &&
+            signerAccountId === anchor.inviter.accountId &&
+            equalBytes(signerIdentityKey, anchor.inviter.signPublicKey)
+        }
+        break
+      }
+      case 'role-changed': {
+        const member = state.members.get(event.accountId)
+        if (member === undefined) return bad('not a member')
+        if (event.role === 'owner' && !event.details) bad('owners hold the details key')
+        if (member.role === event.role && member.details === event.details) bad('no change')
+        const reduced =
+          ROLE_CODES[event.role] < ROLE_CODES[member.role] || (member.details && !event.details)
+        if (reduced && event.accountId === signerAccountId) bad('another owner must do this')
+        if (!reduced && rotationPending) bad('a key rotation must come first')
+        member.role = event.role
+        member.details = event.details
+        if (reduced) rotationPending = true
+        else grantNow(event.accountId, member)
+        break
+      }
+      case 'member-removed': {
+        if (event.accountId === signerAccountId) bad('another owner must do this')
+        if (!state.members.delete(event.accountId)) bad('not a member')
+        rotationPending = true
+        break
+      }
+      case 'device-revoked': {
+        if (!state.members.has(event.accountId)) bad('not a member')
+        if (equalBytes(event.devicePublicKey, devicePublicKey)) bad('a device cannot revoke itself')
+        const target = deviceSlot(event.accountId, event.deviceId)
+        if (target === deviceSlot(signerAccountId, deviceId)) bad('a device cannot revoke itself')
+        // Refused as a signer at once, and as an author from the next epoch.
+        for (const slot of [toBase64Url(event.devicePublicKey), target]) {
+          if (!state.revoked.has(slot)) state.revoked.set(slot, state.epoch + 1)
+        }
+        rotationPending = true
+        break
+      }
+      case 'identity-changed': {
+        const member = state.members.get(event.accountId)
+        if (member === undefined) return bad('not a member')
+        if (equalBytes(member.signPublicKey, event.signPublicKey)) bad('no change')
+        member.signPublicKey = event.signPublicKey
+        member.boxPublicKey = event.boxPublicKey
+        rotationPending = true
+        break
+      }
+      case 'key-rotated': {
+        if (event.epoch !== state.epoch + 1) bad('epochs are consecutive')
+        const cutoffs = new Map<string, number>()
+        for (const cutoff of event.cutoffs) {
+          const slot = `${toBase64Url(cutoff.devicePublicKey)}/${cutoff.kind}`
+          if (cutoffs.has(slot)) bad('duplicate cutoff')
+          cutoffs.set(slot, cutoff.counter)
+        }
+        state.cutoffs.set(state.epoch, cutoffs)
+        state.epoch = event.epoch
+        state.commitments.set(event.epoch, {
+          main: event.commitment,
+          details: event.detailsCommitment,
+        })
+        state.grants.set(event.epoch, new Map())
+        for (const [accountId, member] of state.members) grantNow(accountId, member)
+        rotationPending = false
+        break
+      }
+    }
+    state.head = { seq: index, hash: await logEntryHash(entry) }
+    state.hashes.push(state.head.hash)
+  }
+
+  // A log cut off between a removal and its rotation is incomplete, not a smaller log.
+  if (rotationPending) bad('a removal without its key rotation')
+  assertAnchor(state, anchor, inviteSatisfied)
+  return new MembershipView(INTERNAL, state)
+}
+
+// The account that claims to have signed; verifyDeviceCertificate then checks the claim.
+function certificateAccount(certificate: Uint8Array): string {
+  return parseDeviceCertificate(certificate).accountId
+}
+
+function assertAnchor(state: LogState, anchor: LogAnchor, inviteSatisfied: boolean): void {
+  switch (anchor.type) {
+    case 'known': {
+      const hash = state.hashes[anchor.head.seq]
+      if (hash === undefined || !equalBytes(hash, anchor.head.hash)) {
+        fail('fork', 'the log lost or changed history')
+      }
+      break
+    }
+    case 'created-by-me': {
+      // Only the creator's own keys can have signed entry 0 for this account.
+      const creator = state.grants.get(1)!.get(anchor.accountId)
+      if (
+        creator?.role !== 'owner' ||
+        !equalBytes(creator.signPublicKey, anchor.identity.signPublicKey)
+      ) {
+        fail('fork', 'not the tree I created')
+      }
+      break
+    }
+    case 'invite':
+      if (!inviteSatisfied) fail('fork', 'the inviter did not add me')
+      break
+    case 'view-link': {
+      const commitment = state.commitments.get(anchor.treeKey.epoch)?.main
+      if (commitment === undefined || !equalBytes(commitment, treeKeyCommitment(anchor.treeKey))) {
+        fail('fork', 'the log does not match the key in the link')
+      }
+      break
+    }
+  }
+}
