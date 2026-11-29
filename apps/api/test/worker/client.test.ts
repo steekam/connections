@@ -1,19 +1,11 @@
-import { Api, Authentication, EnrolmentAuthentication } from '@tawi/api-contract'
-import { Effect, Layer } from 'effect'
-import { FetchHttpClient, HttpClientRequest } from 'effect/http'
-import { HttpApiClient, HttpApiMiddleware } from 'effect/http-api'
+import { Api } from '@tawi/api-contract'
+import { Effect } from 'effect'
+import { FetchHttpClient } from 'effect/http'
+import { HttpApiClient } from 'effect/http-api'
 import { expect, test } from 'vitest'
 import { appFor, seedAccount } from './helpers'
 
 // The app calls the Worker through the client derived from @tawi/api-contract.
-const bearer = HttpApiMiddleware.layerClient(Authentication, ({ next, request }) =>
-  next(HttpClientRequest.bearerToken(request, 'test-token')),
-)
-
-const enrolment = HttpApiMiddleware.layerClient(EnrolmentAuthentication, ({ next, request }) =>
-  next(HttpClientRequest.bearerToken(request, 'enrolment-token')),
-)
-
 const run = async <A, E>(
   call: (client: HttpApiClient.ForApi<typeof Api>) => Effect.Effect<A, E>,
 ) => {
@@ -22,7 +14,7 @@ const run = async <A, E>(
   return Effect.runPromise(
     HttpApiClient.make(Api, { baseUrl: 'https://app.test' }).pipe(
       Effect.flatMap(call),
-      Effect.provide(Layer.mergeAll(bearer, enrolment, FetchHttpClient.layer)),
+      Effect.provide(FetchHttpClient.layer),
       Effect.provideService(FetchHttpClient.Fetch, fetchApp),
     ),
   )

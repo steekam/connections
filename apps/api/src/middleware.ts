@@ -1,30 +1,15 @@
 import {
   ApiRateLimit,
-  Authentication,
   AuthRateLimit,
   BadRequest,
-  EnrolmentAuthentication,
   RateLimited,
   RequestValidation,
-  Unauthorized,
 } from '@tawi/api-contract'
 import { Effect, Layer, SchemaIssue } from 'effect'
 import { HttpServerRequest } from 'effect/http'
 import { HttpApiMiddleware } from 'effect/http-api'
 import { WorkerEnv } from './env'
 import { logEvent } from './log'
-
-/** Rejects every bearer token. WP-08 replaces this layer with the real session check. */
-export const AuthenticationDenyAll = Layer.succeed(
-  Authentication,
-  Authentication.of({ bearer: () => Effect.fail(new Unauthorized()) }),
-)
-
-/** Rejects every enrolment token. WP-08 replaces this layer with the real check. */
-export const EnrolmentDenyAll = Layer.succeed(
-  EnrolmentAuthentication,
-  EnrolmentAuthentication.of({ enrolment: () => Effect.fail(new Unauthorized()) }),
-)
 
 const formatIssues = SchemaIssue.makeFormatterStandardSchemaV1()
 

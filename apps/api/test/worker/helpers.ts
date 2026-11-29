@@ -17,12 +17,12 @@ const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 export const newId = (): string =>
   Array.from(crypto.getRandomValues(new Uint8Array(26)), (b) => alphabet[b % 32]).join('')
 
-/** Accepts the bearer token `test-token` as the given session. */
+/** Accepts any request as the given session. */
 export const fakeAuthentication = (session: Session) =>
   Layer.succeed(
     Authentication,
     Authentication.of({
-      bearer: (httpEffect) => Effect.provideService(httpEffect, CurrentSession, session),
+      session: (httpEffect) => Effect.provideService(httpEffect, CurrentSession, session),
     }),
   )
 
@@ -47,8 +47,8 @@ export const seedAccount = async (): Promise<Session> => {
       'INSERT INTO accounts (id, sign_pk, box_pk, key_bundle, created_at) VALUES (?, ?, ?, ?, ?)',
     ).bind(accountId, zeros(32), zeros(32), zeros(64), now),
     env.DB.prepare(
-      'INSERT INTO devices (id, account_id, sign_pk, certificate, created_at) VALUES (?, ?, ?, ?, ?)',
-    ).bind(deviceId, accountId, crypto.getRandomValues(new Uint8Array(32)), zeros(64), now),
+      'INSERT INTO devices (id, account_id, sign_pk, created_at) VALUES (?, ?, ?, ?)',
+    ).bind(deviceId, accountId, crypto.getRandomValues(new Uint8Array(32)), now),
   ])
   return { accountId, deviceId }
 }
@@ -77,7 +77,7 @@ export const addMember = (treeId: string, member: Session, role: TreeRole) =>
     .bind(treeId, member.accountId, role, Date.now())
     .run()
 
-export const authHeaders = { Authorization: 'Bearer test-token' }
+export const authHeaders = { 'x-tawi-request': '1' }
 
 export const json = (body: unknown, headers: Record<string, string> = {}): RequestInit => ({
   method: 'POST',

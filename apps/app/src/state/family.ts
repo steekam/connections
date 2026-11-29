@@ -7,18 +7,26 @@ import {
   indexTree,
   newId,
   tombstone,
+  type AccountId,
   type PersonId,
   type Step,
   type TreeId,
   type TreeIndex,
   type TreeState,
 } from '@tawi/domain'
-import { createTreeDocs, encodeDoc, onLocalUpdate, type DocName, type TreeDocs } from '@tawi/sync'
+import {
+  createTreeDocs,
+  encodeDoc,
+  mergeIntoDoc,
+  onLocalUpdate,
+  type DocName,
+  type TreeDocs,
+} from '@tawi/sync'
 import { createSignal } from 'solid-js'
 import { TawiDb } from '../data/db'
 import { createTreeRepo, type DeviceRecord, type DocUpdate, type TreeRepo } from '../data/tree-repo'
 import { createTreeSession, type Commit, type TreeSession } from '../data/tree-session'
-import { deviceVault } from '../data/vault'
+import type { Vault } from '../data/vault'
 import { requestPersistentStorage } from '../pwa/persist'
 import { showToast } from '../ui/toast'
 import { undoStack } from './app-undo'
@@ -30,7 +38,8 @@ export type Family = {
   device: DeviceRecord
 }
 
-export type FamilyStatus = 'loading' | 'ready' | 'failed'
+/** `new`: no account on this phone. `locked`: there is one, and nothing is read until unlock. */
+export type FamilyStatus = 'loading' | 'new' | 'locked' | 'ready' | 'failed'
 
 const [status, setStatus] = createSignal<FamilyStatus>('loading')
 const [family, setFamily] = createSignal<Family | undefined>()
@@ -38,7 +47,12 @@ export { family, status }
 
 const RECENT_KEPT = 6
 
+export const db = new TawiDb()
+
 let repo: TreeRepo
+let docs: TreeDocs | undefined
+const [record, setRecord] = createSignal<DeviceRecord | undefined>()
+export { record as deviceRecord }
 let device: DeviceRecord
 let session: TreeSession | undefined
 let saving: Promise<unknown> = Promise.resolve()
@@ -69,10 +83,12 @@ const save = (write: () => Promise<void>): void => {
 
 const saveDevice = (patch: Partial<DeviceRecord>): void => {
   device = { ...device, ...patch }
-  const record = device
-  save(() => repo.saveDevice(record))
+  const next = device
+  save(() => repo.saveDevice(next))
+  setRecord(next)
   publish()
 }
+export { saveDevice as updateDevice }
 
 const saveTree = (treeId: TreeId): void =>
   save(async () => {
@@ -93,11 +109,12 @@ const wholeTree = (docs: TreeDocs): DocUpdate[] =>
     return doc ? [{ name, update: encodeDoc(doc) }] : []
   })
 
-const open = (docs: TreeDocs): void => {
+const open = (opened: TreeDocs): void => {
+  docs = opened
   const treeId = device.treeId!
-  onLocalUpdate(docs, (name, update) => unsaved.push({ name, update }))
+  onLocalUpdate(opened, (name, update) => unsaved.push({ name, update }))
   session = createTreeSession(
-    docs,
+    opened,
     () => {
       publish()
       saveTree(treeId)
@@ -106,7 +123,7 @@ const open = (docs: TreeDocs): void => {
   )
   if (channel) {
     channel.onmessage = async () => {
-      await repo.mergeStored(treeId, docs)
+      await repo.mergeStored(treeId, opened)
       session?.reload()
       publish()
     }
@@ -114,30 +131,65 @@ const open = (docs: TreeDocs): void => {
   publish()
 }
 
-/** Development only: fills an empty phone with the polygamous sample family. */
-const seed = async (): Promise<void> => {
-  const { polygamousFamily } = await import('@tawi/domain/fixtures')
-  const { state, people } = polygamousFamily()
-  const treeId = newId('tree')
-  device = { ...device, treeId, meId: people['otieno'] }
-  await repo.saveUpdates(treeId, wholeTree(createTreeDocs(state)))
-  await repo.saveDevice(device)
-}
-
+/** Finds out whether this phone has an account. Reads nothing that needs the key. */
 export const initFamily = async (): Promise<void> => {
   try {
-    repo = createTreeRepo(new TawiDb(), deviceVault)
     channel = 'BroadcastChannel' in window ? new BroadcastChannel('tawi.tree') : undefined
-    const stored = await repo.loadDevice()
-    device = stored ?? { accountId: newId('account'), recent: [], hidden: [] }
-    if (!stored && import.meta.env.DEV) await seed()
-    const docs = device.treeId && (await repo.loadTree(device.treeId))
-    if (docs) open(docs)
-    setStatus('ready')
+    setStatus((await db.account.get('local')) ? 'locked' : 'new')
   } catch (error) {
     console.error(error)
     setStatus('failed')
   }
+}
+
+/** After unlock, or after an account was made or brought to this phone. */
+export const openFamily = async (
+  vault: Vault,
+  accountId: string,
+  initial: Partial<DeviceRecord> = {},
+): Promise<void> => {
+  repo = createTreeRepo(db, vault)
+  const stored = await repo.loadDevice()
+  device = stored ?? { accountId: accountId as AccountId, recent: [], hidden: [], ...initial }
+  if (!stored) await repo.saveDevice(device)
+  const opened = device.treeId && (await repo.loadTree(device.treeId))
+  if (opened) open(opened)
+  setRecord(device)
+  setStatus('ready')
+}
+
+/** Reloading is the surest way to forget every key and every name. */
+export const lockFamily = async (): Promise<void> => {
+  await saving
+  window.location.assign('/')
+}
+
+/** The whole tree, for a backup. */
+export const exportTree = ():
+  | { treeId: TreeId; main: Uint8Array; details: Uint8Array }
+  | undefined =>
+  docs && device.treeId
+    ? { treeId: device.treeId, main: encodeDoc(docs.main), details: encodeDoc(docs.details!) }
+    : undefined
+
+/** Merges a backed-up tree into what is here, and makes it the open one. */
+export const importTree = async (
+  tree: { treeId: TreeId; main: Uint8Array; details: Uint8Array },
+  record: Pick<DeviceRecord, 'meId' | 'recent' | 'hidden'>,
+): Promise<void> => {
+  await saving
+  await repo.saveUpdates(tree.treeId, [
+    { name: 'main', update: tree.main },
+    { name: 'details', update: tree.details },
+  ])
+  device = { ...device, ...record, treeId: tree.treeId }
+  await repo.saveDevice(device)
+  const opened = (await repo.loadTree(tree.treeId))!
+  if (docs) {
+    for (const name of ['main', 'details'] as const) mergeIntoDoc(opened[name]!, tree[name])
+  }
+  open(opened)
+  setRecord(device)
 }
 
 export const stamp = () => ({ createdBy: device.accountId, createdAt: new Date().toISOString() })
@@ -146,12 +198,12 @@ export const stamp = () => ({ createdBy: device.accountId, createdAt: new Date()
 export const startFamily = (title: string): void => {
   const treeId = newId('tree')
   device = { ...device, treeId }
-  const record = device
-  const docs = createTreeDocs(emptyTree(title))
-  unsaved = wholeTree(docs)
+  const next = device
+  const created = createTreeDocs(emptyTree(title))
+  unsaved = wholeTree(created)
   saveTree(treeId)
-  save(() => repo.saveDevice(record))
-  open(docs)
+  save(() => repo.saveDevice(next))
+  open(created)
   void requestPersistentStorage()
 }
 

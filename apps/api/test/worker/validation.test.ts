@@ -90,7 +90,7 @@ test('password sign-in takes authKey', async () => {
     (await app.fetch(new Request(url('/api/sessions/password'), json(body)))).status
   const login = 'wanjiru@example.com'
   const secret = b64url(new Uint8Array(32))
-  expect(await signIn({ login, authKey: secret })).toBe(501)
+  expect(await signIn({ login, authKey: secret })).toBe(401)
   expect(await signIn({ login, authVerifier: secret })).toBe(400)
   expect(await signIn({ login, authKey: b64url(new Uint8Array(31)) })).toBe(400)
 })
@@ -105,5 +105,5 @@ test('collecting a device pairing needs the proof', async () => {
       )
     ).status
   expect(await collect({})).toBe(400)
-  expect(await collect({ proof: b64url(new Uint8Array(32)) })).toBe(501)
+  expect(await collect({ proof: b64url(new Uint8Array(32)) })).toBe(404)
 })

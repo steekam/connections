@@ -1,5 +1,5 @@
 import type { Page } from 'flashwright/test'
-import { personPath, sample, seedFamily } from './family-data'
+import { openApp, personPath, sample, seedFamily } from './family-data'
 import { expect, test } from './fixtures'
 
 // Offline use is pwa.spec's subject (see tree.spec.ts).
@@ -23,13 +23,13 @@ const shot = async (page: Page, name: string) => {
 }
 
 test('search waits for two letters, then finds Ndũta by typing "nduta"', async ({ page }) => {
-  await page.goto('/family/add/new')
+  await openApp(page, '/family/add/new')
   await page.getByRole('textbox', { name: 'First name' }).fill('Ndũta')
   await page.getByRole('radio', { name: 'Woman or girl' }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: /Ndũta/ })).toBeVisible()
 
-  await page.goto('/search')
+  await openApp(page, '/search')
   const box = page.getByRole('searchbox', { name: 'Find a relative' })
   await box.fill('n')
   await expect(page.getByRole('heading', { name: 'Search by any name' })).toBeVisible()
@@ -40,7 +40,7 @@ test('search waits for two letters, then finds Ndũta by typing "nduta"', async 
 test('search tells people apart by years and parents, and labels similar names', async ({
   page,
 }) => {
-  await page.goto('/search')
+  await openApp(page, '/search')
   const box = page.getByRole('searchbox', { name: 'Find a relative' })
   await box.fill('Omondi')
   await expect(page.getByRole('link', { name: /Omondi Ochieng/ }).first()).toContainText(
@@ -51,12 +51,12 @@ test('search tells people apart by years and parents, and labels similar names',
   await box.fill('Zebedayo')
   await expect(page.getByRole('heading', { name: /No one called “Zebedayo”/ })).toBeVisible()
 
-  await page.goto('/search?q=Omondi')
+  await openApp(page, '/search?q=Omondi')
   await expect(page.getByRole('link', { name: /Omondi Ochieng/ }).first()).toBeVisible()
 })
 
 test('the finder names a half-brother, chosen by name', async ({ page }) => {
-  await page.goto('/connections/finder')
+  await openApp(page, '/connections/finder')
   const second = page.getByRole('region', { name: 'Second person' })
   await second.getByRole('searchbox', { name: 'Find by name' }).fill('omondi')
   await second.getByRole('link', { name: /^.*Omondi Ochieng/ }).click()
@@ -69,12 +69,12 @@ test('the finder names a half-brother, chosen by name', async ({ page }) => {
 })
 
 test('the finder names a co-wife', async ({ page }) => {
-  await page.goto(pair('/connections/finder', 'akoth', 'anyango'))
+  await openApp(page, pair('/connections/finder', 'akoth', 'anyango'))
   await expect(page.locator('.verdict[role="status"]')).toHaveText('Anyango is Akoth’s co-wife.')
 })
 
 test('the couple check asks both, then shows verdict, percentage and clan', async ({ page }) => {
-  await page.goto(pair('/connections/couple', 'otieno', 'achieng'))
+  await openApp(page, pair('/connections/couple', 'otieno', 'achieng'))
   await expect(page.getByRole('heading', { name: 'How much family you share' })).toBeHidden()
   await page.getByRole('button', { name: 'We are both here. Show us' }).click()
   await expect(page.locator('.verdict[role="status"]')).toHaveText(
@@ -86,13 +86,13 @@ test('the couple check asks both, then shows verdict, percentage and clan', asyn
 })
 
 test('a couple with no family link hears how far back the tree goes', async ({ page }) => {
-  await page.goto(pair('/connections/couple', 'akoth', 'adhiambo'))
+  await openApp(page, pair('/connections/couple', 'akoth', 'adhiambo'))
   await page.getByRole('button', { name: 'We are both here. Show us' }).click()
   await expect(page.locator('.verdict[role="status"]')).toHaveText('Not closely related')
   await expect(page.getByText(/family here goes back no generations/)).toBeVisible()
 })
 
 test('a relation on a person page comes from the worker', async ({ page }) => {
-  await page.goto(personPath('omondi'))
+  await openApp(page, personPath('omondi'))
   await expect(page.getByText('your half-brother').first()).toBeVisible()
 })

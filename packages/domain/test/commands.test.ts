@@ -15,7 +15,9 @@ import {
   parentLink,
   personName,
   removeRecord,
+  setLifeMoment,
   shareUnknownParent,
+  validateTree,
   type NameId,
   type ParentLinkType,
   type Person,
@@ -358,4 +360,26 @@ describe('compound commands', () => {
   test('person with a death date is stored deceased', () => {
     expect(person('A', { death: exactDate(1990) }).lifeStatus).toBe('deceased')
   })
+})
+
+test('two births from two phones are flagged, and the person can still be edited', () => {
+  const amina = person('Amina', { birth: exactDate(1950, 1, 1) })
+  // What a merge of two offline edits leaves behind.
+  const second = { type: 'birth' as const, date: exactDate(1951, 1, 1) }
+  const merged: Person = {
+    ...amina,
+    events: { ...amina.events, [ids.next('event')]: second },
+  }
+  const state: TreeState = { ...tree(), persons: { [merged.id]: merged } }
+  expect(validateTree(state, { asOf: new Date(at) }).map((i) => i.kind)).toContain(
+    'duplicate-life-event',
+  )
+  unwrap(editPerson(state, merged.id, { sex: 'female' }))
+  const settled = unwrap(
+    setLifeMoment(state, merged.id, 'birth', { date: exactDate(1951, 1, 1) }, ids),
+  )
+  expect(Object.values(settled.persons[merged.id]!.events)).toHaveLength(1)
+  expect(
+    codes(editPerson(settled, merged.id, { events: { [ids.next('event')]: second } })),
+  ).toEqual(['duplicate-life-event'])
 })

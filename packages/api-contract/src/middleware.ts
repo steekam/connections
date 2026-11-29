@@ -1,7 +1,7 @@
 import { Context } from 'effect'
 import { HttpApiMiddleware, HttpApiSecurity } from 'effect/http-api'
 import { BadRequest, RateLimited, Unauthorized } from './errors'
-import type { AccountId, DeviceId } from './schemas'
+import { enrolmentCookie, sessionCookie, type AccountId, type DeviceId } from './schemas'
 
 export interface Session {
   readonly accountId: AccountId
@@ -17,8 +17,7 @@ export class Authentication extends HttpApiMiddleware.Service<
   Authentication,
   { provides: CurrentSession; requires: never }
 >()('@tawi/api-contract/Authentication', {
-  requiredForClient: true,
-  security: { bearer: HttpApiSecurity.bearer },
+  security: { session: HttpApiSecurity.apiKey({ in: 'cookie', key: sessionCookie }) },
   error: Unauthorized,
 }) {}
 
@@ -38,8 +37,7 @@ export class EnrolmentAuthentication extends HttpApiMiddleware.Service<
   EnrolmentAuthentication,
   { provides: CurrentEnrolment; requires: never }
 >()('@tawi/api-contract/EnrolmentAuthentication', {
-  requiredForClient: true,
-  security: { enrolment: HttpApiSecurity.bearer },
+  security: { enrolment: HttpApiSecurity.apiKey({ in: 'cookie', key: enrolmentCookie }) },
   error: Unauthorized,
 }) {}
 

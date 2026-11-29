@@ -17,6 +17,11 @@ const built = [
   '/me/text-size',
   '/me/removed',
   '/kit',
+  '/sign-up',
+  '/sign-in',
+  '/recovery-kit',
+  '/recover',
+  '/me',
 ]
 const routes = [...built, ...screens.map((screen) => screen.path)].map(
   (path) => new RegExp(`^${path.replace(/:\w+/g, '[^/]+')}$`),

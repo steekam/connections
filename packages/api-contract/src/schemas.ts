@@ -62,4 +62,7 @@ export type TreeRole = typeof TreeRole.Type
 export const GroupRole = Schema.Literals(['admin', 'member'])
 export type GroupRole = typeof GroupRole.Type
 
-export const SessionToken = Schema.String.check(Schema.isMaxLength(128))
+export const sessionCookie = '__Host-tawi_session'
+export const enrolmentCookie = '__Host-tawi_enrol'
+/** State-changing requests must carry this header (brief 28). */
+export const requestHeader = 'x-tawi-request'

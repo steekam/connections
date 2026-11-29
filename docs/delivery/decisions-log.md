@@ -288,3 +288,34 @@ Screenshots at 390px are in `docs/delivery/screens/wp16/`.
 9. **Not built:** "unconfirmed match" and "waiting for approval" badges (cross-tree linking is cut), the empty-state suggestion to ask a relative to share more, and Swahili kinship words.
 10. **Needs a human:** the clan and percentage wording in `finder/sentences.ts` and `screens/relations/couple.tsx`, written to avoid medical advice.
 11. **First-load JavaScript** is 307.4 kB of the 320 kB budget.
+
+## WP-08 and WP-11 Accounts and on-phone encryption, pilot package A (2026-11-29)
+
+**Before the next production deploy:** run `wrangler secret put AUTH_PEPPER --env production`
+(32 random bytes or more; changing it later breaks every password sign-in). `deploy:prod` then
+applies migration `0003_accounts`.
+
+**Server**
+
+1. **Sessions are cookies** (`__Host-tawi_session`, and `__Host-tawi_enrol` for the ten-minute enrolment). Every request that changes something needs the `x-tawi-request` header and, when the browser sends one, the same `Origin`. The sync socket takes the cookie and the exact `Origin`.
+2. **New: `POST /api/sessions/device`.** An enrolled phone signs a single-use challenge with its device key. Only the unlocked app can use that key, so a month-old session does not force a second passkey or password sign-in, and phones that arrived by QR or recovery page need no server credential.
+3. **WebAuthn is checked with SimpleWebAuthn** with attestation "none" and user verification required.
+4. **Password `authKey` is stored as HMAC-SHA256 under `AUTH_PEPPER`**, not plain SHA-256. Recovery kit and pairing secrets are 256-bit and stored as SHA-256.
+5. **Guessing limits:** five wrong guesses per login (known or not), per account proof and per kit, then a wait that doubles from one minute to a day; plus 10 auth requests a minute per address. Pairing collection is only under the API-wide limit, because the new phone polls it.
+6. **No mail is sent.** `notices.ts` records that a notice was due. There is no email verification and no "This wasn't me" link. A mail provider is a deploy task. Email is kept only when the password login is an email address.
+7. **OPAQUE is not used** (as WP-02 decided).
+
+**App**
+
+8. **Rows written by earlier builds are deleted** by Dexie version 3, not re-sealed. No real family used them.
+9. **The recovery page's code is kept sealed in the vault**, so "Save a backup" needs no typing. Anyone who can unlock already holds the master key. A phone that arrived by QR has no page code and asks for a backup password.
+10. **A phone added by QR, password sign-in or recovery page chooses its own way to unlock.** A new password chosen there opens only that phone.
+11. **Keys stay on the main thread**, not in a crypto worker. "Lock Tawi" reloads the page, which drops them. There is no automatic lock; opening the app always asks.
+12. **The recovery page is printed or saved as a text file.** The PDF template in `print-templates` is not built.
+13. **Not built:** rotating the master key after "Remove this phone" (the endpoint exists; the app does not call it, so a removed phone keeps the keys it had), changing the password, adding a passkey later, deleting the account, and the "helping someone" path at sign-up.
+14. **`SyncStore` and `MembershipSource` are built and unit-tested but not wired**; package B wires them.
+15. **Two births or deaths from two phones no longer block edits.** They show under "Please check", and setting the date again keeps one.
+16. **First-load budget raised from 320 to 335 kB** (329 kB now). The typed API client adds about 20 kB of Effect to the first load; a hand-written client would save it.
+17. **Tests:** WebKit has no virtual passkey authenticator, so the passkey flow runs in Chromium only. The add-a-phone test replaces the camera with a canvas, and the backup test takes the download path, not the share sheet. No real phone was tried.
+18. **`log-wire.ts` uses `crypto.subtle`** without `globalThis`, so that the Worker's types accept `@tawi/crypto/wire`.
+19. **`failFastWhenIdle` is off in the end-to-end config:** Flashwright gave up on unlocks that were still stretching the password on a busy machine. The WebKit offline test of WP-12 note 16 still hangs now and then under load.

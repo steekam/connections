@@ -18,6 +18,7 @@ import { screens } from './screens/registry'
 import { Removed } from './screens/removed'
 import { Search } from './screens/search'
 import { Welcome } from './screens/welcome'
+import { Me } from './screens/me'
 import { WritingSettings } from './screens/writing-settings'
 import { trackNavigation } from './shell/history'
 import { status } from './state/family'
@@ -25,9 +26,33 @@ import { IllustrationSlot } from './ui/illustration'
 import { Toasts } from './ui/toast'
 
 const person = '/family/person/:personId'
+const signIn = () => import('./screens/account/sign-in')
+const backup = () => import('./screens/account/backup')
+const Unlock = lazy(() => import('./screens/account/unlock'))
 
 const routes: RouteDefinition[] = [
   { path: '/', component: Home },
+  { path: '/sign-up', component: lazy(() => import('./screens/account/sign-up')) },
+  { path: '/sign-in', component: lazy(() => import('./screens/account/sign-in')) },
+  { path: '/recover', component: lazy(() => signIn().then((m) => ({ default: m.Recover }))) },
+  {
+    path: '/recover/page',
+    component: lazy(() => signIn().then((m) => ({ default: m.RecoverWithPage }))),
+  },
+  { path: '/link-phone', component: lazy(() => import('./screens/account/link-phone')) },
+  { path: '/recovery-kit', component: lazy(() => import('./screens/account/recovery-page')) },
+  { path: '/me', component: Me },
+  { path: '/me/security', component: Me },
+  { path: '/me/add-phone', component: lazy(() => import('./screens/account/add-phone')) },
+  { path: '/me/devices', component: lazy(() => import('./screens/account/phones')) },
+  {
+    path: '/me/export',
+    component: lazy(() => backup().then((m) => ({ default: m.SaveBackup }))),
+  },
+  {
+    path: '/me/restore',
+    component: lazy(() => backup().then((m) => ({ default: m.RestoreBackup }))),
+  },
   { path: '/welcome', component: Welcome },
   { path: '/first-person', component: FirstPerson },
   { path: '/family', component: FamilyTab },
@@ -72,8 +97,12 @@ const Root = (props: ParentProps) => {
   return (
     <>
       <Show when={status() !== 'loading'}>
-        <Show when={status() === 'ready'} fallback={<CannotOpen />}>
-          <Loading>{props.children}</Loading>
+        <Show when={status() !== 'failed'} fallback={<CannotOpen />}>
+          <Loading>
+            <Show when={status() !== 'locked'} fallback={<Unlock />}>
+              {props.children}
+            </Show>
+          </Loading>
         </Show>
       </Show>
       <Toasts />

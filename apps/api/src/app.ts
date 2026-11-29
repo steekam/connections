@@ -2,6 +2,8 @@ import { D1Client } from '@effect/sql-d1'
 import {
   Api,
   NotFound,
+  requestHeader,
+  Forbidden,
   type Authentication,
   type EnrolmentAuthentication,
   maxJsonBodyBytes,
@@ -16,19 +18,17 @@ import {
   HttpServerRespondable,
 } from 'effect/http'
 import { HttpApiBuilder } from 'effect/http-api'
+import { AuthenticationLive, EnrolmentLive, SyncGateLive } from './auth/session'
 import { WorkerEnv, type Env } from './env'
+import { AccountsHandlers } from './handlers/accounts'
 import { BlobsHandlers } from './handlers/blobs'
+import { DevicesHandlers } from './handlers/devices'
+import { RecoveryHandlers, SessionsHandlers } from './handlers/sessions'
 import { StubHandlers } from './handlers/stubs'
 import { withSecurityHeaders } from './http/security-headers'
 import { SyncGate, SyncRoutes } from './http/sync'
 import { logEvent, LoggerLive } from './log'
-import {
-  ApiRateLimitLive,
-  AuthenticationDenyAll,
-  AuthRateLimitLive,
-  EnrolmentDenyAll,
-  RequestValidationLive,
-} from './middleware'
+import { ApiRateLimitLive, AuthRateLimitLive, RequestValidationLive } from './middleware'
 import { TreeAccess } from './tree-access'
 
 /** Logs one line per request: the route template, never the URL. */
@@ -61,12 +61,31 @@ const RequestLog = HttpRouter.middleware((httpEffect) =>
 const ApiNotFound = HttpRouter.add('*', '/api/*', HttpServerRespondable.toResponse(new NotFound()))
 
 export interface AppOptions {
-  /** WP-08 provides the real session check. Defaults to rejecting every token. */
+  /** Replaced in tests. */
   readonly authentication?: Layer.Layer<Authentication>
-  /** WP-08 provides the enrolment-session check. Defaults to rejecting every token. */
   readonly enrolment?: Layer.Layer<EnrolmentAuthentication>
-  /** WP-08/WP-09 provide WebSocket authentication. Defaults to rejecting every socket. */
   readonly syncGate?: Layer.Layer<SyncGate>
+}
+
+/**
+ * SameSite=Strict still lets a sibling subdomain send the cookie, so a state-changing request must
+ * carry the app's own header and, when the browser names it, this origin (brief 28).
+ */
+const crossSite = (request: Request): boolean => {
+  if (request.method === 'GET' || request.method === 'HEAD') return false
+  const origin = request.headers.get('origin')
+  return (
+    !request.headers.has(requestHeader) ||
+    (origin !== null && origin !== new URL(request.url).origin)
+  )
+}
+
+const refused = (): Response => {
+  const { type, title, status } = new Forbidden()
+  return new Response(JSON.stringify({ type, title, status }), {
+    status,
+    headers: { 'Content-Type': 'application/problem+json' },
+  })
 }
 
 export const makeApp = (env: Env, options: AppOptions = {}) => {
@@ -79,10 +98,17 @@ export const makeApp = (env: Env, options: AppOptions = {}) => {
   const Data = TreeAccess.layer.pipe(Layer.provideMerge(D1Client.layer({ db: env.DB })))
 
   const ApiRoutes = HttpApiBuilder.layer(Api).pipe(
-    Layer.provide([StubHandlers, BlobsHandlers]),
     Layer.provide([
-      options.authentication ?? AuthenticationDenyAll,
-      options.enrolment ?? EnrolmentDenyAll,
+      StubHandlers,
+      BlobsHandlers,
+      AccountsHandlers,
+      SessionsHandlers,
+      DevicesHandlers,
+      RecoveryHandlers,
+    ]),
+    Layer.provide([
+      options.authentication ?? AuthenticationLive,
+      options.enrolment ?? EnrolmentLive,
       RequestValidationLive,
       AuthRateLimitLive,
       ApiRateLimitLive,
@@ -91,7 +117,7 @@ export const makeApp = (env: Env, options: AppOptions = {}) => {
 
   const Routes = Layer.mergeAll(
     ApiRoutes,
-    SyncRoutes.pipe(Layer.provide(options.syncGate ?? SyncGate.denyAll)),
+    SyncRoutes.pipe(Layer.provide(options.syncGate ?? SyncGateLive)),
     ApiNotFound,
   ).pipe(Layer.provide(RequestLog), Layer.provide(Data), Layer.provideMerge(Platform), Layer.orDie)
 
@@ -100,7 +126,11 @@ export const makeApp = (env: Env, options: AppOptions = {}) => {
   const fetch = async (request: Request): Promise<Response> => {
     const { pathname } = new URL(request.url)
     const isWorkerRoute = pathname.startsWith('/api/') || pathname.startsWith('/sync/')
-    const response = isWorkerRoute ? await handler(request) : await env.ASSETS.fetch(request)
+    const response = !isWorkerRoute
+      ? await env.ASSETS.fetch(request)
+      : pathname.startsWith('/api/') && crossSite(request)
+        ? refused()
+        : await handler(request)
     return withSecurityHeaders(response, { api: isWorkerRoute })
   }
 

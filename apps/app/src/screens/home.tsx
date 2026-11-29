@@ -5,7 +5,7 @@ import { tieToMe } from '../finder/client'
 import { openIssues } from '../data/relatives'
 import { nameOf } from '../data/words'
 import { Screen } from '../shell/screen'
-import type { Family } from '../state/family'
+import { deviceRecord, type Family } from '../state/family'
 import { settings } from '../state/settings'
 import { Button } from '../ui/button'
 import { SearchField } from '../ui/search-field'
@@ -19,9 +19,6 @@ const actions = [
   { href: '/connections/finder', title: 'How are we related?', detail: 'Also before a marriage' },
   { href: '/family/share', title: 'Share with a relative', detail: 'You choose what they may do' },
 ]
-
-// WP-11 sets this once the recovery page has been saved.
-const recoveryKitSaved = false
 
 const Dashboard = (props: { family: Family }) => {
   const navigate = useNavigate()
@@ -81,7 +78,7 @@ const Dashboard = (props: { family: Family }) => {
         </div>
 
         <div class="home-column">
-          <Show when={!recoveryKitSaved}>
+          <Show when={!deviceRecord()?.kitSaved}>
             <section class="notice" aria-labelledby="recovery-title">
               <h2 id="recovery-title">Keep a way back in</h2>
               <p>

@@ -29,7 +29,7 @@ describe('trusted-relative recovery is not routed', () => {
 
   test('the recovery kit still is', async () => {
     expect(await call('/api/recovery/kit', send('POST', { kitId: b(16), authKey: b(32) }))).toBe(
-      501,
+      401,
     )
   })
 })
@@ -61,7 +61,7 @@ test('replacing the master key needs a fresh proof and the identity signature', 
   const identitySignature = b(64)
   const put = (extra: object) =>
     call('/api/accounts/me/master-key', send('PUT', { ...body, ...extra }))
-  expect(await put({ proof, identitySignature })).toBe(501)
+  expect(await put({ proof, identitySignature })).toBe(403)
   expect(await put({})).toBe(400)
   expect(await put({ identitySignature })).toBe(400)
   expect(await put({ proof })).toBe(400)

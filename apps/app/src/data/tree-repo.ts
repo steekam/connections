@@ -14,6 +14,12 @@ export type DeviceRecord = {
   recent: PersonId[]
   /** "Please check" cards the person has said are correct. */
   hidden: string[]
+  /** The account holder's name. */
+  name?: string
+  /** Whether the recovery page has been saved. */
+  kitSaved?: boolean
+  /** The recovery page's own code, kept so that a backup needs no typing. */
+  kit?: string
 }
 
 const DEVICE_ID = 'local'

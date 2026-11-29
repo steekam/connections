@@ -118,8 +118,17 @@ export const setLifeMoment = (
   const eventId = entry ? (entry[0] as EventId) : undefined
   const empty = Object.keys(next).length === 1
   if (empty && !eventId) return { ok: true, value: state }
+  // Setting the moment settles which one is right: any second birth or death goes.
+  const others = Object.fromEntries(
+    Object.entries(state.persons[id]!.events)
+      .filter(([other, event]) => event.type === type && other !== eventId)
+      .map(([other]) => [other, null]),
+  )
   return chain(state, [
     ...(newPlace ? [(s: TreeState) => addPlace(s, newPlace)] : []),
-    (s) => editPerson(s, id, { events: { [eventId ?? ids.next('event')]: empty ? null : next } }),
+    (s) =>
+      editPerson(s, id, {
+        events: { ...others, [eventId ?? ids.next('event')]: empty ? null : next },
+      }),
   ])
 }

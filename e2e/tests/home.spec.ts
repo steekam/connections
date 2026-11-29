@@ -1,4 +1,4 @@
-import { personPath, seedFamily } from './family-data'
+import { personPath, seedFamily, openApp } from './family-data'
 import { expect, test } from './fixtures'
 
 test.beforeEach(async ({ page }) => {
@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('Home shows the family and its actions', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page, '/')
   await expect(page.getByRole('heading', { level: 1, name: 'Ochieng family' })).toBeVisible()
   await expect(page.getByRole('searchbox', { name: 'Find a relative' })).toBeVisible()
   for (const name of [
@@ -24,7 +24,7 @@ test('Home shows the family and its actions', async ({ page }) => {
 })
 
 test('the finder opens from Home, and Back returns', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page, '/')
   await page.getByRole('link', { name: 'How are we related?' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'How are we related?' })).toBeVisible()
   await page.getByRole('button', { name: 'Back' }).click()
@@ -32,14 +32,14 @@ test('the finder opens from Home, and Back returns', async ({ page }) => {
 })
 
 test('welcome leads to the first question', async ({ page }) => {
-  await page.goto('/welcome')
+  await openApp(page, '/welcome')
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Know your people.')
   await page.getByRole('link', { name: 'Start my family' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Who is this for?' })).toBeVisible()
 })
 
 test('searching from Home opens the search screen', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page, '/')
   const box = page.getByRole('searchbox', { name: 'Find a relative' })
   await box.fill('Wanjiku')
   await box.press('Enter')
@@ -101,8 +101,10 @@ const screens = [
 ]
 
 test('every screen has a title and a way back', async ({ page }) => {
+  // One unlock for each screen.
+  test.slow()
   for (const path of screens) {
-    await page.goto(path)
+    await openApp(page, path)
     await expect(page.getByRole('heading', { level: 1 }), path).toBeVisible()
     await expect(page.getByRole('heading', { name: 'We cannot find that page' }), path).toBeHidden()
     await expect(page.getByRole('button', { name: 'Back', exact: true }), path).toBeVisible()
@@ -110,7 +112,7 @@ test('every screen has a title and a way back', async ({ page }) => {
 })
 
 test('an unknown address says so and offers the way home', async ({ page }) => {
-  await page.goto('/nowhere')
+  await openApp(page, '/nowhere')
   await expect(page.getByRole('heading', { name: 'We cannot find that page' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Go to your family' })).toBeVisible()
 })
@@ -123,7 +125,7 @@ test('the pictures draw under the Content Security Policy', async ({ page }) => 
     ['/connections/shared', 'no-shared'],
     ['/nowhere', 'error'],
   ]) {
-    await page.goto(path!)
+    await openApp(page, path!)
     const picture = page.locator('.illustration svg.tw-il')
     await expect(picture, name).toBeVisible()
     await expect(picture).toHaveCSS('overflow', 'visible')

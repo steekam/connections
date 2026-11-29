@@ -50,10 +50,19 @@ export const editPerson = (state: TreeState, id: PersonId, patch: PersonPatch): 
     facts: patched(current.facts, facts ?? {}),
     mediaRefs: patched(current.mediaRefs, mediaRefs ?? {}),
   }
-  const violations = checkPerson(next)
+  // Two phones can each have added a birth. That is for the person to sort out ("Please check"),
+  // so only an edit that adds another one is refused.
+  const violations = checkPerson(next).filter(
+    (v) =>
+      v.code !== 'duplicate-life-event' ||
+      countEvents(next, v.event) > countEvents(current, v.event),
+  )
   if (violations.length > 0) return refuse(violations)
   return ok({ ...state, persons: { ...state.persons, [id]: next } })
 }
+
+const countEvents = (person: Person, type: 'birth' | 'death'): number =>
+  Object.values(person.events).filter((event) => event.type === type).length
 
 export const addUnion = (state: TreeState, union: Union): CommandResult => {
   if (exists(state, union.id)) return refuse([{ code: 'duplicate-id', recordId: union.id }])

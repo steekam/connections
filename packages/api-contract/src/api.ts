@@ -8,6 +8,8 @@ import {
   NotImplemented,
   OmittedStreams,
   PayloadTooLarge,
+  RateLimited,
+  Unauthorized,
 } from './errors'
 import {
   ApiRateLimit,
@@ -34,7 +36,7 @@ import {
   RecoveryRequestId,
   Salt,
   Seq,
-  SessionToken,
+  Signature,
   // Account public keys are never served to other accounts: there is no key directory. Clients
   // take them from the verified membership log, an invite binding or a QR scan.
   Timestamp,
@@ -128,7 +130,27 @@ export const RotateAccountKeys = Schema.Struct({
   // A trusted-relative set is not carried over: `configureSocial` makes the new one.
 })
 
+export const NewPasskey = Schema.Struct({
+  clientDataJson: Bytes(1, 4096),
+  attestationObject: Bytes(1, 8192),
+  /** Absent when the authenticator has no PRF: the passkey then only signs in. */
+  wrappedUmk: Schema.optionalKey(Ciphertext),
+})
+
+export const RecoveryKitWrap = Schema.Struct({
+  kitId: Bytes(16, 16),
+  authKey: AuthKey,
+  wrappedUmk: Ciphertext,
+})
+
+/** The session itself travels in an HttpOnly cookie; scripts never see it. */
+const NewSession = Schema.Struct({
+  accountId: AccountId,
+  expiresAt: Timestamp,
+})
+
 export const AccountProfile = Schema.Struct({
+  hasRecoveryKit: Schema.Boolean,
   id: AccountId,
   signPk: PublicKey,
   boxPk: PublicKey,
@@ -147,13 +169,19 @@ export class AccountsApi extends HttpApiGroup.make('accounts')
         keyBundle: Ciphertext,
         device: NewDevice,
         password: Schema.optionalKey(PasswordLogin),
+        passkey: Schema.optionalKey(NewPasskey),
+        /** For security notices only (brief 28). */
+        email: Schema.optionalKey(Login),
       }),
-      success: Created(Schema.Struct({ id: AccountId })),
-      error: [Conflict, NotImplemented],
+      success: Created(NewSession),
+      error: [BadRequest, Conflict],
     }).middleware(AuthRateLimit),
-    HttpApiEndpoint.get('me', '/me', {
-      success: AccountProfile,
-      error: NotImplemented,
+    HttpApiEndpoint.get('me', '/me', { success: AccountProfile }).middleware(Authentication),
+    // The first kit needs only the session; replacing one needs a fresh proof.
+    HttpApiEndpoint.put('recoveryKit', '/me/recovery-kit', {
+      payload: Schema.Struct({ ...RecoveryKitWrap.fields, proof: Schema.optionalKey(FreshProof) }),
+      success: HttpApiSchema.NoContent,
+      error: [Forbidden, Conflict],
     }).middleware(Authentication),
     // Master key rotation (`rotateMasterKey`), applied in one transaction with compare-and-set on
     // the bundle version. Wraps not listed are deleted and every other session ends. When the
@@ -164,25 +192,18 @@ export class AccountsApi extends HttpApiGroup.make('accounts')
     HttpApiEndpoint.put('rotateKeys', '/me/master-key', {
       payload: RotateAccountKeys,
       success: HttpApiSchema.NoContent,
-      error: [Forbidden, Conflict, NotImplemented],
+      error: [Forbidden, Conflict],
     }).middleware(Authentication),
   )
   .prefix('/api/accounts') {}
 
 // ---------------------------------------------------------------- sessions (WP-08)
-const NewSession = Schema.Struct({
-  token: SessionToken,
-  accountId: AccountId,
-  expiresAt: Timestamp,
-})
-
 /**
  * What every sign-in returns. The client unwraps the master key, opens the key bundle, creates or
  * reloads its device key, certifies it and registers it with `devices.enrol`, which returns a full
  * session. `token` works for nothing else.
  */
 export const EnrolmentSession = Schema.Struct({
-  token: SessionToken,
   accountId: AccountId,
   expiresAt: Timestamp,
   keyBundle: Ciphertext,
@@ -200,30 +221,38 @@ export class SessionsApi extends HttpApiGroup.make('sessions')
         kdfOpslimit: KdfOpslimit,
         kdfMemlimit: KdfMemlimit,
       }),
-      error: NotImplemented,
     }).middleware(AuthRateLimit),
     HttpApiEndpoint.post('password', '/password', {
       // The server also counts failures per account, not only per client address.
       payload: Schema.Struct({ login: Login, authKey: AuthKey }),
       success: Created(Schema.Struct({ ...EnrolmentSession.fields, wrappedUmk: Ciphertext })),
-      error: NotImplemented,
+      error: [Unauthorized, RateLimited],
     }).middleware(AuthRateLimit),
     // Challenges are single use. There is no PRF salt here: every passkey uses the app-wide salt
     // `passkeyPrfSalt()` from @tawi/crypto, and the output still differs per credential.
     HttpApiEndpoint.post('passkeyOptions', '/passkey/options', {
       success: Schema.Struct({ challenge: Bytes(32, 32) }),
-      error: NotImplemented,
     }).middleware(AuthRateLimit),
     HttpApiEndpoint.post('passkey', '/passkey', {
       payload: PasskeyAssertion,
       success: Created(
         Schema.Struct({ ...EnrolmentSession.fields, wrappedUmk: Schema.NullOr(Ciphertext) }),
       ),
-      error: NotImplemented,
+      error: Unauthorized,
+    }).middleware(AuthRateLimit),
+    // An enrolled phone signs in again by signing a challenge from passkeyOptions with its device
+    // key, which only the unlocked app can use.
+    HttpApiEndpoint.post('device', '/device', {
+      payload: Schema.Struct({
+        deviceId: DeviceId,
+        challenge: Bytes(32, 32),
+        signature: Signature,
+      }),
+      success: Created(NewSession),
+      error: Unauthorized,
     }).middleware(AuthRateLimit),
     HttpApiEndpoint.delete('signOut', '/current', {
       success: HttpApiSchema.NoContent,
-      error: NotImplemented,
     }).middleware(Authentication),
   )
   .prefix('/api/sessions') {}
@@ -234,18 +263,28 @@ export const PairingId = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{22
 
 export class DevicesApi extends HttpApiGroup.make('devices')
   .add(
+    HttpApiEndpoint.get('list', '/', {
+      success: Schema.Array(
+        Schema.Struct({
+          deviceId: DeviceId,
+          createdAt: Timestamp,
+          revokedAt: Schema.NullOr(Timestamp),
+          current: Schema.Boolean,
+        }),
+      ),
+    }).middleware(Authentication),
     // Registers a device for an enrolment session. Repeating it with the same id and key is
     // allowed; a revoked device id or key, and any id or key another account has registered, are
     // refused (`checkDeviceRegistration` in @tawi/crypto/wire).
     HttpApiEndpoint.post('enrol', '/enrol', {
       payload: NewDevice,
       success: Created(NewSession),
-      error: [BadRequest, Conflict, NotImplemented],
+      error: [BadRequest, Conflict],
     }).middleware(EnrolmentAuthentication),
     HttpApiEndpoint.delete('revoke', '/:deviceId', {
       params: { deviceId: DeviceId },
       success: HttpApiSchema.NoContent,
-      error: [NotFound, NotImplemented],
+      error: [NotFound],
     }).middleware(Authentication),
     // Another certificate for a registered device, under one of the account's identity keys,
     // current or earlier. The server keeps every one, keyed by device and identity key: a device
@@ -255,14 +294,14 @@ export class DevicesApi extends HttpApiGroup.make('devices')
       params: { deviceId: DeviceId },
       payload: Schema.Struct({ identityPk: PublicKey, certificate: DeviceCertificate }),
       success: HttpApiSchema.NoContent,
-      error: [BadRequest, NotFound, Conflict, NotImplemented],
+      error: [BadRequest, NotFound, Conflict],
     }).middleware(Authentication),
     // Adding a phone by QR (data-schema §4). Before it shows the code, the new phone registers the
     // request id with SHA-256 of `deviceLinkProof`; an id is taken once.
     HttpApiEndpoint.post('pairingCreate', '/pairings', {
       payload: Schema.Struct({ requestId: PairingId, proofHash: Digest }),
       success: HttpApiSchema.NoContent,
-      error: [Conflict, NotImplemented],
+      error: [Conflict],
     }).middleware(AuthRateLimit),
     // The old phone posts the box from `sealDeviceLink`;
     // one answer per request id, deleted after 2 minutes. The new phone's public key is never sent.
@@ -270,17 +309,18 @@ export class DevicesApi extends HttpApiGroup.make('devices')
       params: { requestId: PairingId },
       payload: Schema.Struct({ sealed: Ciphertext }),
       success: HttpApiSchema.NoContent,
-      error: [Conflict, NotImplemented],
+      error: [Conflict],
     }).middleware(Authentication),
     // The new phone, which has no session yet. The request id is in the QR code, so knowing it must
     // get nothing: the server compares SHA-256(proof) first. The phone needs the key bundle to show whose account it
     // is joining before it uses it.
+    // Polled while the old phone answers, so only the API-wide limit: the proof is 256 bits.
     HttpApiEndpoint.post('pairingCollect', '/pairings/:requestId/collect', {
       params: { requestId: PairingId },
       payload: Schema.Struct({ proof: Digest }),
       success: Schema.Struct({ sealed: Ciphertext, ...EnrolmentSession.fields }),
-      error: [NotFound, NotImplemented],
-    }).middleware(AuthRateLimit),
+      error: [NotFound],
+    }),
   )
   .prefix('/api/devices') {}
 
@@ -347,8 +387,13 @@ export class RecoveryApi extends HttpApiGroup.make('recovery')
   .add(
     HttpApiEndpoint.post('kit', '/kit', {
       payload: Schema.Struct({ kitId: Bytes(16, 16), authKey: AuthKey }),
-      success: Created(Schema.Struct({ ...EnrolmentSession.fields, wrappedUmk: Ciphertext })),
-      error: NotImplemented,
+      success: Created(
+        Schema.Struct({
+          ...EnrolmentSession.fields,
+          wrappedUmk: Ciphertext,
+        }),
+      ),
+      error: [Unauthorized, RateLimited],
     }).middleware(AuthRateLimit),
   )
   .prefix('/api/recovery') {}

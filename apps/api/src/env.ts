@@ -5,6 +5,8 @@ export interface Env {
   readonly ENVIRONMENT: 'dev' | 'preview' | 'production'
   /** Key for hashing tree ids in logs. A secret outside dev. */
   readonly LOG_HASH_KEY: string
+  /** Key for hashing logins and password auth keys. A secret outside dev. */
+  readonly AUTH_PEPPER: string
   readonly ASSETS: Fetcher
   readonly DB: D1Database
   readonly BLOBS: R2Bucket
