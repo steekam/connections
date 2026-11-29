@@ -267,3 +267,24 @@ Screenshots are in `docs/delivery/screens/wp13/` (390px and 1280px; light, dark,
 18. **The WebKit offline test (WP-12 item 16) is a hang under load.** With the 18 new tree tests, the service worker's install stopped on one fetch that never returned, in 3 of 6 full runs (0 of 6 on `main`, and 0 of 6 without `tree.spec.ts`). Every test context was installing the service worker, so `tree.spec.ts` now stubs `register()`. After that the offline test passed 8 of 8 full runs. The root cause in WebKit or `wrangler dev` is still unknown; new e2e files that do not test offline use should stub it too.
 19. **Rare end-to-end failures under heavy machine load** (load average 20 to 55): of 16 full runs after item 18, 14 were clean. `family.spec.ts` "a second wife" failed once, then passed 24 of 24 repeats. `home.spec.ts` "the pictures draw" failed once, then passed 30 of 30. The last 5 full runs were clean.
 ||||||| 5491581
+
+## WP-16 Search and "How are we related?" (2026-11-29)
+
+Screenshots at 390px are in `docs/delivery/screens/wp16/`.
+
+**Finder**
+
+1. **`r` is a memoised kinship recursion** (`relationship/coefficient.ts`), so it no longer depends on how many paths join two people. It now counts every path, including those the old 64-path cap dropped. A tree where someone is their own ancestor falls back to the sum over listed paths.
+2. **At most 8 paths per ancestor are listed** (was 64). In heavily intermarried families `truncated` is set sooner, and `rUpperBound` adds only the listed "may be half" ties.
+3. **Timings on this Mac,** 1,000 people, 12 generations, villages of 20 (`fixtures/village.ts`): 1 to 22 ms per query. With the load average near 26 the same queries took up to 131 ms and the 100 ms test failed once. Not measured on a low-end phone.
+4. **One worker** (`apps/app/src/finder/`) runs search, the finder, the couple check and the "your grandmother" labels. The labels now appear a moment after the row. The worker gets the whole tree again before the first question after any change.
+
+**Screens**
+
+5. **No "Check" button:** the finder answers as soon as two people are chosen.
+6. **No tree filter or tree name in search results,** and no photos: the app holds one tree and no photos.
+7. **Living relatives:** results and chains show years only, never exact dates or places.
+8. **The couple check is its own screen** (`/connections/couple`). "Both opt in" is one button pressed on one phone, which trusts that both are present.
+9. **Not built:** "unconfirmed match" and "waiting for approval" badges (cross-tree linking is cut), the empty-state suggestion to ask a relative to share more, and Swahili kinship words.
+10. **Needs a human:** the clan and percentage wording in `finder/sentences.ts` and `screens/relations/couple.tsx`, written to avoid medical advice.
+11. **First-load JavaScript** is 307.4 kB of the 320 kB budget.

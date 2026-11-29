@@ -46,4 +46,4 @@ test('a query on a 5,000-person tree takes under 50 ms at p95', () => {
   )
   // p95, not max: one query stalled by a busy machine should not fail the build
   expect(timings[Math.floor((timings.length - 1) * 0.95)]!).toBeLessThan(50)
-})
+}, 30_000)
