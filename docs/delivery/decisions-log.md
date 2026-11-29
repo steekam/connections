@@ -203,3 +203,35 @@ Screenshots at 390px are in `docs/delivery/screens/wp12/`.
 15. **E2E tests choose from the header menu with the keyboard.** On phones the menu is a sheet, and a scripted tap during its slide is ignored or drags it closed.
 16. **Open: the WebKit offline test failed twice** in early full-suite runs ("FetchEvent.respondWith received an error"). It did not fail in later runs, including 40 parallel repeats, and the cause is not known.
 17. **The finder's 50 ms timing test (WP-04) is sensitive to load.** `relationship.perf.test.ts` failed twice in `mise run test` with the machine's load average near 20 (50.4 ms), then passed. WP-12 did not change the finder.
+
+## WP-06 Sync core (2026-11-29)
+
+**Scope**
+
+1. **Yjs sync, not the roadmap's op log** (brief 19 and 24): no hybrid logical clocks, `applyOps` or `compact`. `packages/sync` now has the document layout (`.`), the engine (`./engine`: replica, session, client), the wire messages (`./protocol`, Effect Schema, binary frames) and an in-memory server with a test family (`./testing`).
+2. **The app does not use the engine yet.** It has no accounts or keys before WP-08/WP-11. It uses the two documents and stores each change as a small update (Dexie version 2, table `updates`, folded into `docs` after 100 rows). WP-11 or WP-09 implements `SyncStore` over IndexedDB.
+
+**Documents**
+
+3. **New layout, no schema version bump** (`data-schema.md` 2.2 and 2.7). Nothing real is stored in the old one. A development phone with a tree from an earlier build shows an empty family: clear the site data.
+4. **What counts as private** for a living person is listed in `data-schema.md` 2.2. The choices the spec left open: only `clan`, `ageSet` and `totem` facts are public; gender and imported extensions are private; portraits and photos are public, documents and recordings private; parent-link dates and sources are private when either end is living; places, sources and media that nothing uses sit in the details document.
+5. **`Person.hidden` added** to `@tawi/domain`. No screen sets it yet.
+6. **Not built:** a birth year in the main document if the owner allows it (no setting exists); resealing a blob key under the details key when media moves (no photos yet).
+7. **Marking someone living or hidden does not erase history.** The server keeps every update (brief 32), so someone who joins later with only the main key could recover the earlier values with a modified app. A new snapshot does not help. This needs a decision before pruning or hidden people ship.
+8. **An app with details access should call `settleDetails` after catching up**, to move what an editor without details access could not (for example someone they recorded as dead).
+9. **An editor without details access** gets `needs-details` when a change adds an exact date, place or note of a living person, including for a new person whose status is "not sure".
+
+**Engine**
+
+10. **Client ids are stricter than crypto-design 6.4.** A device claims its session's client id before sending anything, and every struct of an update must be under an id its sender owns. An update that continues changes this device never got is refused as `incomplete`, not blamed on spoofing.
+11. **A gap is fetched again from the start**, once per connection, before it is reported.
+12. **`role` rejections are handled like `epoch-stale`.** Updates a device may no longer send go back to pending, so they do not block the rest; a snapshot or inbox item it may no longer send is dropped with a warning.
+13. **`rebuild()` is not automatic.** After a `work-left-out` or `history-conflict` warning, a phone that held the dropped change refuses that author's later changes until the app calls `rebuild()` and reconnects. The author's own phone starts a new client id, so new phones read its later changes. A later edit of a field the dropped change had set can still stay pending elsewhere.
+14. **Snapshots** can be written and shown (`writeSnapshot`, `openSnapshot`), but nothing triggers them and the engine never applies one.
+15. **Access changes need a new replica:** a `reopen` event follows a gain or loss of details access.
+
+**Measured limits**
+
+16. On the 5,000-person tree a change takes 60 to 80 ms to write (the split walks the whole tree) and the app then rereads the tree in about 180 ms, on a Mac. Expect several times that on a cheap phone; incremental reading is the next thing to do if it hurts.
+17. **Two phones adding a birth to one person leaves two birth events**, and `checkPerson` then refuses most edits of that person (`duplicate-life-event`). Found by the interleaving test; the domain or the app should offer a way to pick one.
+

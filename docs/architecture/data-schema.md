@@ -186,24 +186,21 @@ What the server cannot do under any choice: merge, validate content, or compact.
 
 ### 2.2 Document layout (Yjs)
 
+Built in `packages/sync` (`layout.ts` holds every key). Keys are one or two letters, the fixed word lists (sex, event type, union kind…) are stored as numbers, defaults are left out, and record ids are not repeated inside records. Unknown keys from a newer app pass through under their own names.
+
 ```
 Y.Doc "main" (one per tree, encrypted under the tree key)
-├─ meta:        Y.Map  { schemaVersion, title, rootPersonId, settings }
-├─ persons:     Y.Map<PersonId, Y.Map>
-│     each person: sex, gender, lifeStatus, isPlaceholder, primaryNameId, createdBy, createdAt, removed,
-│                  names: Y.Map<NameId, PersonName>      (each name is a plain object, last-writer-wins)
-│                  events: Y.Map<EventId, LifeEvent>
-│                  facts: Y.Map<string, string>
-│                  mediaRefs: Y.Map<MediaId, MediaRef>
-│                  citations: Y.Array<Citation>
-├─ unions:      Y.Map<UnionId, Union>                    (plain objects; rarely edited concurrently)
-├─ parentLinks: Y.Map<ParentLinkId, ParentLink>
-├─ places, sources, media: Y.Map<id, plain object>
-├─ notes:       Y.Map<NoteId, Y.Map { about, author, createdAt, body: Y.XmlFragment }>
-├─ sameAsLinks: Y.Map<SameAsLinkId, SameAsLink>
-└─ profiles:    Y.Map<AccountId, MemberProfile>
+├─ m  meta:        Y.Map  { v schemaVersion, t title, r rootPersonId, s settings }
+├─ p  persons:     Y.Map<PersonId, Y.Map>, one key per field, with no maps inside:
+│        s sex, l lifeStatus, g gender, p primaryNameId, h isPlaceholder, H hidden,
+│        cb createdBy, ca createdAt, x removed, X extensions,
+│        n.<NameId>, e.<EventId>, f.<fact>, m.<MediaId>   (one plain value each)
+│        q.<unique>: [order, citation]
+├─ u unions, l parentLinks, g places, s sources, a media, x sameAsLinks, f profiles:
+│        Y.Map<id, plain object>
+└─ n  notes:       Y.Map<NoteId, Y.Map { a about, u author, c createdAt, b body: Y.XmlFragment }>
 ```
-Persons are nested `Y.Map`s so that two relatives editing different fields of the same person both win. Each name or event is a whole plain object, so concurrent edits to the same name resolve last-writer-wins, which is the behaviour users expect. Deletion is a `removed` tombstone, never a map delete, so links do not dangle after a concurrent edit.
+Persons are nested `Y.Map`s so that two relatives editing different fields of the same person both win. Each name or event is a whole plain value, so concurrent edits to the same name resolve last-writer-wins, which is the behaviour users expect. Deletion is a `removed` tombstone, never a map delete, so links do not dangle after a concurrent edit.
 
 **The details document (brief 29).** A second `Y.Doc`, encrypted under the details key and synced with the `details-*` envelope kinds. Only members with details access can read or write it. It has the same top-level names and holds only what is restricted; a reader with the key overlays it on the main document.
 
@@ -219,7 +216,7 @@ Persons are nested `Y.Map`s so that two relatives editing different fields of th
 - Editors without details access cannot edit restricted fields; the app says so.
 - A blob used by a restricted record has its key sealed under the details key (`sealBlobKey`).
 
-WP-06 builds the split on `packages/sync/src/mapping.ts`.
+Built in `packages/sync/src/split.ts`. In the details document the persons map is flat (`p`: `<PersonId><field>`), because a person gets restricted fields long after they are created and two devices creating a nested map at once would lose one's fields. Restricted for a living person: every event, citations, gender, extensions, name validity dates (`d.<NameId>`), facts other than `clan`, `ageSet` and `totem`, and `document` and `audio` media. A field lives in one document: writing it to one removes it from the other. A birth year in the main document "if the owner allows it" is not built.
 
 Schema migrations: `meta.schemaVersion` gates code paths; migrations are additive (new optional fields) and run lazily on read. A breaking change writes a new snapshot at the new version; old clients that see a higher version go read-only and ask to update.
 
@@ -245,7 +242,7 @@ signature: Ed25519 by the device key over header and ciphertext
 ### 2.4 Sync protocol (Durable Object per tree)
 
 1. Client opens a WebSocket to `/sync/:treeId` with its session. The Worker requires an exact `Origin`, checks the session and membership in D1, then forwards to the DO `tree:<treeId>` (hibernatable WebSockets). A member without details access is never sent details envelopes.
-2. Client sends `hello { lastSeq, lastInboxSeq, logSeq }`. The DO replies with missing membership log entries first, then (optionally) the latest snapshot pointers, then every envelope after `lastSeq`, then live envelopes. Clients process envelopes in `seq` order. In the pilot every envelope is retained (§2.6), so `after lastSeq` is always complete.
+2. Client sends `hello { lastSeq, logSeq }` (messages and their binary frame: `packages/sync/src/protocol.ts`). The DO replies with a `log` message (entries after `logSeq` and every device certificate of the tree), then every envelope after `lastSeq` **including the device's own**, then `caught-up`, then live envelopes, the sender's own included. A `log` message always goes before the first envelope that depends on it. Clients process envelopes in `seq` order. A client with a gap sends `hello` again with `lastSeq: 0`. In the pilot every envelope is retained (§2.6), so `after lastSeq` is always complete.
 3. Client sends `push { envelope }`. The DO verifies the Ed25519 signature with the device key on file (Workers' WebCrypto), then `checkEnvelopePush` from `@tawi/crypto/wire`: no rotation running, no hold on the account or device (§2.4.1), session device, tree, revocation, a certificate for the device under the identity the log records for the account (`logMembers`; `uncertified` otherwise, since every reader would refuse the envelope and the stream would jam), role and details access, **current** epoch, counter = previous + 1 and `prevHash` = `envelopeDigest` of the previous envelope of that (kind, device). It then assigns `seq`, stores the envelope, updates the stream's head, acks `{seq}`, and broadcasts. It never trusts `createdAt`.
 4. Offline edits wait in an IndexedDB outbox. If an epoch changed while offline, the push is rejected with `epoch-stale` and the head of each of the device's streams. The client fetches the new keys and log and **seals its whole outbox again, in order** (`sealChain` from that head), because changing one envelope changes every later `prevHash`.
 5. Membership changes that take nothing away go to D1 through the Worker, which notifies the DO. A change that needs a rotation goes through the DO (§2.4.1).
@@ -291,7 +288,16 @@ Same DO, separate table. Items are `InboxItem`s (§1) encrypted with the inbox s
 
 ### 2.7 Sizes (measured)
 
-A synthetic tree of 5,000 persons (two names, sex, status, approximate birth, place each) and 4,999 parent links: 1.42 MB Yjs state, 164 KB gzipped, 65 ms to load on an M-series Mac in Node. A single field edit is an 18-byte update (512 B after padding). Expect 3–5× slower load on a mid-range Android phone; still well under a second.
+The synthetic tree of 5,000 persons (two names, birth and death events, 7,780 parent links, 1,095 unions, random ids), Node on an M-series Mac. Not yet measured on a low-end Android phone.
+
+| | Before WP-06 (one document) | Now (main + details) |
+|---|---|---|
+| Yjs state | 5.80 MB | 2.91 MB + 0.42 MB |
+| Gzipped | 1.17 MB | 1.05 MB |
+| Apply stored state | 165 ms | 59 ms |
+| Decode and validate (`readTree`) | 237 ms | 177 ms |
+
+A one-field edit is a 26 to 101 byte update, sealed into a 720 byte envelope (512 B bucket plus header, tag and signature). Publishing the whole tree takes 34 envelopes, none over 131 KB, about 5 MB with padding. The gzipped size is mostly the random ids.
 
 ### 2.8 Local storage (IndexedDB)
 
