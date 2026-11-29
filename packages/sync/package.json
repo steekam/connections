@@ -6,7 +6,10 @@
   "license": "MIT",
   "description": "Yjs document per tree, encrypted update batches and protocol types",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./engine": "./src/engine/index.ts",
+    "./protocol": "./src/protocol.ts",
+    "./testing": "./src/testing/index.ts"
   },
   "sideEffects": false,
   "scripts": {
@@ -16,6 +19,7 @@
   "dependencies": {
     "@tawi/crypto": "workspace:*",
     "@tawi/domain": "workspace:*",
+    "effect": "4.1.7",
     "yjs": "13.6.33"
   },
   "devDependencies": {
