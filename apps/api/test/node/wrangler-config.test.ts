@@ -41,8 +41,10 @@ test.each([
   expect(env.ratelimits?.map((r) => r.name)).toEqual(['AUTH_LIMIT', 'API_LIMIT'])
 })
 
-test('holds no real account or resource ids', () => {
-  const ids = [config, config.env.preview, config.env.production].flatMap((env) =>
+// Production holds the real pilot D1 id (not a secret without account credentials);
+// dev and preview stay on placeholders.
+test('holds no account id, and only production has real resource ids', () => {
+  const ids = [config, config.env.preview].flatMap((env) =>
     (env.d1_databases ?? []).map((d) => d.database_id),
   )
   for (const id of ids) expect(id).toBe('00000000-0000-0000-0000-000000000000')
