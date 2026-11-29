@@ -9,6 +9,7 @@ import { lifeYears } from '../data/format'
 import { openIssues, relativeGroups } from '../data/relatives'
 import { nameOf, relationToMe, shortName } from '../data/words'
 import { Screen } from '../shell/screen'
+import { ViewSwitch } from '../shell/view-switch'
 import { canReadAloud, reading, readScreen, stopReading } from '../state/read-aloud'
 import { family as currentFamily, visit, type Family } from '../state/family'
 import { settings } from '../state/settings'
@@ -52,12 +53,19 @@ export const ListScreen = (props: { id: PersonId; family: Family; home?: boolean
       parent={props.home ? undefined : '/'}
       tab="family"
       summary={
-        <Show when={detail()}>
-          <p class="summary">{detail()}</p>
-        </Show>
+        <>
+          <Show when={!settings().simpleMode}>
+            <ViewSwitch view="list" personId={props.home ? undefined : props.id} />
+          </Show>
+          <Show when={detail()}>
+            <p class="summary">{detail()}</p>
+          </Show>
+        </>
       }
       menu={[
-        ...(settings().simpleMode ? [] : [{ label: 'Show the tree', href: '/family/tree' }]),
+        ...(settings().simpleMode
+          ? []
+          : [{ label: 'Show the tree', href: `/family/tree/${props.id}` }]),
         ...familyMenu,
       ]}
       actions={

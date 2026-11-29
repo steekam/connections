@@ -39,7 +39,7 @@ depends = ["build"]
 run = "pnpm --filter e2e exec playwright test -c flashwright.config.ts"
 
 [tasks.build]
-run = "pnpm -r build && node scripts/build-manifest.mjs"
+run = "pnpm -r build && node scripts/build-manifest.mjs && node scripts/check-bundle.mjs"
 
 [tasks."verify:build"]
 description = "Rebuild from clean and compare asset hashes with the published manifest"

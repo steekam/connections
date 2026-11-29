@@ -94,6 +94,65 @@
   padding: var(--space-5) var(--gutter) var(--space-6);
 }
 
+/* A screen whose body is a window onto something larger: it fits the display exactly. */
+.screen-fill {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.screen-fill .appbar-inner {
+  padding-bottom: var(--space-3);
+}
+
+/* The title and the List | Tree switch share a row where there is room. */
+.screen-fill .appbar-title {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-5);
+  padding-top: var(--space-1);
+}
+
+.screen-fill .appbar-title > .summary {
+  flex-basis: 100%;
+}
+
+.screen-fill .screen-body {
+  gap: 0;
+  /* On a short display or with the biggest writing, the page scrolls rather than crush it. */
+  min-height: 340px;
+  max-width: none;
+  padding: 0;
+}
+
+.view-switch {
+  display: flex;
+  align-self: flex-start;
+  gap: var(--space-1);
+  border: 2px solid var(--color-field-line);
+  border-radius: var(--radius-md);
+}
+
+.view-switch a {
+  display: grid;
+  place-items: center;
+  min-width: 88px;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+}
+
+.view-switch a[aria-current] {
+  background: var(--color-field-accent);
+  color: var(--nb-indigo);
+}
+
+.view-switch a:not([aria-current]):hover {
+  background: var(--color-hover);
+}
+
 .screen-footer {
   position: sticky;
   bottom: 0;

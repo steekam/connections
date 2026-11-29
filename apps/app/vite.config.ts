@@ -56,6 +56,7 @@ export default defineConfig({
       output: { codeSplitting: { groups: [{ name: 'ui', test: /[\\/]@ui-sdk[\\/]/ }] } },
     },
   },
+  worker: { format: 'es' },
   // Without this, dev pre-bundling gives the app and @ui-sdk/solid two copies of the core.
   optimizeDeps: { exclude: ['@ui-sdk/core'] },
   server: {

@@ -1,0 +1,262 @@
+/*
+ * The chart is drawn in the kanga's colours: each household is a cloth with a saffron border
+ * that names it, partners are joined by a saffron band edged in indigo, and children hang from
+ * plain lines whose pattern says how they came into the family.
+ */
+
+.tree-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.tree-canvas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+
+.tree-canvas:active {
+  cursor: grabbing;
+}
+
+.tree-chart {
+  display: block;
+  font-family: var(--font-body);
+  text-anchor: middle;
+  fill: var(--color-text);
+}
+
+.tree-waiting {
+  position: absolute;
+  z-index: 1;
+  inset: var(--space-5) var(--gutter) auto;
+  text-align: center;
+}
+
+.tree-note {
+  padding: var(--space-2) var(--gutter);
+}
+
+/* A finger or mouse on a card drags the chart, not the link. */
+.tree-chart a {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+.chart-card,
+.chart-more,
+.chart-ghost {
+  cursor: pointer;
+  outline: none;
+}
+
+.chart-card-box {
+  fill: var(--color-surface);
+  stroke: var(--color-border-strong);
+  stroke-width: 2;
+}
+
+.chart-card:hover .chart-card-box {
+  stroke-width: 4;
+}
+
+.chart-card[data-focus] .chart-card-box {
+  stroke-width: 6;
+}
+
+.chart-card[data-me] .chart-card-box {
+  fill: var(--color-frame);
+}
+
+.chart-card[data-me] text {
+  fill: var(--color-on-frame);
+}
+
+/*
+ * Set the fill on the text itself. A visited link takes its colours from a second style in which
+ * an inherited fill comes out black.
+ */
+.chart-name {
+  fill: var(--color-text);
+  font-weight: var(--weight-strong);
+}
+
+.chart-more text,
+.chart-ghost text {
+  fill: var(--color-text);
+}
+
+.chart-years,
+.chart-rest {
+  fill: var(--color-text-muted);
+}
+
+.chart-tag-box {
+  fill: var(--color-success-soft);
+  stroke: var(--line-adopted);
+  stroke-width: 1.5;
+}
+
+.chart-card .chart-tag {
+  font-weight: var(--weight-strong);
+  fill: var(--color-text);
+}
+
+.chart-card:focus-visible .chart-card-box,
+.chart-more:focus-visible rect,
+.chart-ghost:focus-visible rect {
+  stroke: var(--color-focus);
+  stroke-width: 7;
+}
+
+.chart-more rect {
+  fill: var(--color-surface-sunk);
+  stroke: var(--color-control-border);
+  stroke-width: 2;
+}
+
+.chart-more text,
+.chart-ghost text,
+.chart-unknown text,
+.chart-band-text {
+  dominant-baseline: central;
+  font-weight: var(--weight-strong);
+}
+
+.chart-ghost rect {
+  fill: var(--color-surface);
+  stroke: var(--color-control-border);
+  stroke-width: 2.5;
+  stroke-dasharray: 9 7;
+}
+
+.chart-unknown rect {
+  fill: none;
+  stroke: var(--color-control-border);
+  stroke-width: 2;
+  stroke-dasharray: 9 7;
+}
+
+.chart-unknown text {
+  fill: var(--color-text-muted);
+}
+
+.chart-household {
+  fill: var(--color-surface-sunk);
+}
+
+.chart-band {
+  fill: var(--color-frame);
+}
+
+.chart-band-text {
+  fill: var(--color-on-frame);
+}
+
+.chart-line,
+.chart-partner,
+.chart-partner-core {
+  fill: none;
+  stroke-linejoin: round;
+}
+
+.chart-line {
+  stroke: var(--line-biological);
+  stroke-width: 3;
+}
+
+.chart-line-dashed {
+  stroke: var(--line-adopted);
+  stroke-width: 4;
+  stroke-dasharray: 11 7;
+}
+
+.chart-line-dotted {
+  stroke: var(--line-unknown);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1 9;
+}
+
+.chart-partner {
+  stroke: var(--color-border-strong);
+  stroke-width: 9;
+}
+
+.chart-partner-core {
+  stroke: var(--line-partner);
+  stroke-width: 4;
+}
+
+.chart-partner-dashed {
+  stroke-dasharray: 12 8;
+}
+
+:root[data-theme='dark'] .chart-partner {
+  stroke: var(--color-bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .chart-partner {
+    stroke: var(--color-bg);
+  }
+}
+
+.tree-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--space-4);
+  padding: var(--space-1) var(--gutter);
+  border-top: 1px solid var(--color-border);
+  font-size: min(var(--text-sm), 20px);
+  line-height: 1.5;
+}
+
+.tree-key li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tree-key-line {
+  width: 28px;
+  flex: none;
+  border-top: 3px solid var(--line-biological);
+}
+
+.tree-key-dashed {
+  border-top: 4px dashed var(--line-adopted);
+}
+
+.tree-key-dotted {
+  border-top: 4px dotted var(--line-unknown);
+}
+
+.tree-key-unmarried {
+  border-top: 4px dashed var(--color-border-strong);
+}
+
+.tree-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-around;
+  gap: var(--space-1);
+  width: 100%;
+}
+
+.tree-tools .icon-button {
+  flex: 1 1 var(--tap-min);
+  max-width: 120px;
+  border: 2px solid var(--color-control-border);
+}
+
+.screen-fill .screen-actions-inner {
+  padding-block: var(--space-2);
+}

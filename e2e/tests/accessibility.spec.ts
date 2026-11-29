@@ -11,6 +11,7 @@ const pages = [
   '/me/text-size',
   '/search',
   '/family/list',
+  '/family/tree',
   ochieng,
   `${ochieng}/edit`,
   `${ochieng}/add/partner`,

@@ -8,6 +8,7 @@ const built = [
   '/first-person',
   '/family',
   '/family/list',
+  '/family/tree',
   '/family/add',
   '/family/person/:personId',
   '/search',

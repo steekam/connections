@@ -22,6 +22,8 @@ export type ScreenProps = ParentProps<{
   menu?: MenuAction[]
   /** One primary button and at most one quiet link (screens.md, rule 1). */
   actions?: JSX.Element
+  /** The body takes all the room between header and footer, as the tree view's canvas does. */
+  fill?: boolean
 }>
 
 /**
@@ -53,7 +55,7 @@ export const Screen = (props: ScreenProps) => {
   })
 
   return (
-    <div class="screen">
+    <div class={props.fill ? 'screen screen-fill' : 'screen'}>
       <header class="appbar pindo">
         <div class="appbar-field">
           <div class="appbar-inner">

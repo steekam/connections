@@ -75,16 +75,6 @@ export const screens: ScreenSpec[] = [
     secondary: { label: 'Remind me later', href: '/' },
   },
   {
-    spec: '5',
-    path: '/family/tree',
-    title: FAMILY,
-    parent: '/',
-    tab: 'family',
-    purpose: 'See the shape of your family. Tap a person to open their page.',
-    primary: { label: 'Add someone', href: '/family/add' },
-    secondary: { label: 'Show as a list', href: '/family/list' },
-  },
-  {
     spec: '10',
     path: '/family/review',
     illustration: 'nothing-waiting',

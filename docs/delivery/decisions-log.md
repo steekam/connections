@@ -235,3 +235,35 @@ Screenshots at 390px are in `docs/delivery/screens/wp12/`.
 16. On the 5,000-person tree a change takes 60 to 80 ms to write (the split walks the whole tree) and the app then rereads the tree in about 180 ms, on a Mac. Expect several times that on a cheap phone; incremental reading is the next thing to do if it hurts.
 17. **Two phones adding a birth to one person leaves two birth events**, and `checkPerson` then refuses most edits of that person (`duplicate-life-event`). Found by the interleaving test; the domain or the app should offer a way to pick one.
 
+## WP-13 Tree view (2026-11-29)
+
+Screenshots are in `docs/delivery/screens/wp13/` (390px and 1280px; light, dark, biggest writing).
+
+**Layout**
+
+1. **Dagre places blocks, not single people** (`apps/app/src/chart/`). A couple is one block, so partners always stand side by side. A person with several partners stands above them, with one block per household, in rank order. Brothers and sisters with no family of their own stack in one column. We then draw our own lines.
+2. **Each household has its own saffron-banded panel** that holds the partner, that household's children and their descendants. The band says "First wife", "Second wife". In a wide household the band's title slides to stay on screen and adds the partner's name.
+3. **Dagre's rows are moved up after layout** (`closeUp`), because a tall column of one mother's children would otherwise push everyone else's grandchildren far down.
+4. **What is drawn:** 2 generations up and down (1 to 4 from the menu, "Generations shown"), partners, brothers and sisters, and co-wives with their children. Hidden relatives show as a "+ 4 children" button under the card. At most 300 people are drawn.
+5. **A child's line** is solid when born to both parents, dashed and labelled for adopted, step, foster or guardian, and dotted for "not sure". A dashed saffron partner line means no marriage is recorded.
+
+**Screen**
+
+6. **Our own pointer, wheel and keyboard handling instead of d3-zoom** (`stack.md`). It is about 100 lines and nothing but Solid touches the SVG.
+7. **Layout always runs in a Web Worker** (`chart/layout.worker.ts`). `pwa/trusted-types.ts` now signs the worker's address as well as `/sw.js`, and `vite.config.ts` builds workers as ES modules.
+8. **The bottom bar has four buttons** (Find, Me, Smaller, Bigger) instead of one primary button (screens.md rule 1). "Add someone" moved to the header menu. The `/family/tree` placeholder left `screens/registry.ts`.
+9. **Tap opens the person's page.** To centre someone else, use Find, "Show in the tree" on their page, or "Show the tree" from the list. Back returns to the same view.
+10. **Opening zoom is 85% to 100%**, so names stay near full size; a large family does not fit the screen. The writing-size setting also enlarges the cards.
+11. **One person alone** is offered "Add a parent", "Add a partner" and "Add a child"; screens.md asks for separate mother and father cards, but the parent form already asks.
+12. **Cards show no photo**, since photos are not built.
+13. **Not an ARIA tree.** A child has two parents, so tree roles would mislead. Each card is a link with a spoken description of its ties; one card is in the Tab order and arrow keys move to relatives. The list view is the parallel structure.
+
+**Checks and fixes**
+
+14. **Bundle budget:** `scripts/check-bundle.mjs` runs in `mise run build` and fails above 320 kB of gzipped first-load JavaScript, or if the tree view joins the first load. Today it is 304.4 kB. The tree view is 9 kB plus a 54 kB (about 17 kB gzipped) worker, loaded on demand.
+15. **Chrome draws an inherited SVG fill black on visited links.** Set `fill` on the text itself.
+16. **Timings on this Mac** (5,000-person synthetic tree, 390px, production build): the widest 2-generation view (118 people) is on screen 343 ms after navigation; layout 19 to 28 ms in the worker; 60 fps while dragging, 95th percentile frame 16.7 ms. 4 generations (264 people): layout 18 ms. With the main thread slowed 4 times: 1.1 s to the chart, 60 fps. The slowdown does not reach the worker. Not measured on a real low-end phone.
+17. `home.spec.ts` now matches "Back" exactly, because "Back to me" also contains it.
+18. **The WebKit offline test (WP-12 item 16) is a hang under load.** With the 18 new tree tests, the service worker's install stopped on one fetch that never returned, in 3 of 6 full runs (0 of 6 on `main`, and 0 of 6 without `tree.spec.ts`). Every test context was installing the service worker, so `tree.spec.ts` now stubs `register()`. After that the offline test passed 8 of 8 full runs. The root cause in WebKit or `wrangler dev` is still unknown; new e2e files that do not test offline use should stub it too.
+19. **Rare end-to-end failures under heavy machine load** (load average 20 to 55): of 16 full runs after item 18, 14 were clean. `family.spec.ts` "a second wife" failed once, then passed 24 of 24 repeats. `home.spec.ts` "the pictures draw" failed once, then passed 30 of 30. The last 5 full runs were clean.
+||||||| 5491581
