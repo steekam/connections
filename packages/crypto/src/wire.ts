@@ -5,14 +5,19 @@ import { Reader } from './codec'
 import { fail } from './errors'
 import { Format, ReservedSignPurpose, readPrefix, signingMessage } from './formats'
 import {
+  type LogRejection,
+  type LogRules,
+  PILOT_LOG_RULES,
+  applyLogEntry,
+  checkLogEntry,
+  newLogState,
+} from './log-state'
+import {
   ENVELOPE_KINDS,
   type EnvelopeKind,
-  GENESIS_PREV_HASH,
   type MemberRole,
-  type ParsedLogEntry,
   logEntryHash,
   parseLogEntry,
-  sameBytes,
 } from './log-wire'
 
 export {
@@ -38,6 +43,8 @@ export {
   mayWrite,
   parseLogEntry,
 } from './log-wire'
+
+export { type LogRejection, type LogRules, PILOT_LOG_RULES } from './log-state'
 
 export {
   type RotationRejection,
@@ -183,52 +190,18 @@ export interface LogMember {
   details: boolean
 }
 
+// Everything accepted before is applied whatever the rules are now.
+const ACCEPTED: LogRules = { identityChange: true }
+
 // Who is in a tree and with which identity, from entries the server has already accepted. It
 // verifies nothing.
 export function logMembers(entries: readonly Uint8Array[]): Map<string, LogMember> {
-  return logState(entries.map(parseLogEntry)).members
-}
-
-function logState(entries: readonly ParsedLogEntry[]) {
-  const members = new Map<string, LogMember>()
-  const revoked = new Set<string>()
-  for (const { event } of entries) {
-    switch (event.type) {
-      case 'tree-created':
-        members.set(event.accountId, {
-          signPublicKey: event.signPublicKey,
-          role: 'owner',
-          details: true,
-        })
-        break
-      case 'member-added':
-        members.set(event.accountId, event)
-        break
-      case 'role-changed':
-        members.set(event.accountId, {
-          ...members.get(event.accountId)!,
-          role: event.role,
-          details: event.details,
-        })
-        break
-      case 'member-removed':
-        members.delete(event.accountId)
-        break
-      case 'identity-changed':
-        members.set(event.accountId, {
-          ...members.get(event.accountId)!,
-          signPublicKey: event.signPublicKey,
-        })
-        break
-      case 'device-revoked':
-        revoked.add(`${event.accountId}/${event.deviceId}`)
-        revoked.add(event.devicePublicKey.join())
-        break
-      case 'key-rotated':
-        break
-    }
+  const state = newLogState(entries.length === 0 ? '' : parseLogEntry(entries[0]!).treeId)
+  for (const entry of entries) {
+    const parsed = parseLogEntry(entry)
+    applyLogEntry(state, parsed, parseDeviceCertificate(parsed.certificate), ACCEPTED)
   }
-  return { members, revoked }
+  return state.members
 }
 
 export interface SignatureCheck {
@@ -237,56 +210,45 @@ export interface SignatureCheck {
   signature: Uint8Array
 }
 
-export type AppendRejection = 'wrong-stream' | 'position' | 'not-an-owner' | 'revoked'
+export type AppendRejection = LogRejection
 
-// The Worker's checks on a log entry to append. The signer's certificate is checked against the
-// identity the LOG records for them, not the account's current one: an owner records their own new
-// identity with the old certificate. Every returned signature must then verify (WebCrypto Ed25519).
+// The Worker's checks on the log entries of one request: all of them are stored, or none. It runs
+// the same rules as every reader (review 3, M3), so it never stores an entry that would make the
+// log unreadable. Every returned signature must then verify (WebCrypto Ed25519) before anything is
+// written, and the write must compare-and-set on the log position.
 export async function checkLogAppend(
   treeId: string,
   previous: readonly Uint8Array[],
-  entry: Uint8Array,
-): Promise<{ rejection: AppendRejection } | { verify: SignatureCheck[] }> {
-  const parsed = parseLogEntry(entry)
-  const { event } = parsed
-  if (parsed.treeId !== treeId) return { rejection: 'wrong-stream' }
-  const last = previous.at(-1)
-  const prevHash = last === undefined ? GENESIS_PREV_HASH : await logEntryHash(last)
-  const first = event.type === 'tree-created'
-  if (
-    parsed.seq !== previous.length ||
-    first !== (last === undefined) ||
-    !sameBytes(parsed.prevHash, prevHash)
-  ) {
-    return { rejection: 'position' }
+  entries: readonly Uint8Array[],
+  rules: Readonly<LogRules> = PILOT_LOG_RULES,
+): Promise<{ rejection: AppendRejection; detail: string } | { verify: SignatureCheck[] }> {
+  const state = newLogState(treeId)
+  const verify: SignatureCheck[] = []
+  for (const [index, entry] of [...previous, ...entries].entries()) {
+    const parsed = parseLogEntry(entry)
+    const certificate = parseDeviceCertificate(parsed.certificate)
+    const appended = index >= previous.length
+    if (appended) {
+      const right = checkLogEntry(state, parsed, certificate)
+      if ('rejection' in right) return right
+      verify.push(
+        {
+          publicKey: right.identityKey,
+          message: certificate.signingMessage,
+          signature: certificate.signature,
+        },
+        {
+          publicKey: certificate.devicePublicKey,
+          message: parsed.signingMessage,
+          signature: parsed.signature,
+        },
+      )
+    }
+    const refusal = applyLogEntry(state, parsed, certificate, appended ? rules : ACCEPTED)
+    if (appended && refusal !== undefined) return refusal
+    state.head = { seq: parsed.seq, hash: await logEntryHash(entry) }
   }
-  const certificate = parseDeviceCertificate(parsed.certificate)
-  const { members, revoked } = logState(previous.map(parseLogEntry))
-  const signer =
-    event.type === 'tree-created'
-      ? event.accountId === certificate.accountId
-        ? { signPublicKey: event.signPublicKey, role: 'owner' }
-        : undefined
-      : members.get(certificate.accountId)
-  if (signer?.role !== 'owner') return { rejection: 'not-an-owner' }
-  if (
-    revoked.has(`${certificate.accountId}/${certificate.deviceId}`) ||
-    revoked.has(certificate.devicePublicKey.join())
-  ) {
-    return { rejection: 'revoked' }
-  }
-  return {
-    verify: [
-      {
-        publicKey: signer.signPublicKey,
-        message: certificate.signingMessage,
-        signature: certificate.signature,
-      },
-      {
-        publicKey: certificate.devicePublicKey,
-        message: parsed.signingMessage,
-        signature: parsed.signature,
-      },
-    ],
-  }
+  if (state.rotationPending)
+    return { rejection: 'rule', detail: 'a removal without its key rotation' }
+  return { verify }
 }

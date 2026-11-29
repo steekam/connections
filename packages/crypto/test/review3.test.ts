@@ -1,5 +1,6 @@
 // Crypto review 3: streams a rotation leaves out (H1), certificates for another member's device
-// (M1) and the guards whose removal no test noticed (L2).
+// (M1), wrong identity entries (M2), the server running the readers' log rules (M3) and the guards
+// whose removal no test noticed (L2).
 import { beforeAll, describe, expect, test, vi } from 'vitest'
 import {
   createDeviceLinkRequest,
@@ -19,13 +20,33 @@ import {
 } from '../src/identity'
 import { ReservedSignPurpose } from '../src/formats'
 import { encodeLogBody } from '../src/log-wire'
+import { type LogHead, type LogReader, logHeadOf, replayMembershipLog } from '../src/membership'
 import { init } from '../src/sodium'
-import { generateDetailsKey, keyringOf, rotateTreeKey, treeKeyCommitment } from '../src/tree-keys'
+import {
+  generateDetailsKey,
+  generateTreeKey,
+  keyringOf,
+  rotateTreeKey,
+  treeKeyCommitment,
+} from '../src/tree-keys'
 import { planRotation } from '../src/tree-rotation'
 import { generateUserMasterKey, wrapUserMasterKey } from '../src/umk'
 import { derivePasskeyUnlock } from '../src/unlock'
+import { checkLogAppend, logMembers } from '../src/wire'
 import { errorCode, verified } from './helpers'
-import { AT, type Person, TREE, Tree, code, envelope, family, person, reader } from './tree'
+import {
+  AT,
+  type Person,
+  TREE,
+  Tree,
+  card,
+  code,
+  envelope,
+  family,
+  person,
+  reader,
+  reading,
+} from './tree'
 
 beforeAll(init)
 
@@ -155,6 +176,187 @@ describe("a member who certifies another's device cannot silence them (M1)", () 
     expect(
       errorCode(() => client.open(claimed, njeri, [squat(juma, njeri), njeri.certificate])),
     ).toBe('wrong-context')
+  })
+})
+
+// The pilot rules: what the app and the Worker run.
+const pilot = (tree: Tree, me: LogReader, head: LogHead, entries = tree.entries) =>
+  replayMembershipLog(entries, { treeId: TREE, anchor: { type: 'known', head }, me })
+
+async function twoOwners() {
+  const context = await family()
+  const { tree, wanjiru, njeri } = context
+  await tree.append(wanjiru, {
+    type: 'role-changed',
+    accountId: njeri.accountId,
+    role: 'owner',
+    details: true,
+  })
+  return context
+}
+
+describe('one wrong identity entry does not lock a member out (M2)', () => {
+  // The scammer's "Wanjiru's new code".
+  const scam = (who: Person) => card({ ...who, identity: generateIdentity() })
+
+  test('in place, identity cannot change in the pilot: readers and server refuse it', async () => {
+    const { tree, wanjiru, njeri } = await twoOwners()
+    const before = tree.head!
+    const entry = tree.entry(njeri, { type: 'identity-changed', identity: scam(wanjiru) })
+    expect(await checkLogAppend(TREE, tree.entries, [entry])).toMatchObject({
+      rejection: 'rule',
+      detail: 'identity change is not available',
+    })
+    expect(await code(() => pilot(tree, reading(wanjiru), before))).toBe('accepted')
+    await tree.append(njeri, { type: 'identity-changed', identity: scam(wanjiru) })
+    await tree.rotate([], njeri)
+    expect(await code(() => pilot(tree, reading(wanjiru), before))).toBe('bad-log')
+  })
+
+  // Remove and invite again, which is also how a wrong entry made that way is put right.
+  async function readded(whileThere?: (tree: Tree, impostor: Person) => Uint8Array) {
+    const context = await twoOwners()
+    const { tree, wanjiru, njeri } = context
+    const before = tree.head!
+    const remove = async (cutoffs: { who: Person; envelope: Uint8Array }[] = []) => {
+      await tree.append(njeri, { type: 'member-removed', accountId: wanjiru.accountId })
+      await tree.rotate(cutoffs, njeri)
+    }
+    const add = (member: ReturnType<typeof card>) =>
+      tree.append(njeri, {
+        type: 'member-added',
+        member,
+        role: 'owner',
+        details: true,
+        treeKey: tree.keys.current,
+        detailsKey: tree.details.current,
+      })
+    const impostor = person(wanjiru.accountId, 'impostor-phone')
+    await remove()
+    await add(card(impostor))
+    const written = whileThere?.(tree, impostor)
+    return { ...context, before, remove, add, impostor, written }
+  }
+
+  test('refused while the wrong keys stand, open again once they are replaced', async () => {
+    const { tree, wanjiru, before, remove, add } = await readded()
+    expect(await code(() => pilot(tree, reading(wanjiru), before))).toBe('mismatch')
+    await remove()
+    await add(card(wanjiru))
+    const view = await pilot(tree, reading(wanjiru), before)
+    expect(view.member(wanjiru.accountId)!.identity.sameKeys(wanjiru.identity)).toBe(true)
+    expect(view.foreignKeyRecords()).toMatchObject([{ byAccountId: 'njeri' }])
+  })
+
+  test("what was written under the wrong keys is not shown as the reader's own", async () => {
+    const { tree, wanjiru, before, remove, add, njeri, impostor, written } = await readded(
+      (tree, impostor) => envelope(tree, impostor),
+    )
+    const epoch = (await pilot(tree, reading(njeri), before)).epoch
+    await remove([{ who: impostor, envelope: written! }])
+    await add(card(wanjiru))
+    const client = await reader(tree)
+    expect(client.open(written!, impostor)).toMatchObject({ status: 'accepted', notMine: true })
+    const now = envelope(tree, wanjiru)
+    expect(client.open(now, wanjiru)).toMatchObject({ status: 'accepted', notMine: false })
+    const mine = await pilot(tree, reading(wanjiru), before)
+    expect(mine.isNotMine(wanjiru.accountId, epoch)).toBe(true)
+    expect(mine.isNotMine(njeri.accountId, epoch)).toBe(false)
+    expect(mine.isNotMine(wanjiru.accountId, 1)).toBe(false)
+    expect(mine.isNotMine(wanjiru.accountId, mine.epoch)).toBe(false)
+    const theirs = await pilot(tree, reading(njeri), before)
+    expect(theirs.isNotMine(wanjiru.accountId, epoch)).toBe(false)
+  })
+
+  test("a tree made up under the reader's account id is still not theirs", async () => {
+    const wanjiru = person('wanjiru')
+    // The server's "wanjiru" creates a tree, then has another owner put the real keys in.
+    const forged = person('wanjiru')
+    const mallory = person('mallory')
+    const tree = await Tree.create(forged)
+    await tree.add(mallory, 'owner')
+    await tree.append(mallory, { type: 'member-removed', accountId: 'wanjiru' })
+    await tree.rotate([], mallory)
+    await tree.append(mallory, {
+      type: 'member-added',
+      member: card(wanjiru),
+      role: 'owner',
+      details: true,
+      treeKey: tree.keys.current,
+      detailsKey: tree.details.current,
+    })
+    const read = () =>
+      replayMembershipLog(tree.entries, {
+        treeId: TREE,
+        anchor: { type: 'created-by-me' },
+        me: reading(wanjiru),
+      })
+    expect(await code(read)).toBe('fork')
+  })
+})
+
+describe('the server stores nothing a reader would refuse (M3)', () => {
+  const append = (tree: Tree, entries: Uint8Array[]) => checkLogAppend(TREE, tree.entries, entries)
+  const addNjeri = async (tree: Tree, njeri: Person) =>
+    tree.entry(tree.owner, {
+      type: 'member-added',
+      member: card(njeri),
+      role: 'editor',
+      details: true,
+      treeKey: tree.keys.current,
+      detailsKey: tree.details.current,
+    })
+
+  test('adding someone twice is refused', async () => {
+    const { tree, njeri } = await family()
+    const again = await addNjeri(tree, njeri)
+    expect(await append(tree, [again])).toEqual({ rejection: 'rule', detail: 'already a member' })
+    expect(await code(() => tree.view([...tree.entries, again]))).toBe('bad-log')
+    expect([...logMembers(tree.entries).keys()]).toEqual(['wanjiru', 'njeri', 'juma'])
+  })
+
+  test('a whole request is checked, and nothing in it relies on a later request', async () => {
+    const { tree, wanjiru, juma } = await family()
+    const removal = tree.entry(wanjiru, { type: 'member-removed', accountId: juma.accountId })
+    expect(await append(tree, [removal])).toEqual({
+      rejection: 'rule',
+      detail: 'a removal without its key rotation',
+    })
+    const head = await logHeadOf(removal)
+    const rotation = tree.entry(
+      wanjiru,
+      {
+        type: 'key-rotated',
+        treeKey: generateTreeKey(TREE, 2),
+        detailsKey: generateDetailsKey(TREE, 2),
+        cutoffs: [],
+      },
+      head,
+    )
+    const batch = await append(tree, [removal, rotation])
+    expect(batch).toHaveProperty('verify')
+    expect('verify' in batch && batch.verify).toHaveLength(4)
+    // The second removal of the same person breaks the batch.
+    const twice = tree.entry(wanjiru, { type: 'member-removed', accountId: juma.accountId }, head)
+    expect(await append(tree, [removal, twice])).toMatchObject({ detail: 'not a member' })
+  })
+
+  test('so is a wrong epoch and a change without effect', async () => {
+    const { tree, wanjiru } = await family()
+    const same = tree.entry(wanjiru, {
+      type: 'role-changed',
+      accountId: 'juma',
+      role: 'viewer',
+      details: false,
+    })
+    expect(await append(tree, [same])).toMatchObject({ detail: 'no change' })
+    const skipped = tree.entry(wanjiru, {
+      type: 'key-rotated',
+      treeKey: generateTreeKey(TREE, 3),
+      detailsKey: generateDetailsKey(TREE, 3),
+      cutoffs: [],
+    })
+    expect(await append(tree, [skipped])).toMatchObject({ detail: 'epochs are consecutive' })
   })
 })
 

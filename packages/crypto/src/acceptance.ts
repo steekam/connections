@@ -146,6 +146,9 @@ export type EnvelopeVerdict =
       devicePublicKey: Uint8Array
       // The author's role in that epoch, for example to prefer snapshots made by owners.
       role: MemberRole
+      // Written under the reader's own account with a key that is not theirs (review 3, M2). Do
+      // not show it as the reader's own.
+      notMine: boolean
     }
   // Not wrong, but not applicable yet: fetch the log (`epoch-ahead`, `log-behind`) or the missing
   // envelopes (`gap`: the earlier ones; `unconfirmed`: the later ones of a closed epoch, up to the
@@ -288,6 +291,7 @@ export function openTreeEnvelope(
     deviceId,
     devicePublicKey,
     role: grant.role,
+    notMine: view.isNotMine(accountId, header.epoch),
   }
 }
 

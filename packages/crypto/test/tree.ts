@@ -135,7 +135,13 @@ export class Tree {
     anchor: LogAnchor = { type: 'created-by-me' },
     me: LogReader | null = reading(this.owner),
   ) {
-    return replayMembershipLog(entries, { treeId: TREE, anchor, me })
+    // With identity changes on, as after the pilot. review3.test.ts covers the pilot rules.
+    return replayMembershipLog(entries, {
+      treeId: TREE,
+      anchor,
+      me,
+      rules: { identityChange: true },
+    })
   }
 }
 

@@ -126,10 +126,12 @@ export {
 } from './acceptance'
 export {
   type EpochGrant,
+  type ForeignKeyRecord,
   type IdentityChange,
   type LogAnchor,
   type LogHead,
   type LogReader,
+  type LogRules,
   type Member,
   type MembershipView,
   type NewLogEvent,

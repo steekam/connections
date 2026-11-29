@@ -10,8 +10,9 @@ import { AT, type Person, TREE, Tree, family, person } from './tree'
 beforeAll(init)
 
 // What the Worker does with the result: WebCrypto only.
+// With identity changes on, as after the pilot; review3.test.ts covers the pilot rules.
 async function append(entries: readonly Uint8Array[], entry: Uint8Array, treeId = TREE) {
-  const result = await checkLogAppend(treeId, entries, entry)
+  const result = await checkLogAppend(treeId, entries, [entry], { identityChange: true })
   if ('rejection' in result) return result.rejection
   for (const { publicKey, message, signature } of result.verify) {
     const key = await crypto.subtle.importKey('raw', publicKey.slice(), 'Ed25519', false, [
@@ -73,9 +74,15 @@ describe('appending to the membership log', () => {
       accountId: 'wanjiru',
       own: identity,
     })
-    expect(await append(tree.entries, change)).toBe('accepted')
+    // It needs its rotation in the same request.
+    expect(await append(tree.entries, change)).toBe('rule')
+    const withRotation = await checkLogAppend(TREE, tree.entries, [change], {
+      identityChange: true,
+    })
+    expect(withRotation).toMatchObject({ detail: 'a removal without its key rotation' })
     await tree.append(wanjiru, { type: 'identity-changed', accountId: 'wanjiru', own: identity })
     expect(logMembers(tree.entries).get('wanjiru')!.signPublicKey).toEqual(identity.signPublicKey)
+    await tree.rotate([], moved)
     expect(await append(tree.entries, add(tree, wanjiru))).toBe('bad-signature')
     expect(await append(tree.entries, add(tree, moved))).toBe('accepted')
   })
@@ -94,6 +101,7 @@ describe('appending to the membership log', () => {
       deviceId: njeri.deviceId,
       devicePublicKey: njeri.device.publicKey,
     })
+    await tree.rotate()
     expect(await append(tree.entries, add(tree, njeri))).toBe('revoked')
     expect(await append(tree.entries, add(tree, person('njeri', 'new', njeri.identity)))).toBe(
       'accepted',
