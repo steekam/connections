@@ -21,9 +21,11 @@ for (const file of files) {
 }
 console.log(`${total.toFixed(1).padStart(7)} kB  first load, gzipped (budget ${BUDGET_KB} kB)`)
 
-const eager = files.filter((file) => /tree-screen|layout\.worker/.test(file))
+const eager = files.filter((file) => /tree-screen|layout\.worker|finder\.worker/.test(file))
 if (eager.length > 0) {
-  console.error(`The tree view must load on demand, but the first load has ${eager.join(', ')}`)
+  console.error(
+    `The tree view and the finder must load on demand, but the first load has ${eager.join(', ')}`,
+  )
   process.exit(1)
 }
 if (total > BUDGET_KB) {

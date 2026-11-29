@@ -48,6 +48,8 @@ const routes: RouteDefinition[] = [
   { path: `${person}/note`, component: NotePage },
   { path: `${person}/note/:noteId`, component: NotePage },
   { path: '/search', component: Search },
+  { path: '/connections/finder', component: lazy(() => import('./screens/relations/finder')) },
+  { path: '/connections/couple', component: lazy(() => import('./screens/relations/couple')) },
   { path: '/me/text-size', component: WritingSettings },
   { path: '/me/removed', component: Removed },
   { path: '/kit', component: lazy(() => import('./screens/kit')) },

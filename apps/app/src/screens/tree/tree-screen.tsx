@@ -5,11 +5,12 @@
 import { useNavigate, useParams } from '@solidjs/router'
 import { personDetails, type PersonId } from '@tawi/domain'
 import { createEffect, createMemo, createSignal, For, onSettled, Show } from 'solid-js'
+import { tieToMe } from '../../finder/client'
 import { chartModel } from '../../chart/model'
 import { DEFAULT_LIMIT } from '../../chart/neighbourhood'
 import type { ChartModel, Scene } from '../../chart/types'
 import { lifeYears } from '../../data/format'
-import { nameOf, relationToMe } from '../../data/words'
+import { nameOf } from '../../data/words'
 import { Screen } from '../../shell/screen'
 import { ViewSwitch } from '../../shell/view-switch'
 import type { Family } from '../../state/family'
@@ -166,7 +167,7 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
   })
 
   const around = () => {
-    const tie = relationToMe(props.family.index, meId(), props.focusId)
+    const tie = tieToMe(props.family, props.focusId)
     return [`Around ${nameOf(props.family.state, props.focusId)}`, tie].filter(Boolean).join(' · ')
   }
   const ties = () => {

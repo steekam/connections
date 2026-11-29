@@ -154,6 +154,11 @@ export const screens: ScreenSpec[] = [
     tab: 'connections',
     purpose: 'Find how you are related to people in families shared with you.',
     links: [
+      {
+        href: '/connections/couple',
+        title: 'Couple check',
+        detail: 'Before marriage: are we related?',
+      },
       { href: '/connections/matches', title: 'Possible matches' },
       { href: '/connections/approvals', title: 'Waiting for you' },
       { href: '/connections/groups', title: 'Groups', detail: 'Church, clan and friends' },
@@ -191,16 +196,6 @@ export const screens: ScreenSpec[] = [
     parent: '/welcome',
     purpose: 'You have a link to join a group.',
     primary: { label: 'Join the group', href: '/connections/groups/sample' },
-  },
-  {
-    spec: '17',
-    path: '/connections/finder',
-    title: 'How are we related?',
-    crumbs: inConnections,
-    parent: '/',
-    tab: 'connections',
-    purpose: 'Choose two people. Tawi shows how they are connected.',
-    primary: { label: 'Check', href: '/connections' },
   },
   {
     spec: '18',

@@ -1,8 +1,9 @@
 import { useNavigate } from '@solidjs/router'
 import { valuesOf } from '@tawi/domain'
 import { createMemo, For, Show } from 'solid-js'
+import { tieToMe } from '../finder/client'
 import { openIssues } from '../data/relatives'
-import { relationToMe, nameOf, shortName } from '../data/words'
+import { nameOf, shortName } from '../data/words'
 import { Screen } from '../shell/screen'
 import type { Family } from '../state/family'
 import { settings } from '../state/settings'
@@ -132,7 +133,7 @@ const Dashboard = (props: { family: Family }) => {
                       href={`/family/person/${person.id}`}
                       title={[
                         nameOf(props.family.state, person.id),
-                        relationToMe(props.family.index, props.family.device.meId, person.id),
+                        tieToMe(props.family, person.id),
                       ]
                         .filter(Boolean)
                         .join(', ')}

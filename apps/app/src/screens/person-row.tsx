@@ -1,7 +1,8 @@
 import { personDetails, type PersonId } from '@tawi/domain'
+import { tieToMe } from '../finder/client'
 import { lifeYears } from '../data/format'
 import type { Relation } from '../data/relatives'
-import { nameOf, relationToMe } from '../data/words'
+import { nameOf } from '../data/words'
 import type { Family } from '../state/family'
 import { PersonAvatar, type PersonAvatarProps } from '../ui/avatar'
 import { ListRow } from '../ui/list'
@@ -13,7 +14,7 @@ export const toneOf = (family: Family, id: PersonId): PersonAvatarProps['tone'] 
 
 /** "your grandmother · about 1928 – 2004" */
 export const personLine = (family: Family, id: PersonId, relation?: Relation): string => {
-  const tie = relationToMe(family.index, family.device.meId, id)
+  const tie = tieToMe(family, id)
   return [
     relation?.keepRole ? relation.role : '',
     tie || (relation?.keepRole ? '' : (relation?.role ?? '')),

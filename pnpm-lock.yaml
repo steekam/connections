@@ -249,6 +249,9 @@ importers:
       '@tawi/illustrations':
         specifier: workspace:*
         version: link:../../packages/illustrations
+      '@tawi/search':
+        specifier: workspace:*
+        version: link:../../packages/search
       '@tawi/sync':
         specifier: workspace:*
         version: link:../../packages/sync

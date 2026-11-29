@@ -1,9 +1,10 @@
 import { useNavigate } from '@solidjs/router'
 import { personDetails, removeRecord, tombstone, type PersonId } from '@tawi/domain'
 import { createMemo, For, onSettled, Show } from 'solid-js'
+import { tieToMe } from '../finder/client'
 import { lifeYears, momentLine } from '../data/format'
 import { openIssues, peopleInIssue, relativeGroups } from '../data/relatives'
-import { nameOf, relationToMe, shortName } from '../data/words'
+import { nameOf, shortName } from '../data/words'
 import { Screen } from '../shell/screen'
 import { change, setMe, stamp, visit, type Family } from '../state/family'
 import { PersonAvatar } from '../ui/avatar'
@@ -48,7 +49,7 @@ const PersonScreen = (props: { id: PersonId; family: Family }) => {
   )
   const notes = () => personDetails(state(), props.id).notes
   const toldBy = () => personDetails(state(), props.id).sources.map((source) => source.title)
-  const tie = () => relationToMe(props.family.index, props.family.device.meId, props.id)
+  const tie = () => tieToMe(props.family, props.id)
 
   onSettled(() => visit(props.id))
 
