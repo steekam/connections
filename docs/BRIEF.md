@@ -99,6 +99,8 @@ People sign up, build their family tree (by tapping or by talking), share it pri
 
 36. **Visual redesign and a proper landing page are back in scope (user, 2026-11-29).** The current look reads as child-targeted: elder-friendly was taken to mean big and bright instead of legible and calm. A design worker produces an impeccable critique and three directions (docs/design/); the user picks one; then one worker applies it to the app tokens and components and builds a full landing page (replacing the one-page site).
 
+37. **Visual direction: Pindo (docs/design/direction-3.html) with Direction 1's thin-ruled tree and relationship layouts (user, 2026-11-29).** Replaces the Kanga visual direction of item 18 (name, Fork mark and tagline stay). All co-wives' house headers share one colour so colour never ranks wives. The isometric illustrations (item 27) stay, restyled to the Pindo palette with thin lines and muted shading, and used only on the landing page and a few empty screens. The landing page becomes a full page built from the Direction 3 mockup.
+
 ## Open decisions
 
 None right now. New questions go here.
