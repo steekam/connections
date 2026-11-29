@@ -44,7 +44,7 @@ test('searching from Home opens the search screen', async ({ page }) => {
   await box.fill('Wanjiku')
   await box.press('Enter')
   await expect(page).toHaveURL(/\/search\?q=Wanjiku$/)
-  await expect(page.getByText('You searched for “Wanjiku”.')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Find a relative' })).toBeVisible()
 })
 
 // One address for every screen in docs/product/screens.md.
@@ -101,6 +101,8 @@ const screens = [
 ]
 
 test('every screen has a title and a way back', async ({ page }) => {
+  // One unlock for each screen.
+  test.slow()
   for (const path of screens) {
     await openApp(page, path)
     await expect(page.getByRole('heading', { level: 1 }), path).toBeVisible()

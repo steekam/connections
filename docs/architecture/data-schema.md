@@ -649,6 +649,8 @@ None. BRIEF 8's Durable-Objects-per-tree model fits well: the DO is a natural or
 
 The cryptography does not depend on these rules to keep keys secret, but the owner's chance to refuse does.
 
+**Sessions (brief 28, WP-08).** Both sessions travel in HttpOnly, Secure, SameSite=Strict cookies, never in a response body. State-changing requests need the `x-tawi-request` header. An enrolled device gets a new full session from `POST /api/sessions/device` by signing a single-use challenge with its device key. Tables added by `0003_accounts.sql` beside those above: `auth_failures` (guessing limits) and `device_pairings`.
+
 **Pilot (brief 32).** Not built and not routed: trusted-relative recovery (the `SocialRecoveryApi` group is left out of `Api`, so its paths answer 404), editor invites (`mayCreateInvite`: owners only), view links (`mode: 'view'` is a bad request) and in-place identity change (`checkLogAppend` and readers refuse `identity changed`). The first four bullets below apply once trusted-relative recovery returns.
 
 - **Release gate.** `collect` returns the resealed shares, the wrapped UMK, the key bundle and an enrolment session only when `responses` from distinct trustees of the request's set ≥ threshold, now ≥ `release_after` and the status is not `cancelled` or `expired`. It checks `SHA-256(proof)` in constant time first. Before that it says only how many responded and when release is possible.

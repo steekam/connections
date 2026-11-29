@@ -5,9 +5,10 @@
 import { useParams } from '@solidjs/router'
 import { personDetails, valuesOf, type PersonId } from '@tawi/domain'
 import { createMemo, For, onSettled, Show } from 'solid-js'
+import { tieToMe } from '../finder/client'
 import { lifeYears } from '../data/format'
 import { openIssues, relativeGroups } from '../data/relatives'
-import { nameOf, relationToMe, shortName } from '../data/words'
+import { nameOf, shortName } from '../data/words'
 import { Screen } from '../shell/screen'
 import { ViewSwitch } from '../shell/view-switch'
 import { canReadAloud, reading, readScreen, stopReading } from '../state/read-aloud'
@@ -35,10 +36,7 @@ export const ListScreen = (props: { id: PersonId; family: Family; home?: boolean
   const hasChildren = () => groups().some((group) => group.key.startsWith('children-'))
   const toCheck = createMemo(() => (props.home ? openIssues(props.family).length : 0))
   const detail = () =>
-    [
-      relationToMe(props.family.index, props.family.device.meId, props.id),
-      lifeYears(personDetails(state(), props.id)),
-    ]
+    [tieToMe(props.family, props.id), lifeYears(personDetails(state(), props.id))]
       .filter(Boolean)
       .join(' · ')
 

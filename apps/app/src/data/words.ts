@@ -2,12 +2,10 @@
 import {
   activeUnions,
   displayName,
-  findRelationships,
   otherPartner,
   type ParentLinkType,
   type Person,
   type PersonId,
-  type TreeIndex,
   type TreeState,
   type Union,
   type UnionKind,
@@ -71,22 +69,6 @@ export const partnersHeading = (partners: Person[]): string => {
   if (sexes.size === 1 && one === 'female') return several ? 'Wives' : 'Wife'
   if (sexes.size === 1 && one === 'male') return several ? 'Husbands' : 'Husband'
   return several ? 'Partners' : 'Partner'
-}
-
-/**
- * What `id` is to the person holding the phone: "you", "your grandmother". Empty when the
- * phone does not know who that is, or knows no tie.
- */
-export const relationToMe = (
-  index: TreeIndex,
-  meId: PersonId | undefined,
-  id: PersonId,
-): string => {
-  if (!meId || !index.person(meId)) return ''
-  if (meId === id) return 'you'
-  const [closest] = findRelationships(index, meId, id, { maxRelationships: 1 }).relationships
-  if (!closest) return ''
-  return closest.kin.type === 'connected' ? 'in your family' : `your ${closest.label}`
 }
 
 export const UNION_KINDS: Record<UnionKind, string> = {

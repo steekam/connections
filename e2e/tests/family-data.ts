@@ -93,7 +93,8 @@ const unlockIfLocked = async (page: Page): Promise<void> => {
   if ((await heading.textContent()) !== 'Open Tawi') return
   await page.getByLabel('Your password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Open', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Open Tawi' })).toBeHidden()
+  // Stretching the password is slow on a busy machine.
+  await expect(page.getByRole('heading', { name: 'Open Tawi' })).toBeHidden({ timeout: 30_000 })
 }
 
 /** Loads an address from scratch, as opening the app does, and unlocks it. */

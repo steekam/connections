@@ -54,6 +54,15 @@ run = "pnpm --filter @tawi/api exec wrangler d1 migrations apply DB --env previe
 [tasks."db:migrate:prod"]
 run = "pnpm --filter @tawi/api exec wrangler d1 migrations apply DB --env production --remote"
 
+[tasks."deploy:prod"]
+description = "Build, apply D1 migrations to tawi-prod, deploy the tawi Worker and the tawi-site landing page to workers.dev"
+depends = ["build"]
+run = [
+  "pnpm --filter @tawi/api exec wrangler d1 migrations apply tawi-prod --env production --remote",
+  "pnpm --filter @tawi/api exec wrangler deploy --env production",
+  "pnpm --filter @tawi/api exec wrangler deploy -c ../site/wrangler.jsonc",
+]
+
 [tasks."video:walkthroughs"]
 depends = ["build"]
 run = "pnpm --filter e2e exec playwright test -c flashwright.config.ts --project=walkthrough"

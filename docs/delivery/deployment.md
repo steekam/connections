@@ -205,3 +205,21 @@ The domain costs about $10–15 a year. Cloudflare Access for preview is free fo
 3. **Invite safety code: required for Edit invites (recommended) or always optional.** A required code protects against a malicious server swapping in its own key during the invite, at the cost of one extra step. *Recommendation: required for Edit, optional for See, and offered as "Call them and read these 4 words".* The crypto worker should confirm this.
 4. **Off-Cloudflare backup provider.** *Recommendation: Backblaze B2, about $6/TB-month, which costs nothing at launch scale.*
 5. **Who holds the release signing identity.** Keyless Sigstore ties signatures to the GitHub Actions workflow identity, so control of the repo controls the signing. *Recommendation: protect the `production` environment with a required reviewer, and require 2FA plus hardware keys for repo admins.*
+
+## Production (pilot)
+
+Created on 2026-11-29 in the Cloudflare account "Radical Base", with wrangler run from this Mac. Pilot scope only: the workers.dev addresses are temporary, and no preview or staging resources exist yet.
+
+| Resource | Name | Id or address |
+|---|---|---|
+| D1 database | `tawi-prod` (region WEUR) | `b5861eba-4220-46b2-878c-37f9d9631bc1` |
+| R2 bucket | `tawi-blobs-prod` | n/a |
+| Worker (app, API, `TreeSync` DO) | `tawi` | https://tawi.steekam.workers.dev |
+| Worker (landing page, static assets only) | `tawi-site` | https://tawi-site.steekam.workers.dev |
+| Secret | `LOG_HASH_KEY` on `tawi`, set with `wrangler secret put --env production` | value not recorded |
+| Secret | `AUTH_PEPPER` on `tawi`, **not yet set**: run `wrangler secret put AUTH_PEPPER --env production` before the next deploy | not set |
+
+- **Routing:** no custom domain yet, so both Workers run on workers.dev and `preview_urls` is off. The landing page is its own Worker, not `/welcome` on the app Worker, because the app's single-page fallback would otherwise have to share one assets folder with the site.
+- **Config:** `apps/api/wrangler.jsonc` `env.production` names the Worker `tawi` and points at the resources above. The dev and preview sections keep their placeholders.
+- **Deploy:** `mise run deploy:prod` builds, applies D1 migrations to `tawi-prod`, then deploys `tawi` and `tawi-site`.
+- **Smoke check (2026-11-29):** `/api/health` returns 200 with `{"ok":true}`. `/` returns the app HTML with a 200. The landing page returns 200, and its stylesheet and fonts load. Both Workers send CSP, HSTS, Referrer-Policy and nosniff headers.

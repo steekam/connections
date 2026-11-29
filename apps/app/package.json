@@ -22,6 +22,7 @@
     "@tawi/crypto": "workspace:*",
     "@tawi/domain": "workspace:*",
     "@tawi/illustrations": "workspace:*",
+    "@tawi/search": "workspace:*",
     "@tawi/sync": "workspace:*",
     "@ui-sdk/core": "0.1.0-beta.17",
     "@ui-sdk/solid": "0.1.0-beta.17",

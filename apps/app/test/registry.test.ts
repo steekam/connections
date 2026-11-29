@@ -12,6 +12,8 @@ const built = [
   '/family/add',
   '/family/person/:personId',
   '/search',
+  '/connections/finder',
+  '/connections/couple',
   '/me/text-size',
   '/me/removed',
   '/kit',

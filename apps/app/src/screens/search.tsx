@@ -1,42 +1,140 @@
 import { useSearchParams } from '@solidjs/router'
-import { Show } from 'solid-js'
+import { personDetails, type PersonId } from '@tawi/domain'
+import type { SearchHit } from '@tawi/search'
+import { createSignal, For, Show, untrack } from 'solid-js'
+import { lifeYears } from '../data/format'
+import { nameOf } from '../data/words'
+import { useAnswer } from '../finder/client'
+import { familyWords } from '../finder/sentences'
 import { Screen } from '../shell/screen'
+import type { Family } from '../state/family'
+import { PersonAvatar } from '../ui/avatar'
 import { Button } from '../ui/button'
 import { EmptyState } from '../ui/empty-state'
+import { List, ListRow } from '../ui/list'
 import { SearchField } from '../ui/search-field'
+import { NeedsFamily } from './relations/needs-family'
+import { toneOf } from './person-row'
 
-export const Search = () => {
+const SHOWN = 30
+
+/** Years only, never exact dates or places: living relatives stay private in a list. */
+const detail = (family: Family, id: PersonId): string =>
+  [lifeYears(personDetails(family.state, id)), familyWords(family.state, family.index, id)]
+    .filter(Boolean)
+    .join(' · ')
+
+const Results = (props: { family: Family; hits: SearchHit[]; label: string }) => (
+  <List label={props.label}>
+    <For each={props.hits.filter((hit) => props.family.index.person(hit.personId))}>
+      {({ personId: id }) => (
+        <ListRow
+          href={`/family/person/${id}`}
+          title={nameOf(props.family.state, id)}
+          detail={detail(props.family, id) || undefined}
+          leading={
+            <PersonAvatar name={nameOf(props.family.state, id)} tone={toneOf(props.family, id)} />
+          }
+        />
+      )}
+    </For>
+  </List>
+)
+
+const Finder = (props: { family: Family }) => {
   const [params, setParams] = useSearchParams()
-  const query = () => (typeof params.q === 'string' ? params.q : '')
+  const first = untrack(() => (typeof params.q === 'string' ? params.q : ''))
+  const [typed, setTyped] = createSignal(first)
+  const query = () => typed().trim()
+  // One letter would list half the family.
+  const long = () => (query().match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= 2
+  const found = useAnswer(
+    () => props.family,
+    () => (long() ? { kind: 'search' as const, query: query(), limit: SHOWN } : undefined),
+  )
+  const shown = () => (long() ? found() : undefined)
+  const close = () =>
+    shown()?.answer.filter((hit) => hit.match === 'exact' || hit.match === 'prefix') ?? []
+  const similar = () =>
+    shown()?.answer.filter((hit) => hit.match === 'phonetic' || hit.match === 'fuzzy') ?? []
+
+  const change = (value: string) => {
+    setTyped(value)
+    setParams({ q: value }, { replace: true })
+  }
 
   return (
-    <Screen
-      title="Find a relative"
-      parent="/"
-      tab="search"
-      actions={
-        <Button block href="/family/add">
-          Add someone
-        </Button>
-      }
-    >
+    <>
       <SearchField
         label="Find a relative"
         placeholder="Type a name"
-        defaultValue={query()}
-        onSearch={(q) => setParams({ q }, { replace: true })}
+        defaultValue={first}
+        onValueChange={change}
       />
       <Show
-        when={query()}
+        when={shown()}
         fallback={
-          <EmptyState illustration="no-results" title="Search by any name">
-            <p>Type a first name, family name or clan name.</p>
-          </EmptyState>
+          <Show when={!long()}>
+            <EmptyState illustration="no-results" title="Search by any name">
+              <p>Type at least two letters of a first name, family name or clan name.</p>
+            </EmptyState>
+          </Show>
         }
       >
-        <p>You searched for “{query()}”.</p>
+        {(result) => (
+          <Show
+            when={result().answer.length > 0}
+            fallback={
+              <EmptyState
+                illustration="no-results"
+                title={`No one called “${result().question.query}” in this family`}
+              >
+                <Button variant="secondary" href="/family/add/new">
+                  Add someone new
+                </Button>
+              </EmptyState>
+            }
+          >
+            <div class="section" role="status">
+              <Show when={result().answer.some((hit) => hit.partial)}>
+                <p>No one matches every word. These match some of them.</p>
+              </Show>
+              <p class="note">
+                {result().answer.length === 1 ? '1 person' : `${result().answer.length} people`}{' '}
+                found
+              </p>
+            </div>
+            <Show when={close().length > 0}>
+              <Results family={props.family} hits={close()} label="People found" />
+            </Show>
+            <Show when={similar().length > 0}>
+              <section class="section" aria-labelledby="similar-title">
+                <h2 id="similar-title">Similar names</h2>
+                <Results family={props.family} hits={similar()} label="Similar names" />
+              </section>
+            </Show>
+          </Show>
+        )}
       </Show>
-      <p class="note">This page is still being built. Search does not look anything up yet.</p>
-    </Screen>
+    </>
   )
 }
+
+export const Search = () => (
+  <NeedsFamily title="Find a relative" parent="/" tab="search">
+    {(family) => (
+      <Screen
+        title="Find a relative"
+        parent="/"
+        tab="search"
+        actions={
+          <Button block href="/family/add">
+            Add someone
+          </Button>
+        }
+      >
+        <Finder family={family()} />
+      </Screen>
+    )}
+  </NeedsFamily>
+)

@@ -1,3 +1,6 @@
 import { defineConfig } from 'astro/config'
 
-export default defineConfig({})
+// Stylesheets stay external so the CSP (style-src 'self') needs no 'unsafe-inline'.
+export default defineConfig({
+  build: { inlineStylesheets: 'never' },
+})

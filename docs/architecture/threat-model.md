@@ -134,6 +134,8 @@ The pilot ships two owners per tree, editors and viewers, owner-only join invite
 - Mitigations (crypto-design §3.4, workflows §11): the code works only on its own screen, from the live camera, for two minutes; a plain warning; a fresh passkey or password; notice to every device and the email with a one-tap removal that rotates the master and identity keys.
 - **Not covered:** a victim who is on the right screen, ignores the warning and unlocks. Whatever the attacker copied before removal stays copied.
 
+**Account email (brief 28, WP-08).** The server may keep an email address for security notices. It is the one readable personal detail in D1: a database leak shows which addresses have accounts. No mail is sent in the pilot, so nobody is told when a phone is added.
+
 ## 5. What we explicitly do not protect
 
 1. The membership, group and trustee graphs from the server.
