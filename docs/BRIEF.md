@@ -97,6 +97,8 @@ People sign up, build their family tree (by tapping or by talking), share it pri
 
 35. **Living/hidden status is not retroactive (orchestrator, from WP-06).** The server keeps every encrypted update in the pilot, so marking a person living or hidden later does not erase values already written to the main document; a member with only the main key and a modified app could recover them. For the pilot: restricted fields of people marked living (the default for anyone not known to be dead, item 21) go to the details document from the first entry, and the app warns when an owner marks someone hidden that earlier members may already have seen their details. Proper erasure (re-keying the main document) comes after the pilot.
 
+36. **Visual redesign and a proper landing page are back in scope (user, 2026-11-29).** The current look reads as child-targeted: elder-friendly was taken to mean big and bright instead of legible and calm. A design worker produces an impeccable critique and three directions (docs/design/); the user picks one; then one worker applies it to the app tokens and components and builds a full landing page (replacing the one-page site).
+
 ## Open decisions
 
 None right now. New questions go here.
