@@ -1,12 +1,8 @@
+import { exports } from 'cloudflare:workers'
 import { expect, test } from 'vitest'
-import app, { hello } from '../src/index'
-
-test('hello', () => {
-  expect(hello()).toBe('hello from @tawi/api')
-})
 
 test('GET /api/health returns 200', async () => {
-  const res = await app.request('/api/health')
+  const res = await exports.default.fetch('http://app.test/api/health')
   expect(res.status).toBe(200)
   expect(await res.json()).toEqual({ ok: true })
 })
