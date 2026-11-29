@@ -25,6 +25,11 @@ export const Me = () => (
     <List label="This phone">
       <ListRow href="/me/text-size" title="Writing size and simple mode" />
       <ListRow href="/me/removed" title="Recently removed" />
+      <ListRow href="/me/privacy" title="Privacy" />
+    </List>
+    <List label="Help">
+      <ListRow href="/feedback" title="Something’s wrong?" />
+      <ListRow href="/feedback?kind=idea" title="Give feedback" />
     </List>
     <Show when={status() === 'ready'}>
       <Button variant="secondary" onClick={lockFamily}>

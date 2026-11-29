@@ -1,5 +1,5 @@
-import { createRouter, type RouteDefinition } from '@solidjs/router'
-import { lazy, Loading, Show, type ParentProps } from 'solid-js'
+import { createRouter, useLocation, type RouteDefinition } from '@solidjs/router'
+import { createEffect, lazy, Loading, Show, type ParentProps } from 'solid-js'
 import { AddRelative, AddRelativeChooser } from './screens/add-relative'
 import { AddUnlinked, FirstPerson } from './screens/add-person'
 import { AddSomeone } from './screens/add-someone'
@@ -22,6 +22,8 @@ import { Me } from './screens/me'
 import { WritingSettings } from './screens/writing-settings'
 import { trackNavigation } from './shell/history'
 import { status } from './state/family'
+import { arriveAt } from './support/screen-name'
+import { track } from './support/telemetry'
 import { IllustrationSlot } from './ui/illustration'
 import { Toasts } from './ui/toast'
 
@@ -81,6 +83,8 @@ const routes: RouteDefinition[] = [
   { path: '/connections/couple', component: lazy(() => import('./screens/relations/couple')) },
   { path: '/me/text-size', component: WritingSettings },
   { path: '/me/removed', component: Removed },
+  { path: '/me/privacy', component: lazy(() => import('./screens/privacy')) },
+  { path: '/feedback', component: lazy(() => import('./screens/feedback')) },
   { path: '/kit', component: lazy(() => import('./screens/kit')) },
   ...screens.map((spec) => ({ path: spec.path, component: () => <Placeholder spec={spec} /> })),
   { path: '*rest', component: NotFound },
@@ -98,6 +102,14 @@ const CannotOpen = () => (
 
 const Root = (props: ParentProps) => {
   trackNavigation()
+  const location = useLocation()
+  createEffect(
+    () => location.pathname,
+    (pathname) => {
+      const screen = arriveAt(pathname)
+      if (screen) track({ event: 'screen', screen })
+    },
+  )
   return (
     <>
       <Show when={status() !== 'loading'}>

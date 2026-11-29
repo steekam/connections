@@ -43,6 +43,7 @@ import {
   TreeId,
   TreeRole,
 } from './schemas'
+import { FeedbackApi, TelemetryApi } from './telemetry'
 
 // Every endpoint except `health` and the blob routes is a stub that answers
 // `NotImplemented` until the package named in its group comment fills it in.
@@ -740,24 +741,6 @@ export class BlobsApi extends HttpApiGroup.make('blobs')
   .middleware(Authentication)
   .prefix('/api/trees') {}
 
-// ---------------------------------------------------------------- telemetry (WP-17)
-export class TelemetryApi extends HttpApiGroup.make('telemetry')
-  .add(
-    HttpApiEndpoint.post('report', '/', {
-      // Only an error code, the app version and stack frames as file:line. Never messages.
-      payload: Schema.Struct({
-        code: Schema.String.check(Schema.isPattern(/^[a-z0-9_.-]{1,64}$/)),
-        appVersion: Schema.String.check(Schema.isPattern(/^[0-9A-Za-z.+-]{1,32}$/)),
-        frames: Schema.Array(
-          Schema.String.check(Schema.isPattern(/^[\w./-]{1,200}:\d{1,6}(:\d{1,6})?$/)),
-        ).check(Schema.isMaxLength(50)),
-      }),
-      success: HttpApiSchema.NoContent,
-      error: NotImplemented,
-    }),
-  )
-  .prefix('/api/telemetry') {}
-
 // ---------------------------------------------------------------- waitlist (WP-27)
 export class WaitlistApi extends HttpApiGroup.make('waitlist')
   .add(
@@ -784,6 +767,7 @@ export class Api extends HttpApi.make('tawi')
   .add(GroupsApi)
   .add(BlobsApi)
   .add(TelemetryApi)
+  .add(FeedbackApi)
   .add(WaitlistApi)
   .middleware(RequestValidation)
   .middleware(ApiRateLimit) {}

@@ -21,6 +21,7 @@ import { createMembershipSource, type StoredMembership } from '../data/membershi
 import { createSyncStore } from '../data/sync-store'
 import { attachShared, db, deviceRecord, familyVault, reloadShared, saved } from '../state/family'
 import { setSaveStatus, setWriting } from '../state/save-status'
+import { reportSyncFailure } from '../support/telemetry'
 import { webSocketTransport } from './transport'
 
 export type Member = {
@@ -99,6 +100,9 @@ const serverFetch = (treeId: ApiTreeId) => async (stored: StoredMembership) => {
   }
 }
 
+/** Told when another tab turns out to hold the tree. */
+let busy: (() => void) | undefined
+
 const acquire = (name: string): Promise<void> =>
   new Promise((acquired) => {
     const hold = () =>
@@ -109,6 +113,7 @@ const acquire = (name: string): Promise<void> =>
     void navigator.locks.request(name, { ifAvailable: true }, (lock) => {
       if (lock) return hold()
       setOtherTab(true)
+      busy?.()
       void navigator.locks.request(name, () => {
         setOtherTab(false)
         return hold()
@@ -217,7 +222,10 @@ const run = async (): Promise<void> => {
       }
       update()
     },
-    onError: (error) => console.error(error),
+    onError: (error) => {
+      console.error(error)
+      reportSyncFailure('unknown')
+    },
   })
 
   live = { replica, membership, client, status: () => status }
@@ -230,7 +238,13 @@ const run = async (): Promise<void> => {
   replica.subscribe((event) => {
     if (event.type === 'applied') reloadShared()
     if (event.type === 'reopen') void restartSync()
-    if (event.type === 'failed') console.error(event.error)
+    if (event.type === 'failed') {
+      console.error(event.error)
+      reportSyncFailure('storage')
+    }
+    if (event.type === 'warning' && event.warning.code === 'cannot-send' && !removed) {
+      reportSyncFailure('refused')
+    }
     if (event.type === 'local') setSaveStatus(status === 'offline' ? 'offline' : 'sending')
     else queueMicrotask(update)
   })
@@ -249,6 +263,13 @@ export const startSync = (): Promise<void> =>
 export const flushSync = async (): Promise<void> => {
   await live?.replica.idle()
 }
+
+/** Resolves once the engine holds the tree, or once it is clear that it cannot here. */
+export const openShared = (): Promise<void> =>
+  new Promise((resolve) => {
+    busy = resolve
+    void startSync().then(resolve)
+  })
 
 export const stopSync = async (): Promise<void> => {
   await starting

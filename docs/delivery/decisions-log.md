@@ -266,7 +266,6 @@ Screenshots are in `docs/delivery/screens/wp13/` (390px and 1280px; light, dark,
 17. `home.spec.ts` now matches "Back" exactly, because "Back to me" also contains it.
 18. **The WebKit offline test (WP-12 item 16) is a hang under load.** With the 18 new tree tests, the service worker's install stopped on one fetch that never returned, in 3 of 6 full runs (0 of 6 on `main`, and 0 of 6 without `tree.spec.ts`). Every test context was installing the service worker, so `tree.spec.ts` now stubs `register()`. After that the offline test passed 8 of 8 full runs. The root cause in WebKit or `wrangler dev` is still unknown; new e2e files that do not test offline use should stub it too.
 19. **Rare end-to-end failures under heavy machine load** (load average 20 to 55): of 16 full runs after item 18, 14 were clean. `family.spec.ts` "a second wife" failed once, then passed 24 of 24 repeats. `home.spec.ts` "the pictures draw" failed once, then passed 30 of 30. The last 5 full runs were clean.
-||||||| 5491581
 
 ## WP-16 Search and "How are we related?" (2026-11-29)
 
@@ -320,9 +319,52 @@ applies migration `0003_accounts`.
 18. **`log-wire.ts` uses `crypto.subtle`** without `globalThis`, so that the Worker's types accept `@tawi/crypto/wire`.
 19. **`failFastWhenIdle` is off in the end-to-end config:** Flashwright gave up on unlocks that were still stretching the password on a busy machine. The WebKit offline test of WP-12 note 16 still hangs now and then under load.
 
+## CI speed-up (2026-11-29)
+
+Timings are from this Mac. Another worker shared the CPU, with load between 30 and 77, so treat them as rough. Before is current `main` (6cfb73c), after is this branch merged with `main`. Both ran the same tasks.
+
+| Task | Before | After |
+|---|---|---|
+| install, warm pnpm store | 3.8 s | 0.5 s |
+| lint | 0.6 s | 0.3 s |
+| typecheck, all packages | 4.3 s | 2.7 s |
+| test, all packages | 35.7 s | 18.5 s |
+| build, apps and API | 3.8 s | 2.5 s |
+| build:site (now separate) | 0.7 s | 2.2 s |
+| e2e, Playwright, both projects | 90.4 s | 84.7 s |
+| test:perf (new job, not in the default run) | none | 18.3 s |
+| ci (format, lint, typecheck, test) | none | 19.7 s |
+
+e2e time barely moves, because its work is the same. The CI savings come from running Chromium only on pull requests, caching browsers, and not building twice.
+
+1. **Unit tests run with `pnpm -r --no-sort`.** Topological order made packages wait for packages they do not need. The api package waited for app, which waited for sync. Two interleaved rounds on the same machine: 29.2 s to 16.8 s, and 22.3 s to 15.1 s. Build keeps the topological order, because `apps/api` reads `apps/app/dist`.
+2. **Timing tests moved to `test:perf`.** The finder perf test, the village test (renamed to `relationship.village.perf.test.ts`) and the search benchmark run one package at a time, nightly and on pushes to `main`. Thresholds are unchanged. The default run skips them through `vitest.config.ts`.
+3. **TypeScript is incremental.** A warm typecheck took 0.9 to 1.0 s against 2.3 s cold, locally. CI does not cache the `.tsbuildinfo` files: a cache restore costs more than the 1.3 s it saves.
+4. **`build` skips `apps/site`.** `build:site` builds it, and `deploy:prod` depends on both, so the production deploy is unchanged.
+5. **CI shape.** A `plan` job reads the changed files. A pull request runs the packages changed since `origin/main` and their dependents; a change outside `apps/`, `packages/`, `e2e/` and `docs/`, or a push to `main`, runs everything. Format, lint, typecheck and unit tests run in parallel. The build runs once and uploads `apps/app/dist`, `apps/api/dist` and the manifest, and e2e downloads them. e2e waits for the fast gate and runs only when app code changed. Pull requests run Chromium; `main` runs Chromium and WebKit as separate jobs. The Flashwright browser download is cached on its version. `.github/actions/setup` holds the one install step, with the pnpm store cached on the lockfile.
+6. **e2e is not sharded.** The whole suite takes about 85 s for both projects. Shards would each start their own `wrangler dev` pair, which costs more than it saves.
+7. **Source maps.** Vite's production build already leaves them off, and the Worker dry run does not emit them, so there was nothing to turn off.
+8. **`ci` is the fast gate.** `ci:full` adds e2e. `check` runs format, lint, typecheck and the tests of packages changed since `main`.
+
+**Known, not changed**
+
+- Some load-sensitive tests use Vitest's default 5 s timeout and failed once each under load of 30 to 80: `relationship.properties.test.ts` (domain, a property test that took 5.97 s), `membership.test.ts` (crypto), and the WebKit tests `family.spec.ts` "a second wife" and `pwa.spec.ts`. Each passed when rerun alone. Raising their timeouts or moving them to `test:perf` is a follow-up.
+- A workflow with `paths-ignore` reports no check on a docs-only pull request. If the branch protection requires these checks, the merge waits forever. Mark them as not required, or add a no-op job that always reports.
+- Line 269 of this file, `||||||| 5491581`, is a merge-conflict marker left in `main` before this change. It is not part of this change.
+
+## Telemetry, error reports and feedback (brief 39, 2026-11-29)
+
+1. **Feedback email is not live.** `steekam.me` already has an MX record, so Email Routing was not enabled (deployment.md, "Feedback email"). Messages are stored in D1 until the owner decides. The `send_email` binding is commented out in `env.production`.
+2. **Built before package B finished**, against the brief's "after package B", on the orchestrator's instruction. `reportSyncFailure` and the `sync_failure` event exist but nothing calls them yet: sync should call it where a push or pull fails.
+3. **`/api/telemetry` changed shape.** The stub's `{code, appVersion, frames}` became a union of named events, each refusing unknown fields.
+4. **The consent switch starts on at sign-up**, and nothing is sent until the person continues. Phones that already have an account send nothing until the switch in Me → Privacy is turned on.
+5. **The offline fallback needs an address in the app**, so `apps/app/vite.config.ts` puts the support address into the public bundle. The WhatsApp link has no number: the person chooses who gets it.
+6. **A locked phone cannot open the form**, because the lock screen has no menu. A person who cannot unlock has no in-app way to report it.
+7. **Plain names live in `@tawi/api-contract/names`**, a module with no imports, so that first load stays inside the 335 kB budget (333.5 kB now).
+8. **App version** is `apps/app/package.json` (0.0.0) and the build is the short git commit.
 ## WP-09 and WP-14 Server sync and sharing, pilot package B (2026-11-29)
 
-**Before the next production deploy:** `deploy:prod` applies migration `0004_invite_guesses`. No
+**Before the next production deploy:** `deploy:prod` applies migration `0005_invite_guesses`. No
 new secret or binding.
 
 **Server**
@@ -365,8 +407,13 @@ new secret or binding.
 16. **Tests:** the Durable Object tests sign real log entries and envelopes but use random
     ciphertext, because libsodium cannot load in workerd. The end-to-end test covers the engine
     against the real server with two browser contexts. The spoken-code path and the WhatsApp and
-    SMS links have no end-to-end test. `E2E_PORT` moves the end-to-end servers. The screen sweep
+    SMS links have no end-to-end test. `E2E_PORT` moves the end-to-end servers and gives them their own databases. The screen sweep
     in `home.spec.ts` now ignores 401s, which "My phones" gets for the made-up test account.
+
+17. **First-load budget raised from 335 to 340 kB** (336.7 kB now). Sharing adds about 3 kB.
+
+18. **`sync_failure` telemetry** is sent for a stopped client, a failed local write and a refused
+    push. Being offline is not reported.
 
 **CPU per request**, measured in local workerd on an M-series Mac. Expect Cloudflare to be slower.
 These run inside the Durable Object, whose CPU limit is far above the Worker's 10 ms.

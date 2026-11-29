@@ -16,17 +16,8 @@ export const GroupsHandlers = HttpApiBuilder.group(Api, 'groups', (handlers) =>
   handlers.handleAll({ create: notImplemented, get: notImplemented }),
 )
 
-export const TelemetryHandlers = HttpApiBuilder.group(Api, 'telemetry', (handlers) =>
-  handlers.handleAll({ report: notImplemented }),
-)
-
 export const WaitlistHandlers = HttpApiBuilder.group(Api, 'waitlist', (handlers) =>
   handlers.handleAll({ join: notImplemented }),
 )
 
-export const StubHandlers = Layer.mergeAll(
-  SystemHandlers,
-  GroupsHandlers,
-  TelemetryHandlers,
-  WaitlistHandlers,
-)
+export const StubHandlers = Layer.mergeAll(SystemHandlers, GroupsHandlers, WaitlistHandlers)

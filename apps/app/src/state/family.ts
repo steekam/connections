@@ -159,14 +159,21 @@ export const openFamily = async (
   const stored = await repo.loadDevice()
   device = stored ?? { accountId: accountId as AccountId, recent: [], hidden: [], ...initial }
   if (!stored) await repo.saveDevice(device)
-  // A shared tree shows what is stored, read-only, until the sync engine takes it over. It may
-  // never do so here: another tab can be holding it.
-  if (device.shared) shared = { mayEdit: () => false }
-  const opened = device.treeId && (await repo.loadTree(device.treeId))
-  if (opened) open(opened)
+  if (device.shared) {
+    setRecord(device)
+    // Local work only, so it is quick and needs no internet. The tree is not shown before it,
+    // so that no change can be made that the engine would not hear of.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await (await import('../sharing/live')).openShared()
+  }
+  if (!session) {
+    // A shared tree the engine could not take (another tab holds it) can only be looked at.
+    if (device.shared) shared = { mayEdit: () => false }
+    const opened = device.treeId && (await repo.loadTree(device.treeId))
+    if (opened) open(opened)
+  }
   setRecord(device)
   setStatus('ready')
-  if (device.shared) void import('../sharing/live').then((live) => live.startSync())
 }
 
 /** The open vault, for the sync engine's own rows. */

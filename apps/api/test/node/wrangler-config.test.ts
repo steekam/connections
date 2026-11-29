@@ -17,6 +17,7 @@ interface Bindings {
   readonly r2_buckets?: ReadonlyArray<{ binding: string; bucket_name: string }>
   readonly durable_objects?: { bindings: ReadonlyArray<{ name: string; class_name: string }> }
   readonly ratelimits?: ReadonlyArray<{ name: string }>
+  readonly analytics_engine_datasets?: ReadonlyArray<{ binding: string }>
 }
 
 const stripJsonc = (text: string) => text.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1')
@@ -38,7 +39,8 @@ test.each([
   ])
   expect(env.r2_buckets?.map((b) => b.binding)).toEqual(['BLOBS'])
   expect(env.durable_objects?.bindings).toEqual([{ name: 'TREE_SYNC', class_name: 'TreeSync' }])
-  expect(env.ratelimits?.map((r) => r.name)).toEqual(['AUTH_LIMIT', 'API_LIMIT'])
+  expect(env.ratelimits?.map((r) => r.name)).toEqual(['AUTH_LIMIT', 'API_LIMIT', 'FEEDBACK_LIMIT'])
+  expect(env.analytics_engine_datasets?.map((d) => d.binding)).toEqual(['EVENTS'])
 })
 
 // Production holds the real pilot D1 id (not a secret without account credentials);

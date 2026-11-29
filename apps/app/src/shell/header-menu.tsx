@@ -19,6 +19,7 @@ export const HeaderMenu = (props: { extra?: MenuAction[] }) => {
         ]
       : []),
     { label: 'Writing size', icon: TextSizeIcon, onSelect: () => setSizeOpen(true) },
+    { label: 'Something’s wrong?', href: '/feedback' },
     ...(undoable() > 0
       ? [{ label: 'Undo the last change', onSelect: () => void undoStack.undoLast() }]
       : []),

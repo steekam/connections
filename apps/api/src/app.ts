@@ -27,6 +27,7 @@ import { InvitesHandlers } from './handlers/invites'
 import { TreesHandlers } from './handlers/trees'
 import { RecoveryHandlers, SessionsHandlers } from './handlers/sessions'
 import { StubHandlers } from './handlers/stubs'
+import { SupportHandlers } from './handlers/telemetry'
 import { withSecurityHeaders } from './http/security-headers'
 import { SyncGate, SyncRoutes } from './http/sync'
 import { logEvent, LoggerLive } from './log'
@@ -109,6 +110,7 @@ export const makeApp = (env: Env, options: AppOptions = {}) => {
       SessionsHandlers,
       DevicesHandlers,
       RecoveryHandlers,
+      SupportHandlers,
     ]),
     Layer.provide([
       options.authentication ?? AuthenticationLive,

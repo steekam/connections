@@ -1,0 +1,98 @@
+import { Feedback, TelemetryEvent } from '@tawi/api-contract'
+import { Schema } from 'effect'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { screens } from '../src/screens/registry'
+import { setSharing } from '../src/support/consent'
+import { collectContext, contextLines } from '../src/support/context'
+import { errorType, ownFrames, reportError } from '../src/support/errors'
+import { arriveAt, screenTemplate } from '../src/support/screen-name'
+
+const ID = '01J9ZK3Q7M8N4P5R6S7T8V9W0X'
+const origin = 'https://tawi.example'
+let sent: string[] = []
+
+beforeEach(() => {
+  sent = []
+  vi.stubGlobal('navigator', {
+    userAgent:
+      'Mozilla/5.0 (Linux; Android 15; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36',
+    language: 'en-GB',
+    onLine: true,
+    storage: { estimate: async () => ({ usage: 4_200_000, quota: 900_000_000 }) },
+  })
+  vi.stubGlobal('window', {
+    location: { origin, pathname: `/family/person/${ID}` },
+    matchMedia: () => ({ matches: false }),
+  })
+  vi.stubGlobal('document', { title: 'Amina Wanjiru · Tawi' })
+  vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
+    sent.push(String(init.body))
+    return new Response(null, { status: 204 })
+  })
+})
+afterEach(() => {
+  setSharing(false)
+  vi.unstubAllGlobals()
+})
+
+const strictly = { onExcessProperty: 'error' } as const
+
+test('addresses become route templates, so ids stay on the phone', () => {
+  expect(screenTemplate(`/family/person/${ID}/note/${ID}`)).toBe(
+    '/family/person/:personId/note/:noteId',
+  )
+  expect(screenTemplate('/family/add/new')).toBe('/family/add/new')
+  expect(screenTemplate('/invite/secret-token')).toBe('/invite/:token')
+  expect(screenTemplate('/Amina')).toBe('other')
+  for (const { path } of screens) expect(screenTemplate(path)).not.toBe('other')
+})
+
+test('the feedback context holds only technical details', async () => {
+  arriveAt(`/family/person/${ID}`)
+  arriveAt('/feedback')
+  const context = await collectContext()
+  expect(context).toMatchObject({
+    browser: 'Chrome 142',
+    os: 'Android 15',
+    display: 'browser',
+    screen: '/family/person/:personId',
+    storageUsedMb: 4,
+    storageQuotaMb: 900,
+  })
+  expect(() =>
+    Schema.decodeUnknownSync(Feedback)({ kind: 'idea', message: 'x', context }, strictly),
+  ).not.toThrow()
+  const everything = JSON.stringify([context, contextLines(context)])
+  expect(everything).not.toContain(ID)
+  expect(everything).not.toContain('Amina')
+})
+
+test('an error report has the type and our own files, never the message', () => {
+  const error = new TypeError('Amina Wanjiru is undefined')
+  error.stack = [
+    'TypeError: Amina Wanjiru is undefined',
+    `    at save (${origin}/assets/index-Ab_1.js:3:456)`,
+    '    at https://elsewhere.example/assets/x.js:1:1',
+    `open@${origin}/assets/tree-9.js:10:2`,
+  ].join('\n')
+  expect(ownFrames(error.stack, origin)).toEqual([
+    'assets/index-Ab_1.js:3:456',
+    'assets/tree-9.js:10:2',
+  ])
+  expect(errorType({ name: 'AminaError' })).toBe('Other')
+
+  reportError(error)
+  expect(sent).toEqual([]) // no agreement yet
+  setSharing(true)
+  for (let line = 1; line <= 9; line++) {
+    const next = new RangeError('Amina')
+    next.stack = `at ${origin}/assets/a.js:${line}:1`
+    reportError(next)
+  }
+  // Five reports a page load, and the first one above used one of them.
+  expect(sent).toHaveLength(4)
+  expect(sent.join()).not.toMatch(/Amina|message/)
+  for (const body of sent) {
+    expect(() => Schema.decodeUnknownSync(TelemetryEvent)(JSON.parse(body), strictly)).not.toThrow()
+  }
+})
