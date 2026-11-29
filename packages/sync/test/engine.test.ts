@@ -104,9 +104,35 @@ describe('offline first', () => {
     await sync(server, editor, owner)
     expect(names(editor.state())).toEqual(['Too late'])
     expect(names(owner.state())).toEqual([])
-    expect(editor.replica.outbox()).toHaveLength(1)
+    // Taken out of the outbox, and kept in case access returns.
+    expect(editor.replica.outbox()).toEqual([])
+    expect((await editor.store.load()).pending.map((p) => p.doc)).toEqual(['main'])
     expect(editor.replica.warnings().map((w) => w.code)).toEqual(['cannot-send'])
     expect(editor.events.map((e) => e.type)).toContain('reopen')
+  })
+
+  test('losing details access does not hold back the other changes', async () => {
+    const world = await setUp()
+    const { server, family, owner } = world
+    const editor = await join(world, 'editor')
+    const anyango = add(owner, 'Anyango', true)
+    await sync(server, owner, editor)
+    editor.disconnect()
+    // A details change is queued first, then a main one.
+    born(editor, anyango, 1990)
+    await editor.replica.flush()
+    add(editor, 'Otieno')
+    await editor.replica.flush()
+    await family.rotate(
+      [{ type: 'role-changed', accountId: editor.who.accountId, role: 'editor', details: false }],
+      owner,
+    )
+    await sync(server, editor, owner)
+    expect(names(owner.state())).toEqual(['Anyango', 'Otieno'])
+    expect(owner.state().persons[anyango]!.events).toEqual({})
+    expect(editor.replica.outbox()).toEqual([])
+    expect((await editor.store.load()).pending.map((p) => p.doc)).toEqual(['details'])
+    expect(editor.replica.warnings().map((w) => w.code)).toEqual(['cannot-send'])
   })
 
   test('a viewer given details access fetches the details on the next open', async () => {

@@ -73,7 +73,8 @@ export const createSession = (replica: Replica, send: (message: ClientMessage) =
         inFlight = undefined
         const { reason, heads } = message
         if (reason === 'rotating' || reason === 'held') return 'later'
-        if (reason === 'epoch-stale' || reason === 'counter' || reason === 'chain') {
+        // `role` too: one kind may be refused while the rest can still be sent.
+        if (['epoch-stale', 'counter', 'chain', 'role'].includes(reason)) {
           if (++reseals > MAX_RESEALS) {
             reseals = 0
             return 'later'

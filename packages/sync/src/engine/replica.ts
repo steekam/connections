@@ -81,6 +81,8 @@ export type ReplicaEvent =
   | { type: 'warning'; warning: Warning }
   /** Details access changed: close this replica and open a new one. */
   | { type: 'reopen' }
+  /** The store would not write: the newest changes are not saved. Open a new replica. */
+  | { type: 'failed'; error: unknown }
 
 export type ReplicaOptions = {
   treeId: string
@@ -178,6 +180,7 @@ export const openReplica = async (options: ReplicaOptions) => {
       await store.write({ ...change, state: snapshot() })
     } catch (error) {
       broken = error
+      emit({ type: 'failed', error })
       throw error
     }
   }
@@ -711,22 +714,18 @@ export const openReplica = async (options: ReplicaOptions) => {
     })
 
   /**
-   * After `epoch-stale`, `counter` or `chain`: seals the whole outbox again after the heads the
-   * server gave, in order, with the current keys. Call only once caught up, so that what the
-   * server already has is no longer in the outbox. False when it must not be sent.
+   * After `epoch-stale`, `counter`, `chain` or `role`: seals the outbox again after the heads the
+   * server gave, in order, with the current keys. What this device may no longer send goes back
+   * to pending, so that it does not hold up the rest. Call only once caught up, so that what the
+   * server already has is no longer in the outbox. False when nothing can be sent.
    */
-  const reseal = (heads: readonly StreamHead[]): Promise<boolean> =>
-    run(async () => {
-      const current = await source.refresh()
+  const reseal = async (heads: readonly StreamHead[]): Promise<boolean> => {
+    const current = await source.refresh()
+    return run(async () => {
       checkLog()
-      const kinds = [...new Set(outbox.map((entry) => entry.kind))]
-      const positions = new Map<EnvelopeKind, ChainState>()
-      for (const kind of kinds) {
-        if (!maySend(kind, current)) {
-          warn('cannot-send', 'access')
-          await write({})
-          return false
-        }
+      const allowed = outbox.filter((entry) => maySend(entry.kind, current))
+      const refused = outbox.filter((entry) => !maySend(entry.kind, current))
+      for (const kind of new Set(outbox.map((entry) => entry.kind))) {
         const server = heads.find((h) => h.kind === kind) ?? CHAIN_START
         const seen = guard.last(kind, treeId, ownKey)
         const floor = current.view.floor(current.view.epoch, ownKey, kind)
@@ -739,13 +738,22 @@ export const openReplica = async (options: ReplicaOptions) => {
           await write({})
           return false
         }
-        positions.set(kind, { counter: server.counter, hash: server.hash })
+        chains[kind] = { counter: server.counter, hash: server.hash }
       }
-      for (const [kind, position] of positions) chains[kind] = position
-      outbox = outbox.map((entry) => seal(entry.kind, entry, current))
-      await write({ replaceOutbox: outbox })
-      return true
+      // Updates wait as pending in case access returns. A snapshot is only a cache, and an
+      // inbox item this device may not send is given up with the warning.
+      const back: PendingUpdate[] = refused.flatMap((entry) =>
+        entry.kind === 'update' || entry.kind === 'details-update'
+          ? [{ id: entry.id, doc: envelopeScope(entry.kind), update: entry.body }]
+          : [],
+      )
+      if (refused.length > 0) warn('cannot-send', 'access')
+      outbox = allowed.map((entry) => seal(entry.kind, entry, current))
+      pending.push(...back)
+      await write({ replaceOutbox: outbox, addPending: back })
+      return outbox.length > 0
     })
+  }
 
   const rejected = (reason: PushRejection) =>
     run(async () => {

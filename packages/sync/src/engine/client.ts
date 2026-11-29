@@ -105,12 +105,13 @@ export const createSyncClient = (options: ClientOptions) => {
     ),
   )
 
-  const flush = Effect.promise(() => replica.flush()).pipe(
+  const flush = Effect.tryPromise({ try: () => replica.flush(), catch: (error) => error }).pipe(
     Effect.andThen(
       Effect.sync(() => {
         if (inbox) Queue.offerUnsafe(inbox, { type: 'push' })
       }),
     ),
+    Effect.catch((error) => Effect.sync(() => options.onError?.(error))),
   )
 
   const program = Effect.gen(function* () {
