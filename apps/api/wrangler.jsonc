@@ -24,7 +24,11 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TreeSync"] }],
 
   // ---- dev (wrangler dev, Miniflare state in .wrangler/state)
-  "vars": { "ENVIRONMENT": "dev", "LOG_HASH_KEY": "dev-only-not-a-secret" },
+  "vars": {
+    "ENVIRONMENT": "dev",
+    "LOG_HASH_KEY": "dev-only-not-a-secret",
+    "AUTH_PEPPER": "dev-only-not-a-secret",
+  },
   "d1_databases": [
     {
       "binding": "DB",
@@ -41,7 +45,8 @@
   ],
 
   "env": {
-    // LOG_HASH_KEY is a secret in preview and production: `wrangler secret put LOG_HASH_KEY --env <name>`.
+    // LOG_HASH_KEY and AUTH_PEPPER are secrets in preview and production:
+    // `wrangler secret put <NAME> --env <name>`. Changing AUTH_PEPPER breaks every password login.
     "preview": {
       "routes": [{ "pattern": "preview.app.example.invalid", "custom_domain": true }],
       "vars": { "ENVIRONMENT": "preview" },

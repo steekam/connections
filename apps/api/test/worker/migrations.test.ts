@@ -3,8 +3,13 @@ import { expect, test } from 'vitest'
 
 // data-schema.md §3.1
 const expectedTables = [
+  'account_emails',
+  'account_identities',
   'accounts',
+  'auth_failures',
   'blobs',
+  'device_certificates',
+  'device_pairings',
   'devices',
   'group_key_wraps',
   'group_members',
@@ -24,6 +29,7 @@ const expectedTables = [
   'tree_keyrings',
   'tree_members',
   'trees',
+  'webauthn_challenges',
 ]
 
 const tables = async () =>
@@ -33,7 +39,7 @@ const tables = async () =>
     ).all<{ name: string }>()
   ).results.map((row) => row.name)
 
-test('0001_init creates every server table and nothing else', async () => {
+test('the migrations create every server table and nothing else', async () => {
   expect(await tables()).toEqual(expectedTables)
 })
 
@@ -46,6 +52,8 @@ test('no column can hold readable tree content or contact details', async () => 
   const forbidden = /(^|_)(name|title|email|phone|place|date|note|display)(_|$)/
   for (const table of await tables()) {
     const { results } = await env.DB.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>()
+    // The one exception: the address for security notices (brief 28).
+    if (table === 'account_emails') continue
     for (const { name } of results) expect(`${table}.${name}`).not.toMatch(forbidden)
   }
 })

@@ -12,7 +12,9 @@
   },
   "dependencies": {
     "@effect/sql-d1": "4.1.7",
+    "@simplewebauthn/server": "14.1.0",
     "@tawi/api-contract": "workspace:*",
+    "@tawi/crypto": "workspace:*",
     "effect": "4.1.7"
   },
   "devDependencies": {

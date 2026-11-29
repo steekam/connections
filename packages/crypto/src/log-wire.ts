@@ -313,7 +313,7 @@ export function parseLogEntry(entry: Uint8Array): ParsedLogEntry {
 // What the next entry carries as `prevHash`. It covers the previous signature too. SHA-256, because
 // the Worker checks the chain with WebCrypto.
 export async function logEntryHash(entry: Uint8Array): Promise<Uint8Array> {
-  const digest = await globalThis.crypto.subtle.digest(
+  const digest = await crypto.subtle.digest(
     'SHA-256',
     new Uint8Array(concat(label('log-entry'), entry)),
   )
@@ -329,7 +329,7 @@ export function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
 // Worker. SHA-512 cut to 32 bytes, because the client computes it synchronously with libsodium,
 // whose standard build has SHA-512 and no SHA-256.
 export async function envelopeDigest(envelope: Uint8Array): Promise<Uint8Array> {
-  const digest = await globalThis.crypto.subtle.digest(
+  const digest = await crypto.subtle.digest(
     'SHA-512',
     new Uint8Array(concat(label('envelope-hash'), envelope)),
   )
