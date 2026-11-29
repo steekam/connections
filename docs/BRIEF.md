@@ -93,7 +93,7 @@ People sign up, build their family tree (by tapping or by talking), share it pri
     - **C. Search and "How are we related?" screens** (WP-16), incl. the couple check within a shared tree. After WP-13, alongside A.
     - **D. Deploy and one-page site** (WP-18, cut down): Cloudflare resources under the user's already-authenticated account (wrangler on this Mac, or the executor connection), workers.dev address, a landing page with sign-up, live smoke tests.
     - **Cut until after the pilot:** print/flipbook templates, cross-tree same-person linking, groups, video walkthroughs, crypto review #4 (required before any public launch), signed reproducible releases (WP-17), and the short round-3 check.
-    - **Working rules:** workers run on Sonnet at medium effort, at most two at once, one browser test pass per package, no separate review rounds.
+    - **Working rules:** workers run on Sonnet at medium effort, at most two at once, one browser test pass per package, no separate review rounds. Mechanical, well-specified work (deploy setup, the static landing page, config, small fixes) may run on Haiku; security, crypto, sync, auth and design-heavy work stays on Sonnet.
 
 ## Open decisions
 
