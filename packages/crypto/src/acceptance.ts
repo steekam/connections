@@ -99,7 +99,10 @@ export function confirmClosedEnvelopes(
     for (let expected = counter; expected >= 1; expected--) {
       const header = byHash.get(toBase64Url(at))
       if (header === undefined || header.kind !== kind || header.counter !== expected) break
-      links.add(streamHash(devicePublicKey, kind, at))
+      const link = streamHash(devicePublicKey, kind, at)
+      // Walked already, from a later cutoff.
+      if (links.has(link)) break
+      links.add(link)
       at = header.prevHash
     }
   }
@@ -217,17 +220,28 @@ export function openTreeEnvelope(
     }
   }
 
-  const opened = decryptEnvelope(envelope, {
-    keys,
-    ...(detailsKeys === undefined ? {} : { detailsKeys }),
-    signer: { accountId, deviceId, publicKey: devicePublicKey },
-    kinds,
-  })
+  let opened: OpenedEnvelope
+  try {
+    opened = decryptEnvelope(envelope, {
+      keys,
+      ...(detailsKeys === undefined ? {} : { detailsKeys }),
+      signer: { accountId, deviceId, publicKey: devicePublicKey },
+      kinds,
+    })
+  } catch (error) {
+    // Signed by a member, under an epoch this reader holds: if it will not open, the author may
+    // hold another key for that epoch, which is what a forked log looks like.
+    if (error instanceof CryptoError && error.code === 'decrypt-failed') {
+      throw new CryptoError(error.code, undefined, accountId)
+    }
+    throw error
+  }
   const { logHead } = opened
   if (logHead.seq > view.head.seq) return { status: 'hold', reason: 'log-behind' }
   const seen = view.hashAt(logHead.seq)
   if (seen === undefined || !equalBytes(seen, logHead.hash)) {
-    fail('fork', 'the author saw another log')
+    // Name the author: any member, a viewer through the inbox too, can claim a head that never was.
+    throw new CryptoError('fork', 'the author saw another log', accountId)
   }
   if (unconfirmed) return { status: 'hold', reason: 'unconfirmed' }
   try {

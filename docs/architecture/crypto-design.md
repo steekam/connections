@@ -195,7 +195,7 @@ All of it is in `openTreeEnvelope`; every decision depends only on signed data, 
 6. Nothing sealed in an epoch may reuse a counter that an earlier rotation closed, and the envelope right after a cutoff must chain to it.
 7. An envelope of a **closed epoch** counts only if it is at or below the cutoff recorded for that device and kind **and on the chain that ends at the cutoff's hash**. A reader holds it (`unconfirmed`) until it has the later envelopes up to the cutoff (`confirmClosedEnvelopes`). A removed member therefore can neither backdate nor rewrite: they still hold the old key and their device key, but a different envelope leads to a different hash.
 8. Signature, decryption, padding, and the author is the signer's account.
-9. The log head in the body: one the reader has not reached is **held** (`log-behind`); one that differs from the reader's log is a **fork** (warn).
+9. The log head in the body: one the reader has not reached is **held** (`log-behind`); one that differs from the reader's log is a **fork** (warn). The error names the author (`CryptoError.accountId`), because any member, a viewer through the inbox too, can claim a head that never existed. A signed envelope of a known epoch that will not decrypt (also named) is treated as a possible fork: a real fork after a rotation leaves the two sides with different keys (review 2, F13).
 10. Counters are consecutive per (kind, device), and each envelope carries the hash of the one before. A gap is **held**: fetch again, then warn. A `prevHash` that differs from what the reader holds is `broken-chain`.
 11. The Yjs client ids it lists belong to no other device (§6.4).
 

@@ -664,11 +664,18 @@ describe('which envelopes a client applies', () => {
     expect(client.verdict(second, njeri)).toBe('replay')
   })
 
-  test('notices an author who saw another log', async () => {
+  test('notices an author who saw another log, and names them', async () => {
     const { tree, njeri } = await family()
     const client = await reader(tree)
     const forked = { seq: 1, hash: new Uint8Array(32).fill(9) }
-    expect(client.verdict(envelope(tree, njeri, { logHead: forked }), njeri)).toBe('fork')
+    const claim = envelope(tree, njeri, { logHead: forked })
+    expect(client.verdict(claim, njeri)).toBe('fork')
+    expect(() => client.open(claim, njeri)).toThrow(expect.objectContaining({ accountId: 'njeri' }))
+    // A message under a key of that epoch which this log never had.
+    const other = envelope(tree, njeri, { key: generateTreeKey(TREE) })
+    expect(() => client.open(other, njeri)).toThrow(
+      expect.objectContaining({ code: 'decrypt-failed', accountId: 'njeri' }),
+    )
     expect(client.replayGuard.toJSON().streams).toEqual({})
   })
 

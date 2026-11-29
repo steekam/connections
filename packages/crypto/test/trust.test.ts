@@ -158,8 +158,7 @@ describe('replacing identity keys (F4)', () => {
     const kit = recoveryKitKeys(generateRecoveryKit())
     const rotation = rotateMasterKey({
       accountId: 'juma',
-      identity: juma.identity,
-      keyBundleVersion: 1,
+      current: { identity: juma.identity, previous: [], retired: [], version: 1 },
       unlockKeys: [kit.unlockKey],
       reason: 'trustee-removed',
     })
@@ -220,6 +219,16 @@ describe('an identity counts only where it was verified (F6)', () => {
         mine.entry(wanjiru, { type: 'identity-changed', identity: fromLog }, mine.head, 'tree-2'),
       ),
     ).toBe('wrong-context')
+    // The signer's own keys are the one thing taken without that check, and only for the signer.
+    expect(
+      errorCode(() =>
+        mine.entry(wanjiru, {
+          type: 'identity-changed',
+          accountId: 'njeri',
+          own: generateIdentity(),
+        }),
+      ),
+    ).toBe('invalid-argument')
     // A scanned code carries no tree.
     expect(card(person('kamau')).treeId).toBeUndefined()
   })
@@ -256,10 +265,10 @@ describe('an identity counts only where it was verified (F6)', () => {
     const wanjiru = person('wanjiru', 'phone', owner)
     const tree = await Tree.create(wanjiru)
     const logged = (await tree.view()).member('wanjiru')!.identity
-    expect(errorCode(() => acceptRecoveryShare(trustee, share, logged))).toBe(
-      'unconfirmed-identity',
-    )
-    expect(errorCode(() => acceptRecoveryShare(trustee, share, ownerCard))).toBe('accepted')
+    const accept = (as: VerifiedIdentity) => () =>
+      acceptRecoveryShare(trustee, share, as, undefined)
+    expect(errorCode(accept(logged))).toBe('unconfirmed-identity')
+    expect(errorCode(accept(ownerCard))).toBe('accepted')
   })
 
   test('a log that gives the reader other keys fails loudly, even if it takes it back', async () => {

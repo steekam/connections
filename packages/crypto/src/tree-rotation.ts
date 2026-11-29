@@ -17,7 +17,7 @@ import {
 import { INTERNAL } from './handles'
 import { equalBytes } from './primitives'
 import { type TreeKeyring, rotateTreeKey, treeKeyCommitment } from './tree-keys'
-import { VerifiedIdentity, assertForTree } from './verified-identity'
+import { VerifiedIdentity } from './verified-identity'
 import { parseDeviceCertificate } from './wire'
 
 // What takes something away, and so needs the new keys.
@@ -85,7 +85,6 @@ function membersAfter(
         require(change.accountId)
         break
       case 'identity-changed': {
-        assertForTree(change.identity, view.treeId)
         const member = require(change.identity.accountId)
         members.set(member.accountId, { ...member, identity: change.identity })
         break

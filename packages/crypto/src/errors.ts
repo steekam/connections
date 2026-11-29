@@ -56,11 +56,14 @@ const MESSAGES: Record<CryptoErrorCode, string> = {
 
 export class CryptoError extends Error {
   readonly code: CryptoErrorCode
+  // The member whose signed message did not fit, to name them in a warning.
+  readonly accountId: string | undefined
 
-  constructor(code: CryptoErrorCode, detail?: string) {
+  constructor(code: CryptoErrorCode, detail?: string, accountId?: string) {
     super(detail === undefined ? MESSAGES[code] : `${MESSAGES[code]}: ${detail}`)
     this.name = 'CryptoError'
     this.code = code
+    this.accountId = accountId
   }
 }
 

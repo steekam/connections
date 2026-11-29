@@ -8,7 +8,7 @@
 import { fail } from './errors'
 import {
   type Identity,
-  type IdentityHistory,
+  type OpenedKeyBundle,
   type PublicIdentity,
   generateIdentity,
   sealKeyBundle,
@@ -52,6 +52,7 @@ export interface MasterKeyRotation {
   wraps: { method: UnlockMethod; wrappedUmk: Uint8Array }[]
 }
 
+// `current` is what openKeyBundle returned, so that no earlier identity can be left behind.
 // `unlockKeys` holds one freshly derived key for every unlock method that stays. A method that is
 // not listed must be deleted on the server in the same request. Trusted-relative recovery needs a
 // new share set made with the returned identity (createSocialRecovery), then a wrap of the returned
@@ -60,27 +61,23 @@ export interface MasterKeyRotation {
 // After a replaced identity: each tree's owner records the new one (`identity changed`, after a
 // fresh QR scan), and until a tree's log does, this device keeps using the old identity there
 // (identityForTree). Drop old secrets only with retireMovedIdentities.
-export function rotateMasterKey(
-  options: {
-    accountId: string
-    identity: Identity
-    // The version of the bundle being replaced.
-    keyBundleVersion: number
-    unlockKeys: readonly UnlockKey[]
-    reason: RotationReason
-  } & Partial<IdentityHistory>,
-): MasterKeyRotation {
-  const { accountId, unlockKeys, reason, retired = [] } = options
+export function rotateMasterKey(options: {
+  accountId: string
+  current: OpenedKeyBundle
+  unlockKeys: readonly UnlockKey[]
+  reason: RotationReason
+}): MasterKeyRotation {
+  const { accountId, current, unlockKeys, reason } = options
   if (unlockKeys.length === 0) fail('invalid-argument', 'at least one unlock method must remain')
   const identityReplaced = REPLACES_IDENTITY[reason]
   if (identityReplaced === undefined) fail('invalid-argument', 'reason')
   const userMasterKey = generateUserMasterKey()
-  const identity = identityReplaced ? generateIdentity() : options.identity
+  const identity = identityReplaced ? generateIdentity() : current.identity
   const previous = identityReplaced
-    ? [options.identity, ...(options.previous ?? [])]
-    : [...(options.previous ?? [])]
-  const history = { previous, retired: [...retired] }
-  const keyBundleVersion = options.keyBundleVersion + 1
+    ? [current.identity, ...current.previous]
+    : [...current.previous]
+  const history = { previous, retired: [...current.retired] }
+  const keyBundleVersion = current.version + 1
   return {
     userMasterKey,
     identity,

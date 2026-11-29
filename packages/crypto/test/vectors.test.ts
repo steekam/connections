@@ -343,7 +343,12 @@ async function build() {
 
     const reseal = (trustee: Identity, sealedShare: Uint8Array) =>
       resealShareForRequest(trustee, {
-        share: acceptRecoveryShare(trustee, sealedShare, verified(identity, 'account-1')),
+        share: acceptRecoveryShare(
+          trustee,
+          sealedShare,
+          verified(identity, 'account-1'),
+          undefined,
+        ),
         sealedShare,
         requestPublicKey: recoveryRequest.publicKey,
         heardWords: recoveryRequestWords(recoveryRequest.publicKey),

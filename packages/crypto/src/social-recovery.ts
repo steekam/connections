@@ -244,12 +244,12 @@ function held(record: ShareRecord): HeldRecoveryShare {
 
 // When a share arrives. `owner` is an identity the trustee has confirmed with the owner (a QR scan
 // or safety codes), so a share the server made up is refused. `current` is what the trustee holds
-// for this person already: only a newer set may replace it.
+// for this person already (undefined for a first share): only a newer set may replace it.
 export function acceptRecoveryShare(
   trustee: Identity,
   sealedShare: Uint8Array,
   owner: VerifiedIdentity,
-  current?: HeldRecoveryShare,
+  current: HeldRecoveryShare | undefined,
 ): HeldRecoveryShare {
   assertConfirmed(owner)
   const { signed, record } = openTrusteeShare(trustee, sealedShare)

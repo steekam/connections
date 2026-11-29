@@ -143,15 +143,19 @@ export function createLogEntry(options: {
   at: number
   event: NewLogEvent
 }): Uint8Array {
-  const { treeId, after, deviceKey, certificate, at } = options
+  const { treeId, after, deviceKey, certificate, at, event } = options
   assertId(treeId, 'treeId')
+  // `own` skips the verified-identity check, so it may only ever be about the signer.
+  if ('own' in event && certificateAccount(certificate) !== event.accountId) {
+    fail('invalid-argument', 'only the signer records their own identity this way')
+  }
   const body = encodeLogBody({
     treeId,
     seq: after === undefined ? 0 : after.seq + 1,
     prevHash: after === undefined ? GENESIS_PREV_HASH : after.hash,
     at,
     certificate,
-    event: toEvent(treeId, options.event),
+    event: toEvent(treeId, event),
   })
   return concat(body, signAsDevice(deviceKey, ReservedSignPurpose.membership, body))
 }

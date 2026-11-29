@@ -174,7 +174,7 @@ async function recovery(threshold = 3, count = 5) {
   })
   const wrappedUmk = wrapUserMasterKey(social.unlockKey, umk, 'account-1')
   const held = trustees.map((t, i) =>
-    acceptRecoveryShare(t.identity, social.shares[i]!.sealedShare, ownerCard),
+    acceptRecoveryShare(t.identity, social.shares[i]!.sealedShare, ownerCard, undefined),
   )
   const request = createRecoveryRequest()
   const reseal = (i: number, override: Partial<Parameters<typeof resealShareForRequest>[1]> = {}) =>
@@ -383,9 +383,9 @@ describe('trusted-relative recovery', () => {
     expect(await asyncErrorCode(() => recover(weak))).toBe('not-enough-shares')
     const [trustee] = trustees
     const toTrustee = seal(record(1), trustee!.identity.boxPublicKey)
-    expect(errorCode(() => acceptRecoveryShare(trustee!.identity, toTrustee, ownerCard))).toBe(
-      'malformed',
-    )
+    expect(
+      errorCode(() => acceptRecoveryShare(trustee!.identity, toTrustee, ownerCard, undefined)),
+    ).toBe('malformed')
   })
 
   test('bad shares are named and do not stop recovery', async () => {
@@ -425,7 +425,7 @@ describe('trusted-relative recovery', () => {
     const old = trustees.map((t, i) => {
       const sealedShare = older.shares[i]!.sealedShare
       return resealShareForRequest(t.identity, {
-        share: acceptRecoveryShare(t.identity, sealedShare, card),
+        share: acceptRecoveryShare(t.identity, sealedShare, card, undefined),
         sealedShare,
         requestPublicKey: request.publicKey,
         heardWords: recoveryRequestWords(request.publicKey),
@@ -469,16 +469,22 @@ describe('trusted-relative recovery', () => {
           forged.trustees[0]!.identity,
           forged.social.shares[0]!.sealedShare,
           ownerCard,
+          undefined,
         ),
       ),
     ).toBe('mismatch')
     expect(
       errorCode(() =>
-        acceptRecoveryShare(trustees[1]!.identity, social.shares[0]!.sealedShare, ownerCard),
+        acceptRecoveryShare(
+          trustees[1]!.identity,
+          social.shares[0]!.sealedShare,
+          ownerCard,
+          undefined,
+        ),
       ),
     ).toBe('decrypt-failed')
     expectEveryBitFlipRejected(social.shares[0]!.sealedShare, (data) =>
-      acceptRecoveryShare(first!.identity, data, ownerCard),
+      acceptRecoveryShare(first!.identity, data, ownerCard, undefined),
     )
   })
 
@@ -491,7 +497,9 @@ describe('trusted-relative recovery', () => {
       identityBoxSecret(a.identity),
     )
     const moved = seal(plain, b.identity.boxPublicKey)
-    expect(errorCode(() => acceptRecoveryShare(b.identity, moved, ownerCard))).toBe('wrong-context')
+    expect(errorCode(() => acceptRecoveryShare(b.identity, moved, ownerCard, undefined))).toBe(
+      'wrong-context',
+    )
   })
 
   test('the trustee must type the words of this request', async () => {

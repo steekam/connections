@@ -5,6 +5,7 @@ import { createDeviceLinkRequest, deviceLinkQrText } from '../src/device-link'
 import { INTERNAL, reveal } from '../src/handles'
 import {
   generateDeviceKey,
+  type Identity,
   generateIdentity,
   issueDeviceCertificate,
   openKeyBundle,
@@ -196,6 +197,13 @@ describe('password strength', () => {
 })
 
 describe('master key rotation', () => {
+  const bundleOf = (identity: Identity, version: number) => ({
+    identity,
+    previous: [],
+    retired: [],
+    version,
+  })
+
   function account() {
     const umk = generateUserMasterKey()
     const identity = generateIdentity()
@@ -208,8 +216,7 @@ describe('master key rotation', () => {
     const { umk, identity, kit, oldWrap } = account()
     const rotation = rotateMasterKey({
       accountId: 'account-1',
-      identity,
-      keyBundleVersion: 1,
+      current: bundleOf(identity, 1),
       unlockKeys: [kit.unlockKey],
       reason: 'hygiene',
     })
@@ -237,8 +244,7 @@ describe('master key rotation', () => {
     const { identity, kit } = account()
     const rotation = rotateMasterKey({
       accountId: 'account-1',
-      identity,
-      keyBundleVersion: 4,
+      current: bundleOf(identity, 4),
       unlockKeys: [kit.unlockKey],
       reason,
     })
@@ -251,17 +257,17 @@ describe('master key rotation', () => {
   // Review 2, F4: the old identity stays until every tree has moved.
   test('keeps the replaced identity in the bundle, and its public keys after that', () => {
     const { identity, kit } = account()
-    const rotate = (current: typeof identity, version: number, previous: (typeof identity)[]) =>
+    const rotate = (current: Parameters<typeof rotateMasterKey>[0]['current']) =>
       rotateMasterKey({
         accountId: 'account-1',
-        identity: current,
-        previous,
-        keyBundleVersion: version,
+        current,
         unlockKeys: [kit.unlockKey],
         reason: 'lost-device',
       })
-    const once = rotate(identity, 1, [])
-    const twice = rotate(once.identity, 2, once.previous)
+    const once = rotate(bundleOf(identity, 1))
+    const twice = rotate(
+      openKeyBundle(once.userMasterKey, once.keyBundle, 'account-1', once.keyBundleVersion),
+    )
     const opened = openKeyBundle(twice.userMasterKey, twice.keyBundle, 'account-1')
     expect(opened.identity.signPublicKey).toEqual(twice.identity.signPublicKey)
     expect(opened.previous.map((one) => one.boxPublicKey)).toEqual([
@@ -288,8 +294,7 @@ describe('master key rotation', () => {
       errorCode(() =>
         rotateMasterKey({
           accountId: 'account-1',
-          identity,
-          keyBundleVersion: 1,
+          current: bundleOf(identity, 1),
           unlockKeys: [],
           reason: 'hygiene',
         }),
