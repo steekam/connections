@@ -112,6 +112,8 @@ People sign up, build their family tree (by tapping or by talking), share it pri
     - **Domain for sending:** steekam.me (on the user's Cloudflare account). Send from an address such as `tawi-support@steekam.me` via Email Routing's `send_email` binding to the verified destination kamauwanyee+tawi-support@gmail.com. Enabling Email Routing on steekam.me must not disturb any existing mail records there; check first and ask if it would.
     - Built after package B by one worker.
 
+40. **Light proof run plus walkthrough guides (user, 2026-11-29; replaces the simulator part of item 38).** After each production deploy: (1) drive the full pilot flow on the live site in desktop Chrome at phone width (agent-browser), saving screenshots; (2) the user tests on their own phone using the guides. Simulators are dropped. The guides serve two purposes from one source: step-by-step help for families (published as Help pages on the landing site, plain words, one screenshot per step, large type) and a test script for the user (the same steps with an "expected result" and a pass/fail box per step, in docs/guides/). Guides cover: install Tawi to the home screen (iPhone, Android), create an account and save the recovery page, add your family (incl. several wives and their children), find a relative, "How are we related?" and the couple check, invite a relative and approve them (second owner first), add a second phone, save and restore a backup, get back in with the recovery page, and send feedback ("Something's wrong?"). Screenshots come from the live app during the proof run, using invented families only.
+
 ## Open decisions
 
 None right now. New questions go here.
