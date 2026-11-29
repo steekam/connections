@@ -48,7 +48,7 @@ export const seedAccount = async (): Promise<Session> => {
     ).bind(accountId, zeros(32), zeros(32), zeros(64), now),
     env.DB.prepare(
       'INSERT INTO devices (id, account_id, sign_pk, certificate, created_at) VALUES (?, ?, ?, ?, ?)',
-    ).bind(deviceId, accountId, zeros(32), zeros(64), now),
+    ).bind(deviceId, accountId, crypto.getRandomValues(new Uint8Array(32)), zeros(64), now),
   ])
   return { accountId, deviceId }
 }

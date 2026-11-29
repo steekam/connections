@@ -71,6 +71,7 @@ test('a rotation with the longest log entry is not too large', async () => {
   const app = appFor(await seedAccount())
   const body = {
     seenSeq: 0,
+    dropped: [],
     // 320 KiB of zeros in base64url.
     logEntries: ['A'.repeat(Math.ceil((320 * 1024 * 4) / 3))],
     keyWraps: [],

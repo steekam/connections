@@ -37,6 +37,18 @@ export class Conflict extends HttpApiError.Problem<Conflict>()('Conflict', {
   title: 'This already exists.',
 }) {}
 
+// A key rotation would leave these streams' work behind unseen: show them to the owner, who syncs
+// again or names them in `dropped`.
+export class OmittedStreams extends HttpApiError.Problem<OmittedStreams>()(
+  'OmittedStreams',
+  {
+    type: 'urn:tawi:problem:omitted-streams',
+    status: 409,
+    title: 'Some work would be left behind.',
+  },
+  { streams: Schema.Array(Schema.Struct({ devicePk: Schema.String, kind: Schema.String })) },
+) {}
+
 export class PayloadTooLarge extends HttpApiError.Problem<PayloadTooLarge>()('PayloadTooLarge', {
   type: 'urn:tawi:problem:payload-too-large',
   status: 413,

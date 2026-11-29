@@ -14,6 +14,7 @@ import {
   PasswordLogin,
   RedemptionDecision,
   RotateKey,
+  SocialRecoveryApi,
   SocialRecoveryConfig,
   TreeId,
 } from '../src/index'
@@ -123,10 +124,21 @@ describe('accounts and sign-in', () => {
     expect(accepts(SocialRecoveryConfig, { ...valid, delaySeconds: -1 })).toBe(false)
   })
 
-  test('collecting a recovery needs the proof, and creating one names no set id', () => {
+  test('trusted-relative recovery is not part of the pilot API', () => {
     const paths = endpoints().map((endpoint) => `${endpoint.method} ${endpoint.path}`)
-    expect(paths).toContain('POST /api/recovery/requests/:requestId/collect')
-    expect(paths).toContain('PUT /api/recovery/social')
+    expect(paths.filter((path) => path.includes('/api/recovery'))).toEqual([
+      'POST /api/recovery/kit',
+    ])
+    // The deferred group keeps its shape: collecting needs the proof.
+    const deferred: string[] = []
+    HttpApi.reflect(HttpApi.make('later').add(SocialRecoveryApi), {
+      onGroup: () => {},
+      onEndpoint: ({ endpoint }) => {
+        deferred.push(`${endpoint.method} ${endpoint.path}`)
+      },
+    })
+    expect(deferred).toContain('POST /api/recovery/requests/:requestId/collect')
+    expect(deferred).toContain('PUT /api/recovery/social')
   })
 
   test('a rotation and an approval carry their log entries and wraps', () => {
@@ -138,6 +150,7 @@ describe('accounts and sign-in', () => {
     }
     const rotation = {
       seenSeq: 3,
+      dropped: [],
       logEntries: [b64(300), b64(300)],
       keyWraps: [wrap],
       sealedKeyrings: { main: b64(100), details: b64(100) },
@@ -167,11 +180,26 @@ describe('rotations', () => {
 
   test('the request carries the last sequence number the owner saw', () => {
     const body = {
+      dropped: [],
       logEntries: [bytes(maxLogEntryBytes)],
       keyWraps: [],
       sealedKeyrings: { main: 'AA', details: 'AA' },
     }
     expect(accepts(RotateKey, { ...body, seenSeq: 4 })).toBe(true)
     expect(accepts(RotateKey, body)).toBe(false)
+  })
+
+  // Crypto review 3, H1.
+  test('and names the streams it leaves behind', () => {
+    const body = {
+      seenSeq: 4,
+      logEntries: [bytes(200)],
+      keyWraps: [],
+      sealedKeyrings: { main: 'AA', details: 'AA' },
+    }
+    const stream = { devicePk: bytes(32), kind: 'inbox' }
+    expect(accepts(RotateKey, { ...body, dropped: [stream] })).toBe(true)
+    expect(accepts(RotateKey, body)).toBe(false)
+    expect(accepts(RotateKey, { ...body, dropped: [{ ...stream, kind: 'vault' }] })).toBe(false)
   })
 })
