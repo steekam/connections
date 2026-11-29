@@ -152,6 +152,69 @@ export const removeRecord = (
   return refuse([{ code: 'unknown-record', recordId: id }])
 }
 
+const without = <T extends { removed?: Tombstone }>(record: T): T => {
+  const { removed: _removed, ...rest } = record
+  return rest as T
+}
+
+const sameStamp = (a: Tombstone | undefined, b: Tombstone): boolean =>
+  a !== undefined && a.at === b.at && a.by === b.by
+
+/**
+ * Brings back a removed record ("Recently removed"). Restoring a person also brings back the
+ * unions and parent links that went with them, except any that now break a rule: those stay
+ * removed.
+ */
+export const restoreRecord = (state: TreeState, kind: RecordKind, id: string): CommandResult => {
+  switch (kind) {
+    case 'person': {
+      const record = state.persons[id as PersonId]
+      const stamp = record?.removed
+      if (!record || !stamp) break
+      let next: TreeState = {
+        ...state,
+        persons: { ...state.persons, [record.id]: without(record) },
+      }
+      const keep = (result: CommandResult) => {
+        if (result.ok) next = result.value
+      }
+      for (const union of Object.values<Union>(state.unions)) {
+        const touches = union.partnerA === id || union.partnerB === id
+        if (touches && sameStamp(union.removed, stamp)) keep(restoreRecord(next, 'union', union.id))
+      }
+      for (const link of Object.values<ParentLink>(state.parentLinks)) {
+        const touches = link.childId === id || link.parentId === id
+        if (touches && sameStamp(link.removed, stamp)) {
+          keep(restoreRecord(next, 'parentLink', link.id))
+        }
+      }
+      for (const link of Object.values<SameAsLink>(state.sameAsLinks)) {
+        if (link.localPersonId === id && sameStamp(link.removed, stamp)) {
+          next = { ...next, sameAsLinks: { ...next.sameAsLinks, [link.id]: without(link) } }
+        }
+      }
+      return ok(next)
+    }
+    case 'union': {
+      const record = state.unions[id as UnionId]
+      if (!record?.removed) break
+      const restored = without(record)
+      const violations = checkUnion(state, restored)
+      if (violations.length > 0) return refuse(violations)
+      return ok({ ...state, unions: { ...state.unions, [record.id]: restored } })
+    }
+    case 'parentLink': {
+      const record = state.parentLinks[id as ParentLinkId]
+      if (!record?.removed) break
+      const restored = without(record)
+      const violations = checkParentLink(state, restored)
+      if (violations.length > 0) return refuse(violations)
+      return ok({ ...state, parentLinks: { ...state.parentLinks, [record.id]: restored } })
+    }
+  }
+  return refuse([{ code: 'unknown-record', recordId: id }])
+}
+
 export const addSameAsLink = (state: TreeState, link: SameAsLink): CommandResult => {
   if (exists(state, link.id)) return refuse([{ code: 'duplicate-id', recordId: link.id }])
   if (!(link.localPersonId in state.persons)) {
@@ -160,7 +223,10 @@ export const addSameAsLink = (state: TreeState, link: SameAsLink): CommandResult
   return ok({ ...state, sameAsLinks: { ...state.sameAsLinks, [link.id]: link } })
 }
 
-const chain = (state: TreeState, steps: ((s: TreeState) => CommandResult)[]): CommandResult => {
+export type Step = (state: TreeState) => CommandResult
+
+/** Runs steps in order, all or nothing. */
+export const chain = (state: TreeState, steps: readonly Step[]): CommandResult => {
   let current = state
   for (const step of steps) {
     const result = step(current)

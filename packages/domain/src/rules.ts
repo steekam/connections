@@ -20,6 +20,9 @@ export type RuleViolation =
   | { code: 'ancestor-cycle'; childId: PersonId; parentId: PersonId }
   | { code: 'union-mismatch'; linkId: ParentLinkId }
   | { code: 'unknown-record'; recordId: string }
+  | { code: 'record-in-use'; recordId: string }
+  | { code: 'blank-text'; recordId: string; field: string }
+  | { code: 'place-cycle'; recordId: string }
   | { code: 'duplicate-id'; recordId: string }
   | { code: 'source-not-enabled'; source: string }
 
