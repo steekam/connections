@@ -3,7 +3,7 @@
  * which seals it with K_local (docs/architecture/crypto-design.md, 3.5). The real one comes
  * from account/local-vault.ts after unlock.
  */
-export type VaultStore = 'docs' | 'updates' | 'keyring' | 'search' | 'blobs' | 'device'
+export type VaultStore = 'docs' | 'updates' | 'keyring' | 'search' | 'blobs' | 'device' | 'sync'
 
 export type Vault = {
   /** `store` and `id` are bound to the ciphertext, so a record cannot be moved elsewhere. */

@@ -65,7 +65,7 @@ export class TawiDb extends Dexie {
     // Rows written before the vault encrypted are plain text. No real family used those builds
     // (decisions log, WP-12), so they are deleted rather than re-sealed.
     this.version(3)
-      .stores({ account: 'id', sync: '[treeId+kind+key], [treeId+kind]' })
+      .stores({ account: 'id', sync: '[treeId+kind+key], [treeId+kind], treeId' })
       .upgrade((tx) =>
         Promise.all(
           ['docs', 'updates', 'outbox', 'keyring', 'search', 'blobs', 'device'].map((name) =>

@@ -91,12 +91,7 @@ const run = async (ops: readonly Op[]): Promise<void> => {
     else if (step.type === 'disconnect') on.disconnect()
     else if (step.type === 'connect') await on.connect()
     else {
-      try {
-        act(on, step)
-      } catch (error) {
-        // Two phones adding a birth leaves two, which the commands then refuse to edit.
-        if (!String(error).includes('duplicate-life-event')) throw error
-      }
+      act(on, step)
     }
   }
   // Quiet: everyone online, everything sent and delivered.
