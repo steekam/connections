@@ -2,10 +2,22 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Empty on purpose: UI SDK then uses constructed stylesheets, which style-src 'self' allows. -->
+    <meta property="csp-nonce" />
+    <meta name="theme-color" content="#f4b400" />
+    <meta name="description" content="Know your people. A private family tree." />
+    <meta name="apple-mobile-web-app-title" content="Tawi" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Tawi</title>
+    <script src="/boot.js"></script>
   </head>
   <body>
+    <div id="old-browser" hidden>
+      <p>This phone's browser is too old. Try Chrome or Safari.</p>
+      <button id="old-browser-copy" type="button">Copy the link to Tawi</button>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

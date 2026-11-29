@@ -1,0 +1,247 @@
+/* The kanga frame, header, action bar and tabs every screen shares. */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.appbar {
+  padding: max(var(--frame-band), env(safe-area-inset-top)) var(--frame-band) 0;
+}
+
+.appbar-field {
+  --color-focus: var(--color-field-accent);
+  --color-hover: rgba(251, 250, 245, 0.14);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--color-field);
+  color: var(--color-on-field);
+}
+
+.appbar-inner {
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-3) var(--space-5);
+}
+
+.appbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.appbar-brand {
+  padding-left: var(--space-2);
+}
+
+.appbar-tools {
+  display: flex;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.appbar-title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-2) 0;
+}
+
+.appbar-title h1[tabindex='-1']:focus {
+  outline: none;
+}
+
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  color: var(--color-on-field-muted);
+  font-size: var(--text-sm);
+}
+
+.crumbs span + span::before {
+  content: '›';
+  padding-right: var(--space-2);
+}
+
+.summary {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--color-on-field-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.summary .icon {
+  width: 1.1em;
+  height: 1.1em;
+  margin-top: 0.15em;
+}
+
+.screen-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--gutter) var(--space-6);
+}
+
+.screen-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+}
+
+.screen-actions {
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.screen-actions-inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 640px;
+  margin: 0 auto;
+  padding: var(--space-3) var(--gutter);
+}
+
+.tabbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-around;
+  border-top: 2px solid var(--color-border-strong);
+  background: var(--color-surface);
+  padding: var(--space-1) var(--space-1) max(var(--space-1), env(safe-area-inset-bottom));
+}
+
+.tabbar-home {
+  display: none;
+}
+
+.tab {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  padding: var(--space-1) 2px;
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.tab-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+}
+
+.tab[data-current] {
+  color: var(--color-text);
+  font-weight: var(--weight-strong);
+}
+
+.tab[data-current] .tab-icon {
+  background: var(--color-frame);
+  color: var(--color-on-frame);
+}
+
+.tab:focus-visible {
+  outline-offset: -3px;
+}
+
+/* A short screen has no room to pin the buttons: let them scroll with the page. */
+@media (max-height: 560px) {
+  .screen-footer {
+    position: static;
+  }
+}
+
+@media (max-height: 760px) {
+  :root[data-text='biggest'] .screen-footer {
+    position: static;
+  }
+}
+
+@media (min-width: 900px) {
+  .screen {
+    padding-left: 240px;
+  }
+
+  .screen-body,
+  .screen-actions-inner {
+    max-width: 880px;
+    padding-right: var(--space-6);
+    padding-left: var(--space-6);
+  }
+
+  .appbar-inner {
+    padding-right: var(--space-5);
+    padding-left: var(--space-5);
+  }
+
+  .screen-actions-inner {
+    align-items: center;
+  }
+
+  .screen-actions-inner > .button {
+    width: min(100%, 420px);
+  }
+
+  .tabbar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: var(--tap-gap);
+    width: 240px;
+    padding: var(--space-5) var(--space-3);
+    overflow-y: auto;
+    border-top: 0;
+    border-right: var(--frame-band) solid var(--color-frame);
+  }
+
+  .tabbar-home {
+    display: flex;
+    align-items: center;
+    min-height: var(--tap-min);
+    margin-bottom: var(--space-4);
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-md);
+    text-decoration: none;
+  }
+
+  .tab {
+    flex: 0 0 auto;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--text-md);
+  }
+
+  .tab:hover {
+    background: var(--color-hover);
+  }
+
+  .appbar-brand {
+    visibility: hidden;
+  }
+}

@@ -1,0 +1,177 @@
+/* UI SDK's behaviour CSS sits in this layer; every rule of ours is unlayered and wins. */
+@layer ui-sdk;
+
+@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
+@import './tokens.css';
+
+:root {
+  color-scheme: light;
+
+  /* The indigo field inside a kanga frame, and what sits on it. */
+  --color-field: var(--nb-indigo);
+  --color-on-field: var(--nb-paper); /* 15.1:1 */
+  --color-on-field-muted: #d5d7ee; /* 11:1 */
+  --color-field-accent: var(--nb-saffron); /* 8.5:1 */
+  --color-field-line: rgba(251, 250, 245, 0.34);
+
+  /* Control edges need 3:1 against the page; --color-border is for dividers only. */
+  --color-control-border: #6b6d8f;
+  --color-hover: rgba(28, 30, 74, 0.07);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --color-field: #1c1f40;
+    --color-on-field: #f3f1e8;
+    --color-on-field-muted: #c9cbe0;
+    --color-field-accent: #f6c33a;
+    --color-field-line: rgba(243, 241, 232, 0.3);
+    --color-control-border: #8a8db0;
+    --color-hover: rgba(243, 241, 232, 0.1);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-field: #1c1f40;
+  --color-on-field: #f3f1e8;
+  --color-on-field-muted: #c9cbe0;
+  --color-field-accent: #f6c33a;
+  --color-field-line: rgba(243, 241, 232, 0.3);
+  --color-control-border: #8a8db0;
+  --color-hover: rgba(243, 241, 232, 0.1);
+}
+
+:root[data-motion='reduced'] {
+  --dur-fast: 0ms;
+  --dur-base: 0ms;
+  --dur-slow: 0ms;
+  --dur-reveal: 0ms;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scrollbar-color: var(--color-control-border) var(--color-bg);
+  scroll-padding-bottom: 240px;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  line-height: var(--leading-body);
+  caret-color: var(--color-focus);
+  accent-color: var(--color-primary);
+  -webkit-tap-highlight-color: transparent;
+  overflow-wrap: break-word;
+}
+
+::selection {
+  background: var(--color-selection);
+  color: var(--color-text);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-stretch: 87%;
+  font-weight: var(--weight-display);
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-tight);
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: var(--text-xl);
+}
+
+h2 {
+  font-size: var(--text-lg);
+  line-height: var(--leading-snug);
+}
+
+h3 {
+  font-size: var(--text-md);
+  line-height: var(--leading-snug);
+}
+
+p {
+  margin: 0;
+  max-width: var(--measure);
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 2px;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The pindo: a kanga's patterned border. */
+.pindo {
+  background: var(--color-frame) url('./pindo.svg') 0 0 / 24px 24px;
+}
+
+#old-browser {
+  padding: var(--space-6) var(--gutter);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0ms !important;
+    transition-duration: 0ms !important;
+  }
+}
+
+:root[data-motion='reduced'] *,
+:root[data-motion='reduced'] *::before,
+:root[data-motion='reduced'] *::after {
+  animation-duration: 0ms !important;
+  transition-duration: 0ms !important;
+}

@@ -1,0 +1,408 @@
+.note {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.kit-row {
+  display: flex;
+  gap: var(--tap-gap);
+}
+
+.settings-switches {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tap-gap);
+}
+
+/* ---------- Home ---------- */
+.home-columns {
+  display: grid;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.home-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.home-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.notice {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+}
+
+.notice-warning {
+  background: var(--color-danger-soft);
+}
+
+.notice-warning > .icon {
+  width: 32px;
+  height: 32px;
+  color: var(--color-danger);
+}
+
+.notice-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.notice-text h2 {
+  font-size: var(--text-md);
+}
+
+.faces {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(72px, 3.8em), 1fr));
+  gap: var(--tap-gap) var(--space-2);
+}
+
+.face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  font-weight: var(--weight-strong);
+  font-size: var(--text-sm);
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+}
+
+.face:hover span:last-child {
+  text-decoration: underline;
+}
+
+@media (min-width: 1100px) {
+  .home-columns {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+}
+
+/* ---------- Welcome: the whole screen is one kanga ---------- */
+.welcome {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: var(--frame-band);
+}
+
+.welcome-field {
+  --color-text: var(--color-on-field);
+  --color-border-strong: var(--color-on-field);
+  --color-primary: var(--color-field-accent);
+  --color-primary-hover: #ffca2b;
+  --color-on-primary: #11132b;
+  --color-focus: var(--color-field-accent);
+  --color-hover: rgba(251, 250, 245, 0.14);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+  padding: var(--space-5) var(--space-4) var(--space-5);
+  border-radius: var(--radius-sm);
+  outline: 3px solid var(--color-frame);
+  outline-offset: -9px;
+  background: var(--color-field);
+  color: var(--color-on-field);
+}
+
+.welcome-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 var(--space-1);
+}
+
+.welcome-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.welcome-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.welcome h1 {
+  font-size: min(var(--text-2xl), 12.5vw);
+  line-height: 1.02;
+}
+
+.welcome h1:focus {
+  outline: none;
+}
+
+.welcome h1 span {
+  display: block;
+  color: var(--color-field-accent);
+}
+
+.welcome-actions,
+.welcome-extra {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Phones: the two choices stay within thumb reach while the example scrolls. */
+.welcome-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  gap: var(--space-1);
+  margin: 0 calc(-1 * var(--space-1));
+  padding: var(--space-3) var(--space-1);
+  background: var(--color-field);
+}
+
+.welcome-extra {
+  gap: var(--space-5);
+}
+
+.install-hint {
+  display: flex;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.proverb {
+  padding-top: var(--space-4);
+  border-top: 2px solid var(--color-field-line);
+  font-size: var(--text-sm);
+}
+
+.proverb strong {
+  margin-right: var(--space-2);
+  color: var(--color-field-accent);
+  font-family: var(--font-display);
+  font-stretch: 87%;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+
+.relation {
+  --color-text: var(--nb-indigo);
+
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--nb-paper);
+  box-shadow: var(--shadow-3);
+  color: var(--nb-indigo);
+  text-align: center;
+}
+
+.relation figcaption {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: var(--space-4);
+  line-height: 1.3;
+  text-align: left;
+}
+
+.relation-question {
+  color: #3d3f66;
+  font-size: var(--text-sm);
+}
+
+.relation-answer {
+  font-family: var(--font-display);
+  font-stretch: 87%;
+  font-weight: var(--weight-display);
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+}
+
+.relation-shared {
+  display: inline-block;
+  padding: var(--space-2) var(--space-4);
+  border: 3px solid var(--nb-indigo);
+  border-radius: var(--radius-md);
+  background: var(--nb-saffron);
+  font-weight: var(--weight-strong);
+  line-height: 1.3;
+}
+
+.relation-fork {
+  position: relative;
+  height: 28px;
+}
+
+/* The stem from the shared relative, then one drop into each family line. */
+.relation-fork::before,
+.relation-fork::after {
+  content: '';
+  position: absolute;
+}
+
+.relation-fork::before {
+  top: 0;
+  left: calc(50% - 2px);
+  width: 4px;
+  height: 14px;
+  background: var(--nb-indigo);
+}
+
+.relation-fork::after {
+  inset: 12px calc(25% - 4px) 0;
+  border: solid var(--nb-indigo);
+  border-width: 4px 4px 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+
+.relation-lines {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.relation-lines ol {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.relation-lines li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: var(--text-sm);
+  line-height: 1.3;
+}
+
+.relation-lines li span {
+  color: #3d3f66;
+}
+
+.relation-lines li + li::before {
+  content: '';
+  width: 4px;
+  height: 18px;
+  margin: var(--space-1) 0;
+  border-radius: 2px;
+  background: var(--nb-indigo);
+}
+
+/* The one authored moment: the two lines of descent draw down from the shared relative. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) .relation-fork,
+  :root:not([data-motion='reduced']) .relation-lines {
+    animation: descend var(--dur-reveal) var(--ease-out) 150ms backwards;
+  }
+}
+
+@keyframes descend {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@media (min-width: 900px) {
+  .welcome {
+    padding: 40px;
+  }
+
+  .welcome-field {
+    outline-width: 4px;
+    outline-offset: -16px;
+    padding: var(--space-7) var(--space-8);
+  }
+
+  .welcome-head,
+  .welcome-body {
+    width: 100%;
+    max-width: 1040px;
+    margin: 0 auto;
+  }
+
+  .welcome-body {
+    display: grid;
+    grid-template-areas:
+      'copy example'
+      'actions example'
+      'extra example';
+    grid-template-columns: 1.15fr 0.85fr;
+    column-gap: var(--space-7);
+    align-content: center;
+    flex: 1;
+  }
+
+  .welcome-copy {
+    grid-area: copy;
+  }
+
+  .relation {
+    grid-area: example;
+    align-self: center;
+  }
+
+  .welcome-actions {
+    position: static;
+    grid-area: actions;
+    align-items: flex-start;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+  }
+
+  .welcome-actions .button-primary {
+    width: auto;
+    min-width: 280px;
+  }
+
+  .welcome-extra {
+    grid-area: extra;
+    align-items: flex-start;
+  }
+
+  .proverb {
+    align-self: stretch;
+  }
+
+  .welcome h1 {
+    font-size: min(calc(var(--text-4xl) * 1.1), 6rem);
+  }
+}
+
+/* A short screen has no room to pin the choices. */
+@media (max-height: 560px) {
+  .welcome-actions {
+    position: static;
+  }
+}
+
+@media (max-height: 760px) {
+  :root[data-text='biggest'] .welcome-actions {
+    position: static;
+  }
+}
