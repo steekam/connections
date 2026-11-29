@@ -710,6 +710,8 @@ describe('what the sync server checks on a push', () => {
     details: false,
     currentEpoch: 4,
     last: { counter: 7, hash: new Uint8Array(32).fill(7) },
+    rotating: false,
+    certified: true,
   }
 
   test.each([
@@ -725,6 +727,8 @@ describe('what the sync server checks on a push', () => {
     [{ counter: 7 }, {}, 'counter'],
     [{ counter: 9 }, {}, 'counter'],
     [{ prevHash: new Uint8Array(32).fill(8) }, {}, 'chain'],
+    [{}, { rotating: true }, 'rotating'],
+    [{}, { certified: false }, 'uncertified'],
   ])('%j %j', (head, state, rejection) => {
     expect(checkEnvelopePush({ ...header, ...head }, { ...expected, ...state })).toBe(rejection)
   })

@@ -153,8 +153,9 @@ snapshot. Envelopes are processed in the server's `seq` order.
 
 **Server side.** `@tawi/crypto/wire` parses headers, certificates and log entries and returns the
 exact signed bytes and signatures, so the Worker verifies with WebCrypto Ed25519. `mayWrite` and
-`checkEnvelopePush` (including the chain), `checkRotation` and `prunableUpdates` are the sync
-server's rules, and `envelopeDigest` is the envelope hash. The entry point imports no libsodium.
+`checkEnvelopePush` (including the chain), `checkVaultPush`, `checkLogAppend`, `checkRotation`,
+`prunableUpdates` and `recoveryCancelled` are the server's rules, and `envelopeDigest` is the
+envelope hash. The entry point imports no libsodium.
 
 ## 4. Other binary formats
 

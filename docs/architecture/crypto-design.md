@@ -212,7 +212,7 @@ Further rules the sync package keeps:
 
 Per push (`checkEnvelopePush`, after verifying the signature with the device key on file): the header's device is the session's device; the stream is this object's tree; the device is not revoked; **the device has a certificate under the identity the log records for the account** (otherwise every reader would refuse the envelope and the stream would jam); the role and details access allow the kind; the epoch is **current**; the counter is the previous one **plus one** and `prevHash` is the previous envelope's hash, for that (kind, device).
 
-Per log append: parse with `@tawi/crypto/wire`; sequence is head + 1 and `prevHash` matches (SHA-256); the signature verifies with the device key and the certificate with the account's `signPk`; the signer is an owner. A rotation (entries, wraps, keyrings) is applied by the tree's Durable Object, in the sequence of `data-schema.md` §2.4.1: no push is accepted between the check of the cutoffs and the new epoch (review 2, F7). The WebSocket route requires an exact `Origin` (a WebSocket cannot send the custom header, and `SameSite=Strict` still lets a sibling subdomain connect).
+Per log append (`checkLogAppend`): sequence is head + 1 and `prevHash` matches (SHA-256); the signer is an owner, not revoked; the signature verifies with the device key, and the certificate with the identity **the log records** for the signer (review 2, F4), not the account's current one.md` §2.4.1: no push is accepted between the check of the cutoffs and the new epoch (review 2, F7). The WebSocket route requires an exact `Origin` (a WebSocket cannot send the custom header, and `SameSite=Strict` still lets a sibling subdomain connect).
 
 ### 6.4 Snapshots, client ids and withholding
 

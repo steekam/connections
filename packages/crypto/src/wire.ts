@@ -4,7 +4,16 @@
 import { Reader } from './codec'
 import { fail } from './errors'
 import { Format, ReservedSignPurpose, readPrefix, signingMessage } from './formats'
-import { ENVELOPE_KINDS, type EnvelopeKind } from './log-wire'
+import {
+  ENVELOPE_KINDS,
+  type EnvelopeKind,
+  GENESIS_PREV_HASH,
+  type MemberRole,
+  type ParsedLogEntry,
+  logEntryHash,
+  parseLogEntry,
+  sameBytes,
+} from './log-wire'
 
 export {
   type ChainPosition,
@@ -22,6 +31,7 @@ export {
   MAX_CUTOFFS,
   MAX_LOG_ENTRY_BYTES,
   checkEnvelopePush,
+  checkVaultPush,
   envelopeDigest,
   envelopeScope,
   logEntryHash,
@@ -162,4 +172,121 @@ export function parseDeviceCertificateFor(
     fail('wrong-context', 'certificate')
   }
   return info
+}
+
+// --- Appending to the membership log (data-schema §4) ----------------------------------------
+
+export interface LogMember {
+  // The identity the log records, which may be older than the account's current one.
+  signPublicKey: Uint8Array
+  role: MemberRole
+  details: boolean
+}
+
+// Who is in a tree and with which identity, from entries the server has already accepted. It
+// verifies nothing.
+export function logMembers(entries: readonly Uint8Array[]): Map<string, LogMember> {
+  return logState(entries.map(parseLogEntry)).members
+}
+
+function logState(entries: readonly ParsedLogEntry[]) {
+  const members = new Map<string, LogMember>()
+  const revoked = new Set<string>()
+  for (const { event } of entries) {
+    switch (event.type) {
+      case 'tree-created':
+        members.set(event.accountId, {
+          signPublicKey: event.signPublicKey,
+          role: 'owner',
+          details: true,
+        })
+        break
+      case 'member-added':
+        members.set(event.accountId, event)
+        break
+      case 'role-changed':
+        members.set(event.accountId, {
+          ...members.get(event.accountId)!,
+          role: event.role,
+          details: event.details,
+        })
+        break
+      case 'member-removed':
+        members.delete(event.accountId)
+        break
+      case 'identity-changed':
+        members.set(event.accountId, {
+          ...members.get(event.accountId)!,
+          signPublicKey: event.signPublicKey,
+        })
+        break
+      case 'device-revoked':
+        revoked.add(`${event.accountId}/${event.deviceId}`)
+        revoked.add(event.devicePublicKey.join())
+        break
+      case 'key-rotated':
+        break
+    }
+  }
+  return { members, revoked }
+}
+
+export interface SignatureCheck {
+  publicKey: Uint8Array
+  message: Uint8Array
+  signature: Uint8Array
+}
+
+export type AppendRejection = 'wrong-stream' | 'position' | 'not-an-owner' | 'revoked'
+
+// The Worker's checks on a log entry to append. The signer's certificate is checked against the
+// identity the LOG records for them, not the account's current one: an owner records their own new
+// identity with the old certificate. Every returned signature must then verify (WebCrypto Ed25519).
+export async function checkLogAppend(
+  treeId: string,
+  previous: readonly Uint8Array[],
+  entry: Uint8Array,
+): Promise<{ rejection: AppendRejection } | { verify: SignatureCheck[] }> {
+  const parsed = parseLogEntry(entry)
+  const { event } = parsed
+  if (parsed.treeId !== treeId) return { rejection: 'wrong-stream' }
+  const last = previous.at(-1)
+  const prevHash = last === undefined ? GENESIS_PREV_HASH : await logEntryHash(last)
+  const first = event.type === 'tree-created'
+  if (
+    parsed.seq !== previous.length ||
+    first !== (last === undefined) ||
+    !sameBytes(parsed.prevHash, prevHash)
+  ) {
+    return { rejection: 'position' }
+  }
+  const certificate = parseDeviceCertificate(parsed.certificate)
+  const { members, revoked } = logState(previous.map(parseLogEntry))
+  const signer =
+    event.type === 'tree-created'
+      ? event.accountId === certificate.accountId
+        ? { signPublicKey: event.signPublicKey, role: 'owner' }
+        : undefined
+      : members.get(certificate.accountId)
+  if (signer?.role !== 'owner') return { rejection: 'not-an-owner' }
+  if (
+    revoked.has(`${certificate.accountId}/${certificate.deviceId}`) ||
+    revoked.has(certificate.devicePublicKey.join())
+  ) {
+    return { rejection: 'revoked' }
+  }
+  return {
+    verify: [
+      {
+        publicKey: signer.signPublicKey,
+        message: certificate.signingMessage,
+        signature: certificate.signature,
+      },
+      {
+        publicKey: certificate.devicePublicKey,
+        message: parsed.signingMessage,
+        signature: parsed.signature,
+      },
+    ],
+  }
 }

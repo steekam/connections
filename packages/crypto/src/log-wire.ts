@@ -341,6 +341,8 @@ export async function envelopeDigest(envelope: Uint8Array): Promise<Uint8Array> 
 // device key on file (crypto-design §6.3).
 
 export type PushRejection =
+  | 'rotating'
+  | 'uncertified'
   | 'wrong-stream'
   | 'wrong-device'
   | 'revoked'
@@ -368,14 +370,50 @@ export function checkEnvelopePush(
     // The newest envelope stored for this (kind, device), or CHAIN_START. After a rotation the
     // server takes the log's cutoff as the newest of a stream that went past it.
     last: ChainPosition
+    // A rotation is being applied (data-schema §2.4.1).
+    rotating: boolean
+    // The device has a certificate under the identity the log records for this account
+    // (logMembers). Without one every reader would refuse the envelope.
+    certified: boolean
   },
 ): PushRejection | undefined {
+  if (expected.rotating) return 'rotating'
   if (header.streamId !== expected.treeId) return 'wrong-stream'
   if (header.deviceId !== expected.sessionDeviceId) return 'wrong-device'
   if (expected.deviceRevoked) return 'revoked'
+  if (!expected.certified) return 'uncertified'
   if (!mayWrite(expected.role, expected.details, header.kind)) return 'role'
   if (header.epoch !== expected.currentEpoch) return 'epoch-stale'
-  if (header.counter !== expected.last.counter + 1) return 'counter'
-  if (!sameBytes(header.prevHash, expected.last.hash)) return 'chain'
+  return checkFollows(header, expected.last)
+}
+
+function checkFollows(
+  header: { counter: number; prevHash: Uint8Array },
+  last: ChainPosition,
+): 'counter' | 'chain' | undefined {
+  if (header.counter !== last.counter + 1) return 'counter'
+  if (!sameBytes(header.prevHash, last.hash)) return 'chain'
   return undefined
+}
+
+// The same for a record pushed to the account's own vault, which has no membership log.
+export function checkVaultPush(
+  header: {
+    kind: EnvelopeKind
+    streamId: string
+    deviceId: string
+    counter: number
+    prevHash: Uint8Array
+  },
+  expected: {
+    accountId: string
+    sessionDeviceId: string
+    deviceRevoked: boolean
+    last: ChainPosition
+  },
+): PushRejection | undefined {
+  if (header.kind !== 'vault' || header.streamId !== expected.accountId) return 'wrong-stream'
+  if (header.deviceId !== expected.sessionDeviceId) return 'wrong-device'
+  if (expected.deviceRevoked) return 'revoked'
+  return checkFollows(header, expected.last)
 }
