@@ -1,6 +1,5 @@
 /** "How are we related?" (screens.md 17). */
 import type { PersonId, Relationship, RelationshipReport } from '@tawi/domain'
-import { YouAreRelated } from '@tawi/illustrations'
 import { For, Show } from 'solid-js'
 import { nameOf } from '../../data/words'
 import { useAnswer } from '../../finder/client'
@@ -17,11 +16,13 @@ import { PairPicker, pairQuery, usePair } from './pair'
 const OTHERS_SHOWN = 4
 
 /** One kind of relationship: its shared ancestors and every route that has this name. */
-const Ways = (props: { family: Family; relationship: Relationship }) => (
+const Ways = (props: { family: Family; relationship: Relationship; named?: boolean }) => (
   <>
-    <For each={ancestorLines(props.family.state, props.relationship)}>
-      {(line) => <p>{line}</p>}
-    </For>
+    <Show when={!props.named}>
+      <For each={ancestorLines(props.family.state, props.relationship)}>
+        {(line) => <p>{line}</p>}
+      </For>
+    </Show>
     <Show when={props.relationship.routes.length > 1}>
       <p>This happens {props.relationship.routes.length} separate ways.</p>
     </Show>
@@ -76,15 +77,18 @@ const Result = (props: {
       >
         {(relationship) => (
           <>
-            <Show when={relationship().kin.type !== 'connected'}>
-              <div class="illustration" aria-hidden="true">
-                <YouAreRelated size={240} />
+            <div class="answer">
+              <div class="answer-words">
+                <p class="verdict" role="status">
+                  {sentence(relationship())}
+                </p>
+                <For each={ancestorLines(props.family.state, relationship())}>
+                  {(line) => <p>{line}</p>}
+                </For>
               </div>
-            </Show>
-            <p class="verdict" role="status">
-              {sentence(relationship())}
-            </p>
-            <Ways family={props.family} relationship={relationship()} />
+              <div class="band" aria-hidden="true" />
+            </div>
+            <Ways family={props.family} relationship={relationship()} named />
           </>
         )}
       </Show>
@@ -103,19 +107,23 @@ const Result = (props: {
           </Show>
         </section>
       </Show>
-      <p class="note">
-        {howFarBack(
-          first(),
-          props.report.generations.from,
-          pairNames(props.family.state, props.a, props.b)[1],
-          props.report.generations.to,
-        )}
-      </p>
-      <Notices
-        family={props.family}
-        truncated={props.report.truncated}
-        conflicts={props.report.conflicts}
-      />
+      <div class="limits">
+        <p>
+          This is what the family record shows. It is not a DNA test or medical advice.{' '}
+          {howFarBack(
+            first(),
+            props.report.generations.from,
+            pairNames(props.family.state, props.a, props.b)[1],
+            props.report.generations.to,
+          )}{' '}
+          Ask your elders.
+        </p>
+        <Notices
+          family={props.family}
+          truncated={props.report.truncated}
+          conflicts={props.report.conflicts}
+        />
+      </div>
     </div>
   )
 }
@@ -142,7 +150,7 @@ const Body = (props: { family: Family }) => {
       tab="connections"
       actions={
         <Button block variant="secondary" href={`/connections/couple${pairQuery(pair())}`}>
-          Couple check: may we marry?
+          Check before a marriage
         </Button>
       }
     >

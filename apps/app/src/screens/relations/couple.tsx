@@ -40,49 +40,22 @@ const Result = (props: { family: Family; a: PersonId; b: PersonId; check: Couple
 
   return (
     <div class="result">
-      <section class="section" aria-labelledby="verdict-title">
-        <h2 id="verdict-title" class="verdict" role="status">
-          {coupleHeadline(props.check)}
-        </h2>
-        <p>
-          This is what the family tree shows about {names()[0]} and {names()[1]}.
-        </p>
-        <Show when={ancestors()}>
+      <section class="answer" aria-labelledby="verdict-title">
+        <div class="answer-words">
+          <h2 id="verdict-title" class="verdict" role="status">
+            {coupleHeadline(props.check)}
+          </h2>
           <p>
-            Closest shared relative: <strong>{ancestors()}</strong>.
+            This is what the family tree shows about {names()[0]} and {names()[1]}.
           </p>
-        </Show>
-        <Show when={props.check.verdict === 'not-closely-related'}>
-          <p>
-            {props.check.commonAncestorFound
-              ? 'Only a distant family link was found.'
-              : 'No shared ancestor was found.'}{' '}
-            {farBack()} This does not prove you are unrelated.
-          </p>
-        </Show>
-        <Show when={props.check.unconfirmed}>
-          <p>Some of these family links are not confirmed.</p>
-        </Show>
-      </section>
-
-      <section class="section" aria-labelledby="share-title">
-        <h2 id="share-title">How much family you share</h2>
-        <p class="percent">{percent(props.check.r)}</p>
-        <Show when={props.check.rUpperBound > props.check.r}>
-          <p>
-            It could be up to {percent(props.check.rUpperBound)} if some half relations are really
-            full.
-          </p>
-        </Show>
-        <p class="note">
-          Brothers and sisters share about 50%, first cousins about 12.5%. This is worked out from
-          the family links recorded here. It is not a DNA test or medical advice.
-        </p>
-      </section>
-
-      <section class="section" aria-labelledby="clan-title">
-        <h2 id="clan-title">Clan</h2>
-        <p>{clanLine(props.check.clan, names())}</p>
+          <Show when={ancestors()}>
+            <p>
+              Closest shared relative: <strong>{ancestors()}</strong>.
+            </p>
+          </Show>
+          <p>{clanLine(props.check.clan, names())}</p>
+        </div>
+        <div class="band" aria-hidden="true" />
       </section>
 
       <Show when={closest()}>
@@ -115,9 +88,32 @@ const Result = (props: { family: Family; a: PersonId; b: PersonId; check: Couple
           </For>
         </section>
       </Show>
-      <Show when={props.check.verdict !== 'not-closely-related'}>
-        <p class="note">{farBack()}</p>
-      </Show>
+      <section class="limits" aria-labelledby="share-title">
+        <h2 id="share-title">How much family you share</h2>
+        <p>
+          On the links recorded here, about <strong>{percent(props.check.r)}</strong>. Brothers and
+          sisters share about 50%, first cousins about 12.5%.
+        </p>
+        <Show when={props.check.rUpperBound > props.check.r}>
+          <p>
+            It could be up to {percent(props.check.rUpperBound)} if some half relations are really
+            full.
+          </p>
+        </Show>
+        <Show when={props.check.verdict === 'not-closely-related'}>
+          <p>
+            {props.check.commonAncestorFound
+              ? 'Only a distant family link was found.'
+              : 'No shared ancestor was found.'}{' '}
+            This does not prove you are unrelated.
+          </p>
+        </Show>
+        <Show when={props.check.unconfirmed}>
+          <p>Some of these family links are not confirmed.</p>
+        </Show>
+        <p>{farBack()}</p>
+        <p>This is not a DNA test or medical advice. Ask your elders.</p>
+      </section>
       <Notices
         family={props.family}
         truncated={props.check.truncated}

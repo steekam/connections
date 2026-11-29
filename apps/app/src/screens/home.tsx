@@ -3,20 +3,22 @@ import { valuesOf } from '@tawi/domain'
 import { createMemo, For, Show } from 'solid-js'
 import { tieToMe } from '../finder/client'
 import { openIssues } from '../data/relatives'
-import { nameOf, shortName } from '../data/words'
+import { nameOf } from '../data/words'
 import { Screen } from '../shell/screen'
 import type { Family } from '../state/family'
 import { settings } from '../state/settings'
-import { PersonAvatar } from '../ui/avatar'
 import { Button } from '../ui/button'
-import { LockIcon, PlusIcon, ShareIcon, WarningIcon } from '../ui/icons'
-import { List, ListRow } from '../ui/list'
-import { ForkIcon } from '../ui/mark'
 import { SearchField } from '../ui/search-field'
 import { WithFamily } from './guards'
 import { ListScreen, startingPerson } from './list'
-import { PersonRow, toneOf } from './person-row'
 import { familyMenu } from './registry'
+
+const actions = [
+  { href: '/family', title: 'See the family', detail: 'Houses and generations' },
+  { href: '/family/add', title: 'Add someone', detail: 'A child, a partner, a parent' },
+  { href: '/connections/finder', title: 'How are we related?', detail: 'Also before a marriage' },
+  { href: '/family/share', title: 'Share with a relative', detail: 'You choose what they may do' },
+]
 
 // WP-11 sets this once the recovery page has been saved.
 const recoveryKitSaved = false
@@ -25,124 +27,79 @@ const Dashboard = (props: { family: Family }) => {
   const navigate = useNavigate()
   const people = createMemo(() => valuesOf(props.family.state.persons).filter((p) => !p.removed))
   const toCheck = createMemo(() => openIssues(props.family).length)
-  const continueWith = () =>
-    props.family.device.recent.find((id) => props.family.index.person(id)) ??
-    startingPerson(props.family)
-  const recent = createMemo(() =>
-    [...people()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 4),
-  )
+  /** Where they were last, then the newest names. */
+  const lately = createMemo(() => {
+    const last = props.family.device.recent.find((id) => props.family.index.person(id))
+    const newest = [...people()]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((person) => person.id)
+    return [...new Set([last ?? startingPerson(props.family), ...newest])].slice(0, 3)
+  })
 
   return (
     <Screen
+      hero
       title={props.family.state.meta.title}
       menu={familyMenu}
       summary={
         <p class="summary">
-          <LockIcon />
-          <span>
-            {people().length === 1 ? '1 person' : `${people().length} people`} · not shared yet
-          </span>
+          {people().length === 1 ? '1 person' : `${people().length} people`} · not shared yet
         </p>
       }
-      actions={
-        <Button block href="/family">
-          Open the family
-        </Button>
-      }
     >
-      <SearchField
-        label="Find a relative"
-        onSearch={(query) => navigate(`/search?q=${encodeURIComponent(query)}`)}
-      />
-
       <div class="home-columns">
         <div class="home-column">
-          <List label="Things to do">
-            <Show when={toCheck() > 0}>
-              <ListRow
-                href="/family/check"
-                title={
-                  toCheck() === 1 ? 'Please check 1 thing' : `Please check ${toCheck()} things`
-                }
-                leading={
-                  <span class="tile tile-saffron">
-                    <WarningIcon />
-                  </span>
-                }
-              />
-            </Show>
-            <ListRow
-              href="/family/add"
-              title="Add someone"
-              leading={
-                <span class="tile tile-saffron">
-                  <PlusIcon />
-                </span>
-              }
-            />
-            <ListRow
-              href="/connections/finder"
-              title="How am I related to…"
-              leading={
-                <span class="tile tile-leaf">
-                  <ForkIcon />
-                </span>
-              }
-            />
-            <ListRow
-              href="/family/share"
-              title="Share this tree"
-              leading={
-                <span class="tile tile-ink">
-                  <ShareIcon />
-                </span>
-              }
-            />
-          </List>
-
-          <Show when={!recoveryKitSaved}>
-            <section class="notice notice-warning" aria-labelledby="recovery-title">
-              <WarningIcon />
-              <div class="notice-text">
-                <h2 id="recovery-title">Your recovery page is not saved</h2>
-                <p>Without it, a lost phone can mean a lost tree.</p>
-                <Button variant="secondary" href="/recovery-kit">
-                  Save it now
-                </Button>
-              </div>
-            </section>
-          </Show>
+          <SearchField
+            label="Find a relative"
+            onSearch={(query) => navigate(`/search?q=${encodeURIComponent(query)}`)}
+          />
+          <nav aria-label="Things to do">
+            <ul class="home-menu">
+              <Show when={toCheck() > 0}>
+                <li>
+                  <a href="/family/check">
+                    <strong>
+                      {toCheck() === 1
+                        ? 'Please check 1 thing'
+                        : `Please check ${toCheck()} things`}
+                    </strong>
+                  </a>
+                </li>
+              </Show>
+              <For each={actions}>
+                {(action) => (
+                  <li>
+                    <a href={action.href}>
+                      <strong>{action.title}</strong>
+                      <span>{action.detail}</span>
+                    </a>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </nav>
         </div>
 
         <div class="home-column">
-          <section class="home-section" aria-labelledby="continue-title">
-            <h2 id="continue-title">Continue where you left off</h2>
-            <List>
-              <PersonRow family={props.family} id={continueWith()} />
-            </List>
-          </section>
+          <Show when={!recoveryKitSaved}>
+            <section class="notice" aria-labelledby="recovery-title">
+              <h2 id="recovery-title">Keep a way back in</h2>
+              <p>
+                Your recovery page is not saved. Without it, a lost phone can mean a lost record.
+              </p>
+              <Button href="/recovery-kit">Make the page</Button>
+            </section>
+          </Show>
 
-          <section class="home-section" aria-labelledby="recent-title">
-            <h2 id="recent-title">Recently added</h2>
-            <ul class="faces">
-              <For each={recent()}>
-                {(person) => (
+          <section class="home-section" aria-labelledby="lately-title">
+            <h2 id="lately-title">Lately in the family</h2>
+            <ul class="home-menu home-lately">
+              <For each={lately()}>
+                {(id) => (
                   <li>
-                    <a
-                      class="face"
-                      href={`/family/person/${person.id}`}
-                      title={[
-                        nameOf(props.family.state, person.id),
-                        tieToMe(props.family, person.id),
-                      ]
-                        .filter(Boolean)
-                        .join(', ')}
-                    >
-                      <PersonAvatar
-                        name={nameOf(props.family.state, person.id)}
-                        tone={toneOf(props.family, person.id)}
-                      />
-                      <span>{shortName(props.family.state, person.id)}</span>
+                    <a href={`/family/person/${id}`}>
+                      <strong>{nameOf(props.family.state, id)}</strong>
+                      <span>{tieToMe(props.family, id)}</span>
                     </a>
                   </li>
                 )}
