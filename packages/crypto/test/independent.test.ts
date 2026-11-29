@@ -260,8 +260,10 @@ describe('vectors.json, read independently', () => {
     const bundle = unhex(v.keyBundle)
     const r = reader(bundle)
     expect([r.u8(), r.u8(), r.str(), r.u32()]).toEqual([5, 1, 'account-1', 1])
-    const seeds = openWrap(kdf(umk, 4, 'bundle__'), bundle, r.at)
-    expect(hex(publicFromSeed(seeds.subarray(0, 32)))).toBe(v.identity.signPublicKey)
+    // One identity, then no retired public keys.
+    const plain = openWrap(kdf(umk, 4, 'bundle__'), bundle, r.at)
+    expect([plain.length, plain[0], plain[65]]).toEqual([66, 1, 0])
+    expect(hex(publicFromSeed(plain.subarray(1, 33)))).toBe(v.identity.signPublicKey)
 
     for (const [wrap, kek] of [
       [v.umkWraps.passkey, kdf(unhex(v.passkey.prfOutput), 1, 'passkey_')],
@@ -312,6 +314,7 @@ describe('vectors.json, read independently', () => {
     expect(r.str()).toBe('device-1')
     r.u32()
     expect(r.u64()).toBe(7)
+    expect(hex(r.take(32))).toBe('33'.repeat(32))
     const nonce = r.take(24)
     const header = signed.subarray(0, r.at)
     const padded = decrypt(key(), nonce, signed.subarray(r.at), header)
@@ -325,6 +328,20 @@ describe('vectors.json, read independently', () => {
     expect([content.u32(), content.u32(), content.u32()]).toEqual([2, 1, 4_294_967_295])
     expect(content.bytes32().toString()).toBe('state vector')
     expect(content.bytes32().toString()).toBe('a merged Yjs update')
+  })
+
+  test('envelope hash, and the cutoff that records it', () => {
+    const digest = createHash('sha512')
+      .update(Buffer.concat([label('envelope-hash'), unhex(v.envelopes.update)]))
+      .digest()
+      .subarray(0, 32)
+    expect(hex(digest)).toBe(v.envelopeHash)
+    // The last cutoff of the key rotation: device key, kind, counter, hash, then the signature.
+    const rotation = unhex(v.membershipLog.entries[1]!)
+    const cutoff = reader(rotation.subarray(rotation.length - 64 - 73, rotation.length - 64))
+    expect(hex(cutoff.take(32))).toBe(v.device.publicKey)
+    expect([cutoff.u8(), cutoff.u64()]).toEqual([1, 7])
+    expect(hex(cutoff.take(32))).toBe(v.envelopeHash)
   })
 
   test('membership log: signatures and chain', () => {

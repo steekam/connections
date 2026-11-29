@@ -127,6 +127,11 @@ export function zero(...buffers: Uint8Array[]): void {
   for (const buffer of buffers) lib.memzero(buffer)
 }
 
+// Synchronous, for the envelope chain.
+export function sha512(data: Uint8Array): Uint8Array {
+  return sodium().crypto_hash(data)
+}
+
 // WebCrypto SHA-256, for values the Worker must check (proof hashes) and the BIP39 checksum.
 // The standard libsodium build has no SHA-256.
 export async function sha256(data: Uint8Array): Promise<Uint8Array> {

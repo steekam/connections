@@ -1,8 +1,11 @@
 import { createHash } from 'node:crypto'
 import { expect } from 'vitest'
 import { CryptoError, type CryptoErrorCode } from '../src/errors'
+import { type ReplayGuard } from '../src/envelope'
 import type { Identity } from '../src/identity'
+import type { ChainPosition } from '../src/log-wire'
 import { setRandomSourceForTesting } from '../src/random'
+import { parseEnvelope } from '../src/wire'
 import {
   type VerifiedIdentity,
   identityQrText,
@@ -26,6 +29,22 @@ export function useDeterministicRandom(seed: string): () => void {
     return out
   })
   return () => setRandomSourceForTesting(undefined)
+}
+
+// A made-up place in a stream, to seal an envelope with a chosen counter.
+export function position(counter: number): ChainPosition {
+  const last = counter - 1
+  return { counter: last, hash: new Uint8Array(32).fill(last === 0 ? 0 : 0x33) }
+}
+
+// A guard that accepts this envelope, whatever its counter, as the first it sees.
+export function skipping(
+  guard: ReplayGuard,
+  envelope: Uint8Array,
+  signerPublicKey: Uint8Array,
+): ReplayGuard {
+  guard.skipTo(parseEnvelope(envelope).header, signerPublicKey)
+  return guard
 }
 
 // As if the person's QR code had been scanned.

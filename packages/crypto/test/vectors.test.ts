@@ -9,12 +9,13 @@ import { decryptBackup, encryptBackup } from '../src/backup'
 import { blobHash, decryptBlob, encryptBlob } from '../src/blob'
 import {
   createDeviceLinkRequest,
+  deviceLinkProof,
   deviceLinkQrText,
   openDeviceLink,
   parseDeviceLinkQrText,
   sealDeviceLink,
 } from '../src/device-link'
-import { ReplayGuard, openEnvelope, sealEnvelope } from '../src/envelope'
+import { ReplayGuard, envelopeHash, openEnvelope, sealEnvelope } from '../src/envelope'
 import { reveal } from '../src/handles'
 import { logEntryHash } from '../src/log-wire'
 import { createLogEntry, logHeadOf, replayMembershipLog } from '../src/membership'
@@ -61,6 +62,7 @@ import {
 } from '../src/social-recovery'
 import {
   identityCheckFromText,
+  identityCheckFromWords,
   identityCheckText,
   identityCheckWords,
   identityQrText,
@@ -92,7 +94,7 @@ import {
   wrapUserMasterKey,
 } from '../src/umk'
 import { createPasswordParams, derivePasskeyUnlock, derivePasswordUnlock } from '../src/unlock'
-import { bytes, hex, unhex, useDeterministicRandom, verified } from './helpers'
+import { bytes, hex, skipping, unhex, useDeterministicRandom, verified } from './helpers'
 
 const FILE = join(import.meta.dirname, 'vectors.json')
 const WRITE = process.env['TAWI_WRITE_VECTORS'] === '1'
@@ -138,7 +140,7 @@ async function build() {
       clientIds: [1, 4_294_967_295],
       body: BODY,
       deviceId: 'device-1',
-      counter: 7,
+      after: { counter: 6, hash: unhex('33'.repeat(32)) },
       logHead: { seq: 2, hash: unhex('22'.repeat(32)) },
       stateVector: bytes('state vector'),
     }
@@ -180,11 +182,19 @@ async function build() {
         treeKey: tree2,
         detailsKey: rotateTreeKey(keyringOf(details), [verified(identity, 'account-1')]).keyring
           .current,
-        cutoffs: [{ devicePublicKey: device.publicKey, kind: 'update', counter: 7 }],
+        cutoffs: [
+          {
+            devicePublicKey: device.publicKey,
+            kind: 'update',
+            counter: 7,
+            hash: envelopeHash(envelopes.update),
+          },
+        ],
       },
     })
 
     const inviteBase = {
+      logHead: { seq: 2, hash: unhex('22'.repeat(32)) },
       treeId: 'tree-1',
       inviter: identity,
       inviterAccountId: 'account-1',
@@ -203,7 +213,6 @@ async function build() {
       mode: 'view',
       role: 'viewer',
       treeKey: tree,
-      logHead: { seq: 2, hash: unhex('22'.repeat(32)) },
     })
     const spoken = await createInvite({
       ...inviteBase,
@@ -250,6 +259,7 @@ async function build() {
       },
       localData: hex(encryptLocal(localKey, 'docs:tree-1', SEALED_PLAINTEXT)),
       detailsEnvelope: hex(detailsEnvelope),
+      envelopeHash: hex(envelopeHash(envelopes.update)),
       membershipLog: {
         entries: [hex(genesis), hex(secondEntry)],
         hashes: [hex(await logEntryHash(genesis)), hex(await logEntryHash(secondEntry))],
@@ -282,6 +292,7 @@ async function build() {
         authKey: hex(kitKeys.authKey),
       },
       deviceLinkQrText: deviceLinkQrText(linkRequest),
+      deviceLinkProof: hex(deviceLinkProof(linkRequest)),
       recoveryRequestWords: recoveryRequestWords(recoveryRequest.publicKey).join(' '),
       recoveryRequestProof: hex(recoveryRequestProof(recoveryRequest)),
       identityQrText: identityQrText('account-1', identity),
@@ -334,7 +345,12 @@ async function build() {
 
     const reseal = (trustee: Identity, sealedShare: Uint8Array) =>
       resealShareForRequest(trustee, {
-        share: acceptRecoveryShare(trustee, sealedShare, verified(identity, 'account-1')),
+        share: acceptRecoveryShare(
+          trustee,
+          sealedShare,
+          verified(identity, 'account-1'),
+          undefined,
+        ),
         sealedShare,
         requestPublicKey: recoveryRequest.publicKey,
         heardWords: recoveryRequestWords(recoveryRequest.publicKey),
@@ -346,6 +362,7 @@ async function build() {
       const social = await createSocialRecovery({
         accountId: 'account-1',
         owner: identity,
+        generation: 1,
         threshold: 3,
         delaySeconds: 0,
         trustees: trustees.map((t) => verified(t.identity, t.trusteeId)),
@@ -357,6 +374,7 @@ async function build() {
           await sealDeviceLink({
             scanned: parseDeviceLinkQrText(deviceLinkQrText(linkRequest), CREATED_AT),
             accountId: 'account-1',
+            accountName: 'Wanjiru',
             reauthenticate: () =>
               Promise.resolve({
                 unlockKey: derivePasskeyUnlock(prfOutput),
@@ -489,8 +507,7 @@ describe('committed bytes still decode', () => {
     const signer = { deviceId: 'device-1', publicKey: device.publicKey, accountId: 'account-1' }
     // The vectors carry counter 7.
     const options = (kind: 'update' | 'snapshot' | 'inbox' | 'vault') => {
-      const replayGuard = new ReplayGuard()
-      replayGuard.advanceTo(kind, kind === 'vault' ? 'account-1' : 'tree-1', signer.publicKey, 6)
+      const replayGuard = skipping(new ReplayGuard(), unhex(v.envelopes[kind]), signer.publicKey)
       return { keys: keyring, signer, kinds: [kind], replayGuard }
     }
     for (const kind of ['update', 'snapshot', 'inbox'] as const) {
@@ -514,19 +531,20 @@ describe('committed bytes still decode', () => {
     const { identity, device } = built.handles
     const view = await replayMembershipLog(v.membershipLog.entries.map(unhex), {
       treeId: 'tree-1',
-      anchor: { type: 'created-by-me', accountId: 'account-1', identity },
+      anchor: { type: 'created-by-me' },
+      me: { accountId: 'account-1', identities: [identity] },
     })
     expect(view.epoch).toBe(2)
     expect(hex(view.head.hash)).toBe(v.membershipLog.hashes[1])
-    expect(view.cutoff(1, device.publicKey, 'update')).toBe(7)
+    expect(view.cutoff(1, device.publicKey, 'update')).toMatchObject({ counter: 7 })
+    expect(hex(view.cutoff(1, device.publicKey, 'update')!.hash)).toBe(v.envelopeHash)
     const details = treeKeyFromBytes(
       'tree-1',
       1,
       unhex(vectors.testSecrets.detailsKeyEpoch1),
       'details',
     )
-    const replayGuard = new ReplayGuard()
-    replayGuard.advanceTo('details-update', 'tree-1', device.publicKey, 6)
+    const replayGuard = skipping(new ReplayGuard(), unhex(v.detailsEnvelope), device.publicKey)
     const opened = openEnvelope(unhex(v.detailsEnvelope), {
       keys: keyringOf(generateTreeKey('tree-1')),
       detailsKeys: keyringOf(details),
@@ -546,9 +564,13 @@ describe('committed bytes still decode', () => {
       commitment: treeKeyCommitment(tree),
     })
     expect(hex(reveal(unwrapped))).toBe(vectors.testSecrets.treeKeyEpoch1)
-    const linked = openDeviceLink(linkRequest, unhex(vectors.sealed.deviceLink), CREATED_AT)
-    expect(linked.accountId).toBe('account-1')
-    expect(hex(reveal(linked.userMasterKey))).toBe(vectors.testSecrets.umk)
+    const pending = openDeviceLink(linkRequest, unhex(vectors.sealed.deviceLink), {
+      keyBundle: unhex(vectors.deterministic.keyBundle),
+      now: CREATED_AT,
+    })
+    expect(pending).toMatchObject({ accountId: 'account-1', accountName: 'Wanjiru' })
+    expect(pending.safetyCode).toBe(vectors.deterministic.identity.safetyCode)
+    expect(hex(reveal(pending.confirm().userMasterKey))).toBe(vectors.testSecrets.umk)
   })
 
   test('trusted-relative shares: any 3 of the stored 5 rebuild the account', async () => {
@@ -556,7 +578,10 @@ describe('committed bytes still decode', () => {
     const { social } = vectors.sealed
     const recovered = await combineRecoveryShares(recoveryRequest, {
       accountId: 'account-1',
-      identityCheck: identityCheckFromText(vectors.deterministic.identityCheck.text),
+      identityChecks: [
+        identityCheckFromText(vectors.deterministic.identityCheck.text),
+        identityCheckFromWords(vectors.deterministic.identityCheck.words),
+      ],
       resealedShares: [4, 1, 2].map((i) => unhex(social.resealedShares[i]!)),
       wrappedUmk: unhex(social.wrappedUmk),
       keyBundle: unhex(social.keyBundle),

@@ -128,6 +128,13 @@ describe('package surface', () => {
     }
     visit('wire')
     expect(external).toEqual([])
-    expect([...seen].sort()).toEqual(['codec', 'errors', 'formats', 'log-wire', 'wire'])
+    expect([...seen].sort()).toEqual([
+      'codec',
+      'errors',
+      'formats',
+      'log-wire',
+      'server-rules',
+      'wire',
+    ])
   })
 })

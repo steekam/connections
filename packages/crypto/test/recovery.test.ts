@@ -8,6 +8,8 @@ import {
   type DeviceLinkRequest,
   type Reauthentication,
   createDeviceLinkRequest,
+  deviceLinkProof,
+  deviceLinkProofHash,
   deviceLinkQrText,
   openDeviceLink,
   parseDeviceLinkQrText,
@@ -21,6 +23,7 @@ import {
   identityFingerprint,
   sealKeyBundle,
   signAsIdentity,
+  safetyCode,
 } from '../src/identity'
 import { openSealed, seal } from '../src/primitives'
 import {
@@ -166,13 +169,14 @@ async function recovery(threshold = 3, count = 5) {
   const social = await createSocialRecovery({
     accountId: 'account-1',
     owner,
+    generation: 1,
     threshold,
     delaySeconds: DELAY,
     trustees: trustees.map((t) => verified(t.identity, t.accountId)),
   })
   const wrappedUmk = wrapUserMasterKey(social.unlockKey, umk, 'account-1')
   const held = trustees.map((t, i) =>
-    acceptRecoveryShare(t.identity, social.shares[i]!.sealedShare, ownerCard),
+    acceptRecoveryShare(t.identity, social.shares[i]!.sealedShare, ownerCard, undefined),
   )
   const request = createRecoveryRequest()
   const reseal = (i: number, override: Partial<Parameters<typeof resealShareForRequest>[1]> = {}) =>
@@ -186,14 +190,17 @@ async function recovery(threshold = 3, count = 5) {
       ...override,
     })
   const resealed = trustees.map((_, i) => reseal(i))
+  // One check from each of two helpers.
   const identityCheck = identityCheckFromText(recoveryIdentityCheck(held[0]!).text)
+  const second = identityCheckFromWords(recoveryIdentityCheck(held[1]!).words)
+  const identityChecks = [identityCheck, second]
   const recover = (
     resealedShares: Uint8Array[],
     override: Partial<Parameters<typeof combineRecoveryShares>[1]> = {},
   ) =>
     combineRecoveryShares(request, {
       accountId: 'account-1',
-      identityCheck,
+      identityChecks,
       resealedShares,
       wrappedUmk,
       keyBundle,
@@ -212,6 +219,7 @@ async function recovery(threshold = 3, count = 5) {
     reseal,
     resealed,
     identityCheck,
+    identityChecks,
     recover,
   }
 }
@@ -234,13 +242,15 @@ describe('trusted-relative recovery', () => {
     const { words } = recoveryIdentityCheck(held[1]!)
     expect(words).toHaveLength(8)
     // Typed the way a person might.
-    const identityCheck = identityCheckFromWords(words.map((w) => w.slice(0, 4)).join(', '))
-    const result = await recover(resealed, { identityCheck })
+    const spoken = () => identityCheckFromWords(words.map((w) => w.slice(0, 4)).join(', '))
+    const result = await recover(resealed, { identityChecks: [spoken(), spoken()] })
     expect(reveal(result.userMasterKey)).toEqual(reveal(umk))
     const other = identityCheckWords(generateIdentity().signPublicKey)
     expect(
       await asyncErrorCode(() =>
-        recover(resealed, { identityCheck: identityCheckFromWords(other) }),
+        recover(resealed, {
+          identityChecks: [identityCheckFromWords(other), identityCheckFromWords(other)],
+        }),
       ),
     ).toBe('mismatch')
     expect(errorCode(() => identityCheckFromWords(words.slice(1)))).toBe('malformed')
@@ -264,13 +274,65 @@ describe('trusted-relative recovery', () => {
     const attempt = () =>
       combineRecoveryShares(real.request, {
         accountId: 'account-1',
-        // What the trustee told the person, outside the server.
-        identityCheck: real.identityCheck,
+        // What the trustees told the person, outside the server.
+        identityChecks: real.identityChecks,
         resealedShares: shares,
         wrappedUmk: forged.wrappedUmk,
         keyBundle: forged.keyBundle,
       })
     expect(await asyncErrorCode(attempt)).toBe('mismatch')
+  })
+
+  // Review 2, F3: one helper who lies (or one spoofed message) and the server.
+  test('one false check is not enough, with all the rest forged to match it', async () => {
+    const real = await recovery()
+    const forged = await recovery()
+    const shares = forged.trustees.map((t, i) =>
+      resealShareForRequest(t.identity, {
+        share: forged.held[i]!,
+        sealedShare: forged.social.shares[i]!.sealedShare,
+        requestPublicKey: real.request.publicKey,
+        heardWords: recoveryRequestWords(real.request.publicKey),
+        sighting: observeRecoveryRequest(real.request.publicKey, FIRST_SEEN),
+        now: LATER,
+      }),
+    )
+    const attempt = (identityChecks: Parameters<typeof real.recover>[1] & object) =>
+      asyncErrorCode(() =>
+        combineRecoveryShares(real.request, {
+          accountId: 'account-1',
+          resealedShares: shares,
+          wrappedUmk: forged.wrappedUmk,
+          keyBundle: forged.keyBundle,
+          identityChecks: real.identityChecks,
+          ...identityChecks,
+        }),
+      )
+    const lie = forged.identityCheck
+    expect(await attempt({ identityChecks: [lie] })).toBe('invalid-argument')
+    // The same check handed in twice is one check.
+    expect(await attempt({ identityChecks: [lie, lie] })).toBe('invalid-argument')
+    expect(await attempt({ identityChecks: [lie, real.identityCheck] })).toBe('mismatch')
+    expect(await attempt({ identityChecks: [real.identityCheck, lie] })).toBe('mismatch')
+    // Both helpers lying (or both conversations faked) still succeeds: the stated limit.
+    expect(await attempt({ identityChecks: forged.identityChecks })).toBe('accepted')
+  })
+
+  // The share records and the key bundle are checked separately: each test breaks only one.
+  test('shares signed by another identity are a forgery, even beside the true account', async () => {
+    const real = await recovery()
+    const forged = await recovery()
+    const shares = [0, 1, 2].map((i) =>
+      resealShareForRequest(forged.trustees[i]!.identity, {
+        share: forged.held[i]!,
+        sealedShare: forged.social.shares[i]!.sealedShare,
+        requestPublicKey: real.request.publicKey,
+        heardWords: recoveryRequestWords(real.request.publicKey),
+        sighting: observeRecoveryRequest(real.request.publicKey, FIRST_SEEN),
+        now: LATER,
+      }),
+    )
+    expect(await asyncErrorCode(() => real.recover(shares))).toBe('mismatch')
   })
 
   test('a real share set cannot be paired with another key bundle or master key', async () => {
@@ -323,9 +385,9 @@ describe('trusted-relative recovery', () => {
     expect(await asyncErrorCode(() => recover(weak))).toBe('not-enough-shares')
     const [trustee] = trustees
     const toTrustee = seal(record(1), trustee!.identity.boxPublicKey)
-    expect(errorCode(() => acceptRecoveryShare(trustee!.identity, toTrustee, ownerCard))).toBe(
-      'malformed',
-    )
+    expect(
+      errorCode(() => acceptRecoveryShare(trustee!.identity, toTrustee, ownerCard, undefined)),
+    ).toBe('malformed')
   })
 
   test('bad shares are named and do not stop recovery', async () => {
@@ -356,6 +418,7 @@ describe('trusted-relative recovery', () => {
     const older = await createSocialRecovery({
       accountId: 'account-1',
       owner,
+      generation: 2,
       threshold: 3,
       delaySeconds: 0,
       trustees: trustees.map((t) => verified(t.identity, t.accountId)),
@@ -364,7 +427,7 @@ describe('trusted-relative recovery', () => {
     const old = trustees.map((t, i) => {
       const sealedShare = older.shares[i]!.sealedShare
       return resealShareForRequest(t.identity, {
-        share: acceptRecoveryShare(t.identity, sealedShare, card),
+        share: acceptRecoveryShare(t.identity, sealedShare, card, undefined),
         sealedShare,
         requestPublicKey: request.publicKey,
         heardWords: recoveryRequestWords(request.publicKey),
@@ -377,12 +440,12 @@ describe('trusted-relative recovery', () => {
   })
 
   test('shares for one request cannot be opened by another', async () => {
-    const { resealed, identityCheck, wrappedUmk, keyBundle } = await recovery()
+    const { resealed, identityChecks, wrappedUmk, keyBundle } = await recovery()
     expect(
       await asyncErrorCode(() =>
         combineRecoveryShares(createRecoveryRequest(), {
           accountId: 'account-1',
-          identityCheck,
+          identityChecks,
           resealedShares: resealed,
           wrappedUmk,
           keyBundle,
@@ -408,16 +471,22 @@ describe('trusted-relative recovery', () => {
           forged.trustees[0]!.identity,
           forged.social.shares[0]!.sealedShare,
           ownerCard,
+          undefined,
         ),
       ),
     ).toBe('mismatch')
     expect(
       errorCode(() =>
-        acceptRecoveryShare(trustees[1]!.identity, social.shares[0]!.sealedShare, ownerCard),
+        acceptRecoveryShare(
+          trustees[1]!.identity,
+          social.shares[0]!.sealedShare,
+          ownerCard,
+          undefined,
+        ),
       ),
     ).toBe('decrypt-failed')
     expectEveryBitFlipRejected(social.shares[0]!.sealedShare, (data) =>
-      acceptRecoveryShare(first!.identity, data, ownerCard),
+      acceptRecoveryShare(first!.identity, data, ownerCard, undefined),
     )
   })
 
@@ -430,7 +499,9 @@ describe('trusted-relative recovery', () => {
       identityBoxSecret(a.identity),
     )
     const moved = seal(plain, b.identity.boxPublicKey)
-    expect(errorCode(() => acceptRecoveryShare(b.identity, moved, ownerCard))).toBe('wrong-context')
+    expect(errorCode(() => acceptRecoveryShare(b.identity, moved, ownerCard, undefined))).toBe(
+      'wrong-context',
+    )
   })
 
   test('the trustee must type the words of this request', async () => {
@@ -465,6 +536,7 @@ describe('trusted-relative recovery', () => {
     const replaced = await createSocialRecovery({
       accountId: 'account-1',
       owner,
+      generation: 2,
       threshold: 3,
       delaySeconds: 0,
       trustees: trustees.map((t) => verified(t.identity, t.accountId)),
@@ -527,7 +599,14 @@ describe('trusted-relative recovery', () => {
     ]
     const code = (threshold: number, trustees: VerifiedIdentity[], delaySeconds = DELAY) =>
       asyncErrorCode(() =>
-        createSocialRecovery({ accountId: 'me', owner, threshold, delaySeconds, trustees }),
+        createSocialRecovery({
+          accountId: 'me',
+          owner,
+          generation: 1,
+          threshold,
+          delaySeconds,
+          trustees,
+        }),
       )
     expect(await code(3, [a, b, c])).toBe('accepted')
     expect(await code(2, [a, b, c])).toBe('invalid-argument')
@@ -567,14 +646,16 @@ describe('adding a device by QR', () => {
         unlockKey: derivePasskeyUnlock(new Uint8Array(32).fill(1)),
         wrappedUmk,
       })
-    return { umk, wrappedUmk, reauthenticate }
+    const identity = generateIdentity()
+    const keyBundle = sealKeyBundle(umk, identity, 'account-1', 1)
+    return { umk, identity, keyBundle, wrappedUmk, reauthenticate }
   }
 
   const link = (request: DeviceLinkRequest, at = NOW) =>
     parseDeviceLinkQrText(deviceLinkQrText(request), at)
 
   test('the scanned request receives the master key', async () => {
-    const { umk, reauthenticate } = oldDevice()
+    const { umk, identity, keyBundle, reauthenticate } = oldDevice()
     const request = createDeviceLinkRequest(NOW)
     const text = deviceLinkQrText(request)
     expect(text).toMatch(/^TAWI-DL1:[A-Z2-7]{90}$/)
@@ -587,19 +668,71 @@ describe('adding a device by QR', () => {
     const sealed = await sealDeviceLink({
       scanned,
       accountId: 'account-1',
+      accountName: 'Wanjiru',
       reauthenticate,
       now: () => NOW,
     })
-    const opened = openDeviceLink(request, sealed, NOW)
-    expect(opened.accountId).toBe('account-1')
-    expect(reveal(opened.userMasterKey)).toEqual(reveal(umk))
+    const pending = openDeviceLink(request, sealed, { keyBundle, now: NOW })
+    expect(pending).toMatchObject({ accountId: 'account-1', accountName: 'Wanjiru' })
+    // Nothing usable before the person confirms (review 2, F14).
+    expect(Object.keys(pending).sort()).toEqual([
+      'accountId',
+      'accountName',
+      'confirm',
+      'reject',
+      'safetyCode',
+    ])
+    expect(pending.safetyCode).toBe(safetyCode(identity.signPublicKey, identity.boxPublicKey))
+    const linked = pending.confirm()
+    expect(reveal(linked.userMasterKey)).toEqual(reveal(umk))
+    expect(linked.identity.signPublicKey).toEqual(identity.signPublicKey)
+    expect(errorCode(() => pending.confirm())).toBe('invalid-argument')
+    const refused = openDeviceLink(request, sealed, { keyBundle, now: NOW })
+    refused.reject()
+    expect(errorCode(() => refused.confirm())).toBe('invalid-argument')
+  })
+
+  test('only the new phone can prove it made the request', async () => {
+    const request = createDeviceLinkRequest(NOW)
+    const proof = deviceLinkProof(request)
+    expect(deviceLinkProof(request)).toEqual(proof)
+    expect(deviceLinkProof(createDeviceLinkRequest(NOW))).not.toEqual(proof)
+    // Nothing the code shows gives it away.
+    expect(proof).not.toEqual(request.publicKey)
+    expect(hex(await deviceLinkProofHash(request))).toBe(
+      createHash('sha256').update(proof).digest('hex'),
+    )
+  })
+
+  test('someone else answering the code shows another safety code', async () => {
+    const mine = oldDevice()
+    const attacker = oldDevice()
+    const request = createDeviceLinkRequest(NOW)
+    const sealed = await sealDeviceLink({
+      scanned: link(request),
+      accountId: 'account-1',
+      accountName: 'Wanjiru',
+      reauthenticate: attacker.reauthenticate,
+      now: () => NOW,
+    })
+    const pending = openDeviceLink(request, sealed, { keyBundle: attacker.keyBundle, now: NOW })
+    expect(pending.accountName).toBe('Wanjiru')
+    expect(pending.safetyCode).not.toBe(
+      safetyCode(mine.identity.signPublicKey, mine.identity.boxPublicKey),
+    )
   })
 
   test('nothing is sealed unless the person unlocks again', async () => {
     const { wrappedUmk, reauthenticate } = oldDevice()
     const scanned = link(createDeviceLinkRequest(NOW))
     const seal = (override: () => Promise<Reauthentication>) =>
-      sealDeviceLink({ scanned, accountId: 'account-1', reauthenticate: override, now: () => NOW })
+      sealDeviceLink({
+        scanned,
+        accountId: 'account-1',
+        accountName: 'Wanjiru',
+        reauthenticate: override,
+        now: () => NOW,
+      })
     const wrong = derivePasskeyUnlock(new Uint8Array(32).fill(2))
     expect(
       await asyncErrorCode(() => seal(() => Promise.resolve({ unlockKey: wrong, wrappedUmk }))),
@@ -628,7 +761,12 @@ describe('adding a device by QR', () => {
       return reauthenticate()
     }
     const scanned = link(request)
-    const options = { scanned, accountId: 'account-1', now: () => clock }
+    const options = {
+      scanned,
+      accountId: 'account-1',
+      accountName: 'Wanjiru',
+      now: () => clock,
+    }
     expect(await asyncErrorCode(() => sealDeviceLink({ ...options, reauthenticate: slow }))).toBe(
       'expired',
     )
@@ -644,21 +782,26 @@ describe('adding a device by QR', () => {
   })
 
   test('wrong request, late opening, tampering and bad QR text', async () => {
-    const { reauthenticate } = oldDevice()
+    const { keyBundle, reauthenticate } = oldDevice()
+    const open = (request: DeviceLinkRequest, data: Uint8Array, now = NOW) =>
+      openDeviceLink(request, data, { keyBundle, now })
     const request = createDeviceLinkRequest(NOW)
-    const options = { accountId: 'account-1', reauthenticate, now: () => NOW }
+    const options = {
+      accountId: 'account-1',
+      accountName: 'Wanjiru',
+      reauthenticate,
+      now: () => NOW,
+    }
     const sealed = await sealDeviceLink({ ...options, scanned: link(request) })
-    expect(errorCode(() => openDeviceLink(createDeviceLinkRequest(NOW), sealed, NOW))).toBe(
-      'decrypt-failed',
-    )
-    expect(errorCode(() => openDeviceLink(request, sealed, NOW + 600_000))).toBe('expired')
+    expect(errorCode(() => open(createDeviceLinkRequest(NOW), sealed))).toBe('decrypt-failed')
+    expect(errorCode(() => open(request, sealed, NOW + 600_000))).toBe('expired')
     // Sealed to the right key but answering another request id.
     const mismatched = await sealDeviceLink({
       ...options,
       scanned: { ...link(request), requestId: new Uint8Array(16) },
     })
-    expect(errorCode(() => openDeviceLink(request, mismatched, NOW))).toBe('wrong-context')
-    expectEveryBitFlipRejected(sealed, (data) => openDeviceLink(request, data, NOW))
+    expect(errorCode(() => open(request, mismatched))).toBe('wrong-context')
+    expectEveryBitFlipRejected(sealed, (data) => open(request, data))
     expect(errorCode(() => parseDeviceLinkQrText('TAWI-RK1:AAAA'))).toBe('unsupported-format')
     expect(errorCode(() => parseDeviceLinkQrText('TAWI-DL1:AAAA'))).toBe('malformed')
   })

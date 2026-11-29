@@ -138,24 +138,53 @@ export function verify(
 
 // ---------------------------------------------------------------------------------------------
 // Key bundle: identity secrets encrypted under kdf(UMK, 4, "bundle__"), bound to the account id
-// and to a version that rises on every master key rotation.
+// and to a version that rises on every master key rotation. Replacing the identity keeps the old
+// secrets until every tree records the new one (a tree's keys stay wrapped to the old box key, and
+// its log still names the old signing key), and keeps the old public keys for good, so that a log
+// replay can tell the account's own earlier keys from someone else's.
+
+export interface PublicIdentity {
+  signPublicKey: Uint8Array
+  boxPublicKey: Uint8Array
+}
+
+export interface IdentityHistory {
+  // Replaced identities that some tree still records, newest first.
+  previous: readonly Identity[]
+  // Replaced identities that no tree records any more: public keys only.
+  retired: readonly PublicIdentity[]
+}
+
+const MAX_KEPT_IDENTITIES = 255
+const NO_HISTORY: IdentityHistory = { previous: [], retired: [] }
 
 export function sealKeyBundle(
   umk: UserMasterKey,
   identity: Identity,
   accountId: string,
   version: number,
+  history: IdentityHistory = NO_HISTORY,
 ): Uint8Array {
   if (version < 1) fail('invalid-argument', 'version')
   const header = writePrefix(new Writer(), Format.keyBundle)
     .id(accountId, 'accountId')
     .u32(version)
     .finish()
+  const held = [identity, ...history.previous]
+  if (held.length > MAX_KEPT_IDENTITIES || history.retired.length > MAX_KEPT_IDENTITIES) {
+    fail('invalid-argument', 'too many identities')
+  }
+  const writer = new Writer().u8(held.length)
+  for (const one of held) {
+    writer.fixed(reveal(one, IDENTITY_SIGN_SEED), KEY_BYTES)
+    writer.fixed(reveal(one, IDENTITY_BOX_SECRET), KEY_BYTES)
+  }
+  writer.u8(history.retired.length)
+  for (const one of history.retired) {
+    writer.fixed(one.signPublicKey, PUBLIC_KEY_BYTES).fixed(one.boxPublicKey, PUBLIC_KEY_BYTES)
+  }
+  const plaintext = writer.finish()
   const key = kdf(umkBytes(umk), 4, KdfContext.bundle)
-  const plaintext = concat(
-    reveal(identity, IDENTITY_SIGN_SEED),
-    reveal(identity, IDENTITY_BOX_SECRET),
-  )
   const { nonce, ciphertext } = aeadEncrypt(key, plaintext, header)
   zero(key, plaintext)
   return concat(header, nonce, ciphertext)
@@ -163,7 +192,25 @@ export function sealKeyBundle(
 
 export interface OpenedKeyBundle {
   identity: Identity
+  previous: Identity[]
+  retired: PublicIdentity[]
   version: number
+}
+
+function decodeIdentities(plaintext: Uint8Array): Omit<OpenedKeyBundle, 'version'> {
+  const reader = new Reader(plaintext)
+  const count = reader.u8()
+  if (count === 0) fail('malformed', 'no identity')
+  const held = Array.from({ length: count }, () =>
+    identityFromSeeds(reader.fixed(KEY_BYTES), reader.fixed(KEY_BYTES)),
+  )
+  const retired = Array.from({ length: reader.u8() }, () => ({
+    signPublicKey: reader.fixed(PUBLIC_KEY_BYTES),
+    boxPublicKey: reader.fixed(PUBLIC_KEY_BYTES),
+  }))
+  reader.end()
+  const [identity, ...previous] = held as [Identity, ...Identity[]]
+  return { identity, previous, retired }
 }
 
 // `minVersion` is the highest version this device has seen, so that a server cannot bring back an
@@ -185,10 +232,11 @@ export function openKeyBundle(
   const key = kdf(umkBytes(umk), 4, KdfContext.bundle)
   try {
     const plaintext = aeadDecrypt(key, nonce, ciphertext, header)
-    if (plaintext.length !== 2 * KEY_BYTES) fail('malformed')
-    const identity = identityFromSeeds(plaintext.slice(0, KEY_BYTES), plaintext.slice(KEY_BYTES))
-    zero(plaintext)
-    return { identity, version }
+    try {
+      return { ...decodeIdentities(plaintext), version }
+    } finally {
+      zero(plaintext)
+    }
   } finally {
     zero(key)
   }

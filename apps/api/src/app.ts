@@ -4,6 +4,7 @@ import {
   NotFound,
   type Authentication,
   type EnrolmentAuthentication,
+  maxJsonBodyBytes,
 } from '@tawi/api-contract'
 import { ByteSize, Effect, Exit, Layer } from 'effect'
 import {
@@ -29,9 +30,6 @@ import {
   RequestValidationLive,
 } from './middleware'
 import { TreeAccess } from './tree-access'
-
-/** JSON bodies are small: keys, wraps and padded envelopes. Blobs stream past this limit. */
-const maxJsonBodyBytes = 256 * 1024
 
 /** Logs one line per request: the route template, never the URL. */
 const RequestLog = HttpRouter.middleware((httpEffect) =>

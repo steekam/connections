@@ -5,11 +5,15 @@ import { createDeviceLinkRequest, deviceLinkQrText } from '../src/device-link'
 import { INTERNAL, reveal } from '../src/handles'
 import {
   generateDeviceKey,
+  type Identity,
   generateIdentity,
   issueDeviceCertificate,
   openKeyBundle,
   safetyCode,
+  identityBoxSecret,
+  sealKeyBundle as sealBundle,
 } from '../src/identity'
+import { openSealed } from '../src/primitives'
 import { createInvite, parseInviteFragment, unlockInvite } from '../src/invite'
 import { createPasswordUnlock, generatePassphrase, passwordWeakness } from '../src/password'
 import { qrTextKind } from '../src/qr'
@@ -193,6 +197,13 @@ describe('password strength', () => {
 })
 
 describe('master key rotation', () => {
+  const bundleOf = (identity: Identity, version: number) => ({
+    identity,
+    previous: [],
+    retired: [],
+    version,
+  })
+
   function account() {
     const umk = generateUserMasterKey()
     const identity = generateIdentity()
@@ -205,10 +216,9 @@ describe('master key rotation', () => {
     const { umk, identity, kit, oldWrap } = account()
     const rotation = rotateMasterKey({
       accountId: 'account-1',
-      identity,
-      keyBundleVersion: 1,
+      current: bundleOf(identity, 1),
       unlockKeys: [kit.unlockKey],
-      replaceIdentity: false,
+      reason: 'hygiene',
     })
     expect(reveal(rotation.userMasterKey)).not.toEqual(reveal(umk))
     expect(rotation.keyBundleVersion).toBe(2)
@@ -223,17 +233,59 @@ describe('master key rotation', () => {
     expect(opened.identity.signPublicKey).toEqual(identity.signPublicKey)
   })
 
-  test('can replace the identity keys too', () => {
+  // Review 2, F5: who copied the old data keeps access until the identity keys change.
+  test.each([
+    'lost-device',
+    'leaked-password',
+    'trustee-removed',
+    'recovery-kit-replaced',
+    'after-recovery',
+  ] as const)('replaces the identity keys when access is revoked: %s', (reason) => {
     const { identity, kit } = account()
     const rotation = rotateMasterKey({
       accountId: 'account-1',
-      identity,
-      keyBundleVersion: 4,
+      current: bundleOf(identity, 4),
       unlockKeys: [kit.unlockKey],
-      replaceIdentity: true,
+      reason,
     })
+    expect(rotation.identityReplaced).toBe(true)
     expect(rotation.identity.signPublicKey).not.toEqual(identity.signPublicKey)
     expect(rotation.identity.boxPublicKey).not.toEqual(identity.boxPublicKey)
+    expect(rotation.previous).toEqual([identity])
+  })
+
+  // Review 2, F4: the old identity stays until every tree has moved.
+  test('keeps the replaced identity in the bundle, and its public keys after that', () => {
+    const { identity, kit } = account()
+    const rotate = (current: Parameters<typeof rotateMasterKey>[0]['current']) =>
+      rotateMasterKey({
+        accountId: 'account-1',
+        current,
+        unlockKeys: [kit.unlockKey],
+        reason: 'lost-device',
+      })
+    const once = rotate(bundleOf(identity, 1))
+    const twice = rotate(
+      openKeyBundle(once.userMasterKey, once.keyBundle, 'account-1', once.keyBundleVersion),
+    )
+    const opened = openKeyBundle(twice.userMasterKey, twice.keyBundle, 'account-1')
+    expect(opened.identity.signPublicKey).toEqual(twice.identity.signPublicKey)
+    expect(opened.previous.map((one) => one.boxPublicKey)).toEqual([
+      once.identity.boxPublicKey,
+      identity.boxPublicKey,
+    ])
+    // The old secret still opens what was wrapped to it.
+    const wrapped = wrapTreeKey(generateTreeKey('tree-1'), verified(identity, 'account-1'))
+    const tree = opened.previous[1]!
+    expect(openSealed(wrapped, tree.boxPublicKey, identityBoxSecret(tree)).length).toBeGreaterThan(
+      0,
+    )
+    const retired = [{ signPublicKey: identity.signPublicKey, boxPublicKey: identity.boxPublicKey }]
+    const bundle = sealBundle(twice.userMasterKey, twice.identity, 'account-1', 4, {
+      previous: [once.identity],
+      retired,
+    })
+    expect(openKeyBundle(twice.userMasterKey, bundle, 'account-1').retired).toEqual(retired)
   })
 
   test('needs a method that remains', () => {
@@ -242,10 +294,9 @@ describe('master key rotation', () => {
       errorCode(() =>
         rotateMasterKey({
           accountId: 'account-1',
-          identity,
-          keyBundleVersion: 1,
+          current: bundleOf(identity, 1),
           unlockKeys: [],
-          replaceIdentity: false,
+          reason: 'hygiene',
         }),
       ),
     ).toBe('invalid-argument')
@@ -263,6 +314,7 @@ describe('invite codes', () => {
       treeId: 'tree-1',
       inviterName: 'Wanjiru',
       treeTitleHint: 'Kamau',
+      logHead: { seq: 1, hash: new Uint8Array(32).fill(1) },
       withSpokenCode: true,
     })
     // The link alone derives other values than the link with the code.

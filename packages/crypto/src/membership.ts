@@ -4,9 +4,18 @@
 import { assertId, concat, toBase64Url } from './codec'
 import { fail } from './errors'
 import { INTERNAL } from './handles'
-import { type DeviceKey, type Identity, signAsDevice, verifyDeviceCertificate } from './identity'
+import {
+  type DeviceKey,
+  type Identity,
+  type PublicIdentity,
+  safetyCode,
+  signAsDevice,
+  verifyDeviceCertificate,
+} from './identity'
 import { ReservedSignPurpose } from './formats'
 import {
+  CHAIN_START,
+  type ChainPosition,
   type Cutoff,
   type EnvelopeKind,
   GENESIS_PREV_HASH,
@@ -20,7 +29,7 @@ import {
 } from './log-wire'
 import { equalBytes, verifyDetached } from './primitives'
 import { type TreeKey, treeKeyCommitment } from './tree-keys'
-import { VerifiedIdentity, assertVerified } from './verified-identity'
+import { VerifiedIdentity, assertForTree } from './verified-identity'
 import { parseDeviceCertificate } from './wire'
 
 export interface LogHead {
@@ -59,6 +68,8 @@ export type NewLogEvent =
   | { type: 'device-revoked'; accountId: string; deviceId: string; devicePublicKey: Uint8Array }
   // From a fresh scan of the person's new identity QR, never from a server update.
   | { type: 'identity-changed'; identity: VerifiedIdentity }
+  // The signing owner's own new identity.
+  | { type: 'identity-changed'; accountId: string; own: Identity }
 
 function commitments(treeId: string, treeKey: TreeKey, detailsKey: TreeKey) {
   if (
@@ -76,8 +87,9 @@ function commitments(treeId: string, treeKey: TreeKey, detailsKey: TreeKey) {
   }
 }
 
-function subjectOf(identity: VerifiedIdentity) {
-  assertVerified(identity)
+function subjectOf(identity: VerifiedIdentity, treeId: string) {
+  // Otherwise another tree's owners could choose someone's keys in this one.
+  assertForTree(identity, treeId)
   const { accountId, signPublicKey, boxPublicKey } = identity
   return { accountId, signPublicKey, boxPublicKey }
 }
@@ -98,7 +110,7 @@ function toEvent(treeId: string, input: NewLogEvent): LogEvent {
     case 'member-added':
       return {
         type: input.type,
-        ...subjectOf(input.member),
+        ...subjectOf(input.member, treeId),
         role: input.role,
         details: input.details,
         epoch: input.treeKey.epoch,
@@ -111,8 +123,11 @@ function toEvent(treeId: string, input: NewLogEvent): LogEvent {
         cutoffs: [...input.cutoffs],
         ...commitments(treeId, input.treeKey, input.detailsKey),
       }
-    case 'identity-changed':
-      return { type: input.type, ...subjectOf(input.identity) }
+    case 'identity-changed': {
+      if (!('own' in input)) return { type: input.type, ...subjectOf(input.identity, treeId) }
+      const { signPublicKey, boxPublicKey } = input.own
+      return { type: input.type, accountId: input.accountId, signPublicKey, boxPublicKey }
+    }
     default:
       return input
   }
@@ -128,15 +143,19 @@ export function createLogEntry(options: {
   at: number
   event: NewLogEvent
 }): Uint8Array {
-  const { treeId, after, deviceKey, certificate, at } = options
+  const { treeId, after, deviceKey, certificate, at, event } = options
   assertId(treeId, 'treeId')
+  // `own` skips the verified-identity check, so it may only ever be about the signer.
+  if ('own' in event && certificateAccount(certificate) !== event.accountId) {
+    fail('invalid-argument', 'only the signer records their own identity this way')
+  }
   const body = encodeLogBody({
     treeId,
     seq: after === undefined ? 0 : after.seq + 1,
     prevHash: after === undefined ? GENESIS_PREV_HASH : after.hash,
     at,
     certificate,
-    event: toEvent(treeId, options.event),
+    event: toEvent(treeId, event),
   })
   return concat(body, signAsDevice(deviceKey, ReservedSignPurpose.membership, body))
 }
@@ -173,14 +192,33 @@ interface LogState {
   // Per epoch, the grant of each account that held one.
   grants: Map<number, Map<string, EpochGrant>>
   commitments: Map<number, { main: Uint8Array; details: Uint8Array }>
-  // Per closed epoch, the last accepted counter by `${device key}/${kind}`.
-  cutoffs: Map<number, Map<string, number>>
+  // Per closed epoch, the last accepted envelope by `${device key}/${kind}`.
+  cutoffs: Map<number, Map<string, Cutoff>>
   // First epoch from which a device (by key, and by account and device id) writes nothing.
   revoked: Map<string, number>
   hashes: Uint8Array[]
-  // The subject of entry 0, who signed it.
-  creator: { accountId: string; signPublicKey: Uint8Array } | undefined
+  // Every time an account's keys differed from the ones last recorded for it.
+  identityChanges: IdentityChange[]
 }
+
+// Tell every member, and ask them to compare safety codes with this person again.
+export interface IdentityChange {
+  seq: number
+  accountId: string
+  // The owner who recorded it.
+  byAccountId: string
+  previousSafetyCode: string
+  safetyCode: string
+}
+
+const streamSlot = (devicePublicKey: Uint8Array, kind: EnvelopeKind): string =>
+  `${toBase64Url(devicePublicKey)}/${kind}`
+
+const copyCutoff = (cutoff: Cutoff): Cutoff => ({
+  ...cutoff,
+  devicePublicKey: new Uint8Array(cutoff.devicePublicKey),
+  hash: new Uint8Array(cutoff.hash),
+})
 
 const deviceSlot = (accountId: string, deviceId: string): string => `${accountId}/${deviceId}`
 
@@ -215,6 +253,7 @@ export class MembershipView {
       accountId,
       state.signPublicKey,
       state.boxPublicKey,
+      this.#state.treeId,
     )
     return { accountId, role: state.role, details: state.details, identity }
   }
@@ -230,6 +269,13 @@ export class MembershipView {
       .map((member) => member.identity)
   }
 
+  // The identity changes recorded after `since`, the head the app last showed them up to.
+  identityChanges(since?: LogHead): IdentityChange[] {
+    return this.#state.identityChanges
+      .filter((change) => since === undefined || change.seq > since.seq)
+      .map((change) => ({ ...change }))
+  }
+
   // The getters below return copies, so that a caller cannot edit what the log said.
   commitment(epoch: number, scope: KeyScope): Uint8Array | undefined {
     const commitment = this.#state.commitments.get(epoch)?.[scope]
@@ -241,9 +287,28 @@ export class MembershipView {
     return grant && { ...grant, signPublicKey: new Uint8Array(grant.signPublicKey) }
   }
 
-  // The last counter accepted from a device in a closed epoch. 0 means nothing.
-  cutoff(epoch: number, devicePublicKey: Uint8Array, kind: EnvelopeKind): number {
-    return this.#state.cutoffs.get(epoch)?.get(`${toBase64Url(devicePublicKey)}/${kind}`) ?? 0
+  // The last envelope accepted from a device in a closed epoch. Undefined means nothing.
+  cutoff(epoch: number, devicePublicKey: Uint8Array, kind: EnvelopeKind): Cutoff | undefined {
+    const cutoff = this.#state.cutoffs.get(epoch)?.get(streamSlot(devicePublicKey, kind))
+    return cutoff && copyCutoff(cutoff)
+  }
+
+  // Every cutoff of every closed epoch.
+  cutoffs(): (Cutoff & { epoch: number })[] {
+    return [...this.#state.cutoffs].flatMap(([epoch, cutoffs]) =>
+      [...cutoffs.values()].map((cutoff) => ({ epoch, ...copyCutoff(cutoff) })),
+    )
+  }
+
+  // Where a stream stood when the last epoch before `epoch` that it wrote in was closed. Everything
+  // sealed in `epoch` comes after it.
+  floor(epoch: number, devicePublicKey: Uint8Array, kind: EnvelopeKind): ChainPosition {
+    const slot = streamSlot(devicePublicKey, kind)
+    for (let closed = epoch - 1; closed >= 1; closed--) {
+      const cutoff = this.#state.cutoffs.get(closed)?.get(slot)
+      if (cutoff !== undefined) return copyCutoff(cutoff)
+    }
+    return { counter: CHAIN_START.counter, hash: new Uint8Array(32) }
   }
 
   isRevoked(
@@ -263,38 +328,74 @@ export class MembershipView {
   }
 }
 
+// Which of the account's identities a tree records, so that a device keeps using the old one there
+// until the tree's log shows the new one. Undefined: not a member, or keys that are not theirs.
+export function identityForTree<T extends PublicIdentity>(
+  view: MembershipView,
+  accountId: string,
+  identities: readonly T[],
+): T | undefined {
+  const member = view.member(accountId)
+  return member && identities.find((one) => member.identity.sameKeys(one))
+}
+
+// Splits replaced identities into those some tree still records and those no tree does. Pass the
+// views of EVERY tree the account is in: a secret dropped too early locks the person out of a tree.
+export function retireMovedIdentities(options: {
+  accountId: string
+  previous: readonly Identity[]
+  retired: readonly PublicIdentity[]
+  views: readonly MembershipView[]
+}): { previous: Identity[]; retired: PublicIdentity[] } {
+  const { accountId, previous, views } = options
+  const needed = new Set(views.map((view) => identityForTree(view, accountId, previous)))
+  return {
+    previous: previous.filter((identity) => needed.has(identity)),
+    retired: [
+      ...options.retired,
+      ...previous
+        .filter((identity) => !needed.has(identity))
+        .map(({ signPublicKey, boxPublicKey }) => ({ signPublicKey, boxPublicKey })),
+    ],
+  }
+}
+
+// Who is reading: the account and every identity it has had (the key bundle's current, previous
+// and retired ones). A log that records any other keys for the account is refused outright, since
+// whoever holds those keys receives the account's tree keys and can write under its name.
+export interface LogReader {
+  accountId: string
+  identities: readonly PublicIdentity[]
+}
+
 // Why the reader believes this log is the tree's real one. A server can write a well-formed log of
 // its own, so a log is never accepted on its own word.
 export type LogAnchor =
-  // The reader created the tree.
-  | { type: 'created-by-me'; accountId: string; identity: Identity }
+  // The reader created the tree. After the first read, `head` is the one in the vault.
+  | { type: 'created-by-me'; head?: LogHead }
   // The reader's vault holds the head it saw last (also how a second device gets its anchor), or
   // the reader came by a view-only link, whose encrypted payload carries the head.
   | { type: 'known'; head: LogHead }
-  // First read after joining: the pinned inviter, from the invite payload, must have signed the
-  // entry that adds the reader. That signature fixes the whole history before it.
-  | {
-      type: 'invite'
-      inviter: { accountId: string; signPublicKey: Uint8Array }
-      invitee: { accountId: string; signPublicKey: Uint8Array; boxPublicKey: Uint8Array }
-    }
+  // First read after joining: the log must hold the head the inviter had seen, with the inviter in
+  // it as an editor or owner, and add the reader after it. Both come from the invite payload. Only
+  // owners can add, and the head fixes everything before it.
+  | { type: 'invite'; head: LogHead; inviter: { accountId: string; signPublicKey: Uint8Array } }
 
-const sameKeys = (
-  a: { signPublicKey: Uint8Array; boxPublicKey: Uint8Array },
-  b: { signPublicKey: Uint8Array; boxPublicKey: Uint8Array },
-): boolean =>
+const sameKeys = (a: PublicIdentity, b: PublicIdentity): boolean =>
   equalBytes(a.signPublicKey, b.signPublicKey) && equalBytes(a.boxPublicKey, b.boxPublicKey)
 
 const bad = (detail: string): never => fail('bad-log', detail)
 
 // Verifies every entry and returns what the log says. Throws `bad-log` (or `bad-signature`) if any
-// rule is broken and `fork` if it does not extend what the reader already trusts: keep the last
-// good view and warn.
+// rule is broken, `mismatch` if it records keys for the reader that were never theirs, and `fork`
+// if it does not extend what the reader already trusts: keep the last good view and warn.
 export async function replayMembershipLog(
   entries: readonly Uint8Array[],
-  options: { treeId: string; anchor: LogAnchor },
+  // `me` is null only for someone reading by a view-only link, who has no account.
+  options: { treeId: string; anchor: LogAnchor; me: LogReader | null },
 ): Promise<MembershipView> {
-  const { treeId, anchor } = options
+  const { treeId, anchor, me } = options
+  if (me === null && anchor.type !== 'known') fail('invalid-argument', 'who is reading?')
   if (entries.length === 0) bad('empty log')
   const state: LogState = {
     treeId,
@@ -306,12 +407,18 @@ export async function replayMembershipLog(
     cutoffs: new Map(),
     revoked: new Map(),
     hashes: [],
-    creator: undefined,
+    identityChanges: [],
   }
+  // The keys last recorded for each account, kept after removal.
+  const recorded = new Map<string, PublicIdentity>()
+  let creator: ({ accountId: string } & PublicIdentity) | undefined
+  // The newest cutoff counter of each stream, over all epochs.
+  const closedCounters = new Map<string, number>()
   // Changes that took something away and still wait for their key rotation.
   let rotationPending = false
-  // The inviter signed the entry that added the reader, and nothing re-added them since.
-  let inviteSatisfied = false
+  // The inviter was an editor or owner at the head they sent, and the reader was added after it.
+  let inviterAtHead = false
+  let addedAfterHead = false
 
   const grantNow = (accountId: string, member: MemberState): void => {
     const epoch = state.grants.get(state.epoch)!
@@ -325,6 +432,29 @@ export async function replayMembershipLog(
       details: member.details || held?.details === true,
       signPublicKey: held?.signPublicKey ?? member.signPublicKey,
     })
+  }
+
+  // Called for every event that gives an account its keys.
+  const recordKeys = (
+    seq: number,
+    byAccountId: string,
+    subject: { accountId: string } & PublicIdentity,
+  ): void => {
+    const { accountId } = subject
+    if (me?.accountId === accountId && !me.identities.some((one) => sameKeys(one, subject))) {
+      fail('mismatch', 'the log records keys that are not mine')
+    }
+    const last = recorded.get(accountId)
+    if (last !== undefined && !sameKeys(last, subject)) {
+      state.identityChanges.push({
+        seq,
+        accountId,
+        byAccountId,
+        previousSafetyCode: safetyCode(last.signPublicKey, last.boxPublicKey),
+        safetyCode: safetyCode(subject.signPublicKey, subject.boxPublicKey),
+      })
+    }
+    recorded.set(accountId, subject)
   }
 
   for (const [index, entry] of entries.entries()) {
@@ -366,7 +496,8 @@ export async function replayMembershipLog(
 
     switch (event.type) {
       case 'tree-created': {
-        state.creator = event
+        creator = event
+        recordKeys(index, signerAccountId, event)
         const member: MemberState = {
           role: 'owner',
           details: true,
@@ -401,11 +532,9 @@ export async function replayMembershipLog(
         }
         state.members.set(event.accountId, member)
         grantNow(event.accountId, member)
-        if (anchor.type === 'invite' && event.accountId === anchor.invitee.accountId) {
-          inviteSatisfied =
-            sameKeys(event, anchor.invitee) &&
-            signerAccountId === anchor.inviter.accountId &&
-            equalBytes(signerIdentityKey, anchor.inviter.signPublicKey)
+        recordKeys(index, signerAccountId, event)
+        if (anchor.type === 'invite' && event.accountId === me?.accountId) {
+          addedAfterHead ||= index > anchor.head.seq
         }
         break
       }
@@ -448,16 +577,20 @@ export async function replayMembershipLog(
         if (equalBytes(member.signPublicKey, event.signPublicKey)) bad('no change')
         member.signPublicKey = event.signPublicKey
         member.boxPublicKey = event.boxPublicKey
+        recordKeys(index, signerAccountId, event)
         rotationPending = true
         break
       }
       case 'key-rotated': {
         if (event.epoch !== state.epoch + 1) bad('epochs are consecutive')
-        const cutoffs = new Map<string, number>()
+        const cutoffs = new Map<string, Cutoff>()
         for (const cutoff of event.cutoffs) {
-          const slot = `${toBase64Url(cutoff.devicePublicKey)}/${cutoff.kind}`
+          const slot = streamSlot(cutoff.devicePublicKey, cutoff.kind)
           if (cutoffs.has(slot)) bad('duplicate cutoff')
-          cutoffs.set(slot, cutoff.counter)
+          // A stream only moves forward.
+          if (cutoff.counter <= (closedCounters.get(slot) ?? 0)) bad('cutoff goes back')
+          closedCounters.set(slot, cutoff.counter)
+          cutoffs.set(slot, cutoff)
         }
         state.cutoffs.set(state.epoch, cutoffs)
         state.epoch = event.epoch
@@ -473,11 +606,18 @@ export async function replayMembershipLog(
     }
     state.head = { seq: index, hash: await logEntryHash(entry) }
     state.hashes.push(state.head.hash)
+    if (anchor.type === 'invite' && index === anchor.head.seq) {
+      const inviter = state.members.get(anchor.inviter.accountId)
+      inviterAtHead =
+        inviter !== undefined &&
+        inviter.role !== 'viewer' &&
+        equalBytes(inviter.signPublicKey, anchor.inviter.signPublicKey)
+    }
   }
 
   // A log cut off between a removal and its rotation is incomplete, not a smaller log.
   if (rotationPending) bad('a removal without its key rotation')
-  assertAnchor(state, anchor, inviteSatisfied)
+  assertAnchor(state, anchor, { me, creator, invited: inviterAtHead && addedAfterHead })
   return new MembershipView(INTERNAL, state)
 }
 
@@ -486,29 +626,34 @@ function certificateAccount(certificate: Uint8Array): string {
   return parseDeviceCertificate(certificate).accountId
 }
 
-function assertAnchor(state: LogState, anchor: LogAnchor, inviteSatisfied: boolean): void {
+function assertAnchor(
+  state: LogState,
+  anchor: LogAnchor,
+  read: {
+    me: LogReader | null
+    // The subject of entry 0, who signed it.
+    creator: ({ accountId: string } & PublicIdentity) | undefined
+    invited: boolean
+  },
+): void {
+  const holds = ({ seq, hash }: LogHead): void => {
+    const at = state.hashes[seq]
+    if (at === undefined || !equalBytes(at, hash)) fail('fork', 'the log lost or changed history')
+  }
   switch (anchor.type) {
-    case 'known': {
-      const hash = state.hashes[anchor.head.seq]
-      if (hash === undefined || !equalBytes(hash, anchor.head.hash)) {
-        fail('fork', 'the log lost or changed history')
-      }
+    case 'known':
+      holds(anchor.head)
       break
-    }
-    case 'created-by-me': {
+    case 'created-by-me':
       // Entry 0 carries a signature under its subject's identity, so only the creator can have
-      // made it. Being listed as an owner later proves nothing: anyone can add anyone.
-      const creator = state.creator
-      if (
-        creator?.accountId !== anchor.accountId ||
-        !equalBytes(creator.signPublicKey, anchor.identity.signPublicKey)
-      ) {
-        fail('fork', 'not the tree I created')
-      }
+      // made it. Being listed as an owner later proves nothing: anyone can add anyone. Its keys
+      // were already checked against the reader's.
+      if (read.creator?.accountId !== read.me?.accountId) fail('fork', 'not the tree I created')
+      if (anchor.head !== undefined) holds(anchor.head)
       break
-    }
     case 'invite':
-      if (!inviteSatisfied) fail('fork', 'the inviter did not add me')
+      holds(anchor.head)
+      if (!read.invited) fail('fork', 'not the tree I was invited to')
       break
   }
 }

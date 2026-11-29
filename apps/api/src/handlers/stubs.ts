@@ -13,7 +13,7 @@ export const SystemHandlers = HttpApiBuilder.group(Api, 'system', (handlers) =>
 )
 
 export const AccountsHandlers = HttpApiBuilder.group(Api, 'accounts', (handlers) =>
-  handlers.handleAll({ create: notImplemented, me: notImplemented }),
+  handlers.handleAll({ create: notImplemented, me: notImplemented, rotateKeys: notImplemented }),
 )
 
 export const SessionsHandlers = HttpApiBuilder.group(Api, 'sessions', (handlers) =>
@@ -27,7 +27,14 @@ export const SessionsHandlers = HttpApiBuilder.group(Api, 'sessions', (handlers)
 )
 
 export const DevicesHandlers = HttpApiBuilder.group(Api, 'devices', (handlers) =>
-  handlers.handleAll({ enrol: notImplemented, revoke: notImplemented }),
+  handlers.handleAll({
+    enrol: notImplemented,
+    revoke: notImplemented,
+    certify: notImplemented,
+    pairingCreate: notImplemented,
+    pairingAnswer: notImplemented,
+    pairingCollect: notImplemented,
+  }),
 )
 
 export const RecoveryHandlers = HttpApiBuilder.group(Api, 'recovery', (handlers) =>
@@ -62,6 +69,7 @@ export const InvitesHandlers = HttpApiBuilder.group(Api, 'invites', (handlers) =
     create: notImplemented,
     open: notImplemented,
     redeem: notImplemented,
+    redemptions: notImplemented,
     decide: notImplemented,
     revoke: notImplemented,
   }),

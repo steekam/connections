@@ -14,6 +14,8 @@ export type CryptoErrorCode =
   | 'wrong-purpose'
   | 'stale'
   | 'gap'
+  | 'broken-chain'
+  | 'unconfirmed-identity'
   | 'mismatch'
   | 'too-early'
   | 'expired'
@@ -40,6 +42,8 @@ const MESSAGES: Record<CryptoErrorCode, string> = {
   'wrong-purpose': 'This is a code for adding a new phone. Only use it in Settings',
   stale: 'Older than a version already seen',
   gap: 'An earlier message from this device is missing',
+  'broken-chain': 'This message does not follow the one before it from the same device',
+  'unconfirmed-identity': 'Scan their QR code or compare safety codes first',
   mismatch: 'These values do not match',
   'too-early': 'The waiting time has not passed',
   expired: 'This code has expired',
@@ -52,11 +56,14 @@ const MESSAGES: Record<CryptoErrorCode, string> = {
 
 export class CryptoError extends Error {
   readonly code: CryptoErrorCode
+  // The member whose signed message did not fit, to name them in a warning.
+  readonly accountId: string | undefined
 
-  constructor(code: CryptoErrorCode, detail?: string) {
+  constructor(code: CryptoErrorCode, detail?: string, accountId?: string) {
     super(detail === undefined ? MESSAGES[code] : `${MESSAGES[code]}: ${detail}`)
     this.name = 'CryptoError'
     this.code = code
+    this.accountId = accountId
   }
 }
 

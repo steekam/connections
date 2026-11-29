@@ -8,6 +8,8 @@ import {
   isPadmeSize,
   KdfMemlimit,
   KdfOpslimit,
+  LogEntry,
+  maxLogEntryBytes,
   padme,
   PasswordLogin,
   RedemptionDecision,
@@ -106,14 +108,18 @@ describe('accounts and sign-in', () => {
     const share = { trusteeId: '01JDZ8Q9X3M4N5P6R7S8T9V0WX', sealedShare: b64(200) }
     const valid = {
       setId: 'A'.repeat(22),
+      generation: 1,
       threshold: 3,
       delaySeconds: 72 * 60 * 60,
       wrappedUmk: b64(72),
-      shares: [share, share, share],
+      shares: [share, ...['B', 'C'].map((c) => ({ ...share, trusteeId: c.repeat(26) }))],
     }
     expect(accepts(SocialRecoveryConfig, valid)).toBe(true)
     expect(accepts(SocialRecoveryConfig, { ...valid, threshold: 2 })).toBe(false)
-    expect(accepts(SocialRecoveryConfig, { ...valid, shares: [share, share] })).toBe(false)
+    expect(accepts(SocialRecoveryConfig, { ...valid, shares: valid.shares.slice(1) })).toBe(false)
+    // The same trustee more than once.
+    expect(accepts(SocialRecoveryConfig, { ...valid, shares: [share, share, share] })).toBe(false)
+    expect(accepts(SocialRecoveryConfig, { ...valid, generation: 0 })).toBe(false)
     expect(accepts(SocialRecoveryConfig, { ...valid, delaySeconds: -1 })).toBe(false)
   })
 
@@ -131,6 +137,7 @@ describe('accounts and sign-in', () => {
       wrappedKey: b64(80),
     }
     const rotation = {
+      seenSeq: 3,
       logEntries: [b64(300), b64(300)],
       keyWraps: [wrap],
       sealedKeyrings: { main: b64(100), details: b64(100) },
@@ -142,5 +149,29 @@ describe('accounts and sign-in', () => {
     expect(accepts(RedemptionDecision, { decision: 'approved' })).toBe(false)
     const approved = { decision: 'approved', logEntry: b64(300), keyWraps: [wrap] }
     expect(accepts(RedemptionDecision, approved)).toBe(true)
+  })
+})
+
+// Crypto review 2, F7 and F11.
+describe('rotations', () => {
+  const accepts = (schema: Schema.Codec<unknown, unknown>, value: unknown) =>
+    Result.isSuccess(Schema.decodeUnknownResult(schema)(value))
+  // Zero bytes in base64url.
+  const bytes = (length: number) => 'A'.repeat(Math.ceil((length * 4) / 3))
+
+  test('a log entry has room for 4096 cutoffs', () => {
+    expect(maxLogEntryBytes).toBeGreaterThan(4096 * 73 + 1024)
+    expect(accepts(LogEntry, bytes(maxLogEntryBytes))).toBe(true)
+    expect(accepts(LogEntry, bytes(maxLogEntryBytes + 1))).toBe(false)
+  })
+
+  test('the request carries the last sequence number the owner saw', () => {
+    const body = {
+      logEntries: [bytes(maxLogEntryBytes)],
+      keyWraps: [],
+      sealedKeyrings: { main: 'AA', details: 'AA' },
+    }
+    expect(accepts(RotateKey, { ...body, seenSeq: 4 })).toBe(true)
+    expect(accepts(RotateKey, body)).toBe(false)
   })
 })

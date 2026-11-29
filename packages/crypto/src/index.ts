@@ -11,6 +11,8 @@ export {
   type DeviceCertificateFields,
   type DeviceKey,
   type Identity,
+  type IdentityHistory,
+  type PublicIdentity,
   generateDeviceKey,
   type OpenedKeyBundle,
   generateIdentity,
@@ -31,6 +33,7 @@ export {
   type IdentityCheck,
   type IdentitySource,
   type VerifiedIdentity,
+  confirmSafetyCode,
   identityCheckFromText,
   identityCheckFromWords,
   identityQrText,
@@ -48,7 +51,7 @@ export {
   passwordWeakness,
 } from './password'
 
-export { type MasterKeyRotation, rotateMasterKey } from './rotate'
+export { type MasterKeyRotation, type RotationReason, rotateMasterKey } from './rotate'
 
 export {
   type LocalKey,
@@ -82,7 +85,6 @@ export {
 export {
   type BlobKey,
   type KeyCommitments,
-  type Rotation,
   type TreeKey,
   type TreeKeyring,
   type UnwrapExpectation,
@@ -92,7 +94,6 @@ export {
   keyringOf,
   openBlobKey,
   openKeyring,
-  rotateTreeKey,
   sealBlobKey,
   sealKeyring,
   treeKeyCommitment,
@@ -106,28 +107,42 @@ export {
   type OpenedEnvelope,
   NO_LOG_HEAD,
   ReplayGuard,
+  type ReplayGuardState,
   type SealEnvelopeInput,
+  type StreamPosition,
+  chainPositionOf,
+  envelopeHash,
+  sealChain,
   sealEnvelope,
 } from './envelope'
 export {
   ClientIdRegistry,
+  type ConfirmedEnvelopes,
   type EnvelopeVerdict,
   type TreeEnvelopeContext,
+  confirmClosedEnvelopes,
   openTreeEnvelope,
   openVaultEnvelope,
 } from './acceptance'
 export {
   type EpochGrant,
+  type IdentityChange,
   type LogAnchor,
   type LogHead,
+  type LogReader,
   type Member,
   type MembershipView,
   type NewLogEvent,
   createLogEntry,
+  identityForTree,
   logHeadOf,
   replayMembershipLog,
+  retireMovedIdentities,
 } from './membership'
+export { type PlannedRotation, type RotationChange, planRotation } from './tree-rotation'
 export {
+  CHAIN_START,
+  type ChainPosition,
   type Cutoff,
   type EnvelopeHeader,
   type EnvelopeKind,
@@ -158,6 +173,7 @@ export {
 export {
   DEFAULT_RECOVERY_DELAY_SECONDS,
   DEFAULT_THRESHOLD,
+  MIN_IDENTITY_CHECKS,
   MIN_THRESHOLD,
   REQUEST_WORD_COUNT,
   type HeldRecoveryShare,
@@ -180,9 +196,13 @@ export {
 export {
   DEVICE_LINK_TTL_MS,
   type DeviceLinkRequest,
+  type LinkedAccount,
+  type PendingDeviceLink,
   type Reauthentication,
   type ScannedDeviceLink,
   createDeviceLinkRequest,
+  deviceLinkProof,
+  deviceLinkProofHash,
   deviceLinkQrText,
   openDeviceLink,
   parseDeviceLinkQrText,
@@ -207,6 +227,13 @@ export {
   unlockInvite,
   verifyInviteBinding,
 } from './invite'
+
+export {
+  type InviteAttestation,
+  admitInvitee,
+  createInviteAttestation,
+  readInviteAttestation,
+} from './invite-attestation'
 
 export {
   type BackupInfo,

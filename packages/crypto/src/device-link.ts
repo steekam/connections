@@ -6,21 +6,28 @@
 // The danger is a person talked into scanning someone else's code (crypto review H6). So a code
 // lives for two minutes, only the "Add a new phone" screen may accept it, and sealing asks for the
 // passkey or password again. The app's own rules are in docs/product/workflows.md.
+//
+// The other direction (review 2, F14): someone who photographs the code can answer it first with an
+// account of their own, and the new phone cannot tell who sealed the box. So the new phone holds
+// the key back until the person has confirmed the account name and safety code.
 import { Reader, Writer, assertBytes, fromBase32, toBase32 } from './codec'
 import { fail } from './errors'
-import { Format, readPrefix, writePrefix } from './formats'
+import { Format, KdfContext, readPrefix, writePrefix } from './formats'
 import { INTERNAL, SecretHandle, reveal } from './handles'
 import {
   KEY_BYTES,
   PUBLIC_KEY_BYTES,
   boxPublicKey,
   equalBytes,
+  kdf,
   openSealed,
   seal,
+  sha256,
   zero,
 } from './primitives'
 import { DEVICE_LINK_QR_PREFIX, qrPayload } from './qr'
 import { randomBytes } from './random'
+import { type Identity, type PublicIdentity, openKeyBundle, safetyCode } from './identity'
 import {
   type UnlockKey,
   type UserMasterKey,
@@ -33,6 +40,7 @@ const REQUEST_ID_BYTES = 16
 export const DEVICE_LINK_TTL_MS = 2 * 60 * 1000
 // How far apart the two phones' clocks may be.
 const CLOCK_SKEW_MS = 60 * 1000
+const MAX_NAME_BYTES = 256
 
 export class DeviceLinkRequest extends SecretHandle {
   readonly kind = 'device-link-request'
@@ -66,6 +74,17 @@ export function createDeviceLinkRequest(now = Date.now()): DeviceLinkRequest {
     boxPublicKey(secretKey),
     secretKey,
   )
+}
+
+// What lets only the new phone collect the answer. It registers the hash with the request id before
+// it shows the code and sends the proof to collect. Both come from the secret key, which the code
+// does not carry, so a photograph of the code collects nothing.
+export function deviceLinkProof(request: DeviceLinkRequest): Uint8Array {
+  return kdf(reveal(request), 1, KdfContext.linkProof)
+}
+
+export async function deviceLinkProofHash(request: DeviceLinkRequest): Promise<Uint8Array> {
+  return sha256(deviceLinkProof(request))
 }
 
 export function deviceLinkQrText(request: DeviceLinkRequest): string {
@@ -117,10 +136,12 @@ export interface Reauthentication {
 export async function sealDeviceLink(options: {
   scanned: ScannedDeviceLink
   accountId: string
+  // Shown on the new phone before it takes the account.
+  accountName: string
   reauthenticate: () => Promise<Reauthentication>
   now?: () => number
 }): Promise<Uint8Array> {
-  const { scanned, accountId, reauthenticate, now = Date.now } = options
+  const { scanned, accountId, accountName, reauthenticate, now = Date.now } = options
   assertBytes(scanned.requestId, REQUEST_ID_BYTES, 'requestId')
   assertBytes(scanned.publicKey, PUBLIC_KEY_BYTES, 'publicKey')
   assertFresh(scanned.expiresAt, now())
@@ -138,6 +159,7 @@ export async function sealDeviceLink(options: {
       .id(accountId, 'accountId')
       .fixed(scanned.requestId, REQUEST_ID_BYTES)
       .fixed(umkBytes(umk), KEY_BYTES)
+      .str(accountName, MAX_NAME_BYTES)
       .finish()
     try {
       return seal(plaintext, scanned.publicKey)
@@ -149,24 +171,73 @@ export async function sealDeviceLink(options: {
   }
 }
 
-// New device: open the sealed UMK. The caller then opens the key bundle with it, creates a device
-// key, certifies it with the identity key and registers it.
+export interface LinkedAccount {
+  accountId: string
+  userMasterKey: UserMasterKey
+  identity: Identity
+  previous: Identity[]
+  retired: PublicIdentity[]
+  keyBundleVersion: number
+}
+
+export interface PendingDeviceLink {
+  accountId: string
+  accountName: string
+  // Must equal the one the old phone shows on its own profile.
+  safetyCode: string
+  // Call only after the person answered "Is this you?" with yes. Once.
+  confirm(): LinkedAccount
+  // Wipes the keys. The app then removes this device from the account.
+  reject(): void
+}
+
+// New device: open the sealed master key and the account's key bundle. Nothing can be used until
+// confirm(). The caller then creates a device key, certifies it with the identity and registers it.
 export function openDeviceLink(
   request: DeviceLinkRequest,
   sealed: Uint8Array,
-  now = Date.now(),
-): { accountId: string; userMasterKey: UserMasterKey } {
+  options: { keyBundle: Uint8Array; now?: number },
+): PendingDeviceLink {
+  const { keyBundle, now = Date.now() } = options
   if (now > request.expiresAt + CLOCK_SKEW_MS) fail('expired')
   const plaintext = openSealed(sealed, request.publicKey, reveal(request))
+  let accountId: string
+  let accountName: string
+  let userMasterKey: UserMasterKey
   try {
     const reader = new Reader(plaintext)
     readPrefix(reader, Format.deviceLink)
-    const accountId = reader.id()
+    accountId = reader.id()
     if (!equalBytes(reader.fixed(REQUEST_ID_BYTES), request.requestId)) fail('wrong-context')
     const umk = reader.fixed(KEY_BYTES)
+    accountName = reader.str(MAX_NAME_BYTES)
     reader.end()
-    return { accountId, userMasterKey: umkFromBytes(umk) }
+    userMasterKey = umkFromBytes(umk)
   } finally {
     zero(plaintext)
+  }
+  const { identity, previous, retired, version } = openKeyBundle(
+    userMasterKey,
+    keyBundle,
+    accountId,
+  )
+  let open = true
+  const settle = (): void => {
+    if (!open) fail('invalid-argument', 'this link is already settled')
+    open = false
+  }
+  return {
+    accountId,
+    accountName,
+    safetyCode: safetyCode(identity.signPublicKey, identity.boxPublicKey),
+    confirm() {
+      settle()
+      return { accountId, userMasterKey, identity, previous, retired, keyBundleVersion: version }
+    },
+    reject() {
+      settle()
+      userMasterKey.dispose()
+      for (const one of [identity, ...previous]) one.dispose()
+    },
   }
 }

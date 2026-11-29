@@ -30,6 +30,7 @@ function options(override: Partial<CreateInviteOptions> = {}): CreateInviteOptio
     treeId: 'tree-1',
     inviterName: 'Wanjiru Kamau',
     treeTitleHint: 'Kamau family',
+    logHead,
     ...override,
   }
 }
@@ -65,6 +66,7 @@ describe('join mode', () => {
       treeId: 'tree-1',
       inviterName: 'Wanjiru Kamau',
       treeTitleHint: 'Kamau family',
+      logHead,
     })
     expect(payload.treeKey).toBeUndefined()
     const newcomer = invitee()
@@ -185,11 +187,9 @@ describe('view mode', () => {
   test('refuses writing roles, a missing key, and a key in join mode', async () => {
     const treeKey = generateTreeKey('tree-1')
     for (const bad of [
-      options({ mode: 'view', role: 'editor', treeKey, logHead }),
-      options({ mode: 'view', role: 'viewer', logHead }),
-      options({ mode: 'view', role: 'viewer', treeKey }),
+      options({ mode: 'view', role: 'editor', treeKey }),
+      options({ mode: 'view', role: 'viewer' }),
       options({ treeKey }),
-      options({ logHead }),
     ]) {
       expect(await asyncErrorCode(() => createInvite(bad))).toBe('invalid-argument')
     }

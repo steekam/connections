@@ -59,9 +59,50 @@ test('a malformed path id is a 400 problem', async () => {
   expect((await res.json<{ errors: unknown }>()).errors).toEqual([{ path: ['params', 'treeId'] }])
 })
 
-test('JSON bodies over 256 KiB are refused', async () => {
+test('JSON bodies over 1 MiB are refused', async () => {
   const app = appFor(await seedAccount())
-  const big = { ...validTree(), padding: 'x'.repeat(300 * 1024) }
+  const big = { ...validTree(), padding: 'x'.repeat(1100 * 1024) }
   const res = await app.fetch(new Request(url('/api/trees'), json(big)))
   expect(res.status).toBe(413)
+})
+
+// Crypto review 2, F11: the largest `key rotated` entry reaches the handler.
+test('a rotation with the longest log entry is not too large', async () => {
+  const app = appFor(await seedAccount())
+  const body = {
+    seenSeq: 0,
+    // 320 KiB of zeros in base64url.
+    logEntries: ['A'.repeat(Math.ceil((320 * 1024 * 4) / 3))],
+    keyWraps: [],
+    sealedKeyrings: { main: 'AA', details: 'AA' },
+  }
+  const res = await app.fetch(
+    new Request(url('/api/trees/01JDZ8Q9X3M4N5P6R7S8T9V0WX/epochs'), json(body)),
+  )
+  expect(res.status).toBe(501)
+})
+
+// Crypto review 2, F9: signing in sends authKey, never the verifier the server stores.
+test('password sign-in takes authKey', async () => {
+  const app = appFor(await seedAccount())
+  const signIn = async (body: Record<string, string>) =>
+    (await app.fetch(new Request(url('/api/sessions/password'), json(body)))).status
+  const login = 'wanjiru@example.com'
+  const secret = b64url(new Uint8Array(32))
+  expect(await signIn({ login, authKey: secret })).toBe(501)
+  expect(await signIn({ login, authVerifier: secret })).toBe(400)
+  expect(await signIn({ login, authKey: b64url(new Uint8Array(31)) })).toBe(400)
+})
+
+// The request id is in the QR code, so collecting a pairing needs more than the id.
+test('collecting a device pairing needs the proof', async () => {
+  const app = appFor(await seedAccount())
+  const collect = async (body: Record<string, string>) =>
+    (
+      await app.fetch(
+        new Request(url(`/api/devices/pairings/${'A'.repeat(22)}/collect`), json(body)),
+      )
+    ).status
+  expect(await collect({})).toBe(400)
+  expect(await collect({ proof: b64url(new Uint8Array(32)) })).toBe(501)
 })
