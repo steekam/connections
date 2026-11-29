@@ -418,6 +418,13 @@ describe('membership log', () => {
     await planted.add(person('juma'), 'viewer')
     await planted.add(newcomer, 'viewer')
     expect(await read(planted.entries)).toBe('fork')
+    // The server's tree again, now listing the real inviter's public keys as an owner, as anyone
+    // can. Only the head the inviter sent tells it apart.
+    const copied = await Tree.create(person('server'))
+    await copied.add(wanjiru, 'owner')
+    await copied.add(person('njeri'), 'editor')
+    await copied.add(newcomer, 'viewer')
+    expect(await read(copied.entries)).toBe('fork')
     // The same history, with keys added for the newcomer that are not theirs.
     const history = tree.entries.slice(0, -1)
     const swapped = tree.entry(
