@@ -95,6 +95,8 @@ People sign up, build their family tree (by tapping or by talking), share it pri
     - **Cut until after the pilot:** print/flipbook templates, cross-tree same-person linking, groups, video walkthroughs, crypto review #4 (required before any public launch), signed reproducible releases (WP-17), and the short round-3 check.
     - **Working rules:** workers run on Sonnet at medium effort, at most two at once, one browser test pass per package, no separate review rounds. Mechanical, well-specified work (deploy setup, the static landing page, config, small fixes) may run on Haiku; security, crypto, sync, auth and design-heavy work stays on Sonnet.
 
+35. **Living/hidden status is not retroactive (orchestrator, from WP-06).** The server keeps every encrypted update in the pilot, so marking a person living or hidden later does not erase values already written to the main document; a member with only the main key and a modified app could recover them. For the pilot: restricted fields of people marked living (the default for anyone not known to be dead, item 21) go to the details document from the first entry, and the app warns when an owner marks someone hidden that earlier members may already have seen their details. Proper erasure (re-keying the main document) comes after the pilot.
+
 ## Open decisions
 
 None right now. New questions go here.
