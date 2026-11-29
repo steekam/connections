@@ -23,26 +23,42 @@ import { arbPerson, arbTreeState } from '@tawi/domain/testing'
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import * as Y from 'yjs'
-import { createTreeDoc, noteBody, readTree, schemaVersionOf, writeTreeChange } from '../src/index'
+import {
+  createTreeDocs,
+  noteBody,
+  readTree,
+  schemaVersionOf,
+  writeTreeChange,
+  type TreeDocs,
+} from '../src/index'
 
 const ids = seededIds(4242)
 
-/** A second device: same history, its own client id. */
-const replica = (doc: Y.Doc): Y.Doc => {
+const copyOf = (doc: Y.Doc): Y.Doc => {
   const copy = new Y.Doc()
   Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc))
   return copy
 }
 
-const exchange = (a: Y.Doc, b: Y.Doc): void => {
-  const fromA = Y.encodeStateAsUpdate(a, Y.encodeStateVector(b))
-  const fromB = Y.encodeStateAsUpdate(b, Y.encodeStateVector(a))
-  Y.applyUpdate(b, fromA)
-  Y.applyUpdate(a, fromB)
+/** A second device: same history, its own client ids. */
+const replica = (docs: TreeDocs): TreeDocs => ({
+  main: copyOf(docs.main),
+  details: copyOf(docs.details!),
+})
+
+const exchange = (a: TreeDocs, b: TreeDocs): void => {
+  for (const name of ['main', 'details'] as const) {
+    const left = a[name]!
+    const right = b[name]!
+    const fromLeft = Y.encodeStateAsUpdate(left, Y.encodeStateVector(right))
+    const fromRight = Y.encodeStateAsUpdate(right, Y.encodeStateVector(left))
+    Y.applyUpdate(right, fromLeft)
+    Y.applyUpdate(left, fromRight)
+  }
 }
 
-const stateOf = (doc: Y.Doc): TreeState => {
-  const { state, problems } = readTree(doc)
+const stateOf = (docs: TreeDocs): TreeState => {
+  const { state, problems } = readTree(docs)
   expect(problems).toEqual([])
   return state
 }
@@ -78,13 +94,13 @@ const mutated = (state: TreeState) =>
 describe('round trips', () => {
   test.each(Object.entries(handBuiltFamilies))('%s survives the document', (_, make) => {
     const { state } = make()
-    expect(stateOf(replica(createTreeDoc(state)))).toEqual(state)
+    expect(stateOf(replica(createTreeDocs(state)))).toEqual(state)
   })
 
   test('property: any tree survives an update to another device', () => {
     fc.assert(
       fc.property(arbTreeState, (state) => {
-        expect(stateOf(replica(createTreeDoc(state)))).toEqual(state)
+        expect(stateOf(replica(createTreeDocs(state)))).toEqual(state)
       }),
       { numRuns: 200 },
     )
@@ -93,7 +109,7 @@ describe('round trips', () => {
   test('property: writing a change between unrelated trees gives the new tree', () => {
     fc.assert(
       fc.property(arbTreeState, arbTreeState, (before, next) => {
-        const doc = createTreeDoc(before)
+        const doc = createTreeDocs(before)
         unwrap(writeTreeChange(doc, before, next))
         expect(stateOf(replica(doc))).toEqual(next)
       }),
@@ -106,7 +122,7 @@ describe('round trips', () => {
       fc.property(
         arbTreeState.chain((s) => fc.tuple(fc.constant(s), mutated(s))),
         ([before, next]) => {
-          const doc = createTreeDoc(before)
+          const doc = createTreeDocs(before)
           unwrap(writeTreeChange(doc, before, next))
           expect(stateOf(replica(doc))).toEqual(next)
         },
@@ -117,9 +133,10 @@ describe('round trips', () => {
 
   test('writing an unchanged tree sends nothing', () => {
     const { state } = handBuiltFamilies.polygamous()
-    const doc = createTreeDoc(state)
+    const doc = createTreeDocs(state)
     let updates = 0
-    doc.on('update', () => updates++)
+    doc.main.on('update', () => updates++)
+    doc.details!.on('update', () => updates++)
     const persons = Object.fromEntries(
       Object.entries(state.persons).map(([id, p]) => [id, { ...p, facts: { ...p.facts } }]),
     )
@@ -129,7 +146,7 @@ describe('round trips', () => {
 
   test('the 5,000-person tree survives', () => {
     const { state } = syntheticTree()
-    const doc = createTreeDoc(state)
+    const doc = createTreeDocs(state)
     expect(stateOf(doc)).toEqual(state)
   })
 
@@ -141,9 +158,9 @@ describe('round trips', () => {
       about: { kind: 'tree' as const, id: ids.next('tree') },
       author: ids.next('account'),
       createdAt: '2026-11-28T00:00:00Z',
-      body: 'Born in the year of the locusts.\\n\\nTold by Njeri.',
+      body: 'Born in the year of the locusts.\n\nTold by Njeri.',
     }
-    const doc = createTreeDoc({ ...state, notes: { [id]: note } })
+    const doc = createTreeDocs({ ...state, notes: { [id]: note } })
     expect(noteBody(doc, id)?.length).toBe(3)
     expect(stateOf(doc).notes[id]).toEqual(note)
   })
@@ -158,7 +175,7 @@ describe('two devices', () => {
     left: (s: TreeState) => TreeState,
     right: (s: TreeState) => TreeState,
   ): TreeState => {
-    const a = createTreeDoc(base)
+    const a = createTreeDocs(base)
     const b = replica(a)
     unwrap(writeTreeChange(a, base, left(base)))
     unwrap(writeTreeChange(b, base, right(base)))
@@ -222,7 +239,7 @@ describe('two devices', () => {
 
   test('a change computed from a stale state does not revert what arrived meanwhile', () => {
     const union = must(base.unions[must(family.unions['wife2'])])
-    const doc = createTreeDoc(base)
+    const doc = createTreeDocs(base)
     unwrap(writeTreeChange(doc, base, unwrap(editUnion(base, union.id, { status: 'separated' }))))
     unwrap(writeTreeChange(doc, base, unwrap(editUnion(base, union.id, { end: exactDate(1990) }))))
     expect(stateOf(doc).unions[union.id]).toMatchObject({
@@ -253,32 +270,31 @@ describe('forward compatibility', () => {
   test('fields from a newer app survive an edit by this one', () => {
     const family = handBuiltFamilies.polygamous()
     const union = must(family.state.unions[must(family.unions['wife1'])])
-    const doc = createTreeDoc(family.state)
-    doc.getMap('unions').set(union.id, { ...union, bridewealth: 'six cattle' })
-    const before = stateOf(doc)
-    unwrap(writeTreeChange(doc, before, unwrap(editUnion(before, union.id, { kind: 'unknown' }))))
-    expect(doc.getMap('unions').get(union.id)).toMatchObject({
-      bridewealth: 'six cattle',
-      kind: 'unknown',
-    })
+    const docs = createTreeDocs(family.state)
+    const stored = docs.main.getMap<Record<string, unknown>>('u')
+    stored.set(union.id, { ...must(stored.get(union.id)), bridewealth: 'six cattle' })
+    const before = stateOf(docs)
+    unwrap(writeTreeChange(docs, before, unwrap(editUnion(before, union.id, { kind: 'unknown' }))))
+    expect(stored.get(union.id)).toMatchObject({ bridewealth: 'six cattle' })
+    expect(stateOf(docs).unions[union.id]?.kind).toBe('unknown')
   })
 
   test('a bad record is reported and stays in the document', () => {
-    const doc = createTreeDoc(emptyTree('T'))
-    doc.getMap('unions').set('nonsense', { partnerA: 1 })
-    expect(readTree(doc).problems.map((p) => p.collection)).toEqual(['unions'])
-    expect(doc.getMap('unions').has('nonsense')).toBe(true)
+    const docs = createTreeDocs(emptyTree('T'))
+    docs.main.getMap('u').set('nonsense', { a: 1 })
+    expect(readTree(docs).problems.map((p) => p.collection)).toEqual(['unions'])
+    expect(docs.main.getMap('u').has('nonsense')).toBe(true)
   })
 
-  test('a newer schema version makes the document read-only', () => {
+  test('a newer schema version makes the documents read-only', () => {
     const { state } = handBuiltFamilies.adoption()
-    const doc = createTreeDoc(state)
-    expect(schemaVersionOf(doc)).toBe(SCHEMA_VERSION)
-    doc.getMap('meta').set('schemaVersion', SCHEMA_VERSION + 1)
-    expect(writeTreeChange(doc, state, { ...state, persons: {} })).toEqual({
+    const docs = createTreeDocs(state)
+    expect(schemaVersionOf(docs.main)).toBe(SCHEMA_VERSION)
+    docs.main.getMap('m').set('v', SCHEMA_VERSION + 1)
+    expect(writeTreeChange(docs, state, { ...state, persons: {} })).toEqual({
       ok: false,
       error: { code: 'newer-schema', version: SCHEMA_VERSION + 1 },
     })
-    expect(Object.keys(readTree(doc).state.persons).length).toBeGreaterThan(0)
+    expect(Object.keys(readTree(docs).state.persons).length).toBeGreaterThan(0)
   })
 })

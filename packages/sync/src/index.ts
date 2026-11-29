@@ -1,4 +1,14 @@
 export const hello = (): string => 'hello from @tawi/sync'
 
-export * from './mapping'
+export {
+  createTreeDocs,
+  noteBody,
+  readTree,
+  schemaVersionOf,
+  settleDetails,
+  writeTreeChange,
+  type TreeDocs,
+  type WriteError,
+  type WriteOptions,
+} from './mapping'
 export * from './doc'

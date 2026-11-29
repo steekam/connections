@@ -98,6 +98,8 @@ export const Person = Schema.Struct({
   citations: Schema.Array(Citation),
   /** "Unknown father of Ann and Ben": groups children who share a parent nobody can name. */
   isPlaceholder: Schema.Boolean,
+  /** Kept from members without details access, with every link that touches them (brief 29). */
+  hidden: Schema.optionalKey(Schema.Boolean),
   createdBy: AccountId,
   createdAt: IsoInstant,
   removed: Schema.optionalKey(Tombstone),
@@ -363,6 +365,7 @@ export const PersonPatch = Schema.Struct({
   mediaRefs: Schema.optionalKey(Schema.Record(MediaId, Schema.NullOr(MediaRef))),
   citations: Schema.optionalKey(Schema.Array(Citation)),
   isPlaceholder: Schema.optionalKey(Schema.Boolean),
+  hidden: Schema.optionalKey(Schema.Boolean),
   extensions: clearable(Extensions),
 })
 export type PersonPatch = typeof PersonPatch.Type
