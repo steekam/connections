@@ -2,7 +2,7 @@
 // unlock key that wraps the UMK. SR is split with Shamir's scheme over GF(256) (the audited
 // `shamir-secret-sharing` package) and each share is sealed to one trustee's X25519 key.
 import { combine, split } from 'shamir-secret-sharing'
-import { Reader, Writer, assertBytes, concat } from './codec'
+import { Reader, Writer, assertBytes, concat, toBase64Url } from './codec'
 import { fail } from './errors'
 import { Format, KdfContext, label, readPrefix, writePrefix } from './formats'
 import { INTERNAL, SecretHandle, reveal } from './handles'
@@ -35,6 +35,8 @@ export interface Trustee {
 export interface SocialRecoverySetup {
   // Wraps the UMK (wrapped_umk_sr). Dispose after wrapping.
   unlockKey: UnlockKey
+  // Names this set of shares (recovery_shares.set_id). Also carried inside each share.
+  setId: string
   shares: { trusteeId: string; sealedShare: Uint8Array }[]
 }
 
@@ -107,7 +109,7 @@ export async function createSocialRecovery(options: {
       zero(plaintext, rawShares[i]!)
       return { trusteeId: trustee.trusteeId, sealedShare }
     })
-    return { unlockKey: socialUnlockKey(secret), shares }
+    return { unlockKey: socialUnlockKey(secret), setId: toBase64Url(setId), shares }
   } finally {
     zero(secret)
   }

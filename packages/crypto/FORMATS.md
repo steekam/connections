@@ -110,7 +110,9 @@ and reordering within one device's stream. It does not detect withheld or droppe
 client that re-syncs a stream from the start needs a fresh guard.
 
 **Server side.** `@tawi/crypto/wire` parses headers and returns the exact signed bytes and the
-signature, so the Worker can verify with WebCrypto Ed25519. It imports no libsodium.
+signature, so the Worker can verify with WebCrypto Ed25519. It also exports
+`signingMessage(purpose, message)` for general signatures such as membership log events. It imports
+no libsodium.
 
 ## 4. Other binary formats
 
@@ -211,7 +213,8 @@ sealed(0c 01 | accountId id | setId[16] | threshold u8 | shareCount u8 | share[3
 `share` is 32 bytes of y-values then the x-coordinate (1–255), as produced by
 `shamir-secret-sharing` over GF(2^8) with the AES polynomial. A trustee opens their share and
 seals the same plaintext to the request's key. Combining needs at least `threshold` shares with the
-same account, set, threshold and count, and distinct x-coordinates.
+same account, set, threshold and count, and distinct x-coordinates. `createSocialRecovery` returns
+`setId` as base64url for `recovery_shares.set_id`.
 
 ### Device link (`0d`)
 
@@ -239,15 +242,18 @@ so treat them as unverified until decryption succeeds. `data` is opaque; the app
 stream = secretstream header[24] ‖ chunk…
 ```
 
-The plaintext is Padmé-padded, then split into 65,536-byte chunks; each ciphertext chunk is 17
-bytes longer. The last chunk has `TAG_FINAL`, all others `TAG_MESSAGE` and full length. Every
+The plaintext is padded (`0x80`, then zeros), then split into 65,536-byte chunks; each ciphertext
+chunk is 17 bytes longer. The last chunk has `TAG_FINAL`, all others `TAG_MESSAGE` and full length. Every
 chunk authenticates the same `ad`. Truncated, reordered, duplicated and extended streams fail.
 
 **Bucket padding** (envelopes, invite payloads): `sodium_pad` (ISO/IEC 7816-4) to the first of
 512, 2048, 8192, 32768, 131072 bytes that is larger than the input, then multiples of 131072.
 
-**Padmé** (blobs, backups): append `0x80`, then zeros up to `padme(len + 1)`, where
-`E = floor(log2 L)`, `S = floor(log2 E) + 1`, and `L` is rounded up to a multiple of `2^(E − S)`.
+**Padmé** (blobs, backups): the **whole file**, header included, has a Padmé length, because the API
+rejects other blob sizes. `padme(L)` rounds `L` up to a multiple of `2^(E − S)`, where
+`E = floor(log2 L)` and `S = floor(log2 E) + 1`. The writer takes the smallest such length that
+holds the data and one padding byte. Lengths that would end within 17 bytes after a full chunk
+cannot be produced, so it takes the next one.
 
 ## 6. Text formats
 

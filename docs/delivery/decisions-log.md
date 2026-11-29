@@ -59,7 +59,7 @@ byte and keep the old reader.
 3. **The crypto package does not compress snapshots.** The envelope body is opaque; WP-06 deflates snapshots before sealing.
 4. **The key bundle uses `kdf(UMK, 4, "bundle__")`**, not the UMK itself, so each use of the UMK has its own key.
 5. **Invite links are `#1.<inviteId>.<secret>`** (`1c.` with a spoken code), so the format can change later. The binding MAC also covers the invitee's account id.
-6. **Documents store the blob key sealed under the tree key** (`sealBlobKey`), not raw. `MediaAsset` holds that sealed value.
+6. **Documents store the blob key sealed under the tree key** (`sealBlobKey`), not raw, so callers never hold key bytes. `MediaAsset.blobKey` in `@tawi/domain` is a `Uint8Array` and fits the sealed value, but its comment says "32-byte secretstream key". WP-12 should update the comment. The reviewer may prefer raw keys, which would need an export function.
 7. **`unwrapTreeKey` requires a tree-key commitment.** A sealed box is anonymous, so without it a server could hand a member a key it knows. **WP-08 and WP-14 must put the commitment in the `MemberAdded` and `KeyRotated` log events**, which `data-schema.md` §3.1 does not yet mention.
 8. **The safety code carries about 40 bits, not 60** (`crypto-design.md` §4). 60 bits do not fit in the 12 digits the same sentence asks for. The reviewer should pick one.
 9. **Function names differ from the roadmap**: `derivePasswordUnlock` for `deriveFromPhrase`, `sealEnvelope` and `openEnvelope` for `seal` and `open`.
@@ -74,7 +74,13 @@ byte and keep the old reader.
 
 13. **Argon2id is not benchmarked on a low-end Android phone** (roadmap WP-02 asks for under 1.5 s). On an M-series Mac in Node, 64 MiB with 3 passes takes about 190 ms. Test on real devices before WP-08 ships.
 14. **Group keys (`crypto-design.md` §10) and sealed same-person references (§8) are not implemented.** They belong to later packages. The `ref` subkey is reserved.
-15. **`apps/api` still cannot import any of `@tawi/crypto`.** `@tawi/crypto/wire` is server-safe. WP-07 or WP-09 should narrow the rule in `.oxlintrc.json` when the Worker needs it.
+15. **`apps/api` still cannot import any of `@tawi/crypto`.** `@tawi/crypto/wire` is server-safe. WP-08 or WP-09 should narrow the rule in `.oxlintrc.json` when the Worker needs it.
+
+**Where the merged API contract (WP-07) needs to change in WP-08**
+
+- `NewDevice.certificate` is typed as a 64-byte `Signature`. `issueDeviceCertificate` returns the signed fields followed by the signature (about 150 bytes), so a client can verify it without rebuilding the fields.
+- The login, account and kit payloads call the field `authVerifier`. The client must send `authKey` and the server must store and compare `SHA-256(authKey)`. If the client sent the verifier itself, a leaked database would be enough to log in.
+- Blob uploads fit the contract: a whole encrypted blob has a Padmé length, and a test checks this against `isPadmeSize`.
 
 **Design gaps for the crypto review**
 

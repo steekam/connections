@@ -7,6 +7,7 @@ import { describe, expect, test } from 'vitest'
 import { Reader, Writer, fromBase32, fromBase64Url, toBase32, toBase64Url } from '../src/codec'
 import { Format, KdfContext } from '../src/formats'
 import * as api from '../src/index'
+import { signingMessage } from '../src/wire'
 import { WORDLIST } from '../src/wordlist'
 import { bytes, errorCode } from './helpers'
 
@@ -90,6 +91,20 @@ describe('constants', () => {
         .update(`${WORDLIST.join('\n')}\n`)
         .digest('hex'),
     ).toBe('2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda')
+  })
+})
+
+describe('signatures', () => {
+  test('a server can rebuild the bytes of a general signature', async () => {
+    await api.init()
+    const device = api.generateDeviceKey()
+    const message = bytes('member added')
+    const signature = api.sign(device, 'membership', message)
+    const key = await crypto.subtle.importKey('raw', device.publicKey.slice(), 'Ed25519', false, [
+      'verify',
+    ])
+    const signed = signingMessage('membership', message).slice()
+    expect(await crypto.subtle.verify('Ed25519', key, signature.slice(), signed)).toBe(true)
   })
 })
 

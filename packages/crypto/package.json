@@ -20,6 +20,7 @@
     "shamir-secret-sharing": "0.0.4"
   },
   "devDependencies": {
+    "@tawi/api-contract": "workspace:*",
     "fast-check": "4.11.0"
   }
 }

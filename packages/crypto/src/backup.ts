@@ -80,7 +80,7 @@ export async function encryptBackup(
   }
   const header = writer.u64(options.createdAt).finish()
   try {
-    return concat(header, encryptStream(key, data, header))
+    return concat(header, encryptStream(key, data, header, header.length))
   } finally {
     zero(key)
   }

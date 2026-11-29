@@ -161,6 +161,12 @@ describe('trusted-relative recovery', () => {
     }
   })
 
+  test('each setup has its own set id', async () => {
+    const a = await setup()
+    expect(a.social.setId).toMatch(/^[A-Za-z0-9_-]{22}$/)
+    expect((await setup()).social.setId).not.toBe(a.social.setId)
+  })
+
   test('fewer than the threshold is refused', async () => {
     const { resealed, recover } = await setup()
     for (const subset of [1, 2].flatMap((size) => combinations(resealed, size))) {

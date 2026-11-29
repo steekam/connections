@@ -17,7 +17,7 @@ export interface BlobContext {
 export function encryptBlob(key: BlobKey, data: Uint8Array, context: BlobContext): Uint8Array {
   const prefix = writePrefix(new Writer(), Format.blob).finish()
   const ad = blobAd(context.treeId, context.blobId)
-  return concat(prefix, encryptStream(blobKeyBytes(key), data, ad))
+  return concat(prefix, encryptStream(blobKeyBytes(key), data, ad, prefix.length))
 }
 
 export function decryptBlob(key: BlobKey, encrypted: Uint8Array, context: BlobContext): Uint8Array {

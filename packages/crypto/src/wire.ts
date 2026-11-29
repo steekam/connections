@@ -5,6 +5,10 @@ import { Reader } from './codec'
 import { fail } from './errors'
 import { Format, ReservedSignPurpose, readPrefix, signingMessage } from './formats'
 
+// The bytes any Ed25519 signature covers, including those made with sign() (for example over
+// membership log events): signingMessage(purpose, message).
+export { signingMessage }
+
 export const ENVELOPE_NONCE_BYTES = 24
 export const ENVELOPE_SIGNATURE_BYTES = 64
 const AEAD_TAG_BYTES = 16

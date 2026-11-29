@@ -1,13 +1,14 @@
 // Padding, blobs and backup files.
 import fc from 'fast-check'
 import { beforeAll, describe, expect, test } from 'vitest'
+import { isPadmeSize } from '@tawi/api-contract'
 import { decryptBackup, encryptBackup, inspectBackup } from '../src/backup'
 import { decryptBlob, encryptBlob } from '../src/blob'
 import { CryptoError } from '../src/errors'
-import { padPadme, padToBucket, padmeLength, unpadBucket, unpadPadme } from '../src/padding'
+import { padTo, padToBucket, padmeLength, unpadBucket, unpadMarker } from '../src/padding'
 import { generateRecoveryKit } from '../src/recovery-kit'
 import { init } from '../src/sodium'
-import { CHUNK_BYTES, STREAM_HEADER_BYTES } from '../src/stream'
+import { CHUNK_BYTES, STREAM_HEADER_BYTES, paddedPlaintextLength } from '../src/stream'
 import { generateBlobKey } from '../src/tree-keys'
 import { asyncErrorCode, bytes, errorCode, expectEveryBitFlipRejected, flipBit } from './helpers'
 
@@ -49,15 +50,59 @@ describe('padding', () => {
     ])
   })
 
-  test('Padmé padding round trips and rejects bad input', () => {
+  test('marker padding round trips and rejects bad input', () => {
     fc.assert(
-      fc.property(fc.uint8Array({ maxLength: 5000 }), (data) => {
-        expect(unpadPadme(padPadme(data))).toEqual(data)
-      }),
+      fc.property(
+        fc.uint8Array({ maxLength: 5000 }),
+        fc.integer({ min: 1, max: 300 }),
+        (data, n) => {
+          expect(unpadMarker(padTo(data, data.length + n))).toEqual(data)
+        },
+      ),
     )
-    expect(errorCode(() => unpadPadme(new Uint8Array(8)))).toBe('malformed')
+    expect(errorCode(() => padTo(new Uint8Array(8), 8))).toBe('invalid-argument')
+    expect(errorCode(() => unpadMarker(new Uint8Array(8)))).toBe('malformed')
     expect(errorCode(() => unpadBucket(new Uint8Array(512)))).toBe('malformed')
     expect(errorCode(() => unpadBucket(new Uint8Array(100)))).toBe('malformed')
+  })
+})
+
+describe('file sizes', () => {
+  const total = (length: number, prefix: number) => {
+    const plain = paddedPlaintextLength(length, prefix)
+    expect(plain).toBeGreaterThan(length)
+    return prefix + STREAM_HEADER_BYTES + plain + Math.ceil(plain / CHUNK_BYTES) * 17
+  }
+
+  test('every file length is a Padmé length the server accepts', () => {
+    fc.assert(
+      fc.property(fc.nat(30 * 1024 * 1024), fc.constantFrom(2, 27, 35), (length, prefix) => {
+        const size = total(length, prefix)
+        expect(isPadmeSize(size)).toBe(true)
+        expect(size).toBeLessThanOrEqual((length + 200 + length / 3800) * 1.12)
+      }),
+      { numRuns: 2000 },
+    )
+  })
+
+  // Lengths around chunk boundaries, where some Padmé totals cannot be produced.
+  test('holds around every chunk boundary', () => {
+    for (let chunks = 1; chunks <= 64; chunks++) {
+      for (let offset = -200; offset <= 50; offset++) {
+        expect(isPadmeSize(total(chunks * CHUNK_BYTES + offset, 2))).toBe(true)
+      }
+    }
+  })
+
+  test('real blobs and backups have those lengths', async () => {
+    const key = generateBlobKey()
+    const kit = generateRecoveryKit()
+    for (const length of [0, 1, 1000, CHUNK_BYTES - 1, CHUNK_BYTES, 200_001]) {
+      const data = content(length)
+      expect(isPadmeSize(encryptBlob(key, data, context).length)).toBe(true)
+      const file = await encryptBackup({ recoveryKit: kit }, data, { createdAt: 1 })
+      expect(isPadmeSize(file.length)).toBe(true)
+    }
   })
 })
 
