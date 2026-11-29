@@ -65,6 +65,12 @@ People sign up, build their family tree (by tapping or by talking), share it pri
     - **The server may store an account email for security notices only** (verification, "someone asked to recover your account", new device added). The owner must hear about a trusted-relative recovery request during its delay, or the refusal window is useless. Email is account metadata, never tree content; it is never sent to third parties beyond the mail provider, and emails never contain tree data or key material. Email is optional for elders who use a relative's help, but then recovery notices go to their other devices only. WP-08 adds the table and migration; threat-model.md gets a note.
     - **WP-08 adds the missing migration** for the owner-chosen recovery delay (item 20), plus passkey registration, recovery-kit and share storage, device listing and QR pairing endpoints.
 
+29. **Crypto review #1 must be fixed before WP-06, WP-08, WP-09 and WP-11** (docs/architecture/crypto-review-1.md: 0 critical, 6 high, 10 medium). Orchestrator decisions on its open points:
+    - **Living-person privacy is enforced by encryption, not only by screens (M10).** Each tree has a second "details" key, given only to members whose share includes living people's details. Restricted fields (exact dates, places, contacts, private notes of living people, and hidden persons) live in a separate encrypted Yjs document under that key. Viewers without it cannot read them even with a modified app.
+    - **No public key directory (H3).** Recipient keys come only from the verified membership log, a verified invite binding or a QR scan. `publicKeys` leaves the API contract.
+    - **Trusted-relative recovery follows the review's H1 fix in full**, including the out-of-band identity fingerprint check and owner-signed share records. Safety codes become 30 digits plus a QR code (H2).
+    - **Adopt `shamir-secret-sharing` 0.0.4, pinned** (N1: audited).
+
 ## Open decisions
 
 None right now. New questions go here.
