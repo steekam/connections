@@ -1,0 +1,46 @@
+## kamauGolden
+Wanjiku is Mwangi's: mother
+Wairimu is Mwangi's: sister
+Otieno is Mwangi's: half-brother
+Grace is Mwangi's: step-sister
+Njeri is Mwangi's: step-mother
+Tumaini is Mwangi's: great-nephew (by adoption)
+Njeri is Wanjiku's: co-wife
+Otieno is Wanjiku's: step-son
+Chebet is Baraka's: half first cousin
+Juma is Baraka's: uncle by marriage
+Njeri is Baraka's: grandfather's wife
+Otieno is Baraka's: half-uncle
+Tumaini is Baraka's: first cousin once removed (by adoption)
+Neema is Zawadi's: first cousin once removed
+Kamau is Zawadi's: great-grandfather
+Otieno is Zawadi's: half great-uncle
+Wairimu is Akinyi's: sister-in-law
+Neema is Akinyi's: husband's niece
+Wanjiku is Juma's: mother-in-law
+## doubleCousins
+Chebet Gitau is Baraka Mwangi's: first cousin; also half first cousin
+Gitau Kamau is Baraka Mwangi's: half-uncle; also uncle by marriage
+Atieno Okello is Mwangi Kamau's: sister-in-law; also sister-in-law
+Chebet Gitau is Wanjiku's: husband's granddaughter
+## polygamous
+Omondi Ochieng is Otieno Ochieng's: half-brother
+Anyango is Akoth's: co-wife
+Akoth is Omondi Ochieng's: step-mother
+Achieng Ochieng is Brian Otieno's: half-aunt
+Adhiambo Were is Otieno Ochieng's: child's mother
+## adoption
+Nafula Simiyu Wekesa is Akinyi Wekesa's: mother (by adoption); also aunt (may be half)
+Mary Simiyu is Akinyi Wekesa's: mother; also aunt (by adoption) (may be half)
+Sifuna Wekesa is Akinyi Wekesa's: brother (by adoption); also first cousin (may be half)
+Wekesa Barasa is Akinyi Wekesa's: father (by adoption); also uncle by marriage
+## unknownFather
+Kariuki is Wangari's: brother
+Kariuki is Njoki Wangari's: uncle
+## remarriedWidow
+Kariuki is Kimani's: other husband of the same wife
+Njambi Mugo Kariuki is Wanjiru's: other wife of the same husband
+Muthoni is Kamande's: half-sister
+Nyambura is Kamande's: step-sister
+Njambi Mugo Kariuki is Nyambura's: step-mother
+Muthoni is Wanjiru's: former husband's daughter

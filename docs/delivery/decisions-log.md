@@ -103,3 +103,34 @@ byte and keep the old reader.
 12. **End-to-end tests.** Flashwright runs Chromium against `http://localhost:8787` and WebKit against `https://localhost:8788`, because WebKit applies `upgrade-insecure-requests` to localhost. Accessibility checks use `axe-core` directly instead of `@axe-core/playwright`. A test measures every target instead of the roadmap's component tests. Lighthouse was not run.
 13. **Illustrations have a slot but are not wired.** `ui/illustration.tsx` holds one empty map. `@tawi/illustrations` landed on `main` while WP-10 was in progress.
 14. **`sharp` 0.35.5** (already locked for the site) renders the PWA icons, so no package needs an exception to pnpm's minimum release age.
+
+## WP-04 Relationship finder (2026-11-29)
+
+The finder is `packages/domain/src/relationship/`, not a new `kinship` package. `repo-layout.md` gives
+the finder to `domain`, it needs only `TreeIndex`, and `domain` is marked `sideEffects: false`, so
+bundles that do not import it do not carry it.
+
+**Differences from `domain-model.md` §6 and the roadmap**
+
+1. **The API is `findRelationships(index, a, b)` and `checkCouple(index, a, b)`**, not `findRelationship(graph, a, b)`. A cross-tree merged graph (WP-22) only has to provide a `TreeIndex`.
+2. **Blood, marriage, step and foster routes are always searched together** (brief 22 beats §6.4's "only if no blood tie").
+3. **A couple of common ancestors needs no union.** Two ancestors reached by identical paths are both parents of the same two people. Without this, children of parents who never married came out "may be half".
+4. **A step relationship needs the marriage to overlap the child's life.** A husband who died, or a wife divorced, before the child was born is "mother's husband" or "father's former wife", not a step-parent.
+5. **Co-wives need marriages that may have overlapped.** When dates or deaths show they did not, the label is "other wife of the same husband".
+6. **Unmarried partners get no in-law or step words**: "father's partner", "daughter's fiancé".
+7. **`great-uncle` and `great-nephew`**, not `grand-uncle` and `grandnephew`, so the two ends match. Two generations further is `great-great-uncle`.
+8. **Three or more birth parents share the child's genes** (1/3 each for three), so `r` stays at or below 1. An `unknown` link gets only what the birth links leave: nothing when two birth parents are recorded. The report lists these children in `conflicts`.
+9. **The list holds at most 100 entries of each type**, closest first, besides the 64 paths per ancestor. `r` counts every route found.
+10. **Added:** "child's mother" (or father) for people with a child and no union; a "connected through other family members" chain when nothing else matches; foster siblings from either end.
+11. **"Double" applies only to relationships with no shared ancestor.** Two in-law routes with one name stay two entries.
+
+**Decisions needed (defaults chosen, easy to change)**
+
+12. **The couple check says "Related" up to third cousins** (`CLOSE_RELATIVE_R` = 1/128) and "Not closely related" beyond, while still listing the distant tie. A "may be half" tie is judged as if full. Some families forbid any known relative; the user or a pilot elder should confirm the line.
+13. **Clan is compared only when both people have a `clan` fact.** It is not inherited from a parent, because the rule differs between communities.
+14. **40 golden labels await a human who knows the families** (roadmap checkpoint): `packages/domain/test/golden/kinship-labels.txt`.
+
+**Not done**
+
+15. **Swahili and Kikuyu namers.** `naming/locales.ts` has one empty slot per concept and `namerFor` falls back to English. Both need native speakers, and both will need a function over the path, not a word list.
+16. **Heavy intermarriage can exceed 50 ms.** The synthetic tree answers in under 5 ms. A 1,000-person tree where villages of 20 marry each other takes about 20 ms at 9 recorded generations, 100 ms at 10 and over 1 s at 12 or more. WP-16 should run the finder in a Web Worker.
