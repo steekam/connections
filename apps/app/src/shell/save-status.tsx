@@ -1,5 +1,5 @@
 import { createSignal, Show } from 'solid-js'
-import { saveStatus } from '../state/save-status'
+import { saveStatus, writing } from '../state/save-status'
 import { Sheet, SheetClose } from '../ui/dialog'
 import { IconButton } from '../ui/icon-button'
 import { CloudCheckIcon, PhoneSavedIcon } from '../ui/icons'
@@ -23,6 +23,7 @@ export const SaveStatusButton = () => {
     <>
       <IconButton
         label={status().title}
+        busy={writing()}
         caption="Saved"
         icon={
           <Show when={saveStatus() === 'everywhere'} fallback={<PhoneSavedIcon />}>

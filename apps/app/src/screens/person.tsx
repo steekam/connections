@@ -63,7 +63,6 @@ const PersonScreen = (props: { id: PersonId; family: Family }) => {
 
   const menu = (): MenuAction[] => [
     { label: 'Change family links', href: `${base()}/links` },
-    { label: 'Link to someone already here', href: `${base()}/relationship` },
     { label: 'Show in the list', href: `/family/list/${props.id}` },
     ...(props.family.device.meId === props.id
       ? []

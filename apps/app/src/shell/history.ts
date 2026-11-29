@@ -6,6 +6,10 @@ let moves = 0
 /** The path at each depth of the browser's history, as the router numbers it. */
 const paths = new Map<number, string>()
 
+/** Set between asking to leave a finished form and the next screen arriving. */
+let leaving = false
+export const isLeaving = (): boolean => leaving
+
 const depth = (): number | undefined => (window.history.state as { _depth?: number } | null)?._depth
 
 /** Call once, inside the router: counts in-app navigations and stops reading aloud. */
@@ -22,6 +26,7 @@ export const trackNavigation = (): void => {
         stopReading()
       }
       first = false
+      leaving = false
     },
   )
 }
@@ -44,6 +49,7 @@ const TASK = /\/(add|add-relative|edit|relationship|links|note|first-person)(\/|
 export const useReturn = () => {
   const navigate = useNavigate()
   return (fallback: string): void => {
+    leaving = true
     const now = depth() ?? 0
     for (let at = now - 1; at >= 0; at -= 1) {
       const path = paths.get(at)

@@ -1,8 +1,13 @@
+import { personPath, seedFamily } from './family-data'
 import { expect, test } from './fixtures'
+
+test.beforeEach(async ({ page }) => {
+  await seedFamily(page)
+})
 
 test('Home shows the family and its actions', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1, name: 'Kamau’s family' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Ochieng family' })).toBeVisible()
   await expect(page.getByRole('searchbox', { name: 'Find a relative' })).toBeVisible()
   for (const name of [
     'Add someone',
@@ -23,7 +28,7 @@ test('the finder opens from Home, and Back returns', async ({ page }) => {
   await page.getByRole('link', { name: 'How am I related to…' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'How are we related?' })).toBeVisible()
   await page.getByRole('button', { name: 'Back' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Kamau’s family' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Ochieng family' })).toBeVisible()
 })
 
 test('welcome leads to the first question', async ({ page }) => {
@@ -43,6 +48,7 @@ test('searching from Home opens the search screen', async ({ page }) => {
 })
 
 // One address for every screen in docs/product/screens.md.
+const akoth = personPath('akoth')
 const screens = [
   '/welcome/who',
   '/sign-up',
@@ -53,10 +59,18 @@ const screens = [
   '/family/tree',
   '/family/list',
   '/family/add',
-  '/family/person/njoroge',
-  '/family/person/njoroge/edit',
-  '/family/person/njoroge/add-relative',
-  '/family/person/njoroge/relationship',
+  '/family/add/new',
+  '/family/check',
+  akoth,
+  `${akoth}/edit`,
+  `${akoth}/add-relative`,
+  `${akoth}/add/parent`,
+  `${akoth}/add/partner`,
+  `${akoth}/add/child`,
+  `${akoth}/add/sibling`,
+  `${akoth}/relationship`,
+  `${akoth}/links`,
+  `${akoth}/note`,
   '/family/review',
   '/family/share',
   '/family/access',
@@ -99,4 +113,19 @@ test('an unknown address says so and offers the way home', async ({ page }) => {
   await page.goto('/nowhere')
   await expect(page.getByRole('heading', { name: 'We cannot find that page' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Go to your family' })).toBeVisible()
+})
+
+// The test fixtures fail on any Content Security Policy message, so this covers the real policy.
+test('the pictures draw under the Content Security Policy', async ({ page }) => {
+  for (const [path, name] of [
+    ['/welcome', 'welcome'],
+    ['/search', 'no-results'],
+    ['/connections/shared', 'no-shared'],
+    ['/nowhere', 'error'],
+  ]) {
+    await page.goto(path!)
+    const picture = page.locator('.illustration svg.tw-il')
+    await expect(picture, name).toBeVisible()
+    await expect(picture).toHaveCSS('overflow', 'visible')
+  }
 })

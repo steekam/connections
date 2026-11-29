@@ -37,7 +37,7 @@ test('the app opens without internet after the first visit', async ({ page, cont
   await page.waitForFunction(() => navigator.serviceWorker.controller)
   await context.setOffline(true)
   await page.reload()
-  await expect(page.getByRole('heading', { level: 1, name: 'Kamau’s family' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Your family' })).toBeVisible()
   await page.goto('/connections/finder')
   await expect(page.getByRole('heading', { level: 1, name: 'How are we related?' })).toBeVisible()
 })

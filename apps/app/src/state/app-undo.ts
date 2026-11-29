@@ -5,11 +5,14 @@ import { createUndoStack } from './undo'
 const [undoable, setUndoable] = createSignal(0)
 export { undoable }
 
+let shown: string | undefined
+
 const stack = createUndoStack({
   notify: (message, onUndo) => {
-    // Only the newest change shows its button, so Undo always walks back in order.
-    dismissToast()
     const id = showToast(message, { action: { label: 'Undo', onAction: onUndo } })
+    // Only the newest change keeps its button, so Undo always walks back in order.
+    if (shown) dismissToast(shown)
+    shown = id
     return () => {
       dismissToast(id)
       setUndoable(stack.size)

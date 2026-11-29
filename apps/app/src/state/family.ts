@@ -21,6 +21,7 @@ import { deviceVault } from '../data/vault'
 import { requestPersistentStorage } from '../pwa/persist'
 import { showToast } from '../ui/toast'
 import { undoStack } from './app-undo'
+import { setWriting } from './save-status'
 
 export type Family = {
   state: TreeState
@@ -40,6 +41,7 @@ let repo: TreeRepo
 let device: DeviceRecord
 let session: TreeSession | undefined
 let saving: Promise<unknown> = Promise.resolve()
+let unwritten = 0
 let channel: BroadcastChannel | undefined
 
 const publish = (): void => {
@@ -48,10 +50,18 @@ const publish = (): void => {
 
 /** Writes in order, and says so plainly if the phone refuses. */
 const save = (write: () => Promise<void>): void => {
-  saving = saving.then(write).catch((error: unknown) => {
-    console.error(error)
-    showToast('This phone could not save the last change. Check that it has free space.')
-  })
+  unwritten += 1
+  setWriting(true)
+  saving = saving
+    .then(write)
+    .catch((error: unknown) => {
+      console.error(error)
+      showToast('This phone could not save the last change. Check that it has free space.')
+    })
+    .finally(() => {
+      unwritten -= 1
+      setWriting(unwritten > 0)
+    })
 }
 
 const saveDevice = (patch: Partial<DeviceRecord>): void => {

@@ -1,4 +1,5 @@
 import { Show, type ParentProps } from 'solid-js'
+import { isLeaving } from '../shell/history'
 
 /** The id the screen's primary button submits. */
 export const FORM_ID = 'task-form'
@@ -11,6 +12,8 @@ export const TaskForm = (props: ParentProps<{ onSave: () => void; problem?: stri
     novalidate
     onSubmit={(event) => {
       event.preventDefault()
+      // Going back takes a moment: a second tap on Save must not add the same thing twice.
+      if (isLeaving()) return
       props.onSave()
       // Take the person to the first thing that needs fixing.
       requestAnimationFrame(() => {

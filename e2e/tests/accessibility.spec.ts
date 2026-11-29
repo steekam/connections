@@ -1,8 +1,23 @@
 import axe from 'axe-core'
 import type { Page } from 'flashwright/test'
+import { personPath, seedFamily } from './family-data'
 import { expect, test } from './fixtures'
 
-const pages = ['/', '/welcome', '/kit', '/me/text-size', '/search', '/family/person/njoroge']
+const ochieng = personPath('ochieng')
+const pages = [
+  '/',
+  '/welcome',
+  '/kit',
+  '/me/text-size',
+  '/search',
+  '/family/list',
+  ochieng,
+  `${ochieng}/edit`,
+  `${ochieng}/add/partner`,
+  `${ochieng}/add/child`,
+  `${ochieng}/links`,
+  `${ochieng}/relationship`,
+]
 
 const looks = [
   { name: 'light', settings: {} },
@@ -50,6 +65,7 @@ const smallTargets = (page: Page) =>
 for (const look of looks) {
   test(`no axe violations or small targets: ${look.name}`, async ({ page }) => {
     await use(page, { ...look.settings, reducedMotion: true })
+    await seedFamily(page)
     for (const path of pages) {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
@@ -75,8 +91,9 @@ test('the writing size is kept after closing the app', async ({ page }) => {
 
 test('simple mode keeps two tabs', async ({ page }) => {
   await use(page, { simpleMode: true })
+  await seedFamily(page)
   await page.goto('/family')
-  await expect(page.getByRole('heading', { level: 1, name: 'Your family' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Otieno Ochieng' })).toBeVisible()
   const tabs = page.getByRole('navigation', { name: 'Main' }).getByRole('link', {
     name: /^(Family|Search|Connections|Me)$/,
   })

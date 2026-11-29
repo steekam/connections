@@ -1,0 +1,271 @@
+import type { Locator, Page } from 'flashwright/test'
+import { personPath, seedFamily } from './family-data'
+import { expect, test } from './fixtures'
+
+// Exact, so that a name does not match "Add Ochieng’s wife" on the form still showing.
+const heading = (page: Page, name: string) =>
+  page.getByRole('heading', { level: 1, name, exact: true })
+
+const section = (page: Page, name: string): Locator => page.getByRole('region', { name })
+
+const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true }).click()
+
+/** Waits until every change is written, before the page is closed or reloaded. */
+const written = (page: Page) =>
+  expect(page.getByRole('button', { name: 'Saved on this phone' })).not.toHaveAttribute('data-busy')
+
+const typeFirstName = (page: Page, name: string) =>
+  page.getByRole('textbox', { name: 'First name' }).fill(name)
+
+const addFirstPerson = async (page: Page, name: string, sex: string) => {
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Add my name' }).click()
+  await typeFirstName(page, name)
+  await page.getByRole('radio', { name: sex }).click()
+  await save(page)
+  await expect(heading(page, name)).toBeVisible()
+  await written(page)
+}
+
+/**
+ * Chooses from the header menu with the keyboard. On phones the menu is a sheet that slides up,
+ * and a scripted tap that lands while it still moves is ignored or drags it closed.
+ */
+const chooseFromMenu = async (page: Page, name: string) => {
+  await page.getByRole('button', { name: 'Menu' }).press('Enter')
+  const items = page.getByRole('menuitem')
+  await expect(items.first()).toBeFocused()
+  const item = page.getByRole('menuitem', { name })
+  for (let i = (await items.count()) - 1; i > 0; i -= 1) {
+    if (await item.evaluate((element) => element === document.activeElement)) break
+    await page.keyboard.press('ArrowDown')
+  }
+  await expect(item).toBeFocused()
+  await page.keyboard.press('Enter')
+}
+
+/** From a person's page: Add a relative, then the kind of relative. */
+const startAdding = async (page: Page, kind: string) => {
+  await page.getByRole('link', { name: 'Add a relative' }).click()
+  await page.getByRole('link', { name: kind }).click()
+}
+
+test('a person is added, and is still there after closing the app', async ({ page }) => {
+  await addFirstPerson(page, 'Wanjiru', 'Woman or girl')
+  await page.goto('/family/add')
+  await page.getByRole('link', { name: 'Someone not linked to anyone yet' }).click()
+  await typeFirstName(page, 'Kamau')
+  await save(page)
+  await expect(page.getByText('Added Kamau to the family.')).toBeVisible()
+  await written(page)
+  await page.goto('/')
+  await expect(page.getByText('2 people · not shared yet')).toBeVisible()
+})
+
+test('a second wife and her children, grouped under their mother', async ({ page }) => {
+  await addFirstPerson(page, 'Ochieng', 'Man or boy')
+
+  await startAdding(page, 'A husband, wife or partner')
+  await expect(heading(page, 'Add Ochieng’s wife')).toBeVisible()
+  await typeFirstName(page, 'Akoth')
+  await save(page)
+  await expect(page.getByText('Added Akoth as Ochieng’s wife.')).toBeVisible()
+
+  await startAdding(page, 'A husband, wife or partner')
+  await expect(heading(page, 'Add Ochieng’s second wife')).toBeVisible()
+  await typeFirstName(page, 'Anyango')
+  await save(page)
+  await expect(section(page, 'Wives').getByRole('link')).toContainText(['Akoth', 'Anyango'])
+
+  for (const [child, mother, which] of [
+    ['Otieno', 'Akoth', 'first'],
+    ['Omondi', 'Anyango', 'second'],
+    ['Achieng', 'Anyango', 'second'],
+  ] as const) {
+    await startAdding(page, 'A child')
+    await typeFirstName(page, child)
+    await page.getByRole('radio', { name: `${mother} Ochieng’s ${which} wife` }).click()
+    await save(page)
+    await expect(heading(page, 'Ochieng')).toBeVisible()
+  }
+
+  const first = section(page, 'Children with Akoth, first wife')
+  const second = section(page, 'Children with Anyango, second wife')
+  await expect(first.getByRole('link')).toContainText(['Otieno'])
+  await expect(second.getByRole('link')).toContainText(['Omondi', 'Achieng'])
+
+  await written(page)
+  await page.reload()
+  await expect(second.getByRole('link')).toContainText(['Omondi', 'Achieng'])
+})
+
+test('Save pressed twice in a row adds one person, not two', async ({ page }) => {
+  await seedFamily(page)
+  await page.goto(personPath('akoth'))
+  await startAdding(page, 'A brother or sister')
+  await typeFirstName(page, 'Adhiambo')
+  // Both submits happen before the form has been left, as a quick double tap would.
+  await page.locator('form#task-form').evaluate((form: HTMLFormElement) => {
+    form.requestSubmit()
+    form.requestSubmit()
+  })
+  await expect(heading(page, 'Akoth')).toBeVisible()
+  await expect(section(page, 'Brothers and sisters').getByRole('link')).toHaveCount(1)
+})
+
+test('saying whose child it is cannot be skipped when there are several wives', async ({
+  page,
+}) => {
+  await seedFamily(page)
+  await page.goto(`${personPath('ochieng')}/add/child`)
+  await typeFirstName(page, 'Zawadi')
+  await save(page)
+  await expect(page.getByText('Choose the other parent, or “Not known”.')).toBeVisible()
+  await expect(heading(page, 'Add a child of Ochieng')).toBeVisible()
+})
+
+test('a date is changed to "about 1940", and the change can be undone', async ({ page }) => {
+  await seedFamily(page)
+  await page.goto(personPath('awino'))
+  await expect(page.getByText('Born April 1938', { exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Change details' }).click()
+  await page.getByRole('textbox', { name: 'Year born' }).fill('1940')
+  await page.getByRole('switch', { name: 'About that year' }).click()
+  // The month and day are already open, because April is recorded.
+  await page.getByRole('textbox', { name: 'Month' }).fill('')
+  await save(page)
+  await expect(page.getByText('Born about 1940', { exact: true })).toBeVisible()
+  await written(page)
+  await page.reload()
+  await expect(page.getByText('Born about 1940', { exact: true })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Change details' }).click()
+  await page.getByRole('textbox', { name: 'Year born' }).fill('1941')
+  await save(page)
+  await expect(page.getByText('Born about 1941', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByText('Born about 1940', { exact: true })).toBeVisible()
+})
+
+test('remove and undo, then remove and bring back later', async ({ page }) => {
+  await seedFamily(page)
+  const remove = async () => {
+    await page.goto(personPath('anyango'))
+    await chooseFromMenu(page, 'Remove from this family')
+    await expect(page.getByText('Removed Anyango from this family.')).toBeVisible()
+    await written(page)
+  }
+  const wives = async () => {
+    await page.getByRole('link', { name: /^Ochieng Odhiambo/ }).click()
+    return section(page, 'Wives').getByRole('link')
+  }
+
+  await remove()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(await wives()).toContainText(['Akoth', 'Anyango', 'Awino'])
+  await written(page)
+
+  await remove()
+  await page.goto('/me/removed')
+  await page.getByRole('button', { name: 'Bring back Anyango' }).click()
+  await expect(page.getByText('Brought back: Anyango.')).toBeVisible()
+  await written(page)
+  await page.goto(personPath('anyango'))
+  await expect(section(page, 'Husband').getByRole('link')).toContainText(['Ochieng Odhiambo'])
+  await expect(section(page, 'Children').getByRole('link')).toHaveCount(4)
+})
+
+test('the last changes can be undone one after another from the menu', async ({ page }) => {
+  await addFirstPerson(page, 'Ochieng', 'Man or boy')
+  for (const name of ['Akoth', 'Anyango']) {
+    await startAdding(page, 'A husband, wife or partner')
+    await typeFirstName(page, name)
+    await save(page)
+    await expect(heading(page, 'Ochieng')).toBeVisible()
+  }
+  for (const left of [1, 0]) {
+    await chooseFromMenu(page, 'Undo the last change')
+    await expect(page.getByRole('region', { name: /^Wi(fe|ves)$/ }).getByRole('link')).toHaveCount(
+      left,
+    )
+  }
+})
+
+test('the simple list shows the family around one person', async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem('tawi.settings', JSON.stringify({ simpleMode: true })),
+  )
+  await seedFamily(page)
+  await page.goto('/')
+  await expect(heading(page, 'Otieno Ochieng')).toBeVisible()
+  await expect(section(page, 'Parents').getByRole('link')).toContainText([
+    'your father',
+    'your mother',
+  ])
+
+  await section(page, 'Parents')
+    .getByRole('link', { name: /^Ochieng Odhiambo/ })
+    .click()
+  await expect(heading(page, 'Ochieng Odhiambo')).toBeVisible()
+  await expect(section(page, 'Wives').getByRole('link')).toContainText([
+    'first wife · your mother',
+    'second wife · your step-mother',
+    'third wife · your step-mother',
+  ])
+  await expect(section(page, 'Children with Anyango, second wife').getByRole('link')).toHaveCount(4)
+
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(heading(page, 'Otieno Ochieng')).toBeVisible()
+})
+
+test('a "please check" card appears for a date that cannot be right', async ({ page }) => {
+  await seedFamily(page)
+  await page.goto(`${personPath('anyango')}/edit`)
+  await page.getByRole('textbox', { name: 'Year born' }).fill('1952')
+  await save(page)
+  await expect(page.getByText(/Anyango was under 10 when Omondi/)).toBeVisible()
+  await written(page)
+  await page.goto('/')
+  await page.getByRole('link', { name: /^Please check/ }).click()
+  await page.getByRole('button', { name: 'This is right' }).first().click()
+  await expect(page.getByText('Marked as right.')).toBeVisible()
+})
+
+test('a family can be built with the keyboard alone', async ({ page, browserName }) => {
+  // Safari reaches links with Option+Tab.
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab'
+  const tabTo = async (target: Locator) => {
+    await expect(target).toBeVisible()
+    for (let i = 0; i < 60; i += 1) {
+      if (await target.evaluate((element) => element === document.activeElement)) return
+      await page.keyboard.press(tab)
+    }
+    await expect(target).toBeFocused()
+  }
+
+  await page.goto('/')
+  await tabTo(page.getByRole('link', { name: 'Add my name' }))
+  await page.keyboard.press('Enter')
+  await expect(heading(page, 'Let’s start with you')).toBeVisible()
+  await tabTo(page.getByRole('textbox', { name: 'First name' }))
+  await page.keyboard.type('Nyokabi')
+  await page.keyboard.press('Enter')
+  await expect(heading(page, 'Nyokabi')).toBeVisible()
+
+  await tabTo(page.getByRole('link', { name: 'Add a relative' }))
+  await page.keyboard.press('Enter')
+  await tabTo(page.getByRole('link', { name: 'A child' }))
+  await page.keyboard.press('Enter')
+  await tabTo(page.getByRole('textbox', { name: 'First name' }))
+  await page.keyboard.type('Njeri')
+  // The arrows choose within a group of choices.
+  await tabTo(page.getByRole('radio', { name: 'Born to them' }))
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('radio', { name: 'Adopted' })).toBeChecked()
+  await tabTo(page.getByRole('button', { name: 'Save', exact: true }))
+  await page.keyboard.press('Enter')
+  await expect(heading(page, 'Nyokabi')).toBeVisible()
+  await expect(section(page, 'Children').getByRole('link')).toContainText([
+    'your child (by adoption)',
+  ])
+})
