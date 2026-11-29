@@ -1,5 +1,5 @@
 import type { AccountId, PersonId, TreeId } from '@tawi/domain'
-import { encodeDoc, mergeIntoDoc, openDoc, type TreeDoc } from '@tawi/sync'
+import { compactUpdates, mergeIntoDoc, openTreeDocs, type DocName, type TreeDocs } from '@tawi/sync'
 import type { TawiDb } from './db'
 import { createLocalStore } from './local-store'
 import type { Vault } from './vault'
@@ -18,6 +18,12 @@ export type DeviceRecord = {
 
 const DEVICE_ID = 'local'
 
+/** A change to one of the tree's documents, to be stored. */
+export type DocUpdate = { name: DocName; update: Uint8Array }
+
+const docId = (treeId: TreeId, name: DocName): string =>
+  name === 'main' ? treeId : `${treeId}/details`
+
 /** Everything the app keeps in IndexedDB goes through the vault. */
 export const createTreeRepo = (db: TawiDb, vault: Vault) => {
   const store = createLocalStore(db, vault)
@@ -33,15 +39,28 @@ export const createTreeRepo = (db: TawiDb, vault: Vault) => {
       const sealed = await vault.seal('device', DEVICE_ID, plain)
       await db.device.put({ id: DEVICE_ID, updatedAt: Date.now(), sealed })
     },
-    async loadTree(treeId: TreeId): Promise<TreeDoc | undefined> {
-      const state = await store.loadDoc(treeId)
-      return state && openDoc(state)
+    async loadTree(treeId: TreeId): Promise<TreeDocs | undefined> {
+      const main = await store.readDoc(docId(treeId, 'main'), compactUpdates)
+      if (main.length === 0) return undefined
+      // The phone's own tree: its holder has details access.
+      const details = await store.readDoc(docId(treeId, 'details'), compactUpdates)
+      return openTreeDocs({ main, details })
     },
-    /** Merges what is stored first, so a second open tab never erases this one's changes. */
-    async saveTree(treeId: TreeId, doc: TreeDoc): Promise<void> {
-      const stored = await store.loadDoc(treeId)
-      if (stored) mergeIntoDoc(doc, stored)
-      await store.saveDoc(treeId, encodeDoc(doc))
+    /** Appends, so a second open tab never erases this one's changes. */
+    async saveUpdates(treeId: TreeId, updates: readonly DocUpdate[]): Promise<void> {
+      await store.appendUpdates(
+        updates.map(({ name, update }) => ({ id: docId(treeId, name), update })),
+      )
+    },
+    /** Brings an open tree up to date with what another tab stored. */
+    async mergeStored(treeId: TreeId, docs: TreeDocs): Promise<void> {
+      for (const name of ['main', 'details'] as const) {
+        const doc = docs[name]
+        if (!doc) continue
+        for (const update of await store.readDoc(docId(treeId, name), compactUpdates)) {
+          mergeIntoDoc(doc, update)
+        }
+      }
     },
   }
 }

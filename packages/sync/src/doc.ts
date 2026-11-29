@@ -21,6 +21,13 @@ export const openDoc = (update: Uint8Array): TreeDoc => {
   return doc
 }
 
+/** Many stored updates as one, with deleted content dropped. */
+export const compactUpdates = (updates: readonly Uint8Array[]): Uint8Array => {
+  const doc = new Y.Doc()
+  doc.transact(() => updates.forEach((update) => mergeIntoDoc(doc, update)))
+  return encodeDoc(doc)
+}
+
 /** Documents rebuilt from stored updates, each with a fresh client id for this session. */
 export const openTreeDocs = (stored: {
   main: readonly Uint8Array[]
