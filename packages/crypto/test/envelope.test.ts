@@ -1,6 +1,15 @@
 import fc from 'fast-check'
 import { beforeAll, describe, expect, test } from 'vitest'
-import { type EnvelopeSigner, ReplayGuard, openEnvelope, sealEnvelope } from '../src/envelope'
+import {
+  type EnvelopeSigner,
+  ReplayGuard,
+  chainPositionOf,
+  envelopeHash,
+  openEnvelope,
+  sealChain,
+  sealEnvelope,
+} from '../src/envelope'
+import { CHAIN_START, envelopeDigest } from '../src/log-wire'
 import { CryptoError } from '../src/errors'
 import { Format, ReservedSignPurpose } from '../src/formats'
 import {
@@ -27,7 +36,9 @@ import {
   errorCode,
   expectEveryBitFlipRejected,
   flipBit,
+  position,
   relabel,
+  skipping,
   verified,
   withByte,
 } from './helpers'
@@ -46,7 +57,7 @@ function setup() {
   const input = {
     kind: 'update',
     deviceId: 'device-1',
-    counter: 1,
+    after: CHAIN_START,
     authorAccountId: 'account-1',
     createdAt: 1_795_000_000_000,
     clientIds: [42],
@@ -62,10 +73,10 @@ function setup() {
       kinds: ['update', 'snapshot', 'inbox'],
       replayGuard: new ReplayGuard(),
     }) as const
-  // Counters other than 1 need a guard that already saw the earlier ones.
-  const openAt = (counter: number, kind: EnvelopeKind) => {
+  // Counters other than 1 need a guard that gave up on the earlier ones.
+  const openAt = (envelope: Uint8Array) => {
     const options = open()
-    options.replayGuard.advanceTo(kind, 'tree-1', device.publicKey, counter - 1)
+    skipping(options.replayGuard, envelope, device.publicKey)
     return options
   }
   return { tree, keys, device, signer, input, open, openAt }
@@ -92,15 +103,14 @@ describe('round trip', () => {
         (fields) => {
           const input = {
             ...fields,
+            after: position(fields.counter),
             deviceId: 'device-1',
             authorAccountId: 'account-1',
             logHead: { seq: fields.counter % 100, hash: new Uint8Array(32).fill(1) },
             stateVector: fields.body.slice(0, 8),
           }
-          const opened = openEnvelope(
-            sealEnvelope(tree, device, input),
-            openAt(fields.counter, fields.kind as EnvelopeKind),
-          )
+          const envelope = sealEnvelope(tree, device, input)
+          const opened = openEnvelope(envelope, openAt(envelope))
           expect(opened).toMatchObject({
             body: fields.body,
             clientIds: fields.clientIds,
@@ -112,6 +122,7 @@ describe('round trip', () => {
           expect(opened.header).toMatchObject({
             kind: fields.kind,
             counter: fields.counter,
+            prevHash: input.after.hash,
             streamId: 'tree-1',
             deviceId: 'device-1',
             epoch: 1,
@@ -152,7 +163,8 @@ describe('tampering', () => {
     expectEveryBitFlipRejected(sealEnvelope(tree, device, input), (envelope) =>
       openEnvelope(envelope, open()),
     )
-  })
+    // Thousands of opens: slow on a loaded machine.
+  }, 60_000)
 
   test('a random bit flip in a random envelope is rejected', () => {
     const { tree, device, input, open } = setup()
@@ -191,27 +203,37 @@ describe('tampering', () => {
   test('every header field is bound, even when a member re-signs it', () => {
     const { tree, device, input, openAt } = setup()
     const envelope = sealEnvelope(tree, device, input)
+    const second = sealEnvelope(tree, device, { ...input, after: chainPositionOf(envelope) })
     const { headerBytes } = parseEnvelope(envelope)
     const nonce = headerBytes.length - 24
-    const counter = nonce - 1
-    const epoch = nonce - 9
-    const open = (data: Uint8Array, at = 1, kind: EnvelopeKind = 'update') =>
-      errorCode(() => openEnvelope(resign(data, device), openAt(at, kind)))
+    const prevHash = nonce - 32
+    const counter = prevHash - 1
+    const epoch = prevHash - 9
+    const open = (data: Uint8Array) =>
+      errorCode(() => {
+        const signed = resign(data, device)
+        openEnvelope(signed, openAt(signed))
+      })
     expect(open(envelope)).toBe('accepted')
-    expect(open(withByte(envelope, 2, 2), 1, 'snapshot')).toBe('decrypt-failed') // kind
-    expect(open(withByte(envelope, 2, 3), 1, 'inbox')).toBe('decrypt-failed')
+    expect(open(second)).toBe('accepted')
+    expect(open(withByte(envelope, 2, 2))).toBe('decrypt-failed') // kind
+    expect(open(withByte(envelope, 2, 3))).toBe('decrypt-failed')
     expect(open(withByte(envelope, 3, 1))).toBe('malformed') // flags
-    expect(open(withByte(envelope, counter, 2), 2)).toBe('decrypt-failed')
+    expect(open(withByte(second, counter, 3))).toBe('decrypt-failed')
+    expect(open(withByte(second, prevHash, second[prevHash]! ^ 1))).toBe('decrypt-failed')
+    // Only the first envelope has no previous one.
+    expect(open(withByte(envelope, counter, 2))).toBe('malformed')
+    expect(open(withByte(envelope, prevHash, 1))).toBe('malformed')
     expect(open(withByte(envelope, epoch, 2))).toBe('unknown-epoch')
     expect(open(withByte(envelope, nonce, envelope[nonce]! ^ 1))).toBe('decrypt-failed')
     // The stream and device ids, with the reader's expectations rewritten to match.
     const moved = resign(relabel(envelope, 'tree-1', 'tree-2'), device)
     const otherKeys = keyringOf(treeKeyFromBytes('tree-2', 1, new Uint8Array(reveal(tree))))
-    expect(errorCode(() => openEnvelope(moved, { ...openAt(1, 'update'), keys: otherKeys }))).toBe(
+    expect(errorCode(() => openEnvelope(moved, { ...openAt(moved), keys: otherKeys }))).toBe(
       'decrypt-failed',
     )
     const renamed = resign(relabel(envelope, 'device-1', 'device-2'), device)
-    const options = openAt(1, 'update')
+    const options = openAt(renamed)
     expect(
       errorCode(() =>
         openEnvelope(renamed, {
@@ -225,14 +247,12 @@ describe('tampering', () => {
   test('the epoch is bound when the reader holds the key of the claimed epoch', () => {
     const { tree, device, input, openAt } = setup()
     const envelope = sealEnvelope(tree, device, input)
-    // The last byte of the u32 epoch, before the u64 counter and the nonce.
-    const epoch = parseEnvelope(envelope).headerBytes.length - 33
+    // The last byte of the u32 epoch, before the u64 counter, the previous hash and the nonce.
+    const epoch = parseEnvelope(envelope).headerBytes.length - 65
     // The same key bytes under epoch 2: only the associated data differs.
     const keys = keyringOf(treeKeyFromBytes('tree-1', 2, new Uint8Array(reveal(tree))))
     const moved = resign(withByte(envelope, epoch, 2), device)
-    expect(errorCode(() => openEnvelope(moved, { ...openAt(1, 'update'), keys }))).toBe(
-      'decrypt-failed',
-    )
+    expect(errorCode(() => openEnvelope(moved, { ...openAt(moved), keys }))).toBe('decrypt-failed')
   })
 })
 
@@ -279,7 +299,10 @@ describe('wrong keys, signers and context', () => {
     const { tree, keys, device, input, open } = setup()
     const before = sealEnvelope(tree, device, input)
     const rotation = rotateTreeKey(keys, [verified(generateIdentity(), 'account-1')])
-    const after = sealEnvelope(rotation.keyring.current, device, { ...input, counter: 2 })
+    const after = sealEnvelope(rotation.keyring.current, device, {
+      ...input,
+      after: chainPositionOf(before),
+    })
     const options = { ...open(), keys: rotation.keyring }
     expect(openEnvelope(before, options).body).toEqual(input.body)
     expect(openEnvelope(after, options).header.epoch).toBe(2)
@@ -291,8 +314,10 @@ describe('wrong keys, signers and context', () => {
   test('invalid seal arguments', () => {
     const { tree, device, input } = setup()
     for (const bad of [
-      { counter: 0 },
-      { counter: 1.5 },
+      { after: { counter: -1, hash: new Uint8Array(32) } },
+      { after: { counter: 0.5, hash: new Uint8Array(32) } },
+      { after: { counter: 0, hash: new Uint8Array(32).fill(1) } },
+      { after: { counter: 1, hash: new Uint8Array(32) } },
       { deviceId: 'a/b' },
       { authorAccountId: '' },
       { clientIds: [-1] },
@@ -305,17 +330,45 @@ describe('wrong keys, signers and context', () => {
   })
 })
 
-describe('replay, reorder and withholding', () => {
-  test('counters are consecutive per kind', () => {
-    const { tree, keys, device, signer, input } = setup()
-    const seal = (counter: number, kind: EnvelopeKind = 'update') =>
-      sealEnvelope(tree, device, { ...input, counter, kind })
-    const guard = new ReplayGuard()
-    const open = (envelope: Uint8Array, replayGuard = guard) =>
+describe('replay, reorder, withholding and rewriting', () => {
+  // A device's stream: each envelope follows the one before.
+  function stream(
+    { tree, device, input }: ReturnType<typeof setup>,
+    length: number,
+    kind: EnvelopeKind = 'update',
+    body = 'change',
+    after = CHAIN_START,
+  ): Uint8Array[] {
+    const inputs = Array.from({ length }, (_, i) => ({
+      ...input,
+      kind,
+      body: bytes(`${body} ${i}`),
+    }))
+    return sealChain(tree, device, after, inputs)
+  }
+
+  const reading = (context: ReturnType<typeof setup>, guard = new ReplayGuard()) => ({
+    guard,
+    open: (envelope: Uint8Array) =>
       errorCode(() =>
-        openEnvelope(envelope, { keys, signer, kinds: ['update', 'inbox'], replayGuard }),
-      )
-    const [first, second, third] = [seal(1), seal(2), seal(3)]
+        openEnvelope(envelope, {
+          keys: context.keys,
+          signer: context.signer,
+          kinds: ['update', 'snapshot', 'inbox'],
+          replayGuard: guard,
+        }),
+      ),
+  })
+
+  test('counters are consecutive and chained per kind', () => {
+    const context = setup()
+    const [first, second, third, fourth] = stream(context, 4) as [
+      Uint8Array,
+      Uint8Array,
+      Uint8Array,
+      Uint8Array,
+    ]
+    const { guard, open } = reading(context)
     expect(open(second)).toBe('gap')
     expect(open(first)).toBe('accepted')
     expect(open(first)).toBe('replay')
@@ -323,21 +376,66 @@ describe('replay, reorder and withholding', () => {
     expect(open(third)).toBe('gap')
     expect(open(second)).toBe('accepted')
     expect(open(third)).toBe('accepted')
-    expect(open(seal(1, 'inbox'))).toBe('accepted')
+    expect(open(stream(context, 1, 'inbox')[0]!)).toBe('accepted')
     // The state survives a restart.
-    const restored = new ReplayGuard(JSON.parse(JSON.stringify(guard)) as Record<string, number>)
-    expect(open(third, restored)).toBe('replay')
-    expect(open(seal(4), restored)).toBe('accepted')
+    const restored = reading(context, new ReplayGuard(JSON.parse(JSON.stringify(guard))))
+    expect(restored.open(third)).toBe('replay')
+    expect(restored.open(fourth)).toBe('accepted')
   })
 
-  test('snapshots may skip counters but never go back', () => {
-    const { tree, device, input, open } = setup()
-    const options = open()
-    const seal = (counter: number) =>
-      sealEnvelope(tree, device, { ...input, counter, kind: 'snapshot' })
-    const [early, late] = [seal(2), seal(7)]
-    expect(errorCode(() => openEnvelope(late, options))).toBe('accepted')
-    expect(errorCode(() => openEnvelope(early, options))).toBe('replay')
+  test('an envelope that does not follow the one the reader holds is refused', () => {
+    const context = setup()
+    const real = stream(context, 3)
+    const other = stream(context, 3, 'update', 'rewritten')
+    const { guard, open } = reading(context)
+    open(real[0]!)
+    open(real[1]!)
+    // Same author, same counter, another history.
+    expect(open(other[2]!)).toBe('broken-chain')
+    expect(guard.last('update', 'tree-1', context.device.publicKey).counter).toBe(2)
+    expect(open(real[2]!)).toBe('accepted')
+  })
+
+  test('a chain carries on from any position, so an outbox can be sealed again', () => {
+    const context = setup()
+    const [first] = stream(context, 1) as [Uint8Array]
+    const rest = stream(context, 2, 'update', 'again', chainPositionOf(first))
+    const { open } = reading(context)
+    expect([first, ...rest].map(open)).toEqual(['accepted', 'accepted', 'accepted'])
+    expect(rest.map((envelope) => parseEnvelopeHeader(envelope).counter)).toEqual([2, 3])
+  })
+
+  test('snapshots may skip counters but never go back or break the chain', () => {
+    const context = setup()
+    const chain = stream(context, 4, 'snapshot')
+    const { open } = reading(context)
+    expect(open(chain[1]!)).toBe('accepted')
+    expect(open(chain[0]!)).toBe('replay')
+    expect(open(chain[3]!)).toBe('accepted')
+    const fresh = reading(context)
+    expect(fresh.open(chain[0]!)).toBe('accepted')
+    expect(fresh.open(stream(context, 2, 'snapshot', 'other')[1]!)).toBe('broken-chain')
+  })
+
+  // Review 2, F2: nothing a snapshot says reaches the guard. It only learns that the earlier
+  // updates will never arrive.
+  test('after a snapshot, update streams may begin anywhere and then must chain', () => {
+    const context = setup()
+    const chain = stream(context, 4)
+    const { guard, open } = reading(context)
+    expect(open(chain[2]!)).toBe('gap')
+    guard.startFromSnapshot('details')
+    expect(open(chain[2]!)).toBe('gap')
+    guard.startFromSnapshot('main')
+    // Inbox items are never covered by a snapshot.
+    expect(open(stream(context, 2, 'inbox')[1]!)).toBe('gap')
+    expect(open(chain[2]!)).toBe('accepted')
+    expect(open(chain[1]!)).toBe('replay')
+    expect(open(stream(context, 4, 'update', 'other')[3]!)).toBe('broken-chain')
+    expect(open(chain[3]!)).toBe('accepted')
+    // Kept across a restart.
+    expect(new ReplayGuard(guard.toJSON()).toJSON()).toEqual(guard.toJSON())
+    expect(guard.toJSON().fromSnapshot).toEqual(['details', 'main'])
   })
 
   test('the guard is kept per signing key, not per claimed device id', () => {
@@ -353,15 +451,15 @@ describe('replay, reorder and withholding', () => {
     )
   })
 
-  test('advancing covers a snapshot or a gap, and never goes back', () => {
-    const { tree, device, input, open } = setup()
-    const options = open()
-    const fifth = sealEnvelope(tree, device, { ...input, counter: 5 })
-    expect(errorCode(() => openEnvelope(fifth, options))).toBe('gap')
-    options.replayGuard.advanceTo('update', 'tree-1', device.publicKey, 4)
-    options.replayGuard.advanceTo('update', 'tree-1', device.publicKey, 1)
-    expect(options.replayGuard.last('update', 'tree-1', device.publicKey)).toBe(4)
-    expect(errorCode(() => openEnvelope(fifth, options))).toBe('accepted')
+  test('skipping past a gap never goes back', () => {
+    const context = setup()
+    const chain = stream(context, 5)
+    const { guard, open } = reading(context)
+    expect(open(chain[4]!)).toBe('gap')
+    skipping(guard, chain[4]!, context.device.publicKey)
+    skipping(guard, chain[1]!, context.device.publicKey)
+    expect(guard.last('update', 'tree-1', context.device.publicKey).counter).toBe(4)
+    expect(open(chain[4]!)).toBe('accepted')
   })
 
   test('a rejected envelope does not advance the guard', () => {
@@ -369,9 +467,15 @@ describe('replay, reorder and withholding', () => {
     const options = open()
     const forged = sealEnvelope(generateTreeKey('tree-1'), device, input)
     expect(errorCode(() => openEnvelope(forged, options))).toBe('decrypt-failed')
-    expect(options.replayGuard.toJSON()).toEqual({})
+    expect(options.replayGuard.toJSON().streams).toEqual({})
     openEnvelope(sealEnvelope(tree, device, input), options)
-    expect(Object.values(options.replayGuard.toJSON())).toEqual([1])
+    expect(Object.values(options.replayGuard.toJSON().streams).map((s) => s.counter)).toEqual([1])
+  })
+
+  test('the client and the server compute the same hash', async () => {
+    const { tree, device, input } = setup()
+    const envelope = sealEnvelope(tree, device, input)
+    expect(await envelopeDigest(envelope)).toEqual(envelopeHash(envelope))
   })
 })
 

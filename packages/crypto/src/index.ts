@@ -82,7 +82,6 @@ export {
 export {
   type BlobKey,
   type KeyCommitments,
-  type Rotation,
   type TreeKey,
   type TreeKeyring,
   type UnwrapExpectation,
@@ -92,7 +91,6 @@ export {
   keyringOf,
   openBlobKey,
   openKeyring,
-  rotateTreeKey,
   sealBlobKey,
   sealKeyring,
   treeKeyCommitment,
@@ -106,13 +104,20 @@ export {
   type OpenedEnvelope,
   NO_LOG_HEAD,
   ReplayGuard,
+  type ReplayGuardState,
   type SealEnvelopeInput,
+  type StreamPosition,
+  chainPositionOf,
+  envelopeHash,
+  sealChain,
   sealEnvelope,
 } from './envelope'
 export {
   ClientIdRegistry,
+  type ConfirmedEnvelopes,
   type EnvelopeVerdict,
   type TreeEnvelopeContext,
+  confirmClosedEnvelopes,
   openTreeEnvelope,
   openVaultEnvelope,
 } from './acceptance'
@@ -127,7 +132,10 @@ export {
   logHeadOf,
   replayMembershipLog,
 } from './membership'
+export { type PlannedRotation, type RotationChange, planRotation } from './tree-rotation'
 export {
+  CHAIN_START,
+  type ChainPosition,
   type Cutoff,
   type EnvelopeHeader,
   type EnvelopeKind,

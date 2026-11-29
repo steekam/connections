@@ -32,6 +32,7 @@ import {
   PublicKey,
   RecoveryRequestId,
   Salt,
+  Seq,
   SessionToken,
   // Account public keys are never served to other accounts: there is no key directory. Clients
   // take them from the verified membership log, an invite binding or a QR scan.
@@ -320,11 +321,18 @@ export const KeyWrap = Schema.Struct({
 })
 
 /**
+ * Room for the largest `key rotated` entry (MAX_LOG_ENTRY_BYTES in @tawi/crypto: 4096 cutoffs).
+ */
+export const maxLogEntryBytes = 320 * 1024
+/** The largest JSON body the Worker accepts: a full rotation of a large tree. */
+export const maxJsonBodyBytes = 1024 * 1024
+
+/**
  * One signed membership log entry (`createLogEntry` in @tawi/crypto), plaintext: the Worker parses
  * it with `parseLogEntry` from `@tawi/crypto/wire` and checks sequence, previous hash, signature
  * and that the signer is an owner. It holds only facts the server already knows.
  */
-export const LogEntry = Bytes(100, 64 * 1024)
+export const LogEntry = Bytes(100, maxLogEntryBytes)
 
 const SealedKeyrings = Schema.Struct({ main: Ciphertext, details: Ciphertext })
 
@@ -343,11 +351,16 @@ export const CreateTree = Schema.Struct({
 })
 
 /**
- * Every removal, demotion, device revocation and identity change comes with its key rotation, so
- * the server applies the entries, the wraps and the keyrings in one batch, with compare-and-set on
- * the log position and the epoch. A conflict means someone else wrote first: sync and rebuild.
+ * Every removal, demotion, device revocation and identity change comes with its key rotation. The
+ * tree's Durable Object runs it: it stops accepting pushes, checks `seenSeq` and the cutoffs
+ * (`checkRotation`), applies the entries, wraps and keyrings in one D1 batch with compare-and-set
+ * on the log position and the epoch, adopts the new epoch and only then accepts pushes again. A
+ * conflict means someone else wrote first: sync and rebuild.
  */
 export const RotateKey = Schema.Struct({
+  // The last sync sequence number the owner had processed. The Durable Object refuses the rotation
+  // if it has accepted anything since (data-schema §2.4).
+  seenSeq: Seq,
   logEntries: Schema.Array(LogEntry).check(Schema.isBetweenLength(1, 16)),
   keyWraps: Schema.Array(KeyWrap),
   sealedKeyrings: SealedKeyrings,

@@ -14,7 +14,7 @@ import {
   parseDeviceLinkQrText,
   sealDeviceLink,
 } from '../src/device-link'
-import { ReplayGuard, openEnvelope, sealEnvelope } from '../src/envelope'
+import { ReplayGuard, envelopeHash, openEnvelope, sealEnvelope } from '../src/envelope'
 import { reveal } from '../src/handles'
 import { logEntryHash } from '../src/log-wire'
 import { createLogEntry, logHeadOf, replayMembershipLog } from '../src/membership'
@@ -92,7 +92,7 @@ import {
   wrapUserMasterKey,
 } from '../src/umk'
 import { createPasswordParams, derivePasskeyUnlock, derivePasswordUnlock } from '../src/unlock'
-import { bytes, hex, unhex, useDeterministicRandom, verified } from './helpers'
+import { bytes, hex, skipping, unhex, useDeterministicRandom, verified } from './helpers'
 
 const FILE = join(import.meta.dirname, 'vectors.json')
 const WRITE = process.env['TAWI_WRITE_VECTORS'] === '1'
@@ -138,7 +138,7 @@ async function build() {
       clientIds: [1, 4_294_967_295],
       body: BODY,
       deviceId: 'device-1',
-      counter: 7,
+      after: { counter: 6, hash: unhex('33'.repeat(32)) },
       logHead: { seq: 2, hash: unhex('22'.repeat(32)) },
       stateVector: bytes('state vector'),
     }
@@ -180,7 +180,14 @@ async function build() {
         treeKey: tree2,
         detailsKey: rotateTreeKey(keyringOf(details), [verified(identity, 'account-1')]).keyring
           .current,
-        cutoffs: [{ devicePublicKey: device.publicKey, kind: 'update', counter: 7 }],
+        cutoffs: [
+          {
+            devicePublicKey: device.publicKey,
+            kind: 'update',
+            counter: 7,
+            hash: envelopeHash(envelopes.update),
+          },
+        ],
       },
     })
 
@@ -250,6 +257,7 @@ async function build() {
       },
       localData: hex(encryptLocal(localKey, 'docs:tree-1', SEALED_PLAINTEXT)),
       detailsEnvelope: hex(detailsEnvelope),
+      envelopeHash: hex(envelopeHash(envelopes.update)),
       membershipLog: {
         entries: [hex(genesis), hex(secondEntry)],
         hashes: [hex(await logEntryHash(genesis)), hex(await logEntryHash(secondEntry))],
@@ -489,8 +497,7 @@ describe('committed bytes still decode', () => {
     const signer = { deviceId: 'device-1', publicKey: device.publicKey, accountId: 'account-1' }
     // The vectors carry counter 7.
     const options = (kind: 'update' | 'snapshot' | 'inbox' | 'vault') => {
-      const replayGuard = new ReplayGuard()
-      replayGuard.advanceTo(kind, kind === 'vault' ? 'account-1' : 'tree-1', signer.publicKey, 6)
+      const replayGuard = skipping(new ReplayGuard(), unhex(v.envelopes[kind]), signer.publicKey)
       return { keys: keyring, signer, kinds: [kind], replayGuard }
     }
     for (const kind of ['update', 'snapshot', 'inbox'] as const) {
@@ -518,15 +525,15 @@ describe('committed bytes still decode', () => {
     })
     expect(view.epoch).toBe(2)
     expect(hex(view.head.hash)).toBe(v.membershipLog.hashes[1])
-    expect(view.cutoff(1, device.publicKey, 'update')).toBe(7)
+    expect(view.cutoff(1, device.publicKey, 'update')).toMatchObject({ counter: 7 })
+    expect(hex(view.cutoff(1, device.publicKey, 'update')!.hash)).toBe(v.envelopeHash)
     const details = treeKeyFromBytes(
       'tree-1',
       1,
       unhex(vectors.testSecrets.detailsKeyEpoch1),
       'details',
     )
-    const replayGuard = new ReplayGuard()
-    replayGuard.advanceTo('details-update', 'tree-1', device.publicKey, 6)
+    const replayGuard = skipping(new ReplayGuard(), unhex(v.detailsEnvelope), device.publicKey)
     const opened = openEnvelope(unhex(v.detailsEnvelope), {
       keys: keyringOf(generateTreeKey('tree-1')),
       detailsKeys: keyringOf(details),

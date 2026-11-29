@@ -7,6 +7,8 @@ import { INTERNAL } from './handles'
 import { type DeviceKey, type Identity, signAsDevice, verifyDeviceCertificate } from './identity'
 import { ReservedSignPurpose } from './formats'
 import {
+  CHAIN_START,
+  type ChainPosition,
   type Cutoff,
   type EnvelopeKind,
   GENESIS_PREV_HASH,
@@ -173,14 +175,23 @@ interface LogState {
   // Per epoch, the grant of each account that held one.
   grants: Map<number, Map<string, EpochGrant>>
   commitments: Map<number, { main: Uint8Array; details: Uint8Array }>
-  // Per closed epoch, the last accepted counter by `${device key}/${kind}`.
-  cutoffs: Map<number, Map<string, number>>
+  // Per closed epoch, the last accepted envelope by `${device key}/${kind}`.
+  cutoffs: Map<number, Map<string, Cutoff>>
   // First epoch from which a device (by key, and by account and device id) writes nothing.
   revoked: Map<string, number>
   hashes: Uint8Array[]
   // The subject of entry 0, who signed it.
   creator: { accountId: string; signPublicKey: Uint8Array } | undefined
 }
+
+const streamSlot = (devicePublicKey: Uint8Array, kind: EnvelopeKind): string =>
+  `${toBase64Url(devicePublicKey)}/${kind}`
+
+const copyCutoff = (cutoff: Cutoff): Cutoff => ({
+  ...cutoff,
+  devicePublicKey: new Uint8Array(cutoff.devicePublicKey),
+  hash: new Uint8Array(cutoff.hash),
+})
 
 const deviceSlot = (accountId: string, deviceId: string): string => `${accountId}/${deviceId}`
 
@@ -241,9 +252,28 @@ export class MembershipView {
     return grant && { ...grant, signPublicKey: new Uint8Array(grant.signPublicKey) }
   }
 
-  // The last counter accepted from a device in a closed epoch. 0 means nothing.
-  cutoff(epoch: number, devicePublicKey: Uint8Array, kind: EnvelopeKind): number {
-    return this.#state.cutoffs.get(epoch)?.get(`${toBase64Url(devicePublicKey)}/${kind}`) ?? 0
+  // The last envelope accepted from a device in a closed epoch. Undefined means nothing.
+  cutoff(epoch: number, devicePublicKey: Uint8Array, kind: EnvelopeKind): Cutoff | undefined {
+    const cutoff = this.#state.cutoffs.get(epoch)?.get(streamSlot(devicePublicKey, kind))
+    return cutoff && copyCutoff(cutoff)
+  }
+
+  // Every cutoff of every closed epoch.
+  cutoffs(): (Cutoff & { epoch: number })[] {
+    return [...this.#state.cutoffs].flatMap(([epoch, cutoffs]) =>
+      [...cutoffs.values()].map((cutoff) => ({ epoch, ...copyCutoff(cutoff) })),
+    )
+  }
+
+  // Where a stream stood when the last epoch before `epoch` that it wrote in was closed. Everything
+  // sealed in `epoch` comes after it.
+  floor(epoch: number, devicePublicKey: Uint8Array, kind: EnvelopeKind): ChainPosition {
+    const slot = streamSlot(devicePublicKey, kind)
+    for (let closed = epoch - 1; closed >= 1; closed--) {
+      const cutoff = this.#state.cutoffs.get(closed)?.get(slot)
+      if (cutoff !== undefined) return copyCutoff(cutoff)
+    }
+    return { counter: CHAIN_START.counter, hash: new Uint8Array(32) }
   }
 
   isRevoked(
@@ -308,6 +338,8 @@ export async function replayMembershipLog(
     hashes: [],
     creator: undefined,
   }
+  // The newest cutoff counter of each stream, over all epochs.
+  const closedCounters = new Map<string, number>()
   // Changes that took something away and still wait for their key rotation.
   let rotationPending = false
   // The inviter signed the entry that added the reader, and nothing re-added them since.
@@ -453,11 +485,14 @@ export async function replayMembershipLog(
       }
       case 'key-rotated': {
         if (event.epoch !== state.epoch + 1) bad('epochs are consecutive')
-        const cutoffs = new Map<string, number>()
+        const cutoffs = new Map<string, Cutoff>()
         for (const cutoff of event.cutoffs) {
-          const slot = `${toBase64Url(cutoff.devicePublicKey)}/${cutoff.kind}`
+          const slot = streamSlot(cutoff.devicePublicKey, cutoff.kind)
           if (cutoffs.has(slot)) bad('duplicate cutoff')
-          cutoffs.set(slot, cutoff.counter)
+          // A stream only moves forward.
+          if (cutoff.counter <= (closedCounters.get(slot) ?? 0)) bad('cutoff goes back')
+          closedCounters.set(slot, cutoff.counter)
+          cutoffs.set(slot, cutoff)
         }
         state.cutoffs.set(state.epoch, cutoffs)
         state.epoch = event.epoch

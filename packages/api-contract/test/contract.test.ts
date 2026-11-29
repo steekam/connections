@@ -8,6 +8,8 @@ import {
   isPadmeSize,
   KdfMemlimit,
   KdfOpslimit,
+  LogEntry,
+  maxLogEntryBytes,
   padme,
   PasswordLogin,
   RedemptionDecision,
@@ -131,6 +133,7 @@ describe('accounts and sign-in', () => {
       wrappedKey: b64(80),
     }
     const rotation = {
+      seenSeq: 3,
       logEntries: [b64(300), b64(300)],
       keyWraps: [wrap],
       sealedKeyrings: { main: b64(100), details: b64(100) },
@@ -142,5 +145,29 @@ describe('accounts and sign-in', () => {
     expect(accepts(RedemptionDecision, { decision: 'approved' })).toBe(false)
     const approved = { decision: 'approved', logEntry: b64(300), keyWraps: [wrap] }
     expect(accepts(RedemptionDecision, approved)).toBe(true)
+  })
+})
+
+// Crypto review 2, F7 and F11.
+describe('rotations', () => {
+  const accepts = (schema: Schema.Codec<unknown, unknown>, value: unknown) =>
+    Result.isSuccess(Schema.decodeUnknownResult(schema)(value))
+  // Zero bytes in base64url.
+  const bytes = (length: number) => 'A'.repeat(Math.ceil((length * 4) / 3))
+
+  test('a log entry has room for 4096 cutoffs', () => {
+    expect(maxLogEntryBytes).toBeGreaterThan(4096 * 73 + 1024)
+    expect(accepts(LogEntry, bytes(maxLogEntryBytes))).toBe(true)
+    expect(accepts(LogEntry, bytes(maxLogEntryBytes + 1))).toBe(false)
+  })
+
+  test('the request carries the last sequence number the owner saw', () => {
+    const body = {
+      logEntries: [bytes(maxLogEntryBytes)],
+      keyWraps: [],
+      sealedKeyrings: { main: 'AA', details: 'AA' },
+    }
+    expect(accepts(RotateKey, { ...body, seenSeq: 4 })).toBe(true)
+    expect(accepts(RotateKey, body)).toBe(false)
   })
 })

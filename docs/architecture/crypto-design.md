@@ -163,7 +163,7 @@ An append-only chain per tree. Each entry carries the tree id, its sequence numb
 5. An owner cannot remove or demote themselves (another owner does), so a tree never loses its last owner. A device cannot revoke itself. Owners always have details access.
 6. `member added` repeats the current epoch's commitments; epochs rise by one.
 
-**Rotation.** `key rotated` lists, for every device that wrote in the epoch being closed, the **last counter accepted per envelope kind** (the cutoffs). Before rotating, the owner syncs to the server's head. Recipients of the new keys are the current view's `recipients('main')` and `recipients('details')` minus whoever is being removed; never a server list.
+**Rotation.** `key rotated` lists, for every stream (device and envelope kind) that wrote in the epoch being closed, the **last envelope accepted: its counter and its hash** (the cutoffs). `planRotation` is the only way to build one (review 2, F1 and F15). It takes the verified log, the changes, the owner's current keyrings and the owner's replay guard, and returns the log entries, both new keyrings and the wraps: the recipients are the members as they will be after the changes, and the cutoffs are where the guard's streams stand. Before calling it the owner syncs to the server's head, opens everything (own envelopes included) and resolves every hold. Replay refuses a cutoff that does not move its stream forward.
 
 **Who a log is believed for.** A server can write a perfectly formed log of its own, so a replay needs an anchor and fails with `fork` without it:
 
@@ -187,31 +187,35 @@ All of it is in `openTreeEnvelope`; every decision depends only on signed data, 
 3. The signer's device certificate verifies against the identity the log records for that account **in that epoch**, and its device id is the header's.
 4. The account's rights in that epoch allow the kind: owners and editors write updates and snapshots; any member writes inbox items; details kinds need details access. Within an epoch the most the account held counts, because every reduction starts a new epoch.
 5. The device was not revoked before that epoch.
-6. An envelope of a **closed epoch** counts only if its counter is at or below the cutoff recorded for that device and kind. A removed member therefore cannot backdate: they still hold the old key, but nothing above the cutoff is accepted.
-7. Signature, decryption, padding, and the author is the signer's account.
-8. The log head in the body: one the reader has not reached is **held** (`log-behind`); one that differs from the reader's log is a **fork** (warn).
-9. Counters are consecutive per (kind, device). A gap is **held**: fetch again, then warn.
-10. The Yjs client ids it lists belong to no other device (§6.4).
+6. Nothing sealed in an epoch may reuse a counter that an earlier rotation closed, and the envelope right after a cutoff must chain to it.
+7. An envelope of a **closed epoch** counts only if it is at or below the cutoff recorded for that device and kind **and on the chain that ends at the cutoff's hash**. A reader holds it (`unconfirmed`) until it has the later envelopes up to the cutoff (`confirmClosedEnvelopes`). A removed member therefore can neither backdate nor rewrite: they still hold the old key and their device key, but a different envelope leads to a different hash.
+8. Signature, decryption, padding, and the author is the signer's account.
+9. The log head in the body: one the reader has not reached is **held** (`log-behind`); one that differs from the reader's log is a **fork** (warn).
+10. Counters are consecutive per (kind, device), and each envelope carries the hash of the one before. A gap is **held**: fetch again, then warn. A `prevHash` that differs from what the reader holds is `broken-chain`.
+11. The Yjs client ids it lists belong to no other device (§6.4).
 
 Further rules the sync package keeps:
 
 - Never authorise on `createdAt`.
-- Remember which (epoch, device, counter) each applied update came from. If a later rotation excludes one (only possible when the server fed this client something it did not give the owner), rebuild the document without it.
+- After every rotation, check `ReplayGuard.conflicts(view)`. A conflict, like a `broken-chain`, means the author wrote two histories and this client was shown the other one: warn, and rebuild the document from the server with a fresh guard.
 - After applying, every Yjs struct of an update must carry a client id the envelope listed (this needs Yjs, so it is WP-06's check). Delete sets may refer to anyone's items and are attributed to the signer.
 - Inbox items: `proposedBy` and `by` equal the signer's account; only editors and owners may review; only the proposer may withdraw.
-- Persist the `ReplayGuard`, the `ClientIdRegistry` and the log head.
+- Give `openTreeEnvelope` the ids each update starts (`startingClientIds`): ids whose structs begin at clock 0 in the update and about which the document held nothing. Use a fresh Yjs client id for every session.
+- Persist the `ReplayGuard`, the `ClientIdRegistry` and the log head, and the chain position of every stream this device writes.
 
 ### 6.3 What the sync server checks
 
-Per push (`checkEnvelopePush`, after verifying the signature with the device key on file): the header's device is the session's device; the stream is this object's tree; the device is not revoked; the role and details access allow the kind; the epoch is **current**; the counter is the previous one **plus one** for that (kind, device).
+Per push (`checkEnvelopePush`, after verifying the signature with the device key on file): the header's device is the session's device; the stream is this object's tree; the device is not revoked; the role and details access allow the kind; the epoch is **current**; the counter is the previous one **plus one** and `prevHash` is the previous envelope's hash, for that (kind, device).
 
-Per log append: parse with `@tawi/crypto/wire`; sequence is head + 1 and `prevHash` matches (SHA-256); the signature verifies with the device key and the certificate with the account's `signPk`; the signer is an owner. A rotation (entries, wraps, keyrings) is applied in one D1 batch with compare-and-set on the log position and epoch, and the Durable Object refuses it if any cutoff is lower than the last counter it stored, so the owner syncs and tries again. The WebSocket route requires an exact `Origin` (a WebSocket cannot send the custom header, and `SameSite=Strict` still lets a sibling subdomain connect).
+Per log append: parse with `@tawi/crypto/wire`; sequence is head + 1 and `prevHash` matches (SHA-256); the signature verifies with the device key and the certificate with the account's `signPk`; the signer is an owner. A rotation (entries, wraps, keyrings) is applied by the tree's Durable Object, in the sequence of `data-schema.md` §2.4.1: no push is accepted between the check of the cutoffs and the new epoch (review 2, F7). The WebSocket route requires an exact `Origin` (a WebSocket cannot send the custom header, and `SameSite=Strict` still lets a sibling subdomain connect).
 
 ### 6.4 Snapshots, client ids and withholding
 
 - **Attribution is authentic only for what arrived in a signed update.** A snapshot contains everyone's structs and is signed only by whoever made it, so it can put words under another member's client id. Prefer snapshots made by owners (`openTreeEnvelope` returns the signer's role) and label history that comes from a snapshot as unverified.
-- **Client-id ownership** is decided by the server's `seq` order: the first update that lists an id owns it. Each snapshot records the owners it knows, and a client seeds its registry from them. A server colluding with an editor can still confuse attribution; we accept that.
-- **Against withholding**, every envelope body carries the log head the author saw and a Yjs state vector, snapshots also carry the per-device counters they cover, and counters are consecutive. Clients can detect a hidden log entry, a missing envelope in the middle of a stream and a stale document. **A server that shows one member nothing new at all stays undetectable.**
+- **A snapshot never feeds the acceptance state** (review 2, F2). Replay positions and client-id owners come only from envelopes the reader verified and from the log's cutoffs. A client that starts from a snapshot calls `ReplayGuard.startFromSnapshot`, takes each update stream from the first envelope the server sends, and from there requires the chain. Nothing a snapshot says can therefore make a reader refuse anyone's envelope.
+- **Client-id ownership**: the update that starts an id owns it. A reader who started from a snapshot owns no id from before it, so on those ids it cannot catch a current editor writing under another's id, which older readers refuse. We accept that: it takes a current editor, and a fresh client id per session keeps the window small.
+- **Only an owner's snapshot lets updates be pruned** (data-schema §2.6).
+- **Against withholding**, every envelope body carries the log head the author saw and a Yjs state vector, and each stream is numbered and chained. Clients can detect a hidden log entry, a missing envelope in the middle of a stream and a stale document. **A server that shows one member nothing new at all stays undetectable.**
 - The log head lives **only** in the signed envelope body. The earlier `meta.logHead` field is dropped: any editor could write it.
 
 ### 6.5 Restricted fields of living people (brief 29)
@@ -262,8 +266,8 @@ Goal: tree A and tree B each receive a proposal; the server must not learn that 
 
 Removing a member, demoting one, or revoking a lost device:
 
-1. Owner's client syncs to the server's head, then: new `TK_(e+1)` and `DK_(e+1)` (`rotateTreeKey` on both keyrings); seals them to every remaining member (and group) who should have them; builds both keyrings; appends the change (`member removed`, `role changed` or `device revoked`) and `key rotated` with the new commitments and the cutoffs.
-2. Server applies entries, wraps and keyrings in one D1 batch with compare-and-set on the log position and `trees.current_epoch` (two owners rotating at once: the second retries), deletes the removed member's wraps, and tells the DO to drop their sockets and reject pushes at epoch `e`.
+1. Owner's client syncs to the server's head, then calls `planRotation`: new `TK_(e+1)` and `DK_(e+1)`, sealed to every remaining member who should have them; both keyrings; the change (`member removed`, `role changed` or `device revoked`) and `key rotated` with the new commitments and the cutoffs.
+2. The tree's Durable Object applies it (data-schema §2.4.1): one D1 batch with compare-and-set on the log position and `trees.current_epoch` (two owners rotating at once: the second retries), the removed member's wraps deleted, their sockets dropped, pushes at epoch `e` rejected.
 3. Owner writes fresh snapshots under `e+1`, of the main and the details document.
 
 A member who leaves on their own loses server access at once; an owner appends the removal and rotation when next online. Removing two people is two log entries before one rotation, in one request.

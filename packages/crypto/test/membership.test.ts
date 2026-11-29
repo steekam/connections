@@ -2,16 +2,10 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import { ClientIdRegistry, openTreeEnvelope, openVaultEnvelope } from '../src/acceptance'
 import { ReplayGuard, sealEnvelope } from '../src/envelope'
-import {
-  type DeviceKey,
-  type Identity,
-  generateDeviceKey,
-  generateIdentity,
-  issueDeviceCertificate,
-  signAsDevice,
-} from '../src/identity'
+import { generateDeviceKey, generateIdentity, signAsDevice } from '../src/identity'
 import { createInvite, openInvitePayload, parseInviteFragment, unlockInvite } from '../src/invite'
 import {
+  CHAIN_START,
   type EnvelopeKind,
   checkEnvelopePush,
   encodeLogBody,
@@ -19,151 +13,20 @@ import {
   mayWrite,
   parseLogEntry,
 } from '../src/log-wire'
-import {
-  type LogAnchor,
-  type LogHead,
-  type NewLogEvent,
-  createLogEntry,
-  logHeadOf,
-  replayMembershipLog,
-} from '../src/membership'
+import { type LogAnchor, type NewLogEvent, logHeadOf } from '../src/membership'
 import { init } from '../src/sodium'
 import {
   type TreeKey,
   generateDetailsKey,
   generateTreeKey,
-  keyringOf,
-  rotateTreeKey,
   unwrapTreeKey,
   wrapTreeKey,
 } from '../src/tree-keys'
 import { deriveVaultKey, generateUserMasterKey } from '../src/umk'
 import { bytes, errorCode, flipBit, verified } from './helpers'
+import { AT, type Person, TREE, Tree, card, code, envelope, family, person, reader } from './tree'
 
 beforeAll(init)
-
-const TREE = 'tree-1'
-const AT = 1_795_000_000_000
-
-interface Person {
-  accountId: string
-  identity: Identity
-  device: DeviceKey
-  deviceId: string
-  certificate: Uint8Array
-}
-
-function person(accountId: string, deviceId = `${accountId}-phone`, identity = generateIdentity()) {
-  const device = generateDeviceKey()
-  const certificate = issueDeviceCertificate(identity, {
-    accountId,
-    deviceId,
-    devicePublicKey: device.publicKey,
-    createdAt: AT,
-  })
-  return { accountId, identity, device, deviceId, certificate }
-}
-
-const card = (who: Person) => verified(who.identity, who.accountId)
-
-// A tree as its owners write it.
-class Tree {
-  readonly entries: Uint8Array[] = []
-  keys = keyringOf(generateTreeKey(TREE))
-  details = keyringOf(generateDetailsKey(TREE))
-  head: LogHead | undefined
-
-  constructor(readonly owner: Person) {}
-
-  static async create(owner: Person): Promise<Tree> {
-    const tree = new Tree(owner)
-    await tree.append(owner, {
-      type: 'tree-created',
-      accountId: owner.accountId,
-      owner: owner.identity,
-      treeKey: tree.keys.current,
-      detailsKey: tree.details.current,
-    })
-    return tree
-  }
-
-  entry(signer: Person, event: NewLogEvent, after = this.head, treeId = TREE): Uint8Array {
-    return createLogEntry({
-      treeId,
-      after,
-      deviceKey: signer.device,
-      certificate: signer.certificate,
-      at: AT,
-      event,
-    })
-  }
-
-  async append(signer: Person, event: NewLogEvent): Promise<Uint8Array> {
-    const entry = this.entry(signer, event)
-    this.entries.push(entry)
-    this.head = await logHeadOf(entry)
-    return entry
-  }
-
-  add(who: Person, role: 'viewer' | 'editor' | 'owner', details = role === 'owner') {
-    return this.append(this.owner, {
-      type: 'member-added',
-      member: card(who),
-      role,
-      details,
-      treeKey: this.keys.current,
-      detailsKey: this.details.current,
-    })
-  }
-
-  // The rotation that every removal, demotion and revocation needs.
-  async rotate(
-    cutoffs: { who: Person; kind: EnvelopeKind; counter: number }[] = [],
-    by = this.owner,
-  ) {
-    const recipients = [card(this.owner)]
-    this.keys = rotateTreeKey(this.keys, recipients).keyring
-    this.details = rotateTreeKey(this.details, recipients).keyring
-    await this.append(by, {
-      type: 'key-rotated',
-      treeKey: this.keys.current,
-      detailsKey: this.details.current,
-      cutoffs: cutoffs.map(({ who, kind, counter }) => ({
-        devicePublicKey: who.device.publicKey,
-        kind,
-        counter,
-      })),
-    })
-  }
-
-  anchor(): LogAnchor {
-    const { accountId, identity } = this.owner
-    return { type: 'created-by-me', accountId, identity }
-  }
-
-  view(entries = this.entries, anchor = this.anchor()) {
-    return replayMembershipLog(entries, { treeId: TREE, anchor })
-  }
-}
-
-async function code(run: () => Promise<unknown>): Promise<string> {
-  try {
-    await run()
-  } catch (error) {
-    return (error as { code: string }).code
-  }
-  return 'accepted'
-}
-
-async function family() {
-  const wanjiru = person('wanjiru')
-  const njeri = person('njeri')
-  const juma = person('juma')
-  const tree = await Tree.create(wanjiru)
-  await tree.add(njeri, 'editor', true)
-  await tree.add(juma, 'viewer')
-  return { tree, wanjiru, njeri, juma }
-}
 
 describe('membership log', () => {
   test('says who belongs, with what rights and which keys', async () => {
@@ -572,70 +435,6 @@ describe('membership log', () => {
 
 // ---------------------------------------------------------------------------------------------
 
-const NOBODY_ELSE: readonly EnvelopeKind[] = [
-  'update',
-  'snapshot',
-  'inbox',
-  'details-update',
-  'details-snapshot',
-  'details-inbox',
-]
-
-async function reader(tree: Tree) {
-  const view = await tree.view()
-  const replayGuard = new ReplayGuard()
-  const clientIds = new ClientIdRegistry()
-  return {
-    view,
-    replayGuard,
-    clientIds,
-    open(envelope: Uint8Array, author: Person) {
-      return openTreeEnvelope(envelope, {
-        view,
-        keys: tree.keys,
-        detailsKeys: tree.details,
-        certificate: author.certificate,
-        kinds: NOBODY_ELSE,
-        replayGuard,
-        clientIds,
-      })
-    },
-    // 'accepted', the hold reason, or the error code.
-    verdict(envelope: Uint8Array, author: Person): string {
-      try {
-        const result = this.open(envelope, author)
-        return result.status === 'accepted' ? 'accepted' : result.reason
-      } catch (error) {
-        return (error as { code: string }).code
-      }
-    },
-  }
-}
-
-interface Sealing {
-  kind?: EnvelopeKind
-  counter?: number
-  key?: TreeKey
-  logHead?: LogHead
-  clientIds?: number[]
-}
-
-function envelope(tree: Tree, author: Person, options: Sealing = {}): Uint8Array {
-  const kind = options.kind ?? 'update'
-  const ring = kind.startsWith('details-') ? tree.details : tree.keys
-  return sealEnvelope(options.key ?? ring.current, author.device, {
-    kind,
-    deviceId: author.deviceId,
-    counter: options.counter ?? 1,
-    authorAccountId: author.accountId,
-    createdAt: AT,
-    logHead: options.logHead ?? tree.head!,
-    clientIds: options.clientIds ?? [],
-    stateVector: new Uint8Array(),
-    body: bytes('change'),
-  })
-}
-
 describe('which envelopes a client applies', () => {
   test('by the role and details access the log records', async () => {
     const { tree, wanjiru, njeri, juma } = await family()
@@ -654,9 +453,7 @@ describe('which envelopes a client applies', () => {
     // A server's certificate under a member's account id.
     expect(verdict(person('njeri', njeri.deviceId), 'update')).toBe('bad-signature')
     // Another member's certificate for this envelope.
-    expect(client.verdict(envelope(tree, juma, { counter: 2, kind: 'inbox' }), njeri)).toBe(
-      'wrong-context',
-    )
+    expect(client.verdict(envelope(tree, juma, { kind: 'inbox' }), njeri)).toBe('wrong-context')
   })
 
   test('only the kinds the channel expects, and never another tree or key', async () => {
@@ -672,6 +469,7 @@ describe('which envelopes a client applies', () => {
           kinds: ['update', 'snapshot'],
           replayGuard: client.replayGuard,
           clientIds: client.clientIds,
+          startingClientIds: () => [],
         }),
       ),
     ).toBe('wrong-context')
@@ -686,15 +484,15 @@ describe('which envelopes a client applies', () => {
     const oldHead = tree.head!
     const first = envelope(tree, njeri)
     await tree.append(wanjiru, { type: 'member-removed', accountId: njeri.accountId })
-    await tree.rotate([{ who: njeri, kind: 'update', counter: 1 }])
+    await tree.rotate([{ who: njeri, envelope: first }])
     const client = await reader(tree)
     // What she wrote before the rotation still counts.
     expect(client.verdict(first, njeri)).toBe('accepted')
     // With the old key and an old log head, a later write is refused.
-    const backdated = envelope(tree, njeri, { counter: 2, key: oldKeys, logHead: oldHead })
+    const backdated = envelope(tree, njeri, { follows: first, key: oldKeys, logHead: oldHead })
     expect(client.verdict(backdated, njeri)).toBe('unauthorised')
     // Under the new epoch she is nobody.
-    expect(client.verdict(envelope(tree, njeri, { counter: 2 }), njeri)).toBe('unauthorised')
+    expect(client.verdict(envelope(tree, njeri, { follows: first }), njeri)).toBe('unauthorised')
     // A device the rotation did not list has nothing in the old epoch.
     const spare = person('njeri', 'njeri-spare', njeri.identity)
     expect(client.verdict(envelope(tree, spare, { key: oldKeys, logHead: oldHead }), spare)).toBe(
@@ -752,8 +550,8 @@ describe('which envelopes a client applies', () => {
     const unseen = { seq: client.view.head.seq + 1, hash: new Uint8Array(32) }
     expect(client.verdict(envelope(tree, njeri, { logHead: unseen }), njeri)).toBe('log-behind')
     // Withheld or reordered: nothing is lost, the later one waits.
-    const first = envelope(tree, njeri, { counter: 1 })
-    const second = envelope(tree, njeri, { counter: 2 })
+    const first = envelope(tree, njeri)
+    const second = envelope(tree, njeri, { follows: first })
     expect(client.verdict(second, njeri)).toBe('gap')
     expect(client.verdict(first, njeri)).toBe('accepted')
     expect(client.verdict(second, njeri)).toBe('accepted')
@@ -765,7 +563,7 @@ describe('which envelopes a client applies', () => {
     const client = await reader(tree)
     const forked = { seq: 1, hash: new Uint8Array(32).fill(9) }
     expect(client.verdict(envelope(tree, njeri, { logHead: forked }), njeri)).toBe('fork')
-    expect(client.replayGuard.toJSON()).toEqual({})
+    expect(client.replayGuard.toJSON().streams).toEqual({})
   })
 
   test('a Yjs client id belongs to the first device that wrote with it', async () => {
@@ -777,7 +575,7 @@ describe('which envelopes a client applies', () => {
     expect(client.verdict(forged, wanjiru)).toBe('unauthorised')
     expect(client.clientIds.owner('main', 8)).toBeUndefined()
     // The refused envelope used its counter, so the device is not stuck.
-    const next = envelope(tree, wanjiru, { counter: 2, clientIds: [8] })
+    const next = envelope(tree, wanjiru, { follows: forged, clientIds: [8] })
     expect(client.verdict(next, wanjiru)).toBe('accepted')
     // The details document is a separate one.
     const other = envelope(tree, wanjiru, { kind: 'details-update', clientIds: [7] })
@@ -802,6 +600,7 @@ describe('which envelopes a client applies', () => {
           kinds: ['details-update'],
           replayGuard: new ReplayGuard(),
           clientIds: new ClientIdRegistry(),
+          startingClientIds: () => [],
         }),
       ),
     ).toBe('unknown-epoch')
@@ -814,7 +613,7 @@ describe('which envelopes a client applies', () => {
       sealEnvelope(key, author.device, {
         kind: 'vault',
         deviceId: author.deviceId,
-        counter: 1,
+        after: CHAIN_START,
         authorAccountId: author.accountId,
         createdAt: AT,
         logHead: { seq: 0, hash: new Uint8Array(32) },
@@ -843,6 +642,7 @@ describe('what the sync server checks on a push', () => {
     deviceId: 'd1',
     epoch: 4,
     counter: 8,
+    prevHash: new Uint8Array(32).fill(7),
   }
   const expected = {
     treeId: TREE,
@@ -851,7 +651,7 @@ describe('what the sync server checks on a push', () => {
     role: 'editor' as const,
     details: false,
     currentEpoch: 4,
-    lastCounter: 7,
+    last: { counter: 7, hash: new Uint8Array(32).fill(7) },
   }
 
   test.each([
@@ -866,6 +666,7 @@ describe('what the sync server checks on a push', () => {
     [{ epoch: 5 }, {}, 'epoch-stale'],
     [{ counter: 7 }, {}, 'counter'],
     [{ counter: 9 }, {}, 'counter'],
+    [{ prevHash: new Uint8Array(32).fill(8) }, {}, 'chain'],
   ])('%j %j', (head, state, rejection) => {
     expect(checkEnvelopePush({ ...header, ...head }, { ...expected, ...state })).toBe(rejection)
   })

@@ -229,7 +229,7 @@ One envelope carries one batch of Yjs updates (merged with `Y.mergeUpdates`), on
 
 ```
 header (plaintext, authenticated, signed):
-  version, kind, flags, streamId (tree or account), deviceId, epoch, counter, nonce
+  version, kind, flags, streamId (tree or account), deviceId, epoch, counter, prevHash, nonce
 content (encrypted, padded):
   authorAccountId, createdAt, logHead (seq, hash), clientIds, stateVector, body
 signature: Ed25519 by the device key over header and ciphertext
@@ -237,7 +237,7 @@ signature: Ed25519 by the device key over header and ciphertext
 
 - Kinds: `update`, `snapshot`, `inbox`, `vault`, and `details-update`, `details-snapshot`, `details-inbox` under the details key.
 - **Receivers** apply the rules of `crypto-design.md` §6.2 through `openTreeEnvelope`; they do not reimplement them.
-- `counter` is consecutive per (kind, stream, device), starting at 1. **WP-06:** allocate and persist it in one IndexedDB transaction before sending, send in order from one tab (Web Locks), and reuse it when sealing the same content again after a rejected push.
+- `counter` is consecutive per (kind, stream, device), starting at 1, and `prevHash` chains each envelope to the one before. **WP-06:** persist each stream's chain position in the same IndexedDB transaction as the outbox entry, and send in order from one tab (Web Locks).
 - Size buckets: 512 B, 2 KB, 8 KB, 32 KB, 128 KB, then multiples of 128 KB.
 - Snapshots are deflated before sealing (CompressionStream). Updates are not compressed; they are small and padding dominates.
 - An inbox item that carries restricted fields is sent as `details-inbox`. A proposer without details access can only use the plain inbox, which every member reads; the app says so.
@@ -246,9 +246,24 @@ signature: Ed25519 by the device key over header and ciphertext
 
 1. Client opens a WebSocket to `/sync/:treeId` with its session. The Worker requires an exact `Origin`, checks the session and membership in D1, then forwards to the DO `tree:<treeId>` (hibernatable WebSockets). A member without details access is never sent details envelopes.
 2. Client sends `hello { lastSeq, lastInboxSeq, logSeq }`. The DO replies with missing membership log entries first, then the latest snapshot pointers if `lastSeq` is older than the oldest retained update, then every envelope after `lastSeq`, then live envelopes. Clients process envelopes in `seq` order.
-3. Client sends `push { envelope }`. The DO verifies the Ed25519 signature with the device key on file (Workers' WebCrypto), then `checkEnvelopePush` from `@tawi/crypto/wire`: session device, tree, revocation, role and details access, **current** epoch, counter = previous + 1. It then assigns `seq`, stores the envelope, acks `{seq}`, and broadcasts. It never trusts `createdAt`.
-4. Offline edits wait in an IndexedDB outbox. If an epoch changed while offline, the push is rejected with `epoch-stale`; the client fetches the new keys and log, seals the same plaintext again **with the same counter**, and retries.
-5. Membership changes in D1 notify the DO (Worker → DO RPC) so it drops sockets of removed members immediately. Before D1 applies a rotation, the DO confirms that no cutoff is below the last counter it stored.
+3. Client sends `push { envelope }`. The DO verifies the Ed25519 signature with the device key on file (Workers' WebCrypto), then `checkEnvelopePush` from `@tawi/crypto/wire`: session device, tree, revocation, role and details access, **current** epoch, counter = previous + 1 and `prevHash` = `envelopeDigest` of the previous envelope of that (kind, device). It then assigns `seq`, stores the envelope, updates the stream's head, acks `{seq}`, and broadcasts. It never trusts `createdAt`.
+4. Offline edits wait in an IndexedDB outbox. If an epoch changed while offline, the push is rejected with `epoch-stale` and the head of each of the device's streams. The client fetches the new keys and log and **seals its whole outbox again, in order** (`sealChain` from that head), because changing one envelope changes every later `prevHash`.
+5. Membership changes that take nothing away go to D1 through the Worker, which notifies the DO. A change that needs a rotation goes through the DO (§2.4.1).
+6. `seq` is one counter per tree for updates, snapshots and inbox items.
+
+#### 2.4.1 Rotation (review 2, F7)
+
+The DO runs every rotation, so that no push can slip in between the check of the cutoffs and the new epoch.
+
+1. The owner syncs to the head, opens everything, and builds the request with `planRotation`, adding `seenSeq`: the last `seq` it processed.
+2. `POST /trees/:id/epochs`. The Worker authenticates, checks that the entries are well formed and signed (`checkLogAppend`, §4) and calls the DO.
+3. The DO writes `rotating = {fromEpoch, requestHash}` to its storage. While it is set, pushes are refused with `rotating` (retry shortly) and a second rotation with a conflict. The flag is needed because the DO takes other messages while it awaits D1.
+4. The DO runs `checkRotation`: `seenSeq` equals the last `seq` it assigned, and each cutoff is a stored envelope of the closing epoch with that hash. Otherwise it clears the flag and answers conflict.
+5. The DO applies one D1 batch with compare-and-set on the log position and `trees.current_epoch`: log entries, wraps, keyrings, membership rows, deletion of removed members' wraps. If the compare fails it clears the flag and answers conflict.
+6. In one storage transaction the DO adopts epoch `e+1`, sets the head of every stream that had gone past its cutoff back to the cutoff (the owner could not accept what followed, and no reader will), and clears the flag. It then drops the sockets of removed members and revoked devices and tells the others to fetch the new epoch.
+7. **After a restart with the flag set**, the DO reads `trees.current_epoch`: `e+1` means the batch committed, so it finishes step 6 from the stored log entry; otherwise it clears the flag. It accepts no push before that.
+
+`seenSeq` can lose to a busy tree. The owner retries; WP-09 may add a short hold (an owner asks the DO to refuse pushes for up to 30 seconds while it syncs), which also stops a member who is being removed from delaying their removal by pushing.
 
 ### 2.5 Inbox stream
 
@@ -257,10 +272,11 @@ Same DO, separate table. Items are `InboxItem`s (§1) encrypted with the inbox s
 ### 2.6 Snapshots, compaction and retention
 
 - Trigger: more than 1,000 updates or 2 MB of updates since the last snapshot, or right after a key rotation. The DO asks one connected owner if there is one, otherwise an editor (`please-snapshot`); any editor may also volunteer. The details document has its own snapshots, written by someone with details access.
-- The snapshot body holds `Y.encodeStateAsUpdate(doc)` (GC on), its state vector, `coversSeq`, **the last counter it covers per (kind, device)** and **the client-id owners** (`ClientIdRegistry`). A client that starts from it calls `ReplayGuard.advanceTo` and seeds its registry. It is stored in R2 at `snap/<treeId>/<snapshotId>` and indexed in the DO.
+- The snapshot body holds `Y.encodeStateAsUpdate(doc)` (GC on), its state vector and `coversSeq`. It is stored in R2 at `snap/<treeId>/<snapshotId>` and indexed in the DO, with whether its author was an owner.
+- **Nothing in a snapshot feeds the acceptance state** (review 2, F2): no counters, no client-id owners. A client that starts from one calls `ReplayGuard.startFromSnapshot` for that document and receives every envelope after `coversSeq`. It also receives the head envelope of each stream it has no position for, which it verifies without applying (`skipTo`, then open), so that an owner can always record a cutoff for every stream. A snapshot may record stream positions of its own; use them only to reject the snapshot, never an envelope.
 - Trust: a snapshot is signed only by its maker. Clients prefer owners' snapshots and label history from a snapshot as unverified (`crypto-design.md` §6.4).
 - Defence against a bad snapshot (a malicious or buggy editor dropping data): a client that already has local state checks that the snapshot's state vector is at least its own for every `clientId`; if not, it refuses the snapshot, keeps syncing from updates, and reports it. The DO keeps covered updates for 30 days and the last three snapshots, so owners can roll back.
-- Pruning: after 30 days, the DO deletes updates with `seq ≤ coversSeq` of the newest snapshot that is at least 30 days old.
+- Pruning (`prunableUpdates`): after 30 days, the DO deletes updates with `seq ≤ coversSeq` of the newest **owner's** snapshot that is at least 30 days old. Main updates go behind a main snapshot, details updates behind a details snapshot, inbox items never, and **the newest envelope of every stream is always kept**.
 
 ### 2.7 Sizes (measured)
 
@@ -529,7 +545,10 @@ CREATE INDEX blobs_tree ON blobs(tree_id);
 ### 3.2 Durable Object storage (SQLite inside each DO)
 
 ```sql
--- DO "tree:<treeId>" and "vault:<accountId>". Also keeps the last counter per (kind, device).
+-- DO "tree:<treeId>" and "vault:<accountId>". `seq` comes from one counter across the three tables.
+CREATE TABLE streams   (device_pk BLOB NOT NULL, kind TEXT NOT NULL, counter INTEGER NOT NULL, hash BLOB NOT NULL,
+                        epoch INTEGER NOT NULL, PRIMARY KEY (device_pk, kind));  -- the head of each chain
+-- Plus in key-value storage: current_epoch, last_seq, and `rotating` while a rotation runs (§2.4.1).
 CREATE TABLE updates   (seq INTEGER PRIMARY KEY AUTOINCREMENT, epoch INTEGER NOT NULL, device_id TEXT NOT NULL,
                         envelope BLOB NOT NULL, padded_bytes INTEGER NOT NULL, received_at INTEGER NOT NULL);
 CREATE TABLE snapshots (id TEXT PRIMARY KEY, epoch INTEGER NOT NULL, covers_seq INTEGER NOT NULL, r2_key TEXT NOT NULL,

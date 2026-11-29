@@ -87,7 +87,7 @@ describe('no request content reaches the logs', () => {
   test('the request log records the status the client got', async () => {
     const app = appFor(await seedAccount())
     const res = await app.fetch(
-      new Request(url('/api/trees'), json({ padding: 'x'.repeat(300 * 1024) })),
+      new Request(url('/api/trees'), json({ padding: 'x'.repeat(1100 * 1024) })),
     )
     expect(res.status).toBe(413)
     expect(output()).toContain('"status":413')

@@ -7,6 +7,7 @@ import { Format, ReservedSignPurpose, readPrefix, signingMessage } from './forma
 import { ENVELOPE_KINDS, type EnvelopeKind } from './log-wire'
 
 export {
+  type ChainPosition,
   type Cutoff,
   type EnvelopeKind,
   type KeyScope,
@@ -15,14 +16,27 @@ export {
   type MemberRole,
   type ParsedLogEntry,
   type PushRejection,
+  CHAIN_START,
   ENVELOPE_KIND_CODES,
   GENESIS_PREV_HASH,
+  MAX_CUTOFFS,
+  MAX_LOG_ENTRY_BYTES,
   checkEnvelopePush,
+  envelopeDigest,
   envelopeScope,
   logEntryHash,
   mayWrite,
   parseLogEntry,
 } from './log-wire'
+
+export {
+  type RotationRejection,
+  type StoredEnvelope,
+  type StoredSnapshot,
+  UPDATE_RETENTION_MS,
+  checkRotation,
+  prunableUpdates,
+} from './server-rules'
 
 // The bytes any Ed25519 signature covers, including those made with sign() (for example over
 // membership log events): signingMessage(purpose, message).
@@ -38,6 +52,8 @@ export interface EnvelopeHeader {
   deviceId: string
   epoch: number
   counter: number
+  // envelopeDigest of the previous envelope of the same (kind, stream, device); zeros for the first.
+  prevHash: Uint8Array
   nonce: Uint8Array
 }
 
@@ -59,15 +75,19 @@ export function parseEnvelope(envelope: Uint8Array): ParsedEnvelope {
   const deviceId = reader.id()
   const epoch = reader.u32()
   const counter = reader.u64()
+  const prevHash = reader.fixed(32)
   const nonce = reader.fixed(ENVELOPE_NONCE_BYTES)
   if ((kind === 'vault') !== (epoch === 0)) fail('malformed', 'bad epoch for kind')
   if (counter === 0) fail('malformed', 'counter starts at 1')
+  if ((counter === 1) !== prevHash.every((byte) => byte === 0)) {
+    fail('malformed', 'only the first envelope has no previous one')
+  }
   const headerBytes = envelope.slice(0, reader.position)
   if (reader.remaining < AEAD_TAG_BYTES + ENVELOPE_SIGNATURE_BYTES) fail('malformed', 'truncated')
   const ciphertext = reader.fixed(reader.remaining - ENVELOPE_SIGNATURE_BYTES)
   const signature = reader.rest()
   return {
-    header: { kind, streamId, deviceId, epoch, counter, nonce },
+    header: { kind, streamId, deviceId, epoch, counter, prevHash, nonce },
     headerBytes,
     ciphertext,
     signature,

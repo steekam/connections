@@ -4,8 +4,8 @@ This file lists every byte layout and key derivation in the package. `test/vecto
 fixed example of each, with the test secrets needed to reproduce it. A change to any layout needs a
 new version byte (or a new text prefix) and new vectors.
 
-Version 1 was revised after crypto review #1 (docs/architecture/crypto-review-1.md), before any
-data existed in these formats. The rule above applies from the first release.
+Version 1 was revised after crypto reviews #1 and #2 (docs/architecture/crypto-review-1.md and
+-2.md), before any data existed in these formats. The rule above applies from the first release.
 
 ## 1. Rules
 
@@ -21,6 +21,7 @@ data existed in these formats. The rule above applies from the first release.
 | `Argon2id(len, secret, salt, ops, mem)` | `crypto_pwhash`, `ALG_ARGON2ID13` (sumo build) |
 | `stream(key, data, ad)` | `crypto_secretstream_xchacha20poly1305`, §5 |
 | SHA-256 | WebCrypto: kit checksum, invite and recovery-request proof hashes, `authKey` verifier, membership log chain |
+| SHA-512 | envelope chain, cut to 32 bytes: libsodium `crypto_hash` on clients, WebCrypto in the Worker |
 
 **Encoding.** Integers are unsigned big-endian (`u8`, `u16`, `u32`, `u64`; a `u64` must be at most
 2^53 − 1). `str` is a `u16` byte length then UTF-8. `id` is a `str` of 1–64 characters from
@@ -93,10 +94,11 @@ not. `generatePassphrase` offers five words of the BIP39 list (55 bits).
 
 ```
 header     = 01 01 | kind u8 | flags u8 (0) | streamId id | deviceId id
-             | epoch u32 | counter u64 | nonce[24]
+             | epoch u32 | counter u64 | prevHash[32] | nonce[24]
 ciphertext = XChaCha20-Poly1305(K_stream, nonce, pad(content), ad = header)
 signature  = sig_device(label("envelope") ‖ header ‖ ciphertext)
 envelope   = header ‖ ciphertext ‖ signature
+hash       = SHA-512(label("envelope-hash") ‖ envelope)[0..32]
 
 content    = authorAccountId id | createdAt u64 (ms) | logSeq u64 | logHash[32]
              | n u32 (≤ 4096) | clientId u32 × n | stateVector bytes32 | body bytes32
@@ -114,6 +116,10 @@ content    = authorAccountId id | createdAt u64 (ms) | logSeq u64 | logHash[32]
 
 - The `header` here **includes** the nonce.
 - `counter` starts at 1 and is consecutive per (kind, stream, device).
+- `prevHash` is the `hash` of the previous envelope of that (kind, stream, device), and 32 zero
+  bytes exactly when `counter` is 1; a reader rejects any other pairing. The pair (counter, hash)
+  is a **chain position**: `sealEnvelope` takes the previous one (`after`, `CHAIN_START` for the
+  first) and the membership log records one as each cutoff.
 - `logSeq` and `logHash` are the membership log head the author had seen (32 zero bytes for vault
   records, `NO_LOG_HEAD`). `stateVector` is the author's Yjs state vector, opaque here.
 - `body` is opaque to this package. The sync package compresses snapshots before sealing them.
@@ -121,24 +127,33 @@ content    = authorAccountId id | createdAt u64 (ms) | logSeq u64 | logHash[32]
 
 **Opening.** The package exports only `openTreeEnvelope` and `openVaultEnvelope`, so no caller can
 skip a check. `openTreeEnvelope` takes the replayed membership log, the keyrings, the signer's
-device certificate, the kinds the channel expects, a `ReplayGuard` and a `ClientIdRegistry`, and
-applies the rules of crypto-design §6.2 in order. It returns `accepted`, or `hold` (`epoch-ahead`,
-`log-behind`, `gap`), and throws for envelopes that must never be applied. `openVaultEnvelope`
+device certificate, the kinds the channel expects, a `ReplayGuard`, a `ClientIdRegistry`, the
+client ids the body starts and, for closed epochs, `ConfirmedEnvelopes`, and applies the rules of
+crypto-design §6.2 in order. It returns `accepted`, or `hold` (`epoch-ahead`, `log-behind`,
+`gap`, `unconfirmed`), and throws for envelopes that must never be applied. `openVaultEnvelope`
 requires a certificate under the account's own identity key.
 
-**Replay.** `ReplayGuard` keeps the highest counter per (kind, stream, signing public key). It
-rejects a counter at or below it (`replay`) and a counter more than one above it (`gap`): the
-reader fetches again, then warns. Snapshot kinds need only rise, because a reader fetches only the
-newest. `advanceTo` raises a counter to what a snapshot covers, or past a gap the person was warned
-about. A client that re-syncs a stream from the start needs a fresh guard.
+**Replay and chain.** `ReplayGuard` keeps the newest chain position and epoch per (kind, stream,
+signing public key). It rejects a counter at or below it (`replay`), a next envelope whose
+`prevHash` differs (`broken-chain`) and a counter more than one above it (`gap`: the reader fetches
+again, then warns). Snapshot kinds may skip counters, because a reader fetches only the newest.
+`startFromSnapshot(scope)` lets the update streams of one document begin mid-chain. `skipTo` gives
+up on lost envelopes after a warning. Nothing else moves the guard: no number from a snapshot or
+from the server can. A client that re-syncs a stream from the start needs a fresh guard.
+
+**Closed epochs.** `confirmClosedEnvelopes` walks each cutoff of the log back through the envelopes
+it is given, following `prevHash`. An envelope of a closed epoch is applied only if it is the cutoff
+itself or on such a walk.
 
 **Client ids.** `ClientIdRegistry` records which signing key owns each Yjs client id, separately for
-the main and details documents. Updates claim their ids; snapshots and inbox items claim nothing.
-The first claim wins, so envelopes are processed in the server's `seq` order.
+the main and details documents. An update claims the ids it **starts**; an id that already had
+content gets no owner. Snapshots and inbox items claim nothing, and nothing is copied from a
+snapshot. Envelopes are processed in the server's `seq` order.
 
 **Server side.** `@tawi/crypto/wire` parses headers, certificates and log entries and returns the
 exact signed bytes and signatures, so the Worker verifies with WebCrypto Ed25519. `mayWrite` and
-`checkEnvelopePush` are the sync server's rules. The entry point imports no libsodium.
+`checkEnvelopePush` (including the chain), `checkRotation` and `prunableUpdates` are the sync
+server's rules, and `envelopeDigest` is the envelope hash. The entry point imports no libsodium.
 
 ## 4. Other binary formats
 
@@ -310,9 +325,12 @@ grant       = role u8 (1 viewer, 2 editor, 3 owner) | details u8 (0, 1)
 | 2 | member added | subject, grant, epoch u32, commitments |
 | 3 | role changed | accountId id, grant |
 | 4 | member removed | accountId id |
-| 5 | key rotated | epoch u32, commitments, n u32 (≤ 4096), (device sign pk[32] \| kind u8 \| counter u64) × n |
+| 5 | key rotated | epoch u32, commitments, n u32 (≤ 4096), (device sign pk[32] \| kind u8 \| counter u64 \| envelope hash[32]) × n |
 | 6 | device revoked | accountId id, deviceId id, device sign pk[32] |
 | 7 | identity changed | subject |
+
+An entry is at most 320 KiB (`MAX_LOG_ENTRY_BYTES`, and `maxLogEntryBytes` in the API contract):
+4096 cutoffs are 299,008 bytes. Replay refuses a cutoff that does not move its stream forward.
 
 The hash is SHA-256, not BLAKE2b, so that the Worker can check the chain with WebCrypto. The
 signature covers the tree id, position and previous hash, so an entry cannot be moved, reordered or
@@ -401,7 +419,9 @@ proofs per invite and revokes it after 10 (a link thief then succeeds with proba
 
 ## 8. Who may be sealed to
 
-`wrapTreeKey`, `rotateTreeKey`, `createSocialRecovery` and the log entries that bring in keys
-accept only a `VerifiedIdentity`. It
+`wrapTreeKey`, `createSocialRecovery` and the log entries that bring in keys
+accept only a `VerifiedIdentity`. `planRotation` is the only way to rotate tree keys: it takes the
+recipients and the cutoffs from the verified log and the owner's replay guard. A `VerifiedIdentity`
+
 comes from the verified membership log, a verified invite binding (`verifyInviteBinding`) or a QR
 scan (`verifyScannedIdentity`), never from the server. There is no public key directory.

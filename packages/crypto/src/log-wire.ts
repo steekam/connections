@@ -65,15 +65,29 @@ const HASH_BYTES = 32
 const SIGNATURE_BYTES = 64
 const MAX_CERTIFICATE_BYTES = 256
 export const MAX_CUTOFFS = 4096
+// Room for MAX_CUTOFFS cutoffs of 73 bytes and the rest of the entry. @tawi/api-contract accepts
+// the same size.
+export const MAX_LOG_ENTRY_BYTES = 320 * 1024
 
 export const GENESIS_PREV_HASH: Uint8Array = new Uint8Array(HASH_BYTES)
 
-export interface Cutoff {
+// A place in one device's stream of one kind: the counter of an envelope and its hash.
+export interface ChainPosition {
+  counter: number
+  hash: Uint8Array
+}
+
+// Before the first envelope: counter 1 carries this hash as `prevHash`.
+export const CHAIN_START: Readonly<ChainPosition> = Object.freeze({
+  counter: 0,
+  hash: new Uint8Array(HASH_BYTES),
+})
+
+// The last envelope accepted from this device for this kind in the epoch being closed.
+export interface Cutoff extends ChainPosition {
   // The device's signing key, which no two devices share.
   devicePublicKey: Uint8Array
   kind: EnvelopeKind
-  // The last counter accepted from this device for this kind in the epoch being closed.
-  counter: number
 }
 
 interface Subject {
@@ -173,6 +187,7 @@ function writeEvent(writer: Writer, event: LogEvent): void {
           .fixed(cutoff.devicePublicKey, HASH_BYTES)
           .u8(ENVELOPE_KIND_CODES[cutoff.kind])
           .u64(cutoff.counter)
+          .fixed(cutoff.hash, HASH_BYTES)
       }
       break
     case 'device-revoked':
@@ -213,7 +228,7 @@ function readEvent(reader: Reader, code: number): LogEvent {
         const devicePublicKey = reader.fixed(HASH_BYTES)
         const kind = ENVELOPE_KINDS.get(reader.u8())
         if (kind === undefined || kind === 'vault') return fail('malformed', 'bad cutoff kind')
-        cutoffs.push({ devicePublicKey, kind, counter: reader.u64() })
+        cutoffs.push({ devicePublicKey, kind, counter: reader.u64(), hash: reader.fixed(32) })
       }
       return { type: 'key-rotated', epoch, ...commitments, cutoffs }
     }
@@ -270,6 +285,7 @@ export interface ParsedLogEntry extends LogEntryFields {
 // Parses WITHOUT checking any signature or the chain.
 export function parseLogEntry(entry: Uint8Array): ParsedLogEntry {
   if (entry.length < SIGNATURE_BYTES) fail('malformed', 'truncated')
+  if (entry.length > MAX_LOG_ENTRY_BYTES) fail('malformed', 'entry too long')
   const body = entry.slice(0, entry.length - SIGNATURE_BYTES)
   const reader = new Reader(body)
   readPrefix(reader, Format.logEntry)
@@ -304,6 +320,22 @@ export async function logEntryHash(entry: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(digest)
 }
 
+// For public values only: not constant time.
+export function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  return a.length === b.length && a.every((byte, i) => byte === b[i])
+}
+
+// What the next envelope of the same stream carries as `prevHash`, computed with WebCrypto for the
+// Worker. SHA-512 cut to 32 bytes, because the client computes it synchronously with libsodium,
+// whose standard build has SHA-512 and no SHA-256.
+export async function envelopeDigest(envelope: Uint8Array): Promise<Uint8Array> {
+  const digest = await globalThis.crypto.subtle.digest(
+    'SHA-512',
+    new Uint8Array(concat(label('envelope-hash'), envelope)),
+  )
+  return new Uint8Array(digest).slice(0, HASH_BYTES)
+}
+
 // ---------------------------------------------------------------------------------------------
 // The sync server's checks on a pushed envelope, after it has verified the signature with the
 // device key on file (crypto-design §6.3).
@@ -315,6 +347,7 @@ export type PushRejection =
   | 'role'
   | 'epoch-stale'
   | 'counter'
+  | 'chain'
 
 export function checkEnvelopePush(
   header: {
@@ -323,6 +356,7 @@ export function checkEnvelopePush(
     deviceId: string
     epoch: number
     counter: number
+    prevHash: Uint8Array
   },
   expected: {
     treeId: string
@@ -331,8 +365,9 @@ export function checkEnvelopePush(
     role: MemberRole
     details: boolean
     currentEpoch: number
-    // The last counter stored for this (kind, device), or 0.
-    lastCounter: number
+    // The newest envelope stored for this (kind, device), or CHAIN_START. After a rotation the
+    // server takes the log's cutoff as the newest of a stream that went past it.
+    last: ChainPosition
   },
 ): PushRejection | undefined {
   if (header.streamId !== expected.treeId) return 'wrong-stream'
@@ -340,6 +375,7 @@ export function checkEnvelopePush(
   if (expected.deviceRevoked) return 'revoked'
   if (!mayWrite(expected.role, expected.details, header.kind)) return 'role'
   if (header.epoch !== expected.currentEpoch) return 'epoch-stale'
-  if (header.counter !== expected.lastCounter + 1) return 'counter'
+  if (header.counter !== expected.last.counter + 1) return 'counter'
+  if (!sameBytes(header.prevHash, expected.last.hash)) return 'chain'
   return undefined
 }

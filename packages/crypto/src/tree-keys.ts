@@ -324,9 +324,9 @@ export interface Rotation {
   wraps: { recipientId: string; wrappedKey: Uint8Array }[]
 }
 
-// Starts epoch e+1 (crypto-design §9) for one scope; rotate the main and details keyrings together.
-// `recipients` must be the remaining members of that scope (view.recipients), including the rotating owner, and must not include anyone being removed. The old keyring is left
-// untouched: dispose it once the server accepts the rotation, or dispose the new one if it does not.
+// Starts epoch e+1 for one scope. Not exported from the package: planRotation (tree-rotation.ts)
+// rotates both scopes together and takes the recipients from the log. The old keyring is left
+// untouched.
 export function rotateTreeKey(
   keyring: TreeKeyring,
   recipients: readonly VerifiedIdentity[],
