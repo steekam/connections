@@ -5,7 +5,7 @@ Status: proposal from the architecture worker. All primitives come from libsodiu
 ## Summary of decisions in this file
 
 1. **Account-level identity keys, device-level signing keys.** Each account has one Ed25519 signing key and one X25519 encryption key, shared across the user's devices through a random **user master key (UMK)**. Each device also has its own Ed25519 key, certified by the identity key, which signs every update. This is the Bitwarden/Proton model with Matrix-style device certificates; it keeps sharing simple (wrap once per person, not per device).
-2. **One symmetric key per tree per epoch.** It is wrapped to each member with `crypto_box_seal`. Removing a member starts a new epoch.
+2. **Two symmetric keys per tree per epoch**: the tree key, wrapped to every member, and the **details key**, wrapped only to members whose share includes living people's details (brief 29). Both are wrapped with `crypto_box_seal`. Every removal, demotion and device revocation starts a new epoch.
 3. **Unlock with a passkey first, a password second.** The passkey's PRF output, or an Argon2id hash of the password, unwraps the UMK.
 4. **Recovery: printed kit for everyone, trusted-relative recovery optional, device linking by QR.** Plus a structural rule: every shared tree should have two owners, so losing one account never loses the tree.
 5. **Invite links default to "join" mode**: the link carries a secret in the URL fragment that authenticates both sides but no tree key; an owner approves the newcomer. A "view" mode that carries the key (Excalidraw-style) exists for short-lived read-only sharing.
@@ -52,7 +52,8 @@ All crypto runs in a dedicated Web Worker. Keys never enter React state.
   IK_box  (X25519)   ◀── crypto_box_seal(TK_e) from tree owners
                                           │
                                           ▼
-                    TK_e  (32 B random per tree per epoch e)
+                    TK_e  (32 B random per tree per epoch e)        DK_e  (details key, 32 B random per tree per epoch e)
+                     │                                                └─ same subkeys, for the details document and inbox
                      ├─ K_doc   = kdf(TK_e, 1, "treedoc_")   Yjs updates and snapshots
                      ├─ K_inbox = kdf(TK_e, 2, "inbox___")   Suggestions
                      ├─ K_ref   = kdf(TK_e, 3, "sameref_")   sealing references to this tree's persons (§8)
@@ -112,8 +113,8 @@ After 5 minutes in the background, the app **terminates the crypto Worker** and 
 ## 4. Sharing a tree
 
 1. **Learning a key.** Owners learn a person's `IK_sign`/`IK_box` only from (a) a redeemed invite whose binding MAC verifies (§7), (b) a QR scan in person, or (c) a verified membership log. Never from `/members` or any other server list. Each profile shows a **safety code**: 30 digits in six groups of five (about 99 bits), derived from `crypto_generichash(IK_sign.pk ‖ IK_box.pk)`, for comparison at a family gathering. The same screen shows the **identity QR**, which carries both public keys in full; scanning it is the stronger check. The review found the earlier 12-digit code (about 40 bits) cheap to forge.
-2. **Adding.** Owner appends `MemberAdded{account, role, keys fingerprint, epoch}` to the membership log, signed by the owner's device key, and uploads `crypto_box_seal(TK_e, recipient.IK_box.pk)`. The server records the role for enforcement.
-3. **Reading.** Member fetches the wrap, opens it, fetches the keyring, decrypts snapshot and updates.
+2. **Adding.** The owner appends a signed `member added` entry (account, both public keys, role, details access, epoch, key commitments) to the membership log, and uploads `crypto_box_seal(TK_e, recipient.IK_box.pk)`, plus the details key for those with details access. Entry and wraps go in one request. The server records the role for enforcement.
+3. **Reading.** Member replays the log with an anchor (§6.1), fetches the wraps, checks each key against the log's commitment, opens the keyring (each older key checked too), then decrypts snapshot and updates.
 
 ## 5. Recovery
 
@@ -144,10 +145,83 @@ What remains: `t` trustees acting together can take over the account whenever th
 
 ## 6. Roles, signing and the membership log
 
-- **Server enforces** writes: `owner`/`editor` may push document updates and snapshots, `viewer` may push only inbox items, and only owners change membership. The DO also verifies the Ed25519 signature against the device key on file, so a stolen session token without the device key cannot write.
-- **Clients enforce again.** The membership log is an append-only chain: `event_n = {seq, prevHash = generichash(event_(n-1)), type, subject, role, epoch, at}`, signed by an owner's device key whose certificate chains to the owner's identity key. The genesis event is signed by the creator. Clients drop any update whose signer was not `editor`+ at that point in the log.
-- **Rollback defence.** Owners write the current log head hash into the encrypted tree document (`meta.logHead`). A server that serves a stale log (hiding a removal) contradicts the document, and clients warn. Clients also remember the highest log `seq` they have seen.
+Rewritten after crypto review #1 (H4, H5, M6, M10). The code is `membership.ts`, `acceptance.ts` and `log-wire.ts`; the byte layout is in `FORMATS.md`.
+
+- The **server enforces** writes (§6.3) and **clients enforce again** (§6.2). The server's tables are a first line only; clients decide from signed data.
 - Limit: the CRDT cannot restrict an editor to "only their branch". Roles are tree-wide. Viewers propose through the inbox.
+
+### 6.1 The membership log
+
+An append-only chain per tree. Each entry carries the tree id, its sequence number, the hash of the previous entry and the signer's device certificate, and is signed by that device. Types: tree created, member added, role changed, member removed, key rotated, device revoked, identity changed. `tree created`, `member added` and `key rotated` carry the commitments of both keys.
+
+**Rules every replay enforces** (`replayMembershipLog`):
+
+1. Entry 0 is `tree created`, signed by a device certified by the creator's identity; there is no other.
+2. Sequence numbers are consecutive, each `prevHash` matches, every entry names this tree.
+3. Every later entry is signed by a device of a **current owner**, with a certificate under the identity the log records for that account, and the device is not revoked.
+4. **Every removal, demotion (a lower role or losing details access), device revocation and identity change needs a key rotation.** Until the `key rotated` entry arrives only more such changes may follow, and a log that ends before it is rejected as incomplete.
+5. An owner cannot remove or demote themselves (another owner does), so a tree never loses its last owner. A device cannot revoke itself. Owners always have details access.
+6. `member added` repeats the current epoch's commitments; epochs rise by one.
+
+**Rotation.** `key rotated` lists, for every device that wrote in the epoch being closed, the **last counter accepted per envelope kind** (the cutoffs). Before rotating, the owner syncs to the server's head. Recipients of the new keys are the current view's `recipients('main')` and `recipients('details')` minus whoever is being removed; never a server list.
+
+**Who a log is believed for.** A server can write a perfectly formed log of its own, so a replay needs an anchor and fails with `fork` without it:
+
+| Reader | Anchor |
+|---|---|
+| Creator | their own identity key must be the one that created the tree |
+| Anyone who has read before | the head (sequence and hash) kept in the vault must still be in the log; the log may only grow |
+| Newcomer by join invite | the pinned inviter (from the invite payload, with the tree id) must have signed the `member added` entry for the newcomer's own keys. That signature covers `prevHash`, so it fixes all earlier history |
+| View-link reader | the log's commitment for the epoch must match the key in the link |
+
+A second device or a recovered account gets the head from the vault. The vault therefore records each tree's head.
+
+An identity learned from a log is as trustworthy as that tree's owners: they decide who is a member and with which keys. Compare safety codes (or scan the QR) before making someone a recovery trustee.
+
+### 6.2 What a client applies
+
+All of it is in `openTreeEnvelope`; every decision depends only on signed data, so clients that hold the same log and envelopes agree. In order:
+
+1. The envelope's stream is this tree and its kind is one this channel expects.
+2. An epoch newer than the log's is **held** until the log catches up.
+3. The signer's device certificate verifies against the identity the log records for that account **in that epoch**, and its device id is the header's.
+4. The account's rights in that epoch allow the kind: owners and editors write updates and snapshots; any member writes inbox items; details kinds need details access. Within an epoch the most the account held counts, because every reduction starts a new epoch.
+5. The device was not revoked before that epoch.
+6. An envelope of a **closed epoch** counts only if its counter is at or below the cutoff recorded for that device and kind. A removed member therefore cannot backdate: they still hold the old key, but nothing above the cutoff is accepted.
+7. Signature, decryption, padding, and the author is the signer's account.
+8. The log head in the body: one the reader has not reached is **held** (`log-behind`); one that differs from the reader's log is a **fork** (warn).
+9. Counters are consecutive per (kind, device). A gap is **held**: fetch again, then warn.
+10. The Yjs client ids it lists belong to no other device (§6.4).
+
+Further rules the sync package keeps:
+
+- Never authorise on `createdAt`.
+- Remember which (epoch, device, counter) each applied update came from. If a later rotation excludes one (only possible when the server fed this client something it did not give the owner), rebuild the document without it.
+- After applying, every Yjs struct of an update must carry a client id the envelope listed (this needs Yjs, so it is WP-06's check). Delete sets may refer to anyone's items and are attributed to the signer.
+- Inbox items: `proposedBy` and `by` equal the signer's account; only editors and owners may review; only the proposer may withdraw.
+- Persist the `ReplayGuard`, the `ClientIdRegistry` and the log head.
+
+### 6.3 What the sync server checks
+
+Per push (`checkEnvelopePush`, after verifying the signature with the device key on file): the header's device is the session's device; the stream is this object's tree; the device is not revoked; the role and details access allow the kind; the epoch is **current**; the counter is the previous one **plus one** for that (kind, device).
+
+Per log append: parse with `@tawi/crypto/wire`; sequence is head + 1 and `prevHash` matches (SHA-256); the signature verifies with the device key and the certificate with the account's `signPk`; the signer is an owner. A rotation (entries, wraps, keyrings) is applied in one D1 batch with compare-and-set on the log position and epoch, and the Durable Object refuses it if any cutoff is lower than the last counter it stored, so the owner syncs and tries again. The WebSocket route requires an exact `Origin` (a WebSocket cannot send the custom header, and `SameSite=Strict` still lets a sibling subdomain connect).
+
+### 6.4 Snapshots, client ids and withholding
+
+- **Attribution is authentic only for what arrived in a signed update.** A snapshot contains everyone's structs and is signed only by whoever made it, so it can put words under another member's client id. Prefer snapshots made by owners (`openTreeEnvelope` returns the signer's role) and label history that comes from a snapshot as unverified.
+- **Client-id ownership** is decided by the server's `seq` order: the first update that lists an id owns it. Each snapshot records the owners it knows, and a client seeds its registry from them. A server colluding with an editor can still confuse attribution; we accept that.
+- **Against withholding**, every envelope body carries the log head the author saw and a Yjs state vector, snapshots also carry the per-device counters they cover, and counters are consecutive. Clients can detect a hidden log entry, a missing envelope in the middle of a stream and a stale document. **A server that shows one member nothing new at all stays undetectable.**
+- The log head lives **only** in the signed envelope body. The earlier `meta.logHead` field is dropped: any editor could write it.
+
+### 6.5 Restricted fields of living people (brief 29)
+
+Screen rules cannot hide a field from someone who holds the key. So each tree has two documents: the **main** document under `TK`, and the **details** document under `DK`, which holds living people's exact dates, places, contacts and private notes, and hidden people altogether (layout in `data-schema.md` §2.2).
+
+- Every epoch has both keys; every rotation replaces both. Withdrawing someone's details access is a demotion: rotate. Granting it needs no rotation: append `role changed` and wrap the current details key (its keyring gives the older ones).
+- A view link carries the details key only if the share includes living people's details.
+- What a person already synced stays with them, including anything that was in the main document before it was marked private. Marking a person hidden or living after their details were in the main document needs a new snapshot without them, and old readers keep what they had.
+- Who has the details key can copy what it protects. This is about who the app gives it to, not about stopping a relative who may read it from repeating it.
 
 ## 7. Invite links
 
@@ -184,12 +258,15 @@ Goal: tree A and tree B each receive a proposal; the server must not learn that 
 
 ## 9. Revocation and key rotation
 
-Removing a member, or a device reported lost by a tree owner:
-1. Owner's client: `TK_(e+1) = crypto_kdf_keygen()`; seals it to every remaining member and group; builds the keyring `AEAD(K_ring(e+1), {TK_1 … TK_e})`; appends `MemberRemoved` and `KeyRotated` to the log.
-2. Server applies all of this in one D1 batch with compare-and-set on `trees.current_epoch` (two owners rotating at once: the second retries), deletes the removed member's wraps, and tells the DO to drop their sockets and reject pushes at epoch `e`.
-3. Owner writes a fresh snapshot under `e+1`.
+Removing a member, demoting one, or revoking a lost device:
 
-What the removed person keeps: everything they had already synced, and the old keys. What they lose: all future edits and new photos, and server access to anything (old blobs and updates included). **Deep rotation** (optional, for abuse cases): re-encrypt every blob with new keys and delete the old R2 objects; this matters only if the removed person also gets the server's ciphertext (for example, a server breach).
+1. Owner's client syncs to the server's head, then: new `TK_(e+1)` and `DK_(e+1)` (`rotateTreeKey` on both keyrings); seals them to every remaining member (and group) who should have them; builds both keyrings; appends the change (`member removed`, `role changed` or `device revoked`) and `key rotated` with the new commitments and the cutoffs.
+2. Server applies entries, wraps and keyrings in one D1 batch with compare-and-set on the log position and `trees.current_epoch` (two owners rotating at once: the second retries), deletes the removed member's wraps, and tells the DO to drop their sockets and reject pushes at epoch `e`.
+3. Owner writes fresh snapshots under `e+1`, of the main and the details document.
+
+A member who leaves on their own loses server access at once; an owner appends the removal and rotation when next online. Removing two people is two log entries before one rotation, in one request.
+
+What the removed person keeps: everything they had already synced, and the old keys. What they lose: all future edits and new photos, server access to anything (old blobs and updates included), and the ability to write anything others will accept. **Deep rotation** (optional, for abuse cases): re-encrypt every blob with new keys and delete the old R2 objects; this matters only if the removed person also gets the server's ciphertext (for example, a server breach).
 
 ### 9.1 Rotating the master key
 
@@ -200,7 +277,7 @@ Rotating tree keys does not change the master key, so an old secret (a replaced 
 - **Identity keys** are replaced too when the lost device might have been unlocked, or after a suspected takeover: that device held them and could certify new devices. Every device then gets a new certificate.
 - **The server** applies the new bundle, wraps, certificate list and share set in one transaction with compare-and-set on the bundle version, deletes the old wraps, and ends every other session.
 - **Other devices** of the account cannot unwrap the old UMK into the new bundle. They unlock again with a method that was rewrapped, or are linked again.
-- **Other members learn a new identity only from the membership log** (an "identity changed" entry, §6), which an owner signs **after scanning the person's new identity QR**. A server update never changes a member's keys.
+- **Other members learn a new identity only from the membership log** (an `identity changed` entry, §6.1), which an owner signs **after scanning the person's new identity QR**, followed by a key rotation. A server update never changes a member's keys. An owner who rotates their own identity signs that entry with their old device certificate and the rotation with a new one.
 
 A lost or revoked device keeps what it already had; rotation protects only what comes after.
 
@@ -208,14 +285,15 @@ A lost or revoked device keeps what it already had; rotation protects only what 
 
 - A group has a secret `GS_g` per epoch and an X25519 key derived from it. `GS_g` is sealed to each member; the group profile (name) is encrypted under `kdf(GS_g, 2, "grpprof_")`.
 - Sharing a tree with a group seals `TK_e` to the group key, so new group members can read without the tree owner acting.
+- **Not built yet.** A group's box key must come from the group's own signed membership log (stream kind 2, reserved), never from the server; `GET /groups/:id` no longer returns it. `wrapTreeKey` will accept it only as a verified group key.
 - Removing a group member: an admin rotates `GS_(g+1)`. Every tree shared with the group is marked "rotation needed"; the next online owner of each tree rotates it automatically (§9). The server cuts the removed member's access at once, so the gap is only cryptographic.
 - Cost is O(members + trees shared with the group) per removal, fine for groups under a few hundred. MLS (RFC 9420) gives O(log n) updates and forward secrecy for large groups; keep it as an upgrade path if groups grow to thousands.
 
 ## 11. Multiple devices
 
 - All devices of an account unlock the same UMK and identity keys. Each device has its own `DK_sign` and certificate.
-- Lost device: from another device (or after recovery), revoke it. The server kills its sessions and rejects its certificate. Because the lost device held tree keys (encrypted at rest, unlocked only after passkey or password), the app rotates the trees this user owns and tells the owners of other trees, who can rotate with one tap.
-- If the lost device might have been unlocked and taken, also rotate the identity keys: new `IK_sign`/`IK_box`, re-wrap the UMK-sealed bundle, and ask each tree's owner to re-seal the tree key (an owner does this for themselves).
+- Lost device: from another device (or after recovery), revoke it. The server kills its sessions and rejects its certificate. Because the lost device held tree keys (encrypted at rest, unlocked only after passkey or password), the app appends `device revoked` and rotates the trees this user owns, and tells the owners of other trees, who can do the same with one tap. **Revocation is a signed log entry**, so a server cannot hide it from clients that see the log grow.
+- If the lost device might have been unlocked and taken, also rotate the master and identity keys (§9.1), and ask each tree's owner to append `identity changed` after scanning the new QR (an owner does this for themselves).
 
 ## 12. Integrity of the web app itself
 

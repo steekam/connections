@@ -35,9 +35,9 @@ Status: proposal from the architecture worker. Assumes the designs in `crypto-de
 | Component | S (spoofing) | T (tampering) | R (repudiation) | I (information disclosure) | D (denial of service) | E (elevation of privilege) |
 |---|---|---|---|---|---|---|
 | Login | Password guessing → rate limits, Argon2id; passkeys resist phishing | — | Login events kept 30 days | Account existence → fake salts for unknown logins | Credential stuffing → Turnstile on repeated failures | — |
-| Key delivery | Server swaps a public key → no directory (only the verified log, an invite binding or a QR scan, enforced in code); 30-digit safety codes | — | — | — | — | Server adds itself as member → membership log needs an owner's signature; clients reject unsigned members |
-| Sync (DO) | Forged update → device signature + log check on every client | Server alters ciphertext → AEAD fails; server reorders → CRDT is order-independent | Signed envelopes attribute every batch to a device | Sizes and timing → padding; no content | Server drops or withholds updates → partial detection via `meta.logHead` and state-vector checks | Viewer writes → DO rejects; clients drop anyway |
-| Snapshots | — | Malicious editor uploads a lossy snapshot → state-vector check; 30-day update retention; last three snapshots kept | Signed by the editor's device | — | — | — |
+| Key delivery | Server swaps a public key → no directory (only the verified log, an invite binding or a QR scan, enforced in code); 30-digit safety codes | Server substitutes a tree key → commitment in the signed log, older keys included | — | — | — | Server adds itself as member → membership log needs an owner's signature; server invents a whole tree → the log is believed only with an anchor (own key, known head, pinned inviter) |
+| Sync (DO) | Forged update → device signature + log check on every client | Server alters ciphertext → AEAD fails; server reorders → consecutive counters hold later ones back | Signed envelopes attribute every batch to a device; client ids belong to one device | Sizes and timing → padding; no content | Server drops or withholds updates → partial detection via counters, log head and state vector in each signed body | Viewer, demoted or removed member writes → DO rejects; clients reject anyway (role per epoch, cutoffs) |
+| Snapshots | — | Malicious editor uploads a lossy or misattributed snapshot → state-vector check; owners' snapshots preferred; history from a snapshot labelled unverified; 30-day update retention; last three snapshots kept | Signed by the editor's device | — | — | — |
 | Inbox / suggestions | Forged proposer → signatures | Editor alters a suggestion → immutable, signed; edits make a new one | Review records signed | Same-person linkage across trees → §8 of crypto design | Spam from a viewer → per-member rate limit; owner can demote | — |
 | Blobs (R2) | — | Truncation/reordering → secretstream `TAG_FINAL` and AEAD | — | Photo count and rough size per tree → Padmé padding | Storage abuse → per-tree quota | Download without access → Worker checks role |
 | Invites | Forwarded/phished link → join mode needs owner approval | — | Redemption recorded | View-mode link leaks via history/screenshots → 24 h expiry, warning | Invite flooding → owner-only creation, rate limit | Role escalation → invite role ≤ creator role, enforced server and client side |
@@ -47,7 +47,8 @@ Status: proposal from the architecture worker. Assumes the designs in `crypto-de
 ## 4. Scenarios
 
 ### 4.1 Malicious or breached server
-- **Cannot:** read content; forge updates; add members silently; swap keys during an invite (binding MAC) or after a QR check.
+- **Cannot:** read content; forge updates; add members silently; swap keys during an invite (binding MAC) or after a QR check; hand a newcomer a tree of its own making (pinned inviter); reorder or alter the membership log.
+- **Can**, undetected by that one client: show a member nothing new at all (freeze their view of the tree and the log).
 - **Can:** see the membership graph, trustee graph, activity timing and padded sizes; deny service; withhold recent updates (partly detectable); run an offline guessing attack against password accounts using `auth_verifier` or `wrapped_umk` (each guess costs one Argon2id at 64 MiB; passkey-only accounts have neither). **A weak password undoes the encryption**: new passwords must pass a strength rule, a passphrase is offered, and passkey-only stays the default. The same applies to a password-protected backup, which sits in a third party's cloud.
 - **Cannot** sign in with a leaked database alone: it holds `SHA-256(authKey)`, never `authKey`.
 - **Can, and this is the hardest gap:** serve modified JavaScript to one user and steal their keys. Mitigations in `crypto-design.md` §12 reduce but do not remove this. Every browser-based E2EE product shares it.
@@ -60,6 +61,7 @@ Status: proposal from the architecture worker. Assumes the designs in `crypto-de
 
 ### 4.3 Revoked relative keeps an old copy
 - They keep everything they synced before removal and the old keys. We cannot prevent this; no system can.
+- They cannot write anything others accept, even backdated with the server's help: for a closed epoch clients accept only the counters the rotation recorded.
 - They lose server access at once, and all future changes are under a new key. Deep rotation re-encrypts photos if the server's ciphertext might also reach them.
 - UX states this plainly at removal: "Kamau will keep what he has already seen."
 
@@ -68,7 +70,7 @@ Status: proposal from the architecture worker. Assumes the designs in `crypto-de
 |---|---|---|
 | Editor vandalises (deletes people, swaps parents) | Undo; every change signed and shown in history ("changed by Juma, 3 May"); snapshot rollback for 30 days; owner demotes or removes | Damage seen by others before rollback |
 | Adds false or shaming facts (paternity claims) | Owners review; viewers suggest rather than edit; per-person "dispute" note | A different tree can say anything about anyone; there is no global identity to protect |
-| Uses the tree to find a living person (stalking, a runaway spouse) | Living people's addresses and recent places hidden by default from viewers; owners can mark a person "hidden" (visible to owners only); prints show living people by name only | A relative who already knows the person can still write about them |
+| Uses the tree to find a living person (stalking, a runaway spouse) | **Enforced by encryption** (brief 29): living people's exact dates, places, contacts and private notes, and hidden people, are in a second document under a details key that only members with that permission receive; a modified app cannot read them. Prints show living people by name only | Anyone given the details key (owners always are) can read and copy; what someone synced before a person was hidden stays with them; names and relationships of living people are visible to every member |
 | Takes over a tree | At least two owners recommended; only owners change membership; ownership transfer needs the current owner | Two colluding owners |
 | Social-recovery takeover by relatives | Threshold of at least 3, typed words, the owner's delay (default 72 h) with notice to the real user's devices and email | t colluding trustees: they can combine their shares outside the app if they also get the server's ciphertext |
 
@@ -117,6 +119,7 @@ Status: proposal from the architecture worker. Assumes the designs in `crypto-de
 5. A user targeted with malicious JavaScript by a compromised server or build pipeline.
 6. Truthfulness of tree content: a tree records claims, not facts.
 7. Availability if every owner loses every key and recovery method.
+8. Detecting a server that shows one member nothing new at all.
 
 ## Decisions needed
 

@@ -103,3 +103,21 @@ byte and keep the old reader.
 12. **End-to-end tests.** Flashwright runs Chromium against `http://localhost:8787` and WebKit against `https://localhost:8788`, because WebKit applies `upgrade-insecure-requests` to localhost. Accessibility checks use `axe-core` directly instead of `@axe-core/playwright`. A test measures every target instead of the roadmap's component tests. Lighthouse was not run.
 13. **Illustrations have a slot but are not wired.** `ui/illustration.tsx` holds one empty map. `@tawi/illustrations` landed on `main` while WP-10 was in progress.
 14. **`sharp` 0.35.5** (already locked for the site) renders the PWA icons, so no package needs an exception to pnpm's minimum release age.
+
+## Crypto review #1 fixes (2026-11-29)
+
+The design is in `crypto-design.md`, the layouts in `packages/crypto/FORMATS.md`, and the finding-by-finding status at the end of `crypto-review-1.md`. Choices that differ from the review's wording:
+
+1. **Format version stays 1.** Many layouts changed, but nothing was ever stored in them.
+2. **The log chain hashes with SHA-256**, not BLAKE2b, so the Worker can check `prevHash` with WebCrypto and no libsodium.
+3. **Log entries carry the signer's device certificate**, so a replay needs nothing from the server but the log.
+4. **Removals stay separate from rotations** (as the review lists them); replay rejects a log that ends before the rotation.
+5. **Cutoffs name device signing keys**, not device ids, which two accounts could share.
+6. **The recovery requester proves possession with a secret derived from the request key** (server stores its hash), not by opening a challenge sealed to them, so the Worker needs no libsodium. Only the holder of the request's secret key can derive it.
+7. **Request words: six words**, not commit-then-reveal.
+8. **The details key rotates with the tree key**, same epoch numbers, and has its own envelope kinds, including `details-inbox`.
+9. **The passkey PRF salt is one fixed app-wide value**, so `createPrfSalt` is gone.
+10. **`devices.add` became `devices.enrol`**, which takes the short-lived enrolment session every sign-in now returns.
+11. **OPAQUE is deferred** again (crypto-design §3.3).
+12. **WP-02 note 8 is settled:** the safety code is 30 digits. Notes 16 and 17 are addressed (H1, M3).
+

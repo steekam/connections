@@ -20,7 +20,7 @@ data existed in these formats. The rule above applies from the first release.
 | `sig(msg)` | Ed25519 detached, 64 bytes |
 | `Argon2id(len, secret, salt, ops, mem)` | `crypto_pwhash`, `ALG_ARGON2ID13` (sumo build) |
 | `stream(key, data, ad)` | `crypto_secretstream_xchacha20poly1305`, §5 |
-| SHA-256 | WebCrypto (kit checksum and invite proof hash only) |
+| SHA-256 | WebCrypto: kit checksum, invite and recovery-request proof hashes, `authKey` verifier, membership log chain |
 
 **Encoding.** Integers are unsigned big-endian (`u8`, `u16`, `u32`, `u64`; a `u64` must be at most
 2^53 − 1). `str` is a `u16` byte length then UTF-8. `id` is a `str` of 1–64 characters from
@@ -39,11 +39,12 @@ formats carried in a sealed box (`02`, `0c`, `0d`), the prefix is inside the box
 | `05` | key bundle | `0c` | recovery share |
 | `06` | device certificate | `0d` | device link |
 | `07` | key wrap | `0e` | backup |
+| | | `0f` | membership log entry |
 
 **Labels and signatures.** `label(name)` is the bytes `tawi:<name>:v1` then `0x00`. A signature
 always covers `label(purpose) ‖ payload`, so a signature for one purpose never verifies for
-another. `sign()` accepts purposes matching `[a-z0-9-]{1,32}` except the reserved `envelope` and
-`device-cert`.
+another. `sign()` accepts purposes matching `[a-z0-9-]{1,32}` except the reserved `envelope`,
+`device-cert`, `membership` and `recovery-share`.
 
 In the layouts below, `header` means every byte before the nonce unless stated otherwise, and
 `nonce ‖ ct` is the AEAD nonce then ciphertext and tag.
@@ -57,6 +58,7 @@ UMK (32 random bytes)
  └─ bundle key   = kdf(UMK, 4, "bundle__")     encrypts the identity secrets
 
 TK_e (32 random bytes per tree and epoch e ≥ 1)
+DK_e (32 more random bytes: the details key, brief 29; same derivations, own keyring and wraps)
  ├─ doc          = kdf(TK_e, 1, "treedoc_")    updates and snapshots
  ├─ inbox        = kdf(TK_e, 2, "inbox___")
  ├─ ref          = kdf(TK_e, 3, "sameref_")    reserved for same-person references
@@ -96,60 +98,71 @@ ciphertext = XChaCha20-Poly1305(K_stream, nonce, pad(content), ad = header)
 signature  = sig_device(label("envelope") ‖ header ‖ ciphertext)
 envelope   = header ‖ ciphertext ‖ signature
 
-content    = authorAccountId id | createdAt u64 (ms) | n u32 (≤ 4096)
-             | clientId u32 × n | body bytes32
+content    = authorAccountId id | createdAt u64 (ms) | logSeq u64 | logHash[32]
+             | n u32 (≤ 4096) | clientId u32 × n | stateVector bytes32 | body bytes32
 ```
 
 | kind | code | streamId | epoch | K_stream |
 |---|---|---|---|---|
-| update | 1 | tree id | tree epoch ≥ 1 | doc subkey |
-| snapshot | 2 | tree id | tree epoch ≥ 1 | doc subkey |
-| inbox | 3 | tree id | tree epoch ≥ 1 | inbox subkey |
+| update | 1 | tree id | tree epoch ≥ 1 | doc subkey of TK |
+| snapshot | 2 | tree id | tree epoch ≥ 1 | doc subkey of TK |
+| inbox | 3 | tree id | tree epoch ≥ 1 | inbox subkey of TK |
 | vault | 4 | account id | 0 | vault key |
+| details-update | 5 | tree id | tree epoch ≥ 1 | doc subkey of DK |
+| details-snapshot | 6 | tree id | tree epoch ≥ 1 | doc subkey of DK |
+| details-inbox | 7 | tree id | tree epoch ≥ 1 | inbox subkey of DK |
 
 - The `header` here **includes** the nonce.
 - `counter` starts at 1 and is consecutive per (kind, stream, device).
+- `logSeq` and `logHash` are the membership log head the author had seen (32 zero bytes for vault
+  records, `NO_LOG_HEAD`). `stateVector` is the author's Yjs state vector, opaque here.
 - `body` is opaque to this package. The sync package compresses snapshots before sealing them.
+- `createdAt` is whatever the author's device wrote. **Never authorise on it.**
 
-`openEnvelope` checks, in order: stream and kind, signer device id, signature, replay counter,
-epoch key, decryption, padding, and that `authorAccountId` is the signer's account.
-
-**The caller must still check** (crypto-design §6): the device certificate chains to the account's
-identity key and is not revoked; the signer held a sufficient role at that point in the membership
-log; the epoch is acceptable for new content; and each Yjs struct belongs to a listed client id.
-
-`openEnvelope` requires the list of kinds the channel expects and a `ReplayGuard`.
+**Opening.** The package exports only `openTreeEnvelope` and `openVaultEnvelope`, so no caller can
+skip a check. `openTreeEnvelope` takes the replayed membership log, the keyrings, the signer's
+device certificate, the kinds the channel expects, a `ReplayGuard` and a `ClientIdRegistry`, and
+applies the rules of crypto-design §6.2 in order. It returns `accepted`, or `hold` (`epoch-ahead`,
+`log-behind`, `gap`), and throws for envelopes that must never be applied. `openVaultEnvelope`
+requires a certificate under the account's own identity key.
 
 **Replay.** `ReplayGuard` keeps the highest counter per (kind, stream, signing public key). It
 rejects a counter at or below it (`replay`) and a counter more than one above it (`gap`): the
-reader fetches again, then warns. Snapshots need only rise, because a reader fetches only the
+reader fetches again, then warns. Snapshot kinds need only rise, because a reader fetches only the
 newest. `advanceTo` raises a counter to what a snapshot covers, or past a gap the person was warned
 about. A client that re-syncs a stream from the start needs a fresh guard.
 
-**Server side.** `@tawi/crypto/wire` parses headers and returns the exact signed bytes and the
-signature, so the Worker can verify with WebCrypto Ed25519. It also exports
-`signingMessage(purpose, message)` for general signatures such as membership log events. It imports
-no libsodium.
+**Client ids.** `ClientIdRegistry` records which signing key owns each Yjs client id, separately for
+the main and details documents. Updates claim their ids; snapshots and inbox items claim nothing.
+The first claim wins, so envelopes are processed in the server's `seq` order.
+
+**Server side.** `@tawi/crypto/wire` parses headers, certificates and log entries and returns the
+exact signed bytes and signatures, so the Worker verifies with WebCrypto Ed25519. `mayWrite` and
+`checkEnvelopePush` are the sync server's rules. The entry point imports no libsodium.
 
 ## 4. Other binary formats
 
 ### Tree key wrap (`02`) and commitment
 
 ```
-wrap       = sealed(02 01 | treeId id | epoch u32 | TK[32], recipient box pk)
-commitment = H_TK(label("tree-key-commitment") ‖ treeId id | epoch u32)
+scope      = 1 main | 2 details
+wrap       = sealed(02 01 | scope u8 | treeId id | epoch u32 | key[32], recipient box pk)
+commitment = H_key(label("tree-key-commitment") ‖ scope u8 | treeId id | epoch u32)
 ```
 
 A sealed box does not say who made it. `unwrapTreeKey` therefore requires the commitment, which
-the caller takes from the owner-signed membership log.
+the caller takes from the membership log.
 
 ### Keyring (`03`)
 
 ```
-header = 03 01 | treeId id | epoch u32 (current)
-plain  = count u32 | (epoch u32 | TK[32]) × count        older epochs only
+header = 03 01 | scope u8 | treeId id | epoch u32 (current)
+plain  = count u32 | (epoch u32 | key[32]) × count       epochs 1 … current − 1, in order
 keyring = header ‖ nonce ‖ AEAD(ring subkey of current epoch, plain, ad = header)
 ```
+
+`openKeyring` requires exactly those epochs and checks every key against the log's commitment for
+its epoch, so a member helping the server cannot give a newcomer false history.
 
 ### User master key wrap (`04`)
 
@@ -202,8 +215,8 @@ envelopes. `decryptBlob` requires it and checks it before decrypting.
 ### Blob key (`09`)
 
 ```
-header = 09 01 | treeId id | blobId id | epoch u32
-sealed = header ‖ nonce ‖ AEAD(blob-key subkey of that epoch, blob key[32], ad = header)
+header = 09 01 | scope u8 | treeId id | blobId id | epoch u32
+sealed = header ‖ nonce ‖ AEAD(blob-key subkey of that scope and epoch, blob key[32], ad = header)
 ```
 
 ### Local record (`0a`)
@@ -220,13 +233,14 @@ Local records are not padded.
 ```
 header  = 0b 01 | inviteId id | flags u8 (bit 0: spoken code)
 plain   = mode u8 (1 join, 2 view) | role u8 (1 viewer, 2 editor, 3 owner)
-          | inviterAccountId id | sign pk[32] | box pk[32]
+          | inviterAccountId id | sign pk[32] | box pk[32] | treeId id
           | inviterName str (≤ 256) | treeTitleHint str (≤ 256)
-          | view mode only: treeId id | epoch u32 | TK[32]
+          | view mode only: epoch u32 | TK[32] | hasDetails u8 (0, 1) | DK[32] if 1
 payload = header ‖ nonce ‖ AEAD(K_link, pad(plain), ad = header)
 ```
 
-A view-mode payload must have the viewer role.
+A view-mode payload must have the viewer role. A join-mode newcomer pins the inviter and the tree id
+and accepts only the log in which that inviter added them.
 
 ### Recovery share (`0c`)
 
@@ -273,6 +287,36 @@ file   = header ‖ stream(key, data, ad = header)
 Key: the kit's backup key, or `Argon2id(32, NFC(password), salt, ops, mem)`. The parameter limits
 of §2 apply before any work is done. `inspectBackup` reads `source` and `createdAt` without a key,
 so treat them as unverified until decryption succeeds. `data` is opaque; the app defines it.
+
+### Membership log entry (`0f`)
+
+```
+body      = 0f 01 | stream kind u8 (1 tree) | treeId id | seq u64 | prevHash[32] | type u8
+            | at u64 | signer certificate bytes32 | payload
+entry     = body ‖ sig_device(label("membership") ‖ body)
+hash      = SHA-256(label("log-entry") ‖ entry)          the next entry's prevHash
+prevHash of entry 0 = 32 zero bytes
+
+subject     = accountId id | sign pk[32] | box pk[32]
+commitments = commitment[32] | detailsCommitment[32]
+grant       = role u8 (1 viewer, 2 editor, 3 owner) | details u8 (0, 1)
+```
+
+| type | name | payload |
+|---|---|---|
+| 1 | tree created (epoch 1) | subject, commitments |
+| 2 | member added | subject, grant, epoch u32, commitments |
+| 3 | role changed | accountId id, grant |
+| 4 | member removed | accountId id |
+| 5 | key rotated | epoch u32, commitments, n u32 (≤ 4096), (device sign pk[32] \| kind u8 \| counter u64) × n |
+| 6 | device revoked | accountId id, deviceId id, device sign pk[32] |
+| 7 | identity changed | subject |
+
+The hash is SHA-256, not BLAKE2b, so that the Worker can check the chain with WebCrypto. The
+signature covers the tree id, position and previous hash, so an entry cannot be moved, reordered or
+reused. `createLogEntry` accepts new keys only as a `VerifiedIdentity` (or the creator's own
+`Identity`) and computes commitments from the keys themselves. The rules `replayMembershipLog`
+enforces are in crypto-design §6.1.
 
 ## 5. Streams and padding
 
@@ -355,6 +399,7 @@ proofs per invite and revokes it after 10 (a link thief then succeeds with proba
 
 ## 8. Who may be sealed to
 
-`wrapTreeKey`, `rotateTreeKey` and `createSocialRecovery` accept only a `VerifiedIdentity`. It
+`wrapTreeKey`, `rotateTreeKey`, `createSocialRecovery` and the log entries that bring in keys
+accept only a `VerifiedIdentity`. It
 comes from the verified membership log, a verified invite binding (`verifyInviteBinding`) or a QR
 scan (`verifyScannedIdentity`), never from the server. There is no public key directory.
