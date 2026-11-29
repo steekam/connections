@@ -42,6 +42,8 @@ const chooseFromMenu = async (page: Page, name: string) => {
   }
   await expect(item).toBeFocused()
   await page.keyboard.press('Enter')
+  // Wait for the sheet to leave, so that the next opening is not lost in it.
+  await expect(page.getByRole('menu')).toBeHidden()
 }
 
 /** From a person's page: Add a relative, then the kind of relative. */

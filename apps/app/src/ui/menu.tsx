@@ -27,20 +27,21 @@ export const ActionMenu = (props: ActionMenuProps) => (
       </span>
     </MenuTrigger>
     <MenuContent class="menu" aria-label={props.label}>
-      <For each={props.actions}>
+      {/* Keyed by label: a change elsewhere must not rebuild an item under someone's finger. */}
+      <For each={props.actions} keyed={(action) => action.label}>
         {(action) => (
           <MenuItem
             class="menu-item"
-            value={action.label}
-            onSelect={() => action.onSelect?.()}
+            value={action().label}
+            onSelect={() => action().onSelect?.()}
             render={
-              action.href === undefined
+              action().href === undefined
                 ? undefined
-                : (itemProps) => <a {...itemProps} href={action.href} />
+                : (itemProps) => <a {...itemProps} href={action().href} />
             }
           >
-            <Show when={action.icon}>{(icon) => icon()()}</Show>
-            {action.label}
+            <Show when={action().icon}>{(icon) => icon()()}</Show>
+            {action().label}
           </MenuItem>
         )}
       </For>
