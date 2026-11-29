@@ -74,6 +74,8 @@ export type SceneHousehold = Box & {
   title: string
   /** The height of the band that carries the title. */
   band: number
+  /** The title stands over the partner's card, however wide the panel. */
+  titleX: number
 }
 
 export type SceneLine = {

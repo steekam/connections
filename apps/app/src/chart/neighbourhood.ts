@@ -167,19 +167,6 @@ export const neighbourhood = (
     blood.push(...generation)
   }
 
-  // What was opened comes before the wider family, so that the limit never hides it.
-  for (const id of expanded) {
-    const gen = people.get(id)
-    if (gen === undefined) continue
-    for (const parent of parentIds(index, id)) add(parent, gen - 1)
-    addPartners(id)
-    for (const child of childIds(index, id)) {
-      add(child, gen + 1)
-      for (const other of parentIds(index, child)) add(other, gen)
-    }
-    for (const parent of parentIds(index, id)) addPartners(parent)
-  }
-
   // Brothers and sisters, whole and half.
   if (up >= 1) {
     for (const parent of parentIds(index, focusId)) {
@@ -194,6 +181,19 @@ export const neighbourhood = (
     if (partnerIds(partner).length < 2) continue
     addPartners(partner)
     for (const child of childIds(index, partner)) add(child, people.get(partner)! + 1)
+  }
+
+  // What was opened comes last, since it may belong to someone only the rules above brought in.
+  for (const id of expanded) {
+    const gen = people.get(id)
+    if (gen === undefined) continue
+    for (const parent of parentIds(index, id)) add(parent, gen - 1)
+    addPartners(id)
+    for (const child of childIds(index, id)) {
+      add(child, gen + 1)
+      for (const other of parentIds(index, child)) add(other, gen)
+    }
+    for (const parent of parentIds(index, id)) addPartners(parent)
   }
 
   // The other parent of every child shown, married or not.

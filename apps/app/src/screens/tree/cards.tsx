@@ -34,7 +34,7 @@ export const Household = (props: { household: SceneHousehold; scale: number }) =
       <path class="chart-band" d={band()} />
       <text
         class="chart-band-text"
-        x={h().x + h().width / 2}
+        x={h().titleX}
         y={h().y + h().band / 2}
         font-size={`${19 * props.scale}px`}
       >

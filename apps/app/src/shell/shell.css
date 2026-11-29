@@ -104,8 +104,17 @@
   padding-bottom: var(--space-3);
 }
 
+/* The title and the List | Tree switch share a row where there is room. */
 .screen-fill .appbar-title {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-5);
   padding-top: var(--space-1);
+}
+
+.screen-fill .appbar-title > .summary {
+  flex-basis: 100%;
 }
 
 .screen-fill .screen-body {
@@ -120,9 +129,8 @@
   display: flex;
   align-self: flex-start;
   gap: var(--space-1);
-  padding: var(--space-1);
   border: 2px solid var(--color-field-line);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
 }
 
 .view-switch a {

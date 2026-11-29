@@ -3,7 +3,8 @@
  *
  * - a couple is one block, so partners always stand side by side;
  * - a person with several households stands above them, one block per household, in order, each
- *   headed by that partner, so no household is drawn smaller than another;
+ *   headed by that partner, with that household's children under the same cloth, so no
+ *   household is drawn smaller than another;
  * - brothers and sisters with no family of their own stack in one column.
  *
  * The lines are then drawn from where dagre put the blocks.
@@ -132,23 +133,16 @@ export const layoutChart = (model: ChartModel, metrics: Metrics): Scene => {
       }
       if (!partner && family.children.length === 0) continue
 
-      const kids = family.children.map((child) => child.id)
-      const column = kids.length > 0 && kids.every(stackable)
       const head = partner ? people.get(partner) : undefined
-      const stack = stackParts(
-        column ? kids : [],
-        PAD + STACK_INDENT,
-        size.band + slotHeight(head) + STACK_GAP,
-      )
       const block = addBlock({
         key: `h:${family.id}`,
         kind: 'household',
         gen: people.get(hub)!.gen,
         half: true,
         familyId: family.id,
-        width: size.width + 2 * PAD + STACK_INDENT,
-        height: (column ? stack.bottom : size.band + slotHeight(head)) + PAD,
-        parts: [{ id: partner ?? '', x: PAD, y: size.band, stacked: false }, ...stack.parts],
+        width: size.width + 2 * PAD,
+        height: size.band + slotHeight(head) + PAD,
+        parts: [{ id: partner ?? '', x: PAD, y: size.band, stacked: false }],
       })
       sourceOf.set(family.id, block)
       householdEdges.push({ from: own, to: block, family })
@@ -259,6 +253,7 @@ export const layoutChart = (model: ChartModel, metrics: Metrics): Scene => {
     const node = graph.node(block.key)
     origin.set(block, { x: node.x! - block.width / 2, y: node.y! - block.height / 2 })
   }
+  closeUp(blocks, origin, sources)
 
   const cards: SceneCard[] = []
   const cardOf = new Map<string, SceneCard>()
@@ -292,14 +287,41 @@ export const layoutChart = (model: ChartModel, metrics: Metrics): Scene => {
     }
   }
 
-  const panels: SceneHousehold[] = householdEdges.map(({ to, family }) => ({
-    familyId: family.id,
-    title: family.title ?? '',
-    band: size.band,
-    ...origin.get(to)!,
-    width: to.width,
-    height: to.height,
-  }))
+  // Each household's panel reaches over everyone below who descends only through it.
+  const rectOf = (block: Block): Box => ({
+    ...origin.get(block)!,
+    width: block.width,
+    height: block.height,
+  })
+  const under = (top: Block): Block[] => {
+    const inside = new Set([top.key])
+    let grew = true
+    while (grew) {
+      grew = false
+      for (const block of blocks) {
+        const from = sources.get(block.key)
+        if (inside.has(block.key) || !from || ![...from].every((key) => inside.has(key))) continue
+        inside.add(block.key)
+        grew = true
+      }
+    }
+    return blocks.filter((block) => block !== top && inside.has(block.key))
+  }
+  const panels: SceneHousehold[] = householdEdges.map(({ to, family }) => {
+    const parts = [rectOf(to), ...under(to).map((block) => pad(rectOf(block), PAD))]
+    const left = Math.min(...parts.map((box) => box.x))
+    const top = origin.get(to)!.y
+    return {
+      familyId: family.id,
+      title: family.title ?? '',
+      band: size.band,
+      titleX: origin.get(to)!.x + to.width / 2,
+      x: left,
+      y: top,
+      width: Math.max(...parts.map((box) => box.x + box.width)) - left,
+      height: Math.max(...parts.map(bottomOf)) - top,
+    }
+  })
 
   // Lines.
   const lines: SceneLine[] = []
@@ -312,7 +334,7 @@ export const layoutChart = (model: ChartModel, metrics: Metrics): Scene => {
     lines.push({ familyId, kind, tie, d: d.join(' ') })
   }
   const centre = (box: Box) => box.x + box.width / 2
-  const bottom = (box: Box) => box.y + box.height
+  const bottom = bottomOf
 
   for (const { from, to, family } of householdEdges) {
     const hub = cardOf.get(from.parts[0]!.id)!
@@ -392,11 +414,19 @@ export const layoutChart = (model: ChartModel, metrics: Metrics): Scene => {
         continue
       }
       const spine = card.x - STACK_INDENT / 2
-      const approach =
-        block === source
-          ? ['M', spine, start.y]
-          : ['M', start.x, start.y, 'V', origin.get(block)!.y - lift, 'H', spine]
-      line(family.id, 'child', child.tie, [...approach, 'V', card.y + card.height / 2, 'H', card.x])
+      line(family.id, 'child', child.tie, [
+        'M',
+        start.x,
+        start.y,
+        'V',
+        origin.get(block)!.y - lift,
+        'H',
+        spine,
+        'V',
+        card.y + card.height / 2,
+        'H',
+        card.x,
+      ])
     }
   }
 
@@ -422,7 +452,7 @@ export const layoutChart = (model: ChartModel, metrics: Metrics): Scene => {
     cards: cards.map((card) =>
       card.moreBox ? { ...move(card), moreBox: move(card.moreBox) } : move(card),
     ),
-    households: panels.map(move),
+    households: panels.map((panel) => ({ ...move(panel), titleX: Math.round(panel.titleX + dx) })),
     lines: lines.map((l) => ({ ...l, d: shift(l.d, dx, dy) })),
   }
 }
@@ -452,6 +482,59 @@ const alone = (person: ChartPerson, metrics: Metrics): Scene => {
     ],
   }
 }
+
+/**
+ * Dagre starts each row under the tallest block of the row above. Move each row up as far as
+ * what is really above it allows, so that one long column of children does not push everyone
+ * else's children far away. Blocks of a row stay level with each other.
+ */
+const closeUp = (
+  blocks: Block[],
+  origin: Map<Block, { x: number; y: number }>,
+  sources: Map<string, Set<string>>,
+): void => {
+  const byKey = new Map(blocks.map((block) => [block.key, block]))
+  const rows = new Map<number, Block[]>()
+  for (const block of blocks) {
+    const y = Math.round(origin.get(block)!.y)
+    rows.set(y, [...(rows.get(y) ?? []), block])
+  }
+  const placed: Block[] = []
+  let previous = -Infinity
+  for (const [, row] of [...rows].sort(([a], [b]) => a - b)) {
+    let top = Math.max(0, previous + RANK_GAP)
+    for (const block of row) {
+      // The block and the lines that come down to it, which run across from its parents.
+      let left = origin.get(block)!.x
+      let right = left + block.width
+      for (const key of sources.get(block.key) ?? []) {
+        const parent = byKey.get(key)!
+        const centre = origin.get(parent)!.x + parent.width / 2
+        left = Math.min(left, centre)
+        right = Math.max(right, centre)
+      }
+      for (const above of placed) {
+        const at = origin.get(above)!
+        const overlaps = at.x - 2 * PAD < right && at.x + above.width + 2 * PAD > left
+        if (overlaps || sources.get(block.key)?.has(above.key)) {
+          top = Math.max(top, at.y + above.height + RANK_GAP)
+        }
+      }
+    }
+    for (const block of row) origin.get(block)!.y = top
+    placed.push(...row)
+    previous = top
+  }
+}
+
+const bottomOf = (box: Box) => box.y + box.height
+
+const pad = (box: Box, by: number): Box => ({
+  x: box.x - by,
+  y: box.y - by,
+  width: box.width + 2 * by,
+  height: box.height + 2 * by,
+})
 
 /** Moves a path made of M x y, H x and V y. */
 const shift = (d: string, dx: number, dy: number): string => {

@@ -25,7 +25,7 @@ import { PersonFinder } from '../person-picker'
 import { familyMenu } from '../registry'
 import { Canvas } from './canvas'
 import { layout } from './layout-client'
-import { openingView, zoomAt, type Size, type View } from './viewport'
+import { openingView, surroundings, zoomAt, type Size, type View } from './viewport'
 import './tree.css'
 
 const SCALE: Record<TextSize, number> = { base: 1, bigger: 1.2, biggest: 1.4 }
@@ -98,13 +98,13 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
     },
   )
 
-  const opening = (scene: Scene, window: Size) =>
-    openingView(scene, window, cardOf(scene, props.focusId) ?? scene.cards[0]!)
+  const opening = ({ scene, model }: { scene: Scene; model: ChartModel }, window: Size) =>
+    openingView(scene, window, surroundings(scene, model, props.focusId))
 
   createEffect(
     () => ({ chart: drawn(), window: size(), placed: view() !== undefined }),
     ({ chart, window, placed }) => {
-      if (chart && window && !placed) setView(opening(chart.scene, window))
+      if (chart && window && !placed) setView(opening(chart, window))
     },
   )
 
@@ -156,7 +156,7 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
   const backToFocus = () => {
     const chart = drawn()
     const window = size()
-    if (chart && window) glide(opening(chart.scene, window))
+    if (chart && window) glide(opening(chart, window))
   }
 
   onSettled(() => () => {
@@ -165,7 +165,6 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
   })
 
   const around = () => {
-    if (props.focusId === meId()) return 'Around you'
     const tie = relationToMe(props.family.index, meId(), props.focusId)
     return [`Around ${nameOf(props.family.state, props.focusId)}`, tie].filter(Boolean).join(' · ')
   }
@@ -190,7 +189,9 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
       summary={
         <>
           <ViewSwitch view="tree" personId={props.focusId === home() ? undefined : props.focusId} />
-          <p class="summary">{around()}</p>
+          <Show when={props.focusId !== meId()}>
+            <p class="summary">{around()}</p>
+          </Show>
         </>
       }
       menu={[
@@ -250,29 +251,29 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
           }}
           onHome={backToMe}
         />
-        <Show when={ties().other || ties().unknown || ties().unmarried}>
-          <ul class="tree-key" aria-label="Line key">
-            <li>
-              <span class="tree-key-line" /> born to
-            </li>
-            <Show when={ties().other}>
-              <li>
-                <span class="tree-key-line tree-key-dashed" /> adopted, step or foster
-              </li>
-            </Show>
-            <Show when={ties().unknown}>
-              <li>
-                <span class="tree-key-line tree-key-dotted" /> not sure
-              </li>
-            </Show>
-            <Show when={ties().unmarried}>
-              <li>
-                <span class="tree-key-line tree-key-unmarried" /> no marriage recorded
-              </li>
-            </Show>
-          </ul>
-        </Show>
       </div>
+      <Show when={ties().other || ties().unknown || ties().unmarried}>
+        <ul class="tree-key" aria-label="Line key">
+          <li>
+            <span class="tree-key-line" /> born to
+          </li>
+          <Show when={ties().other}>
+            <li>
+              <span class="tree-key-line tree-key-dashed" /> adopted, step or foster
+            </li>
+          </Show>
+          <Show when={ties().unknown}>
+            <li>
+              <span class="tree-key-line tree-key-dotted" /> not sure
+            </li>
+          </Show>
+          <Show when={ties().unmarried}>
+            <li>
+              <span class="tree-key-line tree-key-unmarried" /> no marriage recorded
+            </li>
+          </Show>
+        </ul>
+      </Show>
       <Show when={drawn()?.model.capped}>
         <p class="note tree-note">
           Showing the closest {DEFAULT_LIMIT} relatives. Find a person to see around them.

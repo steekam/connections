@@ -1,5 +1,5 @@
 /** Where the chart sits in its window: screen = chart * k + (x, y). */
-import type { Box, Scene } from '../../chart/types'
+import type { Box, ChartModel, Scene } from '../../chart/types'
 
 export type View = { x: number; y: number; k: number }
 export type Size = { width: number; height: number }
@@ -30,28 +30,88 @@ export const zoomAt = (
   return { k, x: px - (px - view.x) * ratio, y: py - (py - view.y) * ratio }
 }
 
+const hull = (boxes: Box[]): Box => {
+  const x = Math.min(...boxes.map((b) => b.x))
+  const y = Math.min(...boxes.map((b) => b.y))
+  return {
+    x,
+    y,
+    width: Math.max(...boxes.map((b) => b.x + b.width)) - x,
+    height: Math.max(...boxes.map((b) => b.y + b.height)) - y,
+  }
+}
+
+type Surroundings = {
+  /** The card of the person in focus: always wholly on screen at first. */
+  own: Box
+  /** The same with a partner standing beside them. */
+  focus: Box
+  above?: Box
+}
+
+/** The person in focus, their partner, and the nearest parent drawn above. */
+export const surroundings = (scene: Scene, model: ChartModel, focusId: string): Surroundings => {
+  const cards = new Map(scene.cards.map((card) => [card.id, card]))
+  const own = cards.get(focusId) ?? scene.cards[0]!
+  const [partner] = model.families
+    .filter((family) => family.parents.includes(focusId))
+    .flatMap((family) => family.parents)
+    .flatMap((id) => cards.get(id) ?? [])
+    .filter((card) => card !== own && card.y === own.y)
+  const focus = partner ? hull([own, partner]) : own
+  const [above] = model.families
+    .filter((family) => family.children.some((child) => child.id === focusId))
+    .flatMap((family) => family.parents)
+    .flatMap((id) => cards.get(id) ?? [])
+    .filter((card) => card.y < own.y)
+    .sort((a, b) => b.y - a.y || Math.abs(a.x - own.x) - Math.abs(b.x - own.x))
+  return above ? { own, focus, above } : { own, focus }
+}
+
+const EDGE = 8
+/** Room above a card for a household's title. */
+const TITLE_ROOM = 60
+
 /**
- * The first look at a chart: all of it when it fits at a readable size, else the person in
- * focus, a little above the middle so that more of the younger generations shows.
+ * The first look at a chart: all of it when it fits at a readable size. Else the person in focus
+ * and the parent above them, from the top of the chart when an elder up there would be seen.
  */
-export const openingView = (scene: Scene, size: Size, focus: Box): View => {
+export const openingView = (
+  scene: Scene,
+  size: Size,
+  { own, focus, above }: Surroundings,
+): View => {
   const k = clamp(fitZoom(scene, size), OPENING_ZOOM, 1)
   const along = (length: number, room: number, centre: number, share: number) =>
     length * k <= room
       ? (room - length * k) / 2
       : clamp(room * share - centre * k, room - length * k, 0)
-  return {
-    k,
-    x: along(scene.width, size.width, focus.x + focus.width / 2, 0.5),
-    y: along(scene.height, size.height, focus.y + focus.height / 2, 0.4),
-  }
-}
+  const core = above ? hull([focus, above]) : focus
+  const middle = core.width * k <= size.width + 24 ? core : focus
+  // Never at the cost of cutting the person in focus.
+  const x = clamp(
+    along(scene.width, size.width, middle.x + middle.width / 2, 0.5),
+    EDGE - own.x * k,
+    size.width - EDGE - (own.x + own.width) * k,
+  )
 
-export const centredOn = (box: Box, size: Size, k: number): View => ({
-  k,
-  x: size.width / 2 - (box.x + box.width / 2) * k,
-  y: size.height / 2 - (box.y + box.height / 2) * k,
-})
+  const vertical = (): number => {
+    const spare = along(scene.height, size.height, focus.y + focus.height / 2, 0.55)
+    if (scene.height * k <= size.height) return spare
+    const top = Math.min(...scene.cards.map((card) => card.y))
+    const elderSeen = scene.cards.some(
+      (card) =>
+        card.y === top && card.x * k + x >= 0 && (card.x + card.width) * k + x <= size.width,
+    )
+    if (elderSeen && (focus.y + focus.height) * k <= size.height - 16) return 0
+    const from = above ? above.y - TITLE_ROOM : 0
+    return above && (focus.y + focus.height - from) * k <= size.height
+      ? Math.min(0, -from * k)
+      : spare
+  }
+
+  return { k, x, y: vertical() }
+}
 
 /** Moves just enough to bring the whole box, and a margin, into the window. */
 export const reveal = (view: View, box: Box, size: Size, margin = 16): View => {

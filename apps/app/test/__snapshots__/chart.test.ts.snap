@@ -1,0 +1,187 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`layouts of ten families > adoption 1`] = `
+[
+  "Nekesa 308,24",
+  "Wekesa 24,186",
+  "Nafula 256,186",
+  "Mary 476,186",
+  "Sifuna 130,348",
+  "Akinyi 466,348",
+]
+`;
+
+exports[`layouts of ten families > doubleCousins 1`] = `
+[
+  "Kamau 376,24",
+  "Wanjiku 150,228",
+  "Njeri 602,228",
+  "Mwangi 34,400",
+  "Akinyi 266,400",
+  "Gitau 486,400",
+  "Atieno 718,400",
+  "Baraka 150,622",
+  "Chebet 602,622",
+]
+`;
+
+exports[`layouts of ten families > kamauGolden 1`] = `
+[
+  "Kamau 602,24",
+  "Wanjiku 376,228",
+  "Njeri 1054,228",
+  "Mwangi 34,460",
+  "Akinyi 266,460",
+  "Juma 486,460",
+  "Wairimu 718,460",
+  "Otieno 938,460",
+  "Halima 1170,460",
+  "Baraka 150,622",
+  "Neema 602,622",
+  "Chebet 1054,622",
+  "Zawadi 150,784",
+  "Tumaini 602,784",
+]
+`;
+
+exports[`layouts of ten families > polygamous 1`] = `
+[
+  "Ochieng 748,24",
+  "Akoth 325,228",
+  "Anyango 748,228",
+  "Awino 996,228",
+  "Otieno 34,400",
+  "Adhiambo 266,400",
+  "Atieno 514,400",
+  "Omondi 762,400",
+  "Ouma 1010,400",
+  "Odhiambo 514,512",
+  "Achieng 762,512",
+  "Adongo 1010,512",
+  "Brian 150,562",
+  "Owino 762,624",
+  "Okoth 1010,624",
+  "Akinyi 762,736",
+]
+`;
+
+exports[`layouts of ten families > remarriedWidow 1`] = `
+[
+  "Njambi 230,24",
+  "Kariuki 467,24",
+  "Kimani 48,228",
+  "? 457,228",
+  "Wanjiru 697,228",
+  "Kamande 62,400",
+  "Muthoni 282,400",
+  "Nyambura 577,400",
+  "Wambui 62,512",
+]
+`;
+
+exports[`layouts of ten families > synthetic 1 1`] = `
+[
+  "Otieno 826,24",
+  "Nafula 1058,24",
+  "Barasa 24,186",
+  "Akinyi 256,186",
+  "Njoroge 476,186",
+  "Neema 708,186",
+  "Kipchoge 928,186",
+  "Chebet 1160,186",
+  "Kariuki 1395,186",
+  "Neema 1627,186",
+  "Njoroge 1847,186",
+  "Neema 2079,186",
+  "Grace 154,348",
+  "Wambui 606,348",
+  "Muthoni 1058,348",
+  "Zawadi 1532,348",
+  "Kariuki 1752,348",
+  "Neema 154,460",
+  "Neema 606,460",
+  "Nafula 1532,460",
+  "Ochieng 1058,490",
+  "Peter 1532,572",
+  "Mary 606,602",
+  "Wanjiru 1058,602",
+  "Muthoni 1532,684",
+  "Omondi 1532,796",
+  "Ochieng 1532,908",
+]
+`;
+
+exports[`layouts of ten families > synthetic 2 1`] = `
+[
+  "Odhiambo 316,24",
+  "Muthoni 548,24",
+  "Ochieng 24,186",
+  "Wairimu 256,186",
+  "Njoroge 476,186",
+  "Neema 60,390",
+  "Wairimu 308,390",
+  "Halima 74,562",
+  "Omondi 322,562",
+  "Wekesa 570,562",
+  "Atieno 74,674",
+  "Juma 322,674",
+  "Kipchoge 570,674",
+  "Barasa 322,786",
+  "Neema 570,786",
+  "Njeri 570,898",
+]
+`;
+
+exports[`layouts of ten families > synthetic 3 1`] = `
+[
+  "Ochieng 24,24",
+  "Mary 256,24",
+  "Baraka 24,186",
+  "Achieng 256,186",
+  "Wairimu 154,348",
+  "Muthoni 154,460",
+  "Kipchoge 154,572",
+  "Akinyi 154,684",
+  "Ochieng 154,796",
+  "John 154,908",
+]
+`;
+
+exports[`layouts of ten families > synthetic 4 1`] = `
+[
+  "Otieno 495,24",
+  "Chebet 727,24",
+  "Ochieng 48,186",
+  "Gitau 268,186",
+  "Nafula 500,186",
+  "Kariuki 722,186",
+  "Chebet 954,186",
+  "Otieno 1174,186",
+  "Wairimu 1406,186",
+  "Mary 48,390",
+  "Chebet 618,390",
+  "Nafula 62,562",
+  "Zawadi 398,562",
+  "Wambui 618,562",
+  "Mwangi 838,562",
+  "Wanjiru 1290,562",
+  "Baraka 62,674",
+  "Wekesa 398,674",
+  "Odhiambo 62,786",
+  "Grace 398,786",
+  "Wambui 62,898",
+  "Nyokabi 398,898",
+  "Peter 62,1010",
+  "Chebet 398,1040",
+]
+`;
+
+exports[`layouts of ten families > unknownFather 1`] = `
+[
+  "Unknown father 24,24",
+  "Wambui 256,24",
+  "Wangari 30,186",
+  "Kariuki 250,186",
+  "Njoki 30,348",
+]
+`;

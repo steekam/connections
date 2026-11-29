@@ -26,6 +26,8 @@ const TYPE_WORDS = {
   unknown: 'Parent not sure',
 } as const
 
+const NAMED_CHILDREN = 4
+
 const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
 const andList = (names: string[]): string =>
@@ -124,9 +126,16 @@ export const chartModel = (
         ? [`${capitalise(partnerTitle(state, other, union))} of ${name(other)}`]
         : []
     })
-    return [parents.length ? `Child of ${andList(parents.map(name))}` : '', ...partnerships].filter(
-      Boolean,
+    const children = [...new Set(childrenOf(index, id).map((entry) => entry.child.id))].filter(
+      (child) => people.has(child),
     )
+    const listed = children.slice(0, NAMED_CHILDREN).map(name)
+    if (children.length > NAMED_CHILDREN) listed.push(`${children.length - NAMED_CHILDREN} more`)
+    return [
+      parents.length ? `Child of ${andList(parents.map(name))}` : '',
+      ...partnerships,
+      children.length ? `Parent of ${andList(listed)}` : '',
+    ].filter(Boolean)
   }
 
   const person = (id: PersonId, gen: number): ChartPerson => {
@@ -141,7 +150,7 @@ export const chartModel = (
       given,
       rest: full === given ? '' : full.replace(given, '').replace(/\s+/g, ' ').trim(),
       years,
-      spoken: `${[full, me ? 'you' : '', years, ...ties(id), tag].filter(Boolean).join('. ')}.`,
+      spoken: `${[full, me ? 'You' : '', years, ...ties(id), tag].filter(Boolean).join('. ')}.`,
       gen,
       me,
       focus: id === options.focusId,
