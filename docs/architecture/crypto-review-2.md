@@ -374,8 +374,8 @@ unchanged.
 
 **Fixed** means code with tests in `@tawi/crypto` or `@tawi/api-contract`. **Spec-only** means the
 design docs say what to build and no code enforces it yet. **Deferred to WP-xx** names the work left
-for that package. A revert pass undid the guards one at a time in a scratch copy and required a
-failing test for each.
+for that package. A revert pass undid 91 of the new guards one at a time in a scratch copy; each now
+makes a test fail.
 
 | Finding | Status | Commit | What is left |
 |---|---|---|---|
@@ -386,7 +386,7 @@ failing test for each.
 | F5 master key alone | Fixed | `80cc90e`, `e50cd7e` | WP-08, WP-11: screens never present hygiene rotation or device revocation as shutting someone out |
 | F6 scoped identities | Fixed | `80cc90e`, `e50cd7e` | WP-08, WP-14: show `identityChanges` and ask to compare safety codes |
 | F7 push during a rotation | Spec-only, with helpers | `9a44a5f`, `eded5ee` | Deferred to WP-09: the Durable Object sequence in data-schema §2.4.1 |
-| F8 editor invites | Fixed in `@tawi/crypto` | `80cc90e` | Deferred to WP-14: endpoints, inbox item, screens, revoking a removed member's invites |
+| F8 editor invites | Fixed in `@tawi/crypto` | `80cc90e`, `b1be888` | Deferred to WP-14: endpoints, inbox item, screens, revoking a removed member's invites |
 | F9 tests that passed anyway | Fixed | `6f4ac85` | |
 | F10 share sets and cancel rule | Fixed (numbered sets, cancel rule as a helper) | `80cc90e` | WP-08: server stores generations and cancellations, and the request limits of data-schema §4 |
 | F11 large rotation | Fixed | `9a44a5f` | |
