@@ -22,6 +22,7 @@ export const SaveStatusButton = () => {
   return (
     <>
       <IconButton
+        class="appbar-saved"
         label={status().title}
         busy={writing()}
         caption="Saved"

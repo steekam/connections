@@ -1,4 +1,4 @@
-/* The kanga frame, header, action bar and tabs every screen shares. */
+/* The header, action bar and tabs every screen shares. Home alone wears the night field and band. */
 
 .screen {
   display: flex;
@@ -8,13 +8,19 @@
 }
 
 .appbar {
-  padding: max(var(--frame-band), env(safe-area-inset-top)) var(--frame-band) 0;
+  padding-top: env(safe-area-inset-top);
 }
 
 .appbar-field {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.appbar-night .appbar-field {
   --color-focus: var(--color-field-accent);
-  --color-hover: rgba(251, 250, 245, 0.14);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  --color-hover: rgba(246, 236, 228, 0.12);
+  --color-text-muted: var(--color-on-field-muted);
+  --color-accent: var(--color-field-accent);
+  border-bottom: 0;
   background: var(--color-field);
   color: var(--color-on-field);
 }
@@ -23,7 +29,7 @@
   width: 100%;
   max-width: 880px;
   margin: 0 auto;
-  padding: var(--space-3) var(--space-3) var(--space-5);
+  padding: var(--space-1) var(--space-2) var(--space-3);
 }
 
 .appbar-row {
@@ -31,7 +37,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: 0 var(--space-2);
 }
 
 .appbar-brand {
@@ -40,26 +46,63 @@
 
 .appbar-tools {
   display: flex;
-  gap: var(--space-1);
+  flex-wrap: wrap;
+  justify-content: flex-end;
   margin-left: auto;
+}
+
+/* The header is one row of words; only Back and Saved keep a picture. */
+.appbar-row .icon-button {
+  flex-direction: row;
+  gap: var(--space-1);
+}
+
+.appbar-row .icon-button-caption {
+  font-size: min(var(--text-sm), 21px);
+}
+
+.appbar-tools .icon {
+  display: none;
+}
+
+.appbar-tools .appbar-saved {
+  color: var(--color-text-muted);
+}
+
+.appbar-saved .icon {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
+.appbar-saved .icon-button-caption {
+  font-weight: var(--weight-body);
 }
 
 .appbar-title {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-2) 0;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2) 0;
 }
 
 .appbar-title h1[tabindex='-1']:focus {
   outline: none;
 }
 
+.appbar-night .appbar-title {
+  padding-block: var(--space-2) var(--space-3);
+}
+
+.appbar-night h1 {
+  font-size: var(--text-2xl);
+}
+
 .crumbs {
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--space-2);
-  color: var(--color-on-field-muted);
+  color: var(--color-text-muted);
   font-size: var(--text-sm);
 }
 
@@ -72,7 +115,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  color: var(--color-on-field-muted);
+  color: var(--color-text-muted);
   font-size: var(--text-sm);
   line-height: 1.4;
 }
@@ -101,7 +144,8 @@
 }
 
 .screen-fill .appbar-inner {
-  padding-bottom: var(--space-3);
+  max-width: none;
+  padding-bottom: var(--space-1);
 }
 
 /* The title and the List | Tree switch share a row where there is room. */
@@ -128,25 +172,21 @@
 .view-switch {
   display: flex;
   align-self: flex-start;
-  gap: var(--space-1);
-  border: 2px solid var(--color-field-line);
-  border-radius: var(--radius-md);
+  gap: var(--space-3);
 }
 
 .view-switch a {
   display: grid;
   place-items: center;
-  min-width: 88px;
+  min-width: var(--tap-min);
   min-height: var(--tap-min);
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-md);
-  font-weight: var(--weight-strong);
+  padding: 0 var(--space-2);
   text-decoration: none;
 }
 
 .view-switch a[aria-current] {
-  background: var(--color-field-accent);
-  color: var(--nb-indigo);
+  box-shadow: inset 0 -3px var(--color-accent);
+  font-weight: var(--weight-strong);
 }
 
 .view-switch a:not([aria-current]):hover {
@@ -174,12 +214,13 @@
 }
 
 .tabbar {
+  --color-focus: var(--color-field-accent);
   display: flex;
   flex-wrap: wrap;
   justify-content: space-around;
-  border-top: 2px solid var(--color-border-strong);
-  background: var(--color-surface);
-  padding: var(--space-1) var(--space-1) max(var(--space-1), env(safe-area-inset-bottom));
+  background: var(--color-bar);
+  color: var(--pd-pale);
+  padding: 0 var(--space-1) env(safe-area-inset-bottom);
 }
 
 .tabbar-home {
@@ -189,37 +230,25 @@
 .tab {
   display: flex;
   flex: 1 0 auto;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
   min-width: var(--tap-min);
-  min-height: var(--tap-min);
+  min-height: 64px;
   padding: var(--space-1) 2px;
-  border-radius: var(--radius-md);
-  color: var(--color-text-muted);
   /* Capped like the header captions, so four words keep their space at the biggest size. */
   font-size: min(var(--text-sm), 21px);
   line-height: 1.2;
   text-decoration: none;
 }
 
+/* Words only; the pictures stay for the rail's accessible order but are not drawn. */
 .tab-icon {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 32px;
-  border-radius: var(--radius-pill);
+  display: none;
 }
 
 .tab[data-current] {
-  color: var(--color-text);
+  box-shadow: inset 0 4px var(--pd-ochre);
   font-weight: var(--weight-strong);
-}
-
-.tab[data-current] .tab-icon {
-  background: var(--color-frame);
-  color: var(--color-on-frame);
 }
 
 .tab:focus-visible {
@@ -241,7 +270,7 @@
 
 @media (min-width: 900px) {
   .screen {
-    padding-left: 240px;
+    padding-left: 200px;
   }
 
   .screen-body,
@@ -265,17 +294,18 @@
   }
 
   .tabbar {
+    --color-focus: #0b5fff;
     position: fixed;
     inset: 0 auto 0 0;
     flex-direction: column;
     flex-wrap: nowrap;
     justify-content: flex-start;
-    gap: var(--tap-gap);
-    width: 240px;
-    padding: var(--space-5) var(--space-3);
+    width: 200px;
+    padding: var(--space-4) var(--space-3);
     overflow-y: auto;
-    border-top: 0;
-    border-right: var(--frame-band) solid var(--color-frame);
+    border-right: 1px solid var(--color-border);
+    background: var(--color-bg);
+    color: var(--color-text);
   }
 
   .tabbar-home {
@@ -284,17 +314,21 @@
     min-height: var(--tap-min);
     margin-bottom: var(--space-4);
     padding: 0 var(--space-3);
-    border-radius: var(--radius-md);
     text-decoration: none;
   }
 
   .tab {
     flex: 0 0 auto;
-    flex-direction: row;
     justify-content: flex-start;
-    gap: var(--space-2);
-    padding: var(--space-1) var(--space-2);
+    min-height: var(--tap-min);
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-md);
     font-size: var(--text-md);
+  }
+
+  .tab[data-current] {
+    background: var(--color-surface-sunk);
+    box-shadow: none;
   }
 
   .tab:hover {
@@ -303,5 +337,10 @@
 
   .appbar-brand {
     visibility: hidden;
+  }
+
+  /* Short list on the left, the family title on one line above it. */
+  .screen-fill .appbar-row {
+    min-height: var(--tap-min);
   }
 }
