@@ -195,24 +195,19 @@ export interface OpenedEnvelope extends EnvelopeContent {
   header: EnvelopeHeader
 }
 
-// Checks stream and kind, signer device, signature, decryption, padding and author. Not exported
-// from the package: openTreeEnvelope and openVaultEnvelope add the membership, replay and
-// ownership checks.
-export function decryptEnvelope(
+// Checks stream and kind, then decrypts and unpads. It proves nothing about who wrote: the caller
+// has verified the signature, or goes on to call decryptEnvelope.
+export function readEnvelopeContent(
   envelope: Uint8Array,
-  options: DecryptEnvelopeOptions,
+  options: Omit<DecryptEnvelopeOptions, 'signer'>,
 ): OpenedEnvelope {
-  const { header, headerBytes, ciphertext, signature } = parseEnvelope(envelope)
-  const { keys, detailsKeys, signer } = options
+  const { header, headerBytes, ciphertext } = parseEnvelope(envelope)
+  const { keys, detailsKeys, kinds } = options
   const isTree = !(keys instanceof VaultKey)
   const expectedStream = isTree ? keys.treeId : keys.accountId
   if (header.streamId !== expectedStream) fail('wrong-context', 'stream')
   if (isTree === (header.kind === 'vault')) fail('wrong-context', 'kind')
-  if (!options.kinds.includes(header.kind)) fail('wrong-context', 'kind')
-  if (header.deviceId !== signer.deviceId) fail('wrong-context', 'device')
-  if (!verifyDetached(signature, envelopeSigningMessage(envelope), signer.publicKey)) {
-    fail('bad-signature')
-  }
+  if (!kinds.includes(header.kind)) fail('wrong-context', 'kind')
   let subkey: Uint8Array
   if (isTree) {
     const ring = envelopeScope(header.kind) === 'details' ? detailsKeys : keys
@@ -229,8 +224,25 @@ export function decryptEnvelope(
   } finally {
     zero(subkey)
   }
-  if (content.authorAccountId !== signer.accountId) fail('wrong-context', 'author')
   return { header, ...content }
+}
+
+// Checks signer device, signature, decryption, padding and author, besides the above. Not exported
+// from the package: openTreeEnvelope and openVaultEnvelope add the membership, replay and
+// ownership checks.
+export function decryptEnvelope(
+  envelope: Uint8Array,
+  options: DecryptEnvelopeOptions,
+): OpenedEnvelope {
+  const { header, signature } = parseEnvelope(envelope)
+  const { signer } = options
+  if (header.deviceId !== signer.deviceId) fail('wrong-context', 'device')
+  if (!verifyDetached(signature, envelopeSigningMessage(envelope), signer.publicKey)) {
+    fail('bad-signature')
+  }
+  const opened = readEnvelopeContent(envelope, options)
+  if (opened.authorAccountId !== signer.accountId) fail('wrong-context', 'author')
+  return opened
 }
 
 export function openEnvelope(envelope: Uint8Array, options: OpenEnvelopeOptions): OpenedEnvelope {
@@ -247,6 +259,8 @@ export interface StreamPosition extends ChainPosition {
 export interface ReplayGuardState {
   // By `kind/streamId/base64url(signing key)`; the hash is base64url.
   streams: Record<string, { counter: number; epoch: number; hash: string }>
+  // The newest envelope accepted from each stream in each epoch, under the same keys.
+  epochs: Record<string, Record<string, { counter: number; hash: string }>>
   // Documents this reader loaded from a snapshot.
   fromSnapshot: KeyScope[]
 }
@@ -261,12 +275,24 @@ export interface ReplayGuardState {
 // from a snapshot's contents or from the server. The sync package persists it.
 export class ReplayGuard {
   private readonly streams = new Map<string, StreamPosition>()
+  private readonly epochs = new Map<string, Map<number, ChainPosition>>()
   private readonly fromSnapshot: Set<KeyScope>
 
   constructor(state?: ReplayGuardState) {
     this.fromSnapshot = new Set(state?.fromSnapshot)
     for (const [slot, { counter, epoch, hash }] of Object.entries(state?.streams ?? {})) {
       this.streams.set(slot, { counter, epoch, hash: fromBase64Url(hash) })
+    }
+    for (const [slot, epochs] of Object.entries(state?.epochs ?? {})) {
+      this.epochs.set(
+        slot,
+        new Map(
+          Object.entries(epochs).map(([epoch, { counter, hash }]) => [
+            Number(epoch),
+            { counter, hash: fromBase64Url(hash) },
+          ]),
+        ),
+      )
     }
   }
 
@@ -307,11 +333,11 @@ export class ReplayGuard {
 
   accept(header: EnvelopeHeader, signerPublicKey: Uint8Array, hash: Uint8Array): void {
     this.check(header, signerPublicKey)
-    this.streams.set(ReplayGuard.slot(header.kind, header.streamId, signerPublicKey), {
-      counter: header.counter,
-      epoch: header.epoch,
-      hash: new Uint8Array(hash),
-    })
+    const slot = ReplayGuard.slot(header.kind, header.streamId, signerPublicKey)
+    const position = { counter: header.counter, hash: new Uint8Array(hash) }
+    this.streams.set(slot, { ...position, epoch: header.epoch })
+    const epochs = this.epochs.get(slot) ?? new Map<number, ChainPosition>()
+    this.epochs.set(slot, epochs.set(header.epoch, position))
   }
 
   // Gives up on the envelopes before this one, only after the person has been warned that they are
@@ -327,20 +353,57 @@ export class ReplayGuard {
   }
 
   // Streams in which this reader accepted something the log's rotations did not record: the author
-  // wrote two histories and the server showed this reader the other one. Check after every rotation
-  // and, if any, rebuild the document with a fresh guard.
+  // wrote two histories and the server showed this reader the other one, or a rotation left the
+  // stream out or cut it short (review 3, H1), and then new devices refuse what this one holds.
+  // Check after every rotation. If any, warn the person and keep what this device holds; only then
+  // rebuild the document with a fresh guard.
   conflicts(log: {
     treeId: string
+    // The current epoch. Every earlier one is closed.
+    epoch: number
     cutoffs(): (Cutoff & { epoch: number })[]
   }): { kind: EnvelopeKind; devicePublicKey: Uint8Array; epoch: number }[] {
-    return log
-      .cutoffs()
-      .filter(({ epoch, kind, devicePublicKey, counter, hash }) => {
-        const last = this.last(kind, log.treeId, devicePublicKey)
-        if (last.counter === counter) return !equalBytes(last.hash, hash)
-        return last.epoch === epoch && last.counter > counter
+    const found = new Map<
+      string,
+      { kind: EnvelopeKind; devicePublicKey: Uint8Array; epoch: number }
+    >()
+    const report = (kind: EnvelopeKind, devicePublicKey: Uint8Array, epoch: number): void => {
+      found.set(`${epoch}/${kind}/${toBase64Url(devicePublicKey)}`, {
+        kind,
+        devicePublicKey,
+        epoch,
       })
-      .map(({ kind, devicePublicKey, epoch }) => ({ kind, devicePublicKey, epoch }))
+    }
+    const cutoffs = log.cutoffs()
+    const recorded = new Map(
+      cutoffs.map((cutoff) => [
+        `${cutoff.epoch}/${ReplayGuard.slot(cutoff.kind, log.treeId, cutoff.devicePublicKey)}`,
+        cutoff,
+      ]),
+    )
+    // Everything accepted in a closed epoch must lie at or before that epoch's cutoff.
+    for (const [slot, epochs] of this.epochs) {
+      const [kind, stream, key] = slot.split('/') as [EnvelopeKind, string, string]
+      if (stream !== log.treeId) continue
+      for (const [epoch, position] of epochs) {
+        if (epoch >= log.epoch) continue
+        const cutoff = recorded.get(`${epoch}/${slot}`)
+        if (cutoff === undefined || position.counter > cutoff.counter) {
+          report(kind, fromBase64Url(key), epoch)
+        }
+      }
+    }
+    // And where the reader holds the very counter a rotation recorded, it must be that envelope.
+    for (const { epoch, kind, devicePublicKey, counter, hash } of cutoffs) {
+      const slot = ReplayGuard.slot(kind, log.treeId, devicePublicKey)
+      const held = [this.last(kind, log.treeId, devicePublicKey)].concat(
+        [...(this.epochs.get(slot)?.values() ?? [])].map((one) => ({ ...one, epoch })),
+      )
+      if (held.some((one) => one.counter === counter && !equalBytes(one.hash, hash))) {
+        report(kind, devicePublicKey, epoch)
+      }
+    }
+    return [...found.values()]
   }
 
   // The streams of one tree whose newest accepted envelope was sealed in `epoch`.
@@ -370,6 +433,17 @@ export class ReplayGuard {
         [...this.streams].map(([slot, { counter, epoch, hash }]) => [
           slot,
           { counter, epoch, hash: toBase64Url(hash) },
+        ]),
+      ),
+      epochs: Object.fromEntries(
+        [...this.epochs].map(([slot, epochs]) => [
+          slot,
+          Object.fromEntries(
+            [...epochs].map(([epoch, { counter, hash }]) => [
+              epoch,
+              { counter, hash: toBase64Url(hash) },
+            ]),
+          ),
         ]),
       ),
       fromSnapshot: [...this.fromSnapshot],
