@@ -1,78 +1,84 @@
 /*
-  Copy of docs/brand/tokens.css (Direction A, "Kanga"). Only the font family names differ:
-  they match the self-hosted @fontsource-variable packages. App-only tokens live in base.css.
+  Copy of docs/brand/tokens.css ("Pindo"). Only the font family names differ:
+  they match the self-hosted @fontsource-variable packages. Site-only styles live in site.css.
 */
 
 :root {
   /* ---------- Colour: brand ---------- */
-  --nb-indigo: #1c1e4a;
-  --nb-paper: #fbfaf5;
-  --nb-saffron: #f4b400;
-  --nb-leaf: #1e7a4c;
-  --nb-red: #c4122f;
-  --nb-mist: #e6e8f5;
+  --pd-cotton: #fbf8f5;
+  --pd-clay: #eee2da;
+  --pd-soot: #221a1b;
+  --pd-madder: #6d1f2e;
+  --pd-night: #172f2c;
+  --pd-ochre: #d29a3a; /* ornament only, never text on light ground */
+  --pd-pale: #f6ece4;
+
+  /* Older names, kept so screens written for them pick up the new palette. */
+  --nb-indigo: var(--pd-soot);
+  --nb-paper: var(--pd-cotton);
+  --nb-saffron: var(--pd-ochre);
+  --nb-mist: var(--pd-clay);
 
   /* ---------- Colour: roles (light) ---------- */
-  --color-bg: var(--nb-paper);
+  --color-bg: var(--pd-cotton);
   --color-surface: #ffffff;
-  --color-surface-sunk: var(--nb-mist);
-  --color-text: var(--nb-indigo); /* 15.1:1 on bg */
-  --color-text-muted: #3d3f66; /* 9.6:1 on bg */
-  --color-border: #c9cbe0;
-  --color-border-strong: var(--nb-indigo);
-
-  --color-frame: var(--nb-saffron); /* the pindo border band */
-  --color-on-frame: var(--nb-indigo); /* 8.5:1 */
-
-  --color-primary: var(--nb-indigo);
-  --color-on-primary: var(--nb-paper); /* 15.1:1 */
-  --color-primary-hover: #2b2e68;
-
-  --color-success: var(--nb-leaf); /* 5.1:1 as text on bg */
-  --color-on-success: #ffffff; /* 5.3:1 */
-  --color-success-soft: #dff1e7;
-
-  --color-danger: var(--nb-red); /* 5.8:1 as text on bg */
-  --color-on-danger: #ffffff; /* 6.0:1 */
-  --color-danger-soft: #fbe3e6;
-
-  --color-focus: #0b5fff; /* focus ring, distinct from every brand colour */
-  --color-selection: rgba(244, 180, 0, 0.45);
+  --color-surface-sunk: var(--pd-clay);
+  --color-text: var(--pd-soot); /* 16.1:1 on bg */
+  --color-text-muted: #55464a; /* 8.4:1 on bg */
+  --color-border: #d3c3ba;
+  --color-border-strong: var(--pd-soot);
+  --color-frame: var(--pd-madder);
+  --color-on-frame: var(--pd-pale); /* 10:1 on madder */
+  --color-accent: var(--pd-madder); /* 10.5:1 on bg */
+  --color-house: var(--pd-madder); /* one colour for every co-wife, so colour never ranks them */
+  --color-on-house: var(--pd-pale);
+  --color-primary: var(--pd-madder);
+  --color-on-primary: var(--pd-cotton);
+  --color-primary-hover: #561823;
+  --color-success: #1d6347;
+  --color-on-success: #ffffff;
+  --color-success-soft: #dfeae2;
+  --color-danger: #a3151b;
+  --color-on-danger: #ffffff;
+  --color-danger-soft: #f6dcd9;
+  --color-focus: #0b5fff;
+  --color-selection: #ebc98e;
 
   /* Relationship lines: colour plus line style, never colour alone */
-  --line-biological: var(--nb-indigo);
-  --line-partner: var(--nb-saffron);
-  --line-adopted: var(--nb-leaf);
-  --line-unknown: #6b6d8f;
-  --line-width: 4px;
+  --line-biological: var(--pd-soot);
+  --line-partner: var(--pd-madder);
+  --line-adopted: #1d6347;
+  --line-unknown: #7d6a6e;
+  --line-width: 2px;
 
   /* ---------- Type ---------- */
   --font-display: 'Archivo Variable', 'Arial Narrow', sans-serif;
   --font-body:
     'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible', system-ui, sans-serif;
-  --display-width: 87; /* font-variation-settings "wdth" */
+  --stretch-display: 112%;
 
   /* Base is 20px. Ratio 1.25. Nothing an elder must read uses a step below --text-sm. */
   --text-base-px: 20px;
   --text-scale: 1;
-  --text-xs: calc(16px * var(--text-scale)); /* print footers and legal only */
+  --text-xs: calc(16px * var(--text-scale));   /* print footers and legal only */
   --text-sm: calc(18px * var(--text-scale));
-  --text-md: calc(20px * var(--text-scale)); /* body */
+  --text-md: calc(20px * var(--text-scale));   /* body */
   --text-lg: calc(25px * var(--text-scale));
-  --text-xl: calc(31px * var(--text-scale)); /* screen titles */
+  --text-xl: calc(31px * var(--text-scale));   /* screen titles */
   --text-2xl: calc(39px * var(--text-scale));
-  --text-3xl: calc(49px * var(--text-scale)); /* relationship reveal */
-  --text-4xl: calc(61px * var(--text-scale)); /* marketing hero */
+  --text-3xl: calc(49px * var(--text-scale));  /* relationship reveal */
+  --text-4xl: calc(61px * var(--text-scale));  /* marketing hero */
 
-  --leading-tight: 1.1;
+  --leading-tight: 1.14;
   --leading-snug: 1.3;
   --leading-body: 1.55;
-  --tracking-display: -0.02em;
+  --tracking-display: -0.012em;
   --tracking-caps: 0.04em;
   --weight-body: 400;
   --weight-strong: 700;
-  --weight-display: 850;
-  --measure: 34em; /* ~65ch at body size */
+  --weight-display: 520;
+  --weight-heading: 600;
+  --measure: 34em;              /* ~65ch at body size */
 
   /* ---------- Spacing (4px grid) ---------- */
   --space-1: 4px;
@@ -85,94 +91,99 @@
   --space-8: 64px;
   --space-9: 96px;
 
-  --tap-min: 56px; /* minimum touch target */
-  --tap-gap: 12px; /* minimum gap between targets */
+  --tap-min: 56px;              /* minimum touch target */
+  --tap-gap: 12px;              /* minimum gap between targets */
   --gutter: 16px;
-  --frame-band: 12px; /* pindo border on screens; print uses 10mm */
+  --frame-band: 10px;
+  --band-height: 30px; /* the printed pindo, used along one edge only */
 
   /* ---------- Radius ---------- */
-  --radius-sm: 8px; /* inputs, chips */
-  --radius-md: 12px; /* buttons */
-  --radius-lg: 16px; /* cards, sheets */
-  --radius-pill: 999px; /* small toggles only */
+  --radius-sm: 4px;             /* inputs, chips */
+  --radius-md: 4px;            /* buttons */
+  --radius-lg: 8px;            /* cards, sheets */
+  --radius-pill: 999px;         /* small toggles only */
 
-  /* ---------- Shadows (offset + soft blur, tinted with indigo) ---------- */
-  --shadow-1: 0 1px 2px rgba(28, 30, 74, 0.08), 0 2px 6px rgba(28, 30, 74, 0.06);
-  --shadow-2: 0 4px 12px rgba(28, 30, 74, 0.1), 0 2px 4px rgba(28, 30, 74, 0.06);
-  --shadow-3: 0 12px 32px rgba(28, 30, 74, 0.16), 0 4px 8px rgba(28, 30, 74, 0.08);
+  /* ---------- Shadows (offset + soft blur, tinted with soot) ---------- */
+  --shadow-1: 0 1px 2px rgba(34, 26, 27, 0.08), 0 2px 6px rgba(34, 26, 27, 0.06);
+  --shadow-2: 0 4px 12px rgba(34, 26, 27, 0.10), 0 2px 4px rgba(34, 26, 27, 0.06);
+  --shadow-3: 0 12px 32px rgba(34, 26, 27, 0.16), 0 4px 8px rgba(34, 26, 27, 0.08);
 
   /* ---------- Motion ---------- */
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* exponential ease-out */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);       /* exponential ease-out */
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --dur-fast: 120ms; /* presses, toggles */
-  --dur-base: 220ms; /* screen changes */
-  --dur-slow: 420ms; /* the relationship path drawing in */
-  --dur-reveal: 900ms; /* the one authored moment: "you are related" */
+  --dur-fast: 120ms;            /* presses, toggles */
+  --dur-base: 220ms;            /* screen changes */
+  --dur-slow: 420ms;            /* the relationship path drawing in */
+  --dur-reveal: 900ms;          /* the one authored moment: "you are related" */
 }
 
 /* Elder text-size settings */
-:root[data-text='bigger'] {
-  --text-scale: 1.2;
-} /* body 24px */
-:root[data-text='biggest'] {
-  --text-scale: 1.4;
-} /* body 28px */
+:root[data-text='bigger'] { --text-scale: 1.2; }   /* body 24px */
+:root[data-text='biggest'] { --text-scale: 1.4; }  /* body 28px */
 
 /* ---------- Dark mode ---------- */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --color-bg: #11132b;
-    --color-surface: #1c1f40;
-    --color-surface-sunk: #171936;
-    --color-text: #f3f1e8; /* 16.1:1 */
-    --color-text-muted: #a9abc8; /* 8.1:1 */
-    --color-border: #34375e;
-    --color-border-strong: #f3f1e8;
-    --color-frame: #f6c33a;
-    --color-on-frame: #11132b; /* 11.1:1 */
-    --color-primary: #f6c33a;
-    --color-on-primary: #11132b;
-    --color-primary-hover: #ffd35c;
-    --color-success: #4fc48c; /* 8.3:1 */
-    --color-on-success: #11132b;
-    --color-success-soft: #17382c;
-    --color-danger: #ff7a86; /* 7.3:1 */
-    --color-on-danger: #11132b;
-    --color-danger-soft: #3d1a24;
+    --color-bg: #191314;
+    --color-surface: #231b1c;
+    --color-surface-sunk: #2d2223;
+    --color-text: #f4eae3;
+    --color-text-muted: #c7b6b4;
+    --color-border: #4a393b;
+    --color-border-strong: #f4eae3;
+    --color-frame: var(--pd-madder);
+    --color-on-frame: var(--pd-pale);
+    --color-accent: #edb4ae;
+    --color-house: #6d1f2e;
+    --color-on-house: var(--pd-pale);
+    --color-primary: #edb4ae;
+    --color-on-primary: #2b0b12;
+    --color-primary-hover: #f6c9c4;
+    --color-success: #78c9a3;
+    --color-on-success: #0d1f17;
+    --color-success-soft: #1c352a;
+    --color-danger: #ff8a80;
+    --color-on-danger: #2b0907;
+    --color-danger-soft: #43201d;
     --color-focus: #7fb0ff;
-    --line-biological: #f3f1e8;
-    --line-partner: #f6c33a;
-    --line-adopted: #4fc48c;
-    --line-unknown: #a9abc8;
+    --color-selection: #6b4d1c;
+    --line-biological: #f4eae3;
+    --line-partner: #edb4ae;
+    --line-adopted: #78c9a3;
+    --line-unknown: #c7b6b4;
     --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.45);
     --shadow-3: 0 12px 32px rgba(0, 0, 0, 0.55);
   }
 }
 :root[data-theme='dark'] {
-  --color-bg: #11132b;
-  --color-surface: #1c1f40;
-  --color-surface-sunk: #171936;
-  --color-text: #f3f1e8;
-  --color-text-muted: #a9abc8;
-  --color-border: #34375e;
-  --color-border-strong: #f3f1e8;
-  --color-frame: #f6c33a;
-  --color-on-frame: #11132b;
-  --color-primary: #f6c33a;
-  --color-on-primary: #11132b;
-  --color-primary-hover: #ffd35c;
-  --color-success: #4fc48c;
-  --color-on-success: #11132b;
-  --color-success-soft: #17382c;
-  --color-danger: #ff7a86;
-  --color-on-danger: #11132b;
-  --color-danger-soft: #3d1a24;
+  --color-bg: #191314;
+  --color-surface: #231b1c;
+  --color-surface-sunk: #2d2223;
+  --color-text: #f4eae3;
+  --color-text-muted: #c7b6b4;
+  --color-border: #4a393b;
+  --color-border-strong: #f4eae3;
+  --color-frame: var(--pd-madder);
+  --color-on-frame: var(--pd-pale);
+  --color-accent: #edb4ae;
+  --color-house: #6d1f2e;
+  --color-on-house: var(--pd-pale);
+  --color-primary: #edb4ae;
+  --color-on-primary: #2b0b12;
+  --color-primary-hover: #f6c9c4;
+  --color-success: #78c9a3;
+  --color-on-success: #0d1f17;
+  --color-success-soft: #1c352a;
+  --color-danger: #ff8a80;
+  --color-on-danger: #2b0907;
+  --color-danger-soft: #43201d;
   --color-focus: #7fb0ff;
-  --line-biological: #f3f1e8;
-  --line-partner: #f6c33a;
-  --line-adopted: #4fc48c;
-  --line-unknown: #a9abc8;
+  --color-selection: #6b4d1c;
+  --line-biological: #f4eae3;
+  --line-partner: #edb4ae;
+  --line-adopted: #78c9a3;
+  --line-unknown: #c7b6b4;
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.45);
   --shadow-3: 0 12px 32px rgba(0, 0, 0, 0.55);

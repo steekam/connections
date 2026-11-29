@@ -8,40 +8,30 @@
 :root {
   color-scheme: light;
 
-  /* The indigo field inside a kanga frame, and what sits on it. */
-  --color-field: var(--nb-indigo);
-  --color-on-field: var(--nb-paper); /* 15.1:1 */
-  --color-on-field-muted: #d5d7ee; /* 11:1 */
-  --color-field-accent: var(--nb-saffron); /* 8.5:1 */
-  --color-field-line: rgba(251, 250, 245, 0.34);
-
-  /* Control edges need 3:1 against the page; --color-border is for dividers only. */
-  --color-control-border: #6b6d8f;
-  --color-hover: rgba(28, 30, 74, 0.07);
+  /* The night-green field of a record or an answer, and what sits on it. */
+  --color-field: var(--pd-night);
+  --color-on-field: var(--pd-pale);
+  --color-on-field-muted: #c9d5d0;
+  --color-field-accent: #f6ece4;
+  --color-field-line: rgba(246, 236, 228, 0.3);
+  --color-control-border: #857175;
+  --color-hover: rgba(34, 26, 27, 0.07);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --color-field: #1c1f40;
-    --color-on-field: #f3f1e8;
-    --color-on-field-muted: #c9cbe0;
-    --color-field-accent: #f6c33a;
-    --color-field-line: rgba(243, 241, 232, 0.3);
-    --color-control-border: #8a8db0;
-    --color-hover: rgba(243, 241, 232, 0.1);
+    --color-field: var(--pd-night);
+    --color-control-border: #947f82;
+    --color-hover: rgba(244, 234, 227, 0.1);
   }
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --color-field: #1c1f40;
-  --color-on-field: #f3f1e8;
-  --color-on-field-muted: #c9cbe0;
-  --color-field-accent: #f6c33a;
-  --color-field-line: rgba(243, 241, 232, 0.3);
-  --color-control-border: #8a8db0;
-  --color-hover: rgba(243, 241, 232, 0.1);
+  --color-field: var(--pd-night);
+  --color-control-border: #947f82;
+  --color-hover: rgba(244, 234, 227, 0.1);
 }
 
 :root[data-motion='reduced'] {
@@ -92,11 +82,16 @@ h2,
 h3 {
   margin: 0;
   font-family: var(--font-display);
-  font-stretch: 87%;
+  font-stretch: var(--stretch-display);
   font-weight: var(--weight-display);
   letter-spacing: var(--tracking-display);
   line-height: var(--leading-tight);
   text-wrap: balance;
+}
+
+h2,
+h3 {
+  font-weight: var(--weight-heading);
 }
 
 h1 {
@@ -122,7 +117,7 @@ p {
 a {
   color: inherit;
   text-underline-offset: 0.2em;
-  text-decoration-thickness: 2px;
+  text-decoration-thickness: 1.5px;
 }
 
 button,
@@ -151,9 +146,15 @@ ul {
   white-space: nowrap;
 }
 
-/* The pindo: a kanga's patterned border. */
+/* The pindo, a kanga's border. A plain dyed edge, and the printed band used once per screen. */
 .pindo {
-  background: var(--color-frame) url('./pindo.svg') 0 0 / 24px 24px;
+  background: var(--color-frame);
+}
+
+.band {
+  flex: none;
+  height: var(--band-height);
+  background: var(--pd-madder) url('./pindo.svg') repeat-x;
 }
 
 #old-browser {
