@@ -16,5 +16,8 @@
     "@tawi/crypto": "workspace:*",
     "@tawi/domain": "workspace:*",
     "yjs": "13.6.33"
+  },
+  "devDependencies": {
+    "fast-check": "4.11.0"
   }
 }
