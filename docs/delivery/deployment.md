@@ -173,22 +173,13 @@ In any web app with end-to-end encryption, whoever controls the server can serve
 - **Feedback** goes to `/api/feedback`, limited to 5 a minute per address (`FEEDBACK_LIMIT`). Each message is stored in the D1 table `feedback`, then emailed if `SUPPORT_MAIL` and `SUPPORT_EMAIL` are set. `emailed_at` is NULL when no email went out. Read the stored messages with `wrangler d1 execute tawi-prod --env production --remote --command "SELECT * FROM feedback ORDER BY id DESC LIMIT 20"`.
 - **Uptime:** `.github/workflows/uptime.yml` checks the app, the API and the landing page daily.
 
-### Feedback email: not set up yet
+### Feedback email
 
-Checked on 2026-11-29. Nothing on the Cloudflare account was changed.
+Set up on 2026-11-29 through the Cloudflare API, on the user's choice:
 
-- Email Routing on `steekam.me` is off (`enabled: false`, `unconfigured`), and the account has no destination addresses.
-- The zone already has an MX record: public DNS answers `10 _dc-mx.f1e994188ee1.steekam.me`, which resolves to `34.67.25.108`. Cloudflare makes up such a name when an MX record points at a proxied hostname.
-- Enabling Email Routing needs the MX records `route1`, `route2` and `route3.mx.cloudflare.net` in place of that one, plus an SPF and a DKIM TXT record. Brief 39 says to ask first, so it waits for the owner.
-- The zone has no SPF or DMARC record today.
-
-Once the owner agrees that nothing receives mail through the old MX record:
-
-1. In the Cloudflare dashboard, open steekam.me → Email → Email Routing, delete the old MX record and enable routing.
-2. Add the `SUPPORT_EMAIL` address as a destination (`wrangler email routing addresses create <address>`) and click the link Cloudflare sends it.
-3. Uncomment `send_email` in `env.production` of `apps/api/wrangler.jsonc`, then deploy.
-
-Before the next deploy, also apply migration `0004_feedback.sql` (`mise run deploy:prod` does it). If the deploy says Analytics Engine is not enabled, enable it once in the dashboard under Workers → Analytics Engine.
+- Email Routing is enabled for the **`tawi.steekam.me` subdomain only**. Cloudflare added MX records (`route1`, `route2`, `route3.mx.cloudflare.net`) and an SPF TXT record on `tawi.steekam.me`. The apex `steekam.me` MX record and its mail are untouched.
+- Destination address `kamauwanyee+tawi-support@gmail.com` is added to the account. Cloudflare sent it a verification email; **mail only flows after that link is clicked.**
+- The Worker sends from `support@tawi.steekam.me` through the `SUPPORT_MAIL` `send_email` binding in `env.production`. Feedback is stored in D1 first, so nothing is lost before verification.
 
 ## Backups of ciphertext
 

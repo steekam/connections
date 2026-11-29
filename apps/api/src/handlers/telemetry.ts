@@ -6,7 +6,7 @@ import { HttpApiBuilder } from 'effect/http-api'
 import { WorkerEnv, type Env } from '../env'
 import { logEvent } from '../log'
 
-export const SUPPORT_SENDER = 'tawi-support@steekam.me'
+export const SUPPORT_SENDER = 'support@tawi.steekam.me'
 
 /**
  * Fixed columns, so queries can name them: blob1 event, blob2 app version, blob3 screen,
