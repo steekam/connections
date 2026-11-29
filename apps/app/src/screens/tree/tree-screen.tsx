@@ -44,7 +44,8 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
   const navigate = useNavigate()
   const saved = memory.get(props.focusId)
   const [expanded, setExpanded] = createSignal<PersonId[]>(saved?.expanded ?? [])
-  const [view, setView] = createSignal<View | undefined>(saved?.view)
+  /** Where the person has put the chart. Until they move it, the opening view applies. */
+  const [moved, setMoved] = createSignal<View | undefined>(saved?.view)
   const [size, setSize] = createSignal<Size | undefined>()
   const [drawn, setDrawn] = createSignal<{ model: ChartModel; scene: Scene } | undefined>()
   const [finding, setFinding] = createSignal(false)
@@ -64,9 +65,22 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
     }),
   )
 
+  const opening = ({ scene, model }: { scene: Scene; model: ChartModel }, window: Size) =>
+    openingView(scene, window, surroundings(scene, model, props.focusId))
+  const base = createMemo(() => {
+    const chart = drawn()
+    const window = size()
+    return chart && window ? opening(chart, window) : undefined
+  })
+  const view = () => moved() ?? base()
+  const move = (change: (from: View) => View) =>
+    setMoved((last) => {
+      const from = last ?? base()
+      return from && change(from)
+    })
+
   /** The card that must not move when the chart is drawn again. */
   let anchor: string = props.focusId
-  let shown: Scene | undefined
   const cardOf = (scene: Scene, id: string) => scene.cards.find((card) => card.id === id)
 
   createEffect(
@@ -75,18 +89,16 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
       let stale = false
       void layout(model, { scale }).then(({ scene, ms }) => {
         if (stale) return
+        const shown = drawn()?.scene
         const before = shown && cardOf(shown, anchor)
         const after = cardOf(scene, anchor)
-        shown = scene
-        if (before && after) {
-          setView(
-            (v) =>
-              v && {
-                ...v,
-                x: v.x + (before.x - after.x) * v.k,
-                y: v.y + (before.y - after.y) * v.k,
-              },
-          )
+        const now = view()
+        if (before && after && now) {
+          setMoved({
+            ...now,
+            x: now.x + (before.x - after.x) * now.k,
+            y: now.y + (before.y - after.y) * now.k,
+          })
         }
         // Read by the tests and the performance report.
         document.documentElement.dataset['chartMs'] = ms.toFixed(1)
@@ -98,22 +110,12 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
     },
   )
 
-  const opening = ({ scene, model }: { scene: Scene; model: ChartModel }, window: Size) =>
-    openingView(scene, window, surroundings(scene, model, props.focusId))
-
-  createEffect(
-    () => ({ chart: drawn(), window: size(), placed: view() !== undefined }),
-    ({ chart, window, placed }) => {
-      if (chart && window && !placed) setView(opening(chart, window))
-    },
-  )
-
   let frame = 0
   const glide = (to: View) => {
     cancelAnimationFrame(frame)
     const from = view()
     if (!from || still()) {
-      setView(to)
+      setMoved(to)
       return
     }
     const started = performance.now()
@@ -121,7 +123,7 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
       const t = Math.min(1, (now - started) / GLIDE_MS)
       const eased = 1 - (1 - t) ** 4
       const between = (a: number, b: number) => a + (b - a) * eased
-      setView({ x: between(from.x, to.x), y: between(from.y, to.y), k: between(from.k, to.k) })
+      setMoved({ x: between(from.x, to.x), y: between(from.y, to.y), k: between(from.k, to.k) })
       if (t < 1) frame = requestAnimationFrame(step)
     }
     frame = requestAnimationFrame(step)
@@ -130,9 +132,8 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
   const zoom = (factor: number) => {
     const chart = drawn()
     const window = size()
-    const now = view()
-    if (!chart || !window || !now) return
-    setView(zoomAt(now, factor, window.width / 2, window.height / 2, chart.scene, window))
+    if (!chart || !window) return
+    move((now) => zoomAt(now, factor, window.width / 2, window.height / 2, chart.scene, window))
   }
 
   const backToMe = () => {
@@ -161,7 +162,7 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
 
   onSettled(() => () => {
     cancelAnimationFrame(frame)
-    memory.set(props.focusId, { expanded: expanded(), view: view() })
+    memory.set(props.focusId, { expanded: expanded(), view: moved() })
   })
 
   const around = () => {
@@ -241,7 +242,7 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
           onSize={setSize}
           onView={(change) => {
             cancelAnimationFrame(frame)
-            setView((v) => v && change(v))
+            move(change)
           }}
           onOpen={(id) => navigate(`/family/person/${id}`)}
           onAdd={(relative) => navigate(`/family/person/${props.focusId}/add/${relative}`)}

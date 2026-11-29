@@ -43,6 +43,12 @@
   padding: var(--space-2) var(--gutter);
 }
 
+/* A finger or mouse on a card drags the chart, not the link. */
+.tree-chart a {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
 .chart-card,
 .chart-more,
 .chart-ghost {

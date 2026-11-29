@@ -105,7 +105,7 @@ test('every screen has a title and a way back', async ({ page }) => {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 }), path).toBeVisible()
     await expect(page.getByRole('heading', { name: 'We cannot find that page' }), path).toBeHidden()
-    await expect(page.getByRole('button', { name: 'Back' }), path).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Back', exact: true }), path).toBeVisible()
   }
 })
 

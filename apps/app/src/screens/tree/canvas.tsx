@@ -148,6 +148,12 @@ export const Canvas = (props: CanvasProps) => {
     }
   })
 
+  const partnerOf = (familyId: string): string => {
+    const family = props.model.families.find((f) => f.id === familyId)
+    const partner = family?.parents.find((id) => id !== family.hub)
+    return (partner && people().get(partner)?.given) || ''
+  }
+
   const cardKey = (card: SceneCard) => card.id || card.ghost || `unknown:${card.household}`
 
   return (
@@ -158,6 +164,8 @@ export const Canvas = (props: CanvasProps) => {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      // WebKit would start dragging a link itself and cancel the pointer.
+      onDragStart={(event: DragEvent) => event.preventDefault()}
       onKeyDown={onKeyDown}
       onScroll={() => {
         // Focusing a card must not scroll the window under the chart.
@@ -178,7 +186,17 @@ export const Canvas = (props: CanvasProps) => {
       >
         <g transform={`translate(${props.view.x} ${props.view.y}) scale(${props.view.k})`}>
           <For each={props.scene.households} keyed={(h) => h.familyId}>
-            {(household) => <Household household={household()} scale={props.scale} />}
+            {(household) => (
+              <Household
+                household={household()}
+                partner={partnerOf(household().familyId)}
+                scale={props.scale}
+                seen={{
+                  left: -props.view.x / props.view.k,
+                  right: (props.size.width - props.view.x) / props.view.k,
+                }}
+              />
+            )}
           </For>
           <For each={props.scene.lines}>{(line) => <Line line={line} />}</For>
           <For each={props.scene.cards} keyed={cardKey}>

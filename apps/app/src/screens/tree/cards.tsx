@@ -13,13 +13,35 @@ const fit = (text: string, width: number, weight: number, size: number): string 
   return `${cut.trimEnd()}…`
 }
 
-export const Household = (props: { household: SceneHousehold; scale: number }) => {
+export const Household = (props: {
+  household: SceneHousehold
+  /** The partner who heads it. */
+  partner: string
+  scale: number
+  /** The part of the chart on screen, left and right. */
+  seen: { left: number; right: number }
+}) => {
   const h = () => props.household
   /** The saffron band, rounded at the top like the panel under it. */
   const band = () => {
     const { x, y, width, band: height } = h()
     const r = 16
     return `M ${x} ${y + height} V ${y + r} Q ${x} ${y} ${x + r} ${y} H ${x + width - r} Q ${x + width} ${y} ${x + width} ${y + r} V ${y + height} Z`
+  }
+  /**
+   * Over the partner's card while that is on screen. In a very wide household the title slides
+   * along the band to stay in view, and then says whose household this is.
+   */
+  const title = () => {
+    const { titleX, x, width } = h()
+    const half = 100 * props.scale
+    const slid = Math.min(Math.max(titleX, props.seen.left + half), props.seen.right - half)
+    const at = Math.min(Math.max(slid, x + half), x + width - half)
+    const moved = width > 3 * half && Math.abs(at - titleX) > half && props.partner
+    return {
+      x: width > 2 * half ? at : titleX,
+      text: moved ? `${h().title} · ${props.partner}` : h().title,
+    }
   }
   return (
     <g aria-hidden="true">
@@ -34,11 +56,11 @@ export const Household = (props: { household: SceneHousehold; scale: number }) =
       <path class="chart-band" d={band()} />
       <text
         class="chart-band-text"
-        x={h().titleX}
+        x={title().x}
         y={h().y + h().band / 2}
         font-size={`${19 * props.scale}px`}
       >
-        {h().title}
+        {title().text}
       </text>
     </g>
   )
@@ -70,14 +92,24 @@ export type PersonCardProps = {
 export const PersonCard = (props: PersonCardProps) => {
   const s = () => props.scale
   const room = () => props.card.width - 24 * s()
-  const years = () => [props.person.me ? 'You' : '', props.person.years].filter(Boolean).join(' · ')
   const lines = createMemo(() => {
     const scale = props.scale
     const width = props.card.width - 24 * scale
+    const { given, rest, me } = props.person
+    // "about" is shortened only when the years would not otherwise fit.
+    pen.font = `400 ${18 * scale}px ${getComputedStyle(document.body).fontFamily}`
+    const years =
+      pen.measureText(props.person.years).width > width
+        ? props.person.years.replaceAll('about ', 'c. ')
+        : props.person.years
     return [
-      { text: fit(props.person.given, width, 700, 22 * scale), kind: 'name', size: 22 },
-      { text: fit(props.person.rest, width, 400, 19 * scale), kind: 'rest', size: 19 },
-      { text: fit(years(), width, 400, 18 * scale), kind: 'years', size: 18 },
+      { text: fit(given, width, 700, 22 * scale), kind: 'name', size: 22 },
+      {
+        text: fit([me ? 'You' : '', rest].filter(Boolean).join(' · '), width, 400, 19 * scale),
+        kind: 'rest',
+        size: 19,
+      },
+      { text: fit(years, width, 400, 18 * scale), kind: 'years', size: 18 },
     ].filter((line) => line.text)
   })
   /** The text sits in the middle of the card, whatever the number of lines. */
