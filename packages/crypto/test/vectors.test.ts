@@ -203,6 +203,7 @@ async function build() {
       mode: 'view',
       role: 'viewer',
       treeKey: tree,
+      logHead: { seq: 2, hash: unhex('22'.repeat(32)) },
     })
     const spoken = await createInvite({
       ...inviteBase,

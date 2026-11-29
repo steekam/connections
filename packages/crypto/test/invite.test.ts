@@ -18,6 +18,8 @@ import { asyncErrorCode, errorCode, expectEveryBitFlipRejected, flipBit, hex } f
 
 beforeAll(init)
 
+const logHead = { seq: 4, hash: new Uint8Array(32).fill(4) }
+
 function options(override: Partial<CreateInviteOptions> = {}): CreateInviteOptions {
   return {
     inviteId: 'invite-1',
@@ -146,18 +148,19 @@ describe('handles', () => {
 describe('view mode', () => {
   test('carries the tree key and the viewer role only', async () => {
     const treeKey = generateTreeKey('tree-1', 3)
-    const created = await createInvite(options({ mode: 'view', role: 'viewer', treeKey }))
+    const created = await createInvite(options({ mode: 'view', role: 'viewer', treeKey, logHead }))
     const payload = openInvitePayload(await redeem(created.fragment), created.sealedPayload)
     expect(payload.mode).toBe('view')
     expect(payload.treeKey).toMatchObject({ treeId: 'tree-1', epoch: 3 })
     expect(reveal(payload.treeKey!)).toEqual(reveal(treeKey))
     expect(payload.detailsKey).toBeUndefined()
+    expect(payload.logHead).toEqual(logHead)
   })
 
   test('carries the details key only when the share includes living people details', async () => {
     const treeKey = generateTreeKey('tree-1', 3)
     const detailsKey = generateDetailsKey('tree-1', 3)
-    const input = options({ mode: 'view', role: 'viewer', treeKey, detailsKey })
+    const input = options({ mode: 'view', role: 'viewer', treeKey, detailsKey, logHead })
     const created = await createInvite(input)
     const payload = openInvitePayload(await redeem(created.fragment), created.sealedPayload)
     expect(payload.detailsKey).toMatchObject({ scope: 'details', treeId: 'tree-1', epoch: 3 })
@@ -167,7 +170,7 @@ describe('view mode', () => {
 
   test('refuses keys of another tree, epoch or scope', async () => {
     const treeKey = generateTreeKey('tree-1', 3)
-    const view = { mode: 'view', role: 'viewer' } as const
+    const view = { mode: 'view', role: 'viewer', logHead } as const
     for (const bad of [
       options({ ...view, treeKey: generateTreeKey('tree-2') }),
       options({ ...view, treeKey: generateDetailsKey('tree-1') }),
@@ -182,9 +185,11 @@ describe('view mode', () => {
   test('refuses writing roles, a missing key, and a key in join mode', async () => {
     const treeKey = generateTreeKey('tree-1')
     for (const bad of [
-      options({ mode: 'view', role: 'editor', treeKey }),
-      options({ mode: 'view', role: 'viewer' }),
+      options({ mode: 'view', role: 'editor', treeKey, logHead }),
+      options({ mode: 'view', role: 'viewer', logHead }),
+      options({ mode: 'view', role: 'viewer', treeKey }),
       options({ treeKey }),
+      options({ logHead }),
     ]) {
       expect(await asyncErrorCode(() => createInvite(bad))).toBe('invalid-argument')
     }

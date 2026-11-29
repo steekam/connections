@@ -442,9 +442,13 @@ describe('membership log', () => {
   })
 
   test('the creator rejects a tree the server made under their account', async () => {
-    const { tree } = await family()
+    const { tree, wanjiru } = await family()
     const forged = await Tree.create(person('wanjiru'))
     expect(await code(() => tree.view(forged.entries))).toBe('fork')
+    // The server's own tree, with the real creator's keys added as an owner.
+    const planted = await Tree.create(person('server'))
+    await planted.add(wanjiru, 'owner')
+    expect(await code(() => tree.view(planted.entries))).toBe('fork')
   })
 
   // Crypto review H4: a newcomer has no history to compare with.
@@ -489,12 +493,32 @@ describe('membership log', () => {
     expect(await code(() => swapped.tree.view(swapped.tree.entries, anchor))).toBe('fork')
   })
 
-  test('a view link anchors on the key it carries', async () => {
-    const { tree } = await family()
-    const link: LogAnchor = { type: 'view-link', treeKey: tree.keys.current }
-    expect(await code(() => tree.view(tree.entries, link))).toBe('accepted')
-    const other: LogAnchor = { type: 'view-link', treeKey: generateTreeKey(TREE) }
-    expect(await code(() => tree.view(tree.entries, other))).toBe('fork')
+  // Commitments are public in the log, so a server can copy them into a log of its own. The head
+  // travels inside the link's encrypted payload instead.
+  test('a view link anchors on the log head it carries', async () => {
+    const { tree, wanjiru } = await family()
+    const invite = await createInvite({
+      inviteId: 'invite-view',
+      mode: 'view',
+      role: 'viewer',
+      inviter: wanjiru.identity,
+      inviterAccountId: wanjiru.accountId,
+      treeId: TREE,
+      inviterName: 'Wanjiru',
+      treeTitleHint: 'Kamau',
+      treeKey: tree.keys.current,
+      logHead: tree.head!,
+    })
+    const payload = openInvitePayload(
+      await unlockInvite(parseInviteFragment(invite.fragment)),
+      invite.sealedPayload,
+    )
+    const anchor: LogAnchor = { type: 'known', head: payload.logHead! }
+    expect(await code(() => tree.view(tree.entries, anchor))).toBe('accepted')
+    const forged = await Tree.create(person('wanjiru'))
+    await forged.add(person('njeri'), 'editor')
+    await forged.add(person('juma'), 'viewer')
+    expect(await code(() => forged.view(forged.entries, anchor))).toBe('fork')
   })
 
   test('the server can check the chain and signatures without libsodium', async () => {

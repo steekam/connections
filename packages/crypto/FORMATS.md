@@ -235,12 +235,14 @@ header  = 0b 01 | inviteId id | flags u8 (bit 0: spoken code)
 plain   = mode u8 (1 join, 2 view) | role u8 (1 viewer, 2 editor, 3 owner)
           | inviterAccountId id | sign pk[32] | box pk[32] | treeId id
           | inviterName str (≤ 256) | treeTitleHint str (≤ 256)
-          | view mode only: epoch u32 | TK[32] | hasDetails u8 (0, 1) | DK[32] if 1
+          | view mode only: logSeq u64 | logHash[32] | epoch u32 | TK[32]
+            | hasDetails u8 (0, 1) | DK[32] if 1
 payload = header ‖ nonce ‖ AEAD(K_link, pad(plain), ad = header)
 ```
 
-A view-mode payload must have the viewer role. A join-mode newcomer pins the inviter and the tree id
-and accepts only the log in which that inviter added them.
+A view-mode payload must have the viewer role; its reader accepts only a log that still contains
+`logSeq`/`logHash`. A join-mode newcomer pins the inviter and the tree id and accepts only the log
+in which that inviter added them.
 
 ### Recovery share (`0c`)
 

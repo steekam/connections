@@ -178,6 +178,8 @@ interface LogState {
   // First epoch from which a device (by key, and by account and device id) writes nothing.
   revoked: Map<string, number>
   hashes: Uint8Array[]
+  // The subject of entry 0, who signed it.
+  creator: { accountId: string; signPublicKey: Uint8Array } | undefined
 }
 
 const deviceSlot = (accountId: string, deviceId: string): string => `${accountId}/${deviceId}`
@@ -266,7 +268,8 @@ export class MembershipView {
 export type LogAnchor =
   // The reader created the tree.
   | { type: 'created-by-me'; accountId: string; identity: Identity }
-  // The reader's vault holds the head it saw last (also how a second device gets its anchor).
+  // The reader's vault holds the head it saw last (also how a second device gets its anchor), or
+  // the reader came by a view-only link, whose encrypted payload carries the head.
   | { type: 'known'; head: LogHead }
   // First read after joining: the pinned inviter, from the invite payload, must have signed the
   // entry that adds the reader. That signature fixes the whole history before it.
@@ -275,9 +278,6 @@ export type LogAnchor =
       inviter: { accountId: string; signPublicKey: Uint8Array }
       invitee: { accountId: string; signPublicKey: Uint8Array; boxPublicKey: Uint8Array }
     }
-  // A view-only link carries the tree key, which the server does not know: the log must commit to
-  // it.
-  | { type: 'view-link'; treeKey: TreeKey }
 
 const sameKeys = (
   a: { signPublicKey: Uint8Array; boxPublicKey: Uint8Array },
@@ -306,6 +306,7 @@ export async function replayMembershipLog(
     cutoffs: new Map(),
     revoked: new Map(),
     hashes: [],
+    creator: undefined,
   }
   // Changes that took something away and still wait for their key rotation.
   let rotationPending = false
@@ -365,6 +366,7 @@ export async function replayMembershipLog(
 
     switch (event.type) {
       case 'tree-created': {
+        state.creator = event
         const member: MemberState = {
           role: 'owner',
           details: true,
@@ -494,10 +496,11 @@ function assertAnchor(state: LogState, anchor: LogAnchor, inviteSatisfied: boole
       break
     }
     case 'created-by-me': {
-      // Only the creator's own keys can have signed entry 0 for this account.
-      const creator = state.grants.get(1)!.get(anchor.accountId)
+      // Entry 0 carries a signature under its subject's identity, so only the creator can have
+      // made it. Being listed as an owner later proves nothing: anyone can add anyone.
+      const creator = state.creator
       if (
-        creator?.role !== 'owner' ||
+        creator?.accountId !== anchor.accountId ||
         !equalBytes(creator.signPublicKey, anchor.identity.signPublicKey)
       ) {
         fail('fork', 'not the tree I created')
@@ -507,12 +510,5 @@ function assertAnchor(state: LogState, anchor: LogAnchor, inviteSatisfied: boole
     case 'invite':
       if (!inviteSatisfied) fail('fork', 'the inviter did not add me')
       break
-    case 'view-link': {
-      const commitment = state.commitments.get(anchor.treeKey.epoch)?.main
-      if (commitment === undefined || !equalBytes(commitment, treeKeyCommitment(anchor.treeKey))) {
-        fail('fork', 'the log does not match the key in the link')
-      }
-      break
-    }
   }
 }

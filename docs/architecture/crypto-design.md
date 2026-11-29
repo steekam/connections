@@ -169,10 +169,10 @@ An append-only chain per tree. Each entry carries the tree id, its sequence numb
 
 | Reader | Anchor |
 |---|---|
-| Creator | their own identity key must be the one that created the tree |
+| Creator | entry 0 must be their own (account and identity key); being listed as an owner proves nothing |
 | Anyone who has read before | the head (sequence and hash) kept in the vault must still be in the log; the log may only grow |
 | Newcomer by join invite | the pinned inviter (from the invite payload, with the tree id) must have signed the `member added` entry for the newcomer's own keys. That signature covers `prevHash`, so it fixes all earlier history |
-| View-link reader | the log's commitment for the epoch must match the key in the link |
+| View-link reader | the head sealed in the link's payload must be in the log. Matching the tree key's commitment would not do: commitments are public, so a server can copy them |
 
 A second device or a recovered account gets the head from the vault. The vault therefore records each tree's head.
 
@@ -239,7 +239,9 @@ Someone who intercepts or is forwarded the link gets only a pending request the 
 
 **Handling the link (WP-14).** Browsers keep fragments in history and history sync. Read the fragment, call `history.replaceState` at once, keep it encrypted through sign-up, and never put it in a redirect, log or error report. `inviterName` and `treeTitleHint` are untrusted text from whoever made the link. A view-link holder keeps the tree key after the link expires, so revoking a view link rotates the key.
 
-**View mode (opt-in, read-only).** `sealed_payload` also contains `TK_e`, so the link alone opens the tree in the browser without an account, as in Excalidraw's shared links. Anyone with the link can read until it expires or is revoked; revocation stops the server serving ciphertext, and if the link was ever opened by the wrong person the owner rotates the epoch. Default expiry 24 hours. Show a clear warning.
+**Who can invite in join mode.** The inviter checks the binding MAC (only they hold `s`) and signs the `member added` entry that the newcomer anchors on, and only owners sign entries. So a join invite is created and approved by the same **owner**. Brief 13 also lets editors re-share: that needs an extra step (the editor's check passed to an owner in a way the newcomer can verify) and is not designed yet.
+
+**View mode (opt-in, read-only).** `sealed_payload` also contains the log head, `TK_e` (and `DK_e` only if the share includes living people's details), so the link alone opens the tree in the browser without an account, as in Excalidraw's shared links. Anyone with the link can read until it expires or is revoked; revocation stops the server serving ciphertext, and if the link was ever opened by the wrong person the owner rotates the epoch. Default expiry 24 hours. Show a clear warning.
 
 ## 8. Same-person proposals between trees (BRIEF 9)
 
