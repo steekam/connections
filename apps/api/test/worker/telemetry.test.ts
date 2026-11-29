@@ -86,7 +86,7 @@ test('feedback is stored and emailed', async () => {
   )
   expect(res.status).toBe(204)
   expect(sent).toMatchObject([
-    { from: { email: 'tawi-support@steekam.me' }, to: 'support@example.org' },
+    { from: { email: 'support@tawi.steekam.me' }, to: 'support@example.org' },
   ])
   const [row] = await rows()
   expect(row).toMatchObject({ kind: 'problem', rating: 4, message: feedback.message })

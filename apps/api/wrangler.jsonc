@@ -85,10 +85,10 @@
         "SUPPORT_EMAIL": "kamauwanyee+tawi-support@gmail.com",
       },
       "analytics_engine_datasets": [{ "binding": "EVENTS", "dataset": "tawi_events" }],
-      // Add once Email Routing is on for steekam.me (docs/delivery/deployment.md, "Feedback email"):
-      // "send_email": [
-      //   { "name": "SUPPORT_MAIL", "destination_address": "kamauwanyee+tawi-support@gmail.com" },
-      // ],
+      // Email Routing is on for the tawi.steekam.me subdomain only; @steekam.me mail is untouched.
+      "send_email": [
+        { "name": "SUPPORT_MAIL", "destination_address": "kamauwanyee+tawi-support@gmail.com" },
+      ],
       "d1_databases": [
         {
           "binding": "DB",
