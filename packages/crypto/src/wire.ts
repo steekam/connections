@@ -119,3 +119,22 @@ export function parseDeviceCertificate(certificate: Uint8Array): DeviceCertifica
     signature: certificate.slice(certificate.length - ENVELOPE_SIGNATURE_BYTES),
   }
 }
+
+// Server side of device registration: parses the certificate and checks that it names the account,
+// device and key in the request. The caller must still verify `signature` over `signingMessage`
+// with the account's identity signing key (WebCrypto Ed25519).
+export function parseDeviceCertificateFor(
+  certificate: Uint8Array,
+  expected: { accountId: string; deviceId: string; devicePublicKey: Uint8Array },
+): DeviceCertificateInfo {
+  const info = parseDeviceCertificate(certificate)
+  if (
+    info.accountId !== expected.accountId ||
+    info.deviceId !== expected.deviceId ||
+    info.devicePublicKey.length !== expected.devicePublicKey.length ||
+    info.devicePublicKey.some((byte, i) => byte !== expected.devicePublicKey[i])
+  ) {
+    fail('wrong-context', 'certificate')
+  }
+  return info
+}

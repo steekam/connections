@@ -8,22 +8,34 @@ import {
   NotImplemented,
   PayloadTooLarge,
 } from './errors'
-import { ApiRateLimit, Authentication, AuthRateLimit, RequestValidation } from './middleware'
+import {
+  ApiRateLimit,
+  Authentication,
+  AuthRateLimit,
+  EnrolmentAuthentication,
+  RequestValidation,
+} from './middleware'
 import {
   AccountId,
+  AuthKey,
   BlobId,
   Bytes,
   Ciphertext,
+  DeviceCertificate,
   DeviceId,
   Digest,
   Epoch,
   GroupId,
   InviteId,
+  KdfMemlimit,
+  KdfOpslimit,
   PublicKey,
   RecoveryRequestId,
   Salt,
   Seq,
   SessionToken,
+  // Account public keys are never served to other accounts: there is no key directory. Clients
+  // take them from the verified membership log, an invite binding or a QR scan.
   Signature,
   Timestamp,
   TreeId,
@@ -46,19 +58,26 @@ export class SystemApi extends HttpApiGroup.make('system', { topLevel: true })
   .prefix('/api') {}
 
 // ---------------------------------------------------------------- accounts (WP-08)
-const NewDevice = Schema.Struct({
+/**
+ * The Worker parses `certificate` with `parseDeviceCertificate` from `@tawi/crypto/wire`, checks
+ * that its account id, device id and device key match the request, and verifies its signature with
+ * the account's `signPk`.
+ */
+export const NewDevice = Schema.Struct({
   id: DeviceId,
   signPk: PublicKey,
-  certificate: Signature,
+  certificate: DeviceCertificate,
 })
 
-const PasswordLogin = Schema.Struct({
-  /** Email or phone. The Worker stores only HMAC(pepper, normalised value). */
-  login: Schema.String.check(Schema.isMaxLength(320)),
+/** Email or phone. The Worker stores only HMAC(pepper, normalised value). */
+const Login = Schema.String.check(Schema.isMaxLength(320))
+
+export const PasswordLogin = Schema.Struct({
+  login: Login,
   kdfSalt: Salt,
-  kdfOpslimit: Schema.Int,
-  kdfMemlimit: Schema.Int,
-  authVerifier: Digest,
+  kdfOpslimit: KdfOpslimit,
+  kdfMemlimit: KdfMemlimit,
+  authKey: AuthKey,
   wrappedUmk: Ciphertext,
 })
 
@@ -89,11 +108,6 @@ export class AccountsApi extends HttpApiGroup.make('accounts')
       success: AccountProfile,
       error: NotImplemented,
     }).middleware(Authentication),
-    HttpApiEndpoint.get('publicKeys', '/:accountId/keys', {
-      params: { accountId: AccountId },
-      success: Schema.Struct({ id: AccountId, signPk: PublicKey, boxPk: PublicKey }),
-      error: [NotFound, NotImplemented],
-    }).middleware(Authentication),
   )
   .prefix('/api/accounts') {}
 
@@ -104,23 +118,40 @@ const NewSession = Schema.Struct({
   expiresAt: Timestamp,
 })
 
+/**
+ * What every sign-in returns. The client unwraps the master key, opens the key bundle, creates or
+ * reloads its device key, certifies it and registers it with `devices.enrol`, which returns a full
+ * session. `token` works for nothing else.
+ */
+export const EnrolmentSession = Schema.Struct({
+  token: SessionToken,
+  accountId: AccountId,
+  expiresAt: Timestamp,
+  keyBundle: Ciphertext,
+  keyBundleVer: Schema.Int,
+})
+
 export class SessionsApi extends HttpApiGroup.make('sessions')
   .add(
     HttpApiEndpoint.post('passwordParams', '/password/params', {
-      payload: Schema.Struct({ login: Schema.String.check(Schema.isMaxLength(320)) }),
-      // Unknown logins get stable fake parameters so the response does not reveal whether an account exists.
-      success: Schema.Struct({ kdfSalt: Salt, kdfOpslimit: Schema.Int, kdfMemlimit: Schema.Int }),
+      payload: Schema.Struct({ login: Login }),
+      // Unknown logins get stable fake parameters of the same shape, so the response does not
+      // reveal whether an account exists.
+      success: Schema.Struct({
+        kdfSalt: Salt,
+        kdfOpslimit: KdfOpslimit,
+        kdfMemlimit: KdfMemlimit,
+      }),
       error: NotImplemented,
     }).middleware(AuthRateLimit),
     HttpApiEndpoint.post('password', '/password', {
-      payload: Schema.Struct({
-        login: Schema.String.check(Schema.isMaxLength(320)),
-        authVerifier: Digest,
-        deviceId: DeviceId,
-      }),
-      success: Created(Schema.Struct({ ...NewSession.fields, wrappedUmk: Ciphertext })),
+      // The server also counts failures per account, not only per client address.
+      payload: Schema.Struct({ login: Login, authKey: AuthKey }),
+      success: Created(Schema.Struct({ ...EnrolmentSession.fields, wrappedUmk: Ciphertext })),
       error: NotImplemented,
     }).middleware(AuthRateLimit),
+    // Challenges are single use. There is no PRF salt here: every passkey uses the app-wide salt
+    // `passkeyPrfSalt()` from @tawi/crypto, and the output still differs per credential.
     HttpApiEndpoint.post('passkeyOptions', '/passkey/options', {
       success: Schema.Struct({ challenge: Bytes(32, 32) }),
       error: NotImplemented,
@@ -131,10 +162,9 @@ export class SessionsApi extends HttpApiGroup.make('sessions')
         clientDataJson: Bytes(1, 4096),
         authenticatorData: Bytes(37, 4096),
         signature: Bytes(8, 1024),
-        deviceId: DeviceId,
       }),
       success: Created(
-        Schema.Struct({ ...NewSession.fields, wrappedUmk: Schema.NullOr(Ciphertext) }),
+        Schema.Struct({ ...EnrolmentSession.fields, wrappedUmk: Schema.NullOr(Ciphertext) }),
       ),
       error: NotImplemented,
     }).middleware(AuthRateLimit),
@@ -148,26 +178,27 @@ export class SessionsApi extends HttpApiGroup.make('sessions')
 // ---------------------------------------------------------------- devices (WP-08)
 export class DevicesApi extends HttpApiGroup.make('devices')
   .add(
-    HttpApiEndpoint.post('add', '/', {
+    // Registers a device for an enrolment session. Repeating it with the same id and key is
+    // allowed; a revoked device id or key is refused.
+    HttpApiEndpoint.post('enrol', '/enrol', {
       payload: NewDevice,
-      success: Created(Schema.Struct({ id: DeviceId })),
-      error: [Conflict, NotImplemented],
-    }),
+      success: Created(NewSession),
+      error: [BadRequest, Conflict, NotImplemented],
+    }).middleware(EnrolmentAuthentication),
     HttpApiEndpoint.delete('revoke', '/:deviceId', {
       params: { deviceId: DeviceId },
       success: HttpApiSchema.NoContent,
       error: [NotFound, NotImplemented],
-    }),
+    }).middleware(Authentication),
   )
-  .middleware(Authentication)
   .prefix('/api/devices') {}
 
 // ---------------------------------------------------------------- recovery (WP-08, WP-11)
 export class RecoveryApi extends HttpApiGroup.make('recovery')
   .add(
     HttpApiEndpoint.post('kit', '/kit', {
-      payload: Schema.Struct({ kitId: Bytes(16, 32), authVerifier: Digest, deviceId: DeviceId }),
-      success: Created(Schema.Struct({ ...NewSession.fields, wrappedUmk: Ciphertext })),
+      payload: Schema.Struct({ kitId: Bytes(16, 16), authKey: AuthKey }),
+      success: Created(Schema.Struct({ ...EnrolmentSession.fields, wrappedUmk: Ciphertext })),
       error: NotImplemented,
     }).middleware(AuthRateLimit),
     HttpApiEndpoint.post('requestCreate', '/requests', {
@@ -325,12 +356,8 @@ export class GroupsApi extends HttpApiGroup.make('groups')
     }),
     HttpApiEndpoint.get('get', '/:groupId', {
       params: { groupId: GroupId },
-      success: Schema.Struct({
-        id: GroupId,
-        currentEpoch: Epoch,
-        boxPk: PublicKey,
-        sealedProfile: Ciphertext,
-      }),
+      // No group box key here: clients take it from the group's signed membership log.
+      success: Schema.Struct({ id: GroupId, currentEpoch: Epoch, sealedProfile: Ciphertext }),
       error: [NotFound, NotImplemented],
     }),
   )

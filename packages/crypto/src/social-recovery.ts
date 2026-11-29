@@ -20,17 +20,14 @@ import {
 } from './primitives'
 import { randomBytes } from './random'
 import { type UnlockKey, unlockKeyFromBytes } from './umk'
+import { type VerifiedIdentity, assertVerified } from './verified-identity'
 import { WORDLIST } from './wordlist'
 
 export const MIN_THRESHOLD = 2
 export const MAX_SHARES = 255
+export const REQUEST_WORD_COUNT = 6
 const SET_ID_BYTES = 16
 const SHARE_BYTES = KEY_BYTES + 1
-
-export interface Trustee {
-  trusteeId: string
-  boxPublicKey: Uint8Array
-}
 
 export interface SocialRecoverySetup {
   // Wraps the UMK (wrapped_umk_sr). Dispose after wrapping.
@@ -81,18 +78,23 @@ function socialUnlockKey(secret: Uint8Array): UnlockKey {
 export async function createSocialRecovery(options: {
   accountId: string
   threshold: number
-  trustees: readonly Trustee[]
+  trustees: readonly VerifiedIdentity[]
 }): Promise<SocialRecoverySetup> {
   const { accountId, threshold, trustees } = options
   if (!Number.isInteger(threshold) || threshold < MIN_THRESHOLD || threshold > trustees.length) {
     fail('invalid-argument', 'threshold')
   }
   if (trustees.length > MAX_SHARES) fail('invalid-argument', 'too many trustees')
-  if (new Set(trustees.map((trustee) => trustee.trusteeId)).size !== trustees.length) {
-    fail('invalid-argument', 'duplicate trustee')
+  for (const [i, trustee] of trustees.entries()) {
+    assertVerified(trustee)
+    if (trustee.accountId === accountId) fail('invalid-argument', 'the owner cannot be a trustee')
+    for (const other of trustees.slice(0, i)) {
+      const sameBoxKey = equalBytes(other.boxPublicKey, trustee.boxPublicKey)
+      if (sameBoxKey || other.accountId === trustee.accountId) {
+        fail('invalid-argument', 'duplicate trustee')
+      }
+    }
   }
-  for (const trustee of trustees)
-    assertBytes(trustee.boxPublicKey, PUBLIC_KEY_BYTES, 'boxPublicKey')
   const secret = randomBytes(KEY_BYTES)
   const setId = randomBytes(SET_ID_BYTES)
   try {
@@ -107,7 +109,7 @@ export async function createSocialRecovery(options: {
       })
       const sealedShare = seal(plaintext, trustee.boxPublicKey)
       zero(plaintext, rawShares[i]!)
-      return { trusteeId: trustee.trusteeId, sealedShare }
+      return { trusteeId: trustee.accountId, sealedShare }
     })
     return { unlockKey: socialUnlockKey(secret), setId: toBase64Url(setId), shares }
   } finally {
@@ -135,13 +137,13 @@ export function createRecoveryRequest(): RecoveryRequest {
   return new RecoveryRequest(INTERNAL, boxPublicKey(secretKey), secretKey)
 }
 
-// Four words both screens show during the trustee's phone call (crypto-design §5 step 3).
-// 44 bits from BLAKE2b of the request's public key.
+// Six words the requester reads to a trustee (crypto-design §5). 66 bits from BLAKE2b of the
+// request's public key: a server cannot find a key of its own with the same words.
 export function recoveryRequestWords(requestPublicKey: Uint8Array): string[] {
   assertBytes(requestPublicKey, PUBLIC_KEY_BYTES, 'requestPublicKey')
   const digest = hash(32, concat(label('recovery-request-words'), requestPublicKey))
   const words: string[] = []
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < REQUEST_WORD_COUNT; i++) {
     let index = 0
     for (let bit = i * 11; bit < i * 11 + 11; bit++) {
       index = (index << 1) | ((digest[bit >>> 3]! >>> (7 - (bit & 7))) & 1)

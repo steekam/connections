@@ -3,7 +3,7 @@ import fc from 'fast-check'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { isPadmeSize } from '@tawi/api-contract'
 import { decryptBackup, encryptBackup, inspectBackup } from '../src/backup'
-import { decryptBlob, encryptBlob } from '../src/blob'
+import { blobHash, decryptBlob, encryptBlob } from '../src/blob'
 import { CryptoError } from '../src/errors'
 import { padTo, padToBucket, padmeLength, unpadBucket, unpadMarker } from '../src/padding'
 import { generateRecoveryKit } from '../src/recovery-kit'
@@ -99,7 +99,7 @@ describe('file sizes', () => {
     const kit = generateRecoveryKit()
     for (const length of [0, 1, 1000, CHUNK_BYTES - 1, CHUNK_BYTES, 200_001]) {
       const data = content(length)
-      expect(isPadmeSize(encryptBlob(key, data, context).length)).toBe(true)
+      expect(isPadmeSize(encryptBlob(key, data, context).encrypted.length)).toBe(true)
       const file = await encryptBackup({ recoveryKit: kit }, data, { createdAt: 1 })
       expect(isPadmeSize(file.length)).toBe(true)
     }
@@ -112,7 +112,8 @@ describe('blobs', () => {
     (length) => {
       const key = generateBlobKey()
       const data = content(length)
-      const opened = decryptBlob(key, encryptBlob(key, data, context), context)
+      const { encrypted, hash } = encryptBlob(key, data, context)
+      const opened = decryptBlob(key, encrypted, { ...context, hash })
       expect(opened.length).toBe(length)
       expect(Buffer.from(opened).equals(data)).toBe(true)
     },
@@ -120,35 +121,51 @@ describe('blobs', () => {
 
   test('files of nearly equal size have equal ciphertext size', () => {
     const key = generateBlobKey()
-    expect(encryptBlob(key, content(100_000), context).length).toBe(
-      encryptBlob(key, content(100_100), context).length,
+    expect(encryptBlob(key, content(100_000), context).encrypted.length).toBe(
+      encryptBlob(key, content(100_100), context).encrypted.length,
     )
   })
 
   test('wrong key or context', () => {
     const key = generateBlobKey()
-    const encrypted = encryptBlob(key, bytes('photo'), context)
-    expect(errorCode(() => decryptBlob(generateBlobKey(), encrypted, context))).toBe(
+    const { encrypted, hash } = encryptBlob(key, bytes('photo'), context)
+    const stored = { ...context, hash }
+    expect(errorCode(() => decryptBlob(generateBlobKey(), encrypted, stored))).toBe(
       'decrypt-failed',
     )
     for (const wrong of [
-      { ...context, treeId: 'tree-2' },
-      { ...context, blobId: 'blob-2' },
+      { ...stored, treeId: 'tree-2' },
+      { ...stored, blobId: 'blob-2' },
     ]) {
       expect(errorCode(() => decryptBlob(key, encrypted, wrong))).toBe('decrypt-failed')
     }
   })
 
+  test('a viewer who holds the blob key cannot swap the photo', () => {
+    const key = generateBlobKey()
+    const original = encryptBlob(key, bytes('birth certificate'), context)
+    const forged = encryptBlob(key, bytes('forged certificate'), context)
+    const stored = { ...context, hash: original.hash }
+    expect(errorCode(() => decryptBlob(key, forged.encrypted, stored))).toBe('wrong-context')
+    expect(blobHash(original.encrypted)).toEqual(original.hash)
+    expect(
+      errorCode(() => decryptBlob(key, original.encrypted, { ...context, hash: new Uint8Array() })),
+    ).toBe('invalid-argument')
+  })
+
   test('every single-bit flip is rejected', () => {
     const key = generateBlobKey()
-    expectEveryBitFlipRejected(encryptBlob(key, bytes('photo'), context), (data) =>
-      decryptBlob(key, data, context),
+    // With the hash of the tampered bytes, so that the stream's own checks must reject them.
+    expectEveryBitFlipRejected(encryptBlob(key, bytes('photo'), context).encrypted, (data) =>
+      decryptBlob(key, data, { ...context, hash: blobHash(data) }),
     )
   })
 
   test('truncation, reordering, duplication and appended data are rejected', () => {
     const key = generateBlobKey()
-    const encrypted = encryptBlob(key, content(3 * CHUNK_BYTES), context)
+    const { encrypted } = encryptBlob(key, content(3 * CHUNK_BYTES), context)
+    const open = (data: Uint8Array) =>
+      errorCode(() => decryptBlob(key, data, { ...context, hash: blobHash(data) }))
     const start = 2 + STREAM_HEADER_BYTES
     const size = CHUNK_BYTES + 17
     const head = encrypted.subarray(0, start)
@@ -156,7 +173,7 @@ describe('blobs', () => {
     const chunks = Math.ceil((encrypted.length - start) / size)
     const all = Array.from({ length: chunks }, (_, i) => chunk(i))
     const join = (parts: Uint8Array[]) => new Uint8Array(Buffer.concat([head, ...parts]))
-    expect(errorCode(() => decryptBlob(key, join(all), context))).toBe('accepted')
+    expect(open(join(all))).toBe('accepted')
 
     const tampered = [
       join(all.slice(0, -1)), // final chunk dropped at a chunk boundary
@@ -170,7 +187,7 @@ describe('blobs', () => {
       flipBit(encrypted, encrypted.length * 8 - 1),
     ]
     for (const data of tampered) {
-      expect(errorCode(() => decryptBlob(key, data, context))).toBe('decrypt-failed')
+      expect(open(data)).toBe('decrypt-failed')
     }
   })
 })

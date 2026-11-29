@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { inspect } from 'node:util'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { reveal } from '../src/handles'
 import { generateIdentity } from '../src/identity'
@@ -64,7 +65,9 @@ describe('join mode', () => {
     expect(payload.treeKey).toBeUndefined()
     const newcomer = invitee()
     const tag = inviteBindingMac(keys, newcomer)
-    expect(verifyInviteBinding(created.keys, newcomer, tag)).toBe(true)
+    const identity = verifyInviteBinding(created.keys, newcomer, tag)
+    expect(identity).toMatchObject({ source: 'invite', accountId: 'account-2' })
+    expect(identity.sameKeys(newcomer)).toBe(true)
   })
 
   test('a server that swaps the invitee’s keys or account is caught', async () => {
@@ -77,14 +80,19 @@ describe('join mode', () => {
       { ...newcomer, boxPublicKey: attacker.boxPublicKey },
       { ...newcomer, accountId: 'account-3' },
     ]) {
-      expect(verifyInviteBinding(created.keys, swapped, tag)).toBe(false)
+      expect(errorCode(() => verifyInviteBinding(created.keys, swapped, tag))).toBe('bad-signature')
     }
     for (let bit = 0; bit < tag.length * 8; bit++) {
-      expect(verifyInviteBinding(created.keys, newcomer, flipBit(tag, bit))).toBe(false)
+      const flipped = flipBit(tag, bit)
+      expect(errorCode(() => verifyInviteBinding(created.keys, newcomer, flipped))).toBe(
+        'bad-signature',
+      )
     }
-    expect(verifyInviteBinding(created.keys, newcomer, tag.slice(1))).toBe(false)
+    expect(errorCode(() => verifyInviteBinding(created.keys, newcomer, tag.slice(1)))).toBe(
+      'bad-signature',
+    )
     const other = await createInvite(options())
-    expect(verifyInviteBinding(other.keys, newcomer, tag)).toBe(false)
+    expect(errorCode(() => verifyInviteBinding(other.keys, newcomer, tag))).toBe('bad-signature')
   })
 
   test('wrong link, wrong invite and tampering', async () => {
@@ -113,6 +121,23 @@ describe('join mode', () => {
     ] as const) {
       expect(errorCode(() => parseInviteFragment(fragment))).toBe(code)
     }
+  })
+})
+
+describe('handles', () => {
+  test('printing or serialising the keys does not leak the proof', async () => {
+    const { keys } = await createInvite(options())
+    const printed = `${JSON.stringify(keys)} ${inspect(keys, { showHidden: true, depth: 5 })}`
+    expect(printed).not.toContain(Array.from(keys.proof.subarray(0, 6)).join(','))
+    expect(printed).not.toContain(Array.from(keys.proof.subarray(0, 6)).join(', '))
+  })
+
+  test('disposing the link while the code is stretched cannot weaken the keys', async () => {
+    const created = await createInvite(options({ withSpokenCode: true }))
+    const link = parseInviteFragment(created.fragment)
+    const pending = unlockInvite(link, created.spokenCode)
+    link.dispose()
+    expect((await pending).proof).toEqual(created.keys.proof)
   })
 })
 

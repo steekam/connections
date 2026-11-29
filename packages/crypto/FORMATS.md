@@ -4,6 +4,9 @@ This file lists every byte layout and key derivation in the package. `test/vecto
 fixed example of each, with the test secrets needed to reproduce it. A change to any layout needs a
 new version byte (or a new text prefix) and new vectors.
 
+Version 1 was revised after crypto review #1 (docs/architecture/crypto-review-1.md), before any
+data existed in these formats. The rule above applies from the first release.
+
 ## 1. Rules
 
 **Primitives** (all from libsodium unless stated):
@@ -62,7 +65,8 @@ TK_e (32 random bytes per tree and epoch e ≥ 1)
 
 password:  out(64)  = Argon2id(64, NFC(password), salt(16), ops, mem)
            KEK = out[0..32]      authKey = out[32..64] (sent to the server)
-passkey:   KEK = kdf(PRF output(32), 1, "passkey_")
+passkey:   PRF salt = H(label("passkey-prf-salt"))            one value for the whole app
+           KEK = kdf(PRF output(32), 1, "passkey_")
 social:    KEK = kdf(SR(32), 1, "social__")
 kit RK(32): kitId   = kdf(RK, 1, "rkitid__", 16)
             authKey = kdf(RK, 2, "rkitauth")
@@ -72,7 +76,16 @@ kit RK(32): kitId   = kdf(RK, 1, "rkitid__", 16)
 ```
 
 Password parameters: `ops = 3`, `mem = 64 MiB`. Clients refuse `ops < 3` or `mem < 64 MiB`, and
-also `ops > 16`, `mem > 512 MiB` or `mem` not a multiple of 1024.
+also `ops > 16`, `mem > 512 MiB` or `mem` not a multiple of 1024. The salt is exactly 16 bytes.
+
+**`authKey`.** The client sends `authKey` (password or kit) to sign in. The server stores only
+`SHA-256(authKey)`, compares in constant time, and must never accept the stored value in place of
+`authKey`.
+
+**New passwords** (and backup passwords) must have at least 10 characters and must not be only
+digits, a short repeating pattern or a common word with digits and symbols around it
+(`passwordWeakness`). `createPasswordUnlock` and `encryptBackup` enforce this. Signing in does
+not. `generatePassphrase` offers five words of the BIP39 list (55 bits).
 
 ## 3. Envelope (`01`)
 
@@ -95,7 +108,7 @@ content    = authorAccountId id | createdAt u64 (ms) | n u32 (≤ 4096)
 | vault | 4 | account id | 0 | vault key |
 
 - The `header` here **includes** the nonce.
-- `counter` starts at 1 and increases strictly per (kind, stream, device).
+- `counter` starts at 1 and is consecutive per (kind, stream, device).
 - `body` is opaque to this package. The sync package compresses snapshots before sealing them.
 
 `openEnvelope` checks, in order: stream and kind, signer device id, signature, replay counter,
@@ -105,9 +118,13 @@ epoch key, decryption, padding, and that `authorAccountId` is the signer's accou
 identity key and is not revoked; the signer held a sufficient role at that point in the membership
 log; the epoch is acceptable for new content; and each Yjs struct belongs to a listed client id.
 
-**Replay.** `ReplayGuard` rejects any counter not above the highest one accepted. It detects replay
-and reordering within one device's stream. It does not detect withheld or dropped envelopes. A
-client that re-syncs a stream from the start needs a fresh guard.
+`openEnvelope` requires the list of kinds the channel expects and a `ReplayGuard`.
+
+**Replay.** `ReplayGuard` keeps the highest counter per (kind, stream, signing public key). It
+rejects a counter at or below it (`replay`) and a counter more than one above it (`gap`): the
+reader fetches again, then warns. Snapshots need only rise, because a reader fetches only the
+newest. `advanceTo` raises a counter to what a snapshot covers, or past a gap the person was warned
+about. A client that re-syncs a stream from the start needs a fresh guard.
 
 **Server side.** `@tawi/crypto/wire` parses headers and returns the exact signed bytes and the
 signature, so the Worker can verify with WebCrypto Ed25519. It also exports
@@ -144,9 +161,12 @@ wrap   = header ‖ nonce ‖ AEAD(KEK, UMK[32], ad = header)
 ### Key bundle (`05`)
 
 ```
-header = 05 01 | accountId id
+header = 05 01 | accountId id | version u32 (≥ 1)
 bundle = header ‖ nonce ‖ AEAD(bundle key, Ed25519 seed[32] ‖ X25519 secret[32], ad = header)
 ```
+
+The version rises on every master key rotation. A device remembers the highest it has opened and
+`openKeyBundle` refuses anything older (`stale`).
 
 ### Device certificate (`06`)
 
@@ -172,7 +192,12 @@ wrap   = header ‖ nonce ‖ AEAD(KEK, secret[32], ad = header)
 ```
 ad   = 08 01 | treeId id | blobId id
 blob = 08 01 ‖ stream(blob key, file, ad)
+hash = H(label("blob-hash") ‖ blob)
 ```
+
+Every member can derive a blob key, so decryption does not say who wrote a blob. The editor stores
+`hash` in the `MediaAsset` record (`blobHash`, and the thumbnail's own), which travels in signed
+envelopes. `decryptBlob` requires it and checks it before decrypting.
 
 ### Blob key (`09`)
 
@@ -262,7 +287,15 @@ read as 11-bit indexes. This is BIP39's entropy encoding only; no BIP39 seed is 
 ignores case, accents, digits and punctuation, and accepts any unique prefix of at least four
 letters. The checksum is 8 bits, so about 1 wrong word in 256 passes it and fails at unlock.
 
+**QR prefixes.** Every QR text names its purpose with a prefix, and every parser accepts only its
+own. Parsers other than the device-link one reject `TAWI-DL1:` with `wrong-purpose`, so the app can
+warn. `qrTextKind` tells them apart.
+
 **Recovery kit QR.** `TAWI-RK1:` ‖ base32(RK) (RFC 4648, no padding, canonical).
+
+**Identity QR.** `TAWI-ID1:` ‖ base32(accountId id | sign pk[32] | box pk[32]). A person shows it
+from their own profile. `verifyScannedIdentity` turns a live camera scan into a
+`VerifiedIdentity`; never pass it a text that arrived any other way.
 
 **Device link QR.** `TAWI-DL1:` ‖ base32(requestId[16] ‖ X25519 pk[32]). The public key must reach
 the old device only through the camera. **Never send it to the server**: whoever knows it can seal
@@ -288,7 +321,19 @@ binding = crypto_auth(label("invite-binding") ‖ inviteId id | accountId id
 
 | Value | Derivation | Strength |
 |---|---|---|
-| Safety code (12 digits) | `u64(H(label("safety-code") ‖ sign pk ‖ box pk)[0..8]) mod 10^12` | about 40 bits |
+| Safety code | 30 digits in six groups of five: group i = `u40(d[5i..5i+5]) mod 100000`, `d = H(label("safety-code") ‖ sign pk ‖ box pk)` | about 99 bits |
+| Identity QR | both public keys in full (§6) | full |
 | Identity fingerprint (32 bytes) | `H(label("identity-fingerprint") ‖ sign pk ‖ box pk)` | full |
-| Recovery request words (4) | first 44 bits of `H(label("recovery-request-words") ‖ pk)` as BIP39 indexes | 44 bits |
+| Recovery request words (6) | first 66 bits of `H(label("recovery-request-words") ‖ request pk)` as BIP39 indexes | 66 bits |
 | Spoken invite code | 6 random digits | about 20 bits, on top of the link secret |
+
+The spoken code protects against someone who intercepts the link, provided the server counts failed
+proofs per invite and revokes it after 10 (a link thief then succeeds with probability at most 1 in
+100,000). **It does not protect against a server that also has the link:** the server holds
+`SHA-256(proof)` and can try all 10^6 codes offline in about 25 core-hours (89 ms each, measured).
+
+## 8. Who may be sealed to
+
+`wrapTreeKey`, `rotateTreeKey` and `createSocialRecovery` accept only a `VerifiedIdentity`. It
+comes from the verified membership log, a verified invite binding (`verifyInviteBinding`) or a QR
+scan (`verifyScannedIdentity`), never from the server. There is no public key directory.

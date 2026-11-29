@@ -35,7 +35,7 @@ Status: proposal from the architecture worker. Assumes the designs in `crypto-de
 | Component | S (spoofing) | T (tampering) | R (repudiation) | I (information disclosure) | D (denial of service) | E (elevation of privilege) |
 |---|---|---|---|---|---|---|
 | Login | Password guessing → rate limits, Argon2id; passkeys resist phishing | — | Login events kept 30 days | Account existence → fake salts for unknown logins | Credential stuffing → Turnstile on repeated failures | — |
-| Key delivery | Server swaps a public key → no directory; invite binding MAC; safety codes | — | — | — | — | Server adds itself as member → membership log needs an owner's signature; clients reject unsigned members |
+| Key delivery | Server swaps a public key → no directory (only the verified log, an invite binding or a QR scan, enforced in code); 30-digit safety codes | — | — | — | — | Server adds itself as member → membership log needs an owner's signature; clients reject unsigned members |
 | Sync (DO) | Forged update → device signature + log check on every client | Server alters ciphertext → AEAD fails; server reorders → CRDT is order-independent | Signed envelopes attribute every batch to a device | Sizes and timing → padding; no content | Server drops or withholds updates → partial detection via `meta.logHead` and state-vector checks | Viewer writes → DO rejects; clients drop anyway |
 | Snapshots | — | Malicious editor uploads a lossy snapshot → state-vector check; 30-day update retention; last three snapshots kept | Signed by the editor's device | — | — | — |
 | Inbox / suggestions | Forged proposer → signatures | Editor alters a suggestion → immutable, signed; edits make a new one | Review records signed | Same-person linkage across trees → §8 of crypto design | Spam from a viewer → per-member rate limit; owner can demote | — |
@@ -48,7 +48,8 @@ Status: proposal from the architecture worker. Assumes the designs in `crypto-de
 
 ### 4.1 Malicious or breached server
 - **Cannot:** read content; forge updates; add members silently; swap keys during an invite (binding MAC) or after a QR check.
-- **Can:** see the membership graph, trustee graph, activity timing and padded sizes; deny service; withhold recent updates (partly detectable); run an offline guessing attack against password accounts using `auth_verifier` (each guess costs one Argon2id at 64 MiB; passkey-only accounts have no verifier).
+- **Can:** see the membership graph, trustee graph, activity timing and padded sizes; deny service; withhold recent updates (partly detectable); run an offline guessing attack against password accounts using `auth_verifier` or `wrapped_umk` (each guess costs one Argon2id at 64 MiB; passkey-only accounts have neither). **A weak password undoes the encryption**: new passwords must pass a strength rule, a passphrase is offered, and passkey-only stays the default. The same applies to a password-protected backup, which sits in a third party's cloud.
+- **Cannot** sign in with a leaked database alone: it holds `SHA-256(authKey)`, never `authKey`.
 - **Can, and this is the hardest gap:** serve modified JavaScript to one user and steal their keys. Mitigations in `crypto-design.md` §12 reduce but do not remove this. Every browser-based E2EE product shares it.
 
 ### 4.2 Compromised account (password phished or guessed)
@@ -82,7 +83,8 @@ Status: proposal from the architecture worker. Assumes the designs in `crypto-de
 
 ### 4.6 Lost or stolen device
 - Locked device: data at rest is encrypted; the attacker needs the passkey (biometric) or password.
-- Unlocked device: the attacker has what the user has. Auto-lock after 5 minutes in the background limits the window. From another device or via recovery: revoke it, which kills sessions and triggers rotation of owned trees.
+- Unlocked device: the attacker has what the user has, including the master and identity keys. Auto-lock after 5 minutes in the background (the crypto Worker is terminated) limits the window. From another device or via recovery: revoke it, which kills sessions, **rotates the master and identity keys** (crypto-design §9.1) and rotates owned trees.
+- Backups made with an old recovery kit stay readable with that kit after it is replaced. The app says so when a kit is replaced. Whoever controls the cloud account can serve an older backup file, so restore shows the backup's date first and never silently overwrites newer data or restores revoked access.
 
 ### 4.7 Phishing invite links
 - A fake site sends a lookalike invite to harvest passwords. Mitigations: passkeys are bound to our domain and do not work on a lookalike; the join screen shows the inviter's name and safety code; teach "we never ask for your password in a message".

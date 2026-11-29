@@ -15,22 +15,30 @@ import {
   seal,
   zero,
 } from './primitives'
+import { DEVICE_LINK_QR_PREFIX, qrPayload } from './qr'
 import { randomBytes } from './random'
 import { type UserMasterKey, umkBytes, umkFromBytes } from './umk'
 
-export const DEVICE_LINK_QR_PREFIX = 'TAWI-DL1:'
 const REQUEST_ID_BYTES = 16
 
 export class DeviceLinkRequest extends SecretHandle {
   readonly kind = 'device-link-request'
+  // Private, so that printing or serialising the handle does not send it anywhere.
+  readonly #publicKey: Uint8Array
 
   constructor(
     token: typeof INTERNAL,
     readonly requestId: Uint8Array,
-    readonly publicKey: Uint8Array,
+    publicKey: Uint8Array,
     secretKey: Uint8Array,
   ) {
     super(token, [secretKey])
+    this.#publicKey = publicKey
+  }
+
+  // Reaches the old device only through the QR code. Never send it to the server.
+  get publicKey(): Uint8Array {
+    return this.#publicKey
   }
 }
 
@@ -57,9 +65,7 @@ export interface ScannedDeviceLink {
 }
 
 export function parseDeviceLinkQrText(text: string): ScannedDeviceLink {
-  const trimmed = text.trim()
-  if (!trimmed.startsWith(DEVICE_LINK_QR_PREFIX)) fail('unsupported-format')
-  const payload = fromBase32(trimmed.slice(DEVICE_LINK_QR_PREFIX.length))
+  const payload = fromBase32(qrPayload(text, DEVICE_LINK_QR_PREFIX))
   if (payload.length !== REQUEST_ID_BYTES + PUBLIC_KEY_BYTES) fail('malformed')
   return {
     requestId: payload.slice(0, REQUEST_ID_BYTES),

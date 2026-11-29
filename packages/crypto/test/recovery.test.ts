@@ -31,6 +31,7 @@ import {
   resealShareForRequest,
 } from '../src/social-recovery'
 import { generateUserMasterKey, unwrapUserMasterKey, wrapUserMasterKey } from '../src/umk'
+import type { VerifiedIdentity } from '../src/verified-identity'
 import {
   asyncErrorCode,
   combinations,
@@ -39,6 +40,7 @@ import {
   flipBit,
   hex,
   unhex,
+  verified,
 } from './helpers'
 
 beforeAll(init)
@@ -117,7 +119,7 @@ describe('recovery kit', () => {
     expect(new Set(values).size).toBe(3)
     const text = recoveryKitQrText(kit)
     expect(text).toMatch(/^TAWI-RK1:[A-Z2-7]{52}$/)
-    expect(errorCode(() => recoveryKitFromQrText('TAWI-DL1:AAAA'))).toBe('unsupported-format')
+    expect(errorCode(() => recoveryKitFromQrText('TAWI-DL1:AAAA'))).toBe('wrong-purpose')
     expect(errorCode(() => recoveryKitFromQrText(text.slice(0, -2)))).toBe('malformed')
     expect(errorCode(() => recoveryKitFromQrText(`${text.slice(0, -1)}1`))).toBe('malformed')
   })
@@ -133,10 +135,7 @@ describe('trusted-relative recovery', () => {
     const social = await createSocialRecovery({
       accountId: 'account-1',
       threshold,
-      trustees: trustees.map((t) => ({
-        trusteeId: t.trusteeId,
-        boxPublicKey: t.identity.boxPublicKey,
-      })),
+      trustees: trustees.map((t) => verified(t.identity, t.trusteeId)),
     })
     const wrapped = wrapUserMasterKey(social.unlockKey, umk, 'account-1')
     const request = createRecoveryRequest()
@@ -239,20 +238,30 @@ describe('trusted-relative recovery', () => {
   })
 
   test('refuses bad configurations', async () => {
-    const boxPublicKey = generateIdentity().boxPublicKey
-    const trustees = ['a', 'b', 'c'].map((trusteeId) => ({ trusteeId, boxPublicKey }))
-    const code = (threshold: number, list = trustees) =>
-      asyncErrorCode(() => createSocialRecovery({ accountId: 'a', threshold, trustees: list }))
-    expect(await code(1)).toBe('invalid-argument')
-    expect(await code(4)).toBe('invalid-argument')
-    expect(await code(2.5)).toBe('invalid-argument')
-    expect(await code(2, [trustees[0]!, trustees[0]!])).toBe('invalid-argument')
+    const [a, b, c] = ['a', 'b', 'c'].map((id) => verified(generateIdentity(), id)) as [
+      VerifiedIdentity,
+      VerifiedIdentity,
+      VerifiedIdentity,
+    ]
+    const code = (threshold: number, trustees: VerifiedIdentity[]) =>
+      asyncErrorCode(() => createSocialRecovery({ accountId: 'owner', threshold, trustees }))
+    expect(await code(1, [a, b, c])).toBe('invalid-argument')
+    expect(await code(4, [a, b, c])).toBe('invalid-argument')
+    expect(await code(2.5, [a, b, c])).toBe('invalid-argument')
+    expect(await code(2, [a, a, b])).toBe('invalid-argument')
+    // The same keys under two account ids.
+    const twin = generateIdentity()
+    expect(await code(2, [verified(twin, 'x'), verified(twin, 'y'), a])).toBe('invalid-argument')
+    expect(await code(2, [a, b, verified(generateIdentity(), 'owner')])).toBe('invalid-argument')
+    // A public key from the server does not type-check, and a cast does not get past either.
+    const forged = { accountId: 'z', boxPublicKey: generateIdentity().boxPublicKey }
+    expect(await code(2, [a, b, forged as unknown as VerifiedIdentity])).toBe('invalid-argument')
   })
 
-  test('request words are four list words that follow the key', () => {
+  test('request words are six list words that follow the key', () => {
     const a = createRecoveryRequest()
     const words = recoveryRequestWords(a.publicKey)
-    expect(words).toHaveLength(4)
+    expect(words).toHaveLength(6)
     expect(checkRecoveryWords(words).words.every((w) => w.word !== null)).toBe(true)
     expect(recoveryRequestWords(a.publicKey)).toEqual(words)
     expect(recoveryRequestWords(createRecoveryRequest().publicKey)).not.toEqual(words)

@@ -32,8 +32,23 @@ export const Bytes = (min: number, max: number) =>
 
 export const PublicKey = Bytes(32, 32)
 export const Signature = Bytes(64, 64)
-export const Salt = Bytes(16, 32)
+export const Salt = Bytes(16, 16)
 export const Digest = Bytes(32, 32)
+/**
+ * The secret half of a password or recovery-kit derivation. The client sends it to sign in; the
+ * server stores only SHA-256(authKey) and compares in constant time. Never store it, and never
+ * accept the stored value in its place.
+ */
+export const AuthKey = Bytes(32, 32)
+/** The signed fields and the identity signature (`issueDeviceCertificate` in @tawi/crypto). */
+export const DeviceCertificate = Bytes(64, 256)
+
+// Argon2id limits, the same ones @tawi/crypto enforces.
+export const KdfOpslimit = Schema.Int.check(Schema.isBetween({ minimum: 3, maximum: 16 }))
+export const KdfMemlimit = Schema.Int.check(
+  Schema.isBetween({ minimum: 64 * 1024 * 1024, maximum: 512 * 1024 * 1024 }),
+  Schema.isMultipleOf(1024),
+)
 /** Ciphertext the server stores but cannot read. Clients pad it to a size bucket. */
 export const Ciphertext = Bytes(1, 64 * 1024)
 

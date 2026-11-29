@@ -12,6 +12,7 @@ export {
   type DeviceKey,
   type Identity,
   generateDeviceKey,
+  type OpenedKeyBundle,
   generateIdentity,
   identityFingerprint,
   issueDeviceCertificate,
@@ -24,6 +25,26 @@ export {
   verifyDeviceCertificate,
   wrapDeviceKey,
 } from './identity'
+
+export {
+  type IdentitySource,
+  type VerifiedIdentity,
+  identityQrText,
+  verifyScannedIdentity,
+} from './verified-identity'
+
+export { type QrTextKind, qrTextKind } from './qr'
+
+export {
+  MIN_PASSWORD_LENGTH,
+  PASSPHRASE_WORDS,
+  type PasswordWeakness,
+  createPasswordUnlock,
+  generatePassphrase,
+  passwordWeakness,
+} from './password'
+
+export { type MasterKeyRotation, rotateMasterKey } from './rotate'
 
 export {
   type LocalKey,
@@ -49,15 +70,13 @@ export {
   MIN_OPSLIMIT,
   type PasswordParams,
   type PasswordUnlock,
-  createPasswordParams,
-  createPrfSalt,
   derivePasskeyUnlock,
   derivePasswordUnlock,
+  passkeyPrfSalt,
 } from './unlock'
 
 export {
   type BlobKey,
-  type Recipient,
   type Rotation,
   type TreeKey,
   type TreeKeyring,
@@ -87,7 +106,7 @@ export {
 } from './envelope'
 export { type EnvelopeHeader, type EnvelopeKind, parseEnvelopeHeader } from './wire'
 
-export { type BlobContext, decryptBlob, encryptBlob } from './blob'
+export { type BlobContext, type EncryptedBlob, blobHash, decryptBlob, encryptBlob } from './blob'
 
 export {
   RECOVERY_WORD_COUNT,
@@ -107,7 +126,6 @@ export {
 export {
   type RecoveryRequest,
   type SocialRecoverySetup,
-  type Trustee,
   combineRecoveryShares,
   createRecoveryRequest,
   createSocialRecovery,

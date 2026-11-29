@@ -107,9 +107,10 @@ interface Note { id: NoteId; about: { kind: 'person' | 'union' | 'tree'; id: str
                  author: AccountId; createdAt: IsoInstant /* body is a Y.Text, see §2.2 */ }
 
 interface MediaAsset {
-  id: MediaId; blobId: string; blobKey: Uint8Array;       // 32-byte secretstream key
+  id: MediaId; blobId: string; blobKey: Uint8Array;       // blob key sealed under the tree key
+  blobHash: Uint8Array;                                   // hash of the encrypted blob (FORMATS.md §4)
   mime: string; byteLength: number; width?: number; height?: number; durationMs?: number;
-  thumbnail?: { blobId: string; blobKey: Uint8Array; width: number; height: number };
+  thumbnail?: { blobId: string; blobKey: Uint8Array; blobHash: Uint8Array; width: number; height: number };
   takenAt?: FuzzyDate; caption?: string;
   people: Record<PersonId, { box?: [number, number, number, number] }>;
 }
@@ -271,7 +272,7 @@ Locking the app wipes `K_local` from memory; data at rest stays encrypted.
 
 ### 2.9 Blobs (R2)
 
-Photos and documents are encrypted on the device with `crypto_secretstream_xchacha20poly1305` in 64 KB chunks, padded to Padmé sizes, and uploaded to R2 at `blob/<treeId>/<blobId>` through a Worker endpoint that checks `editor` role. The blob key lives only inside the encrypted `MediaAsset` record. Downloads check `viewer` role. Thumbnails (max 512 px) are separate blobs so the tree view never downloads originals.
+Photos and documents are encrypted on the device with `crypto_secretstream_xchacha20poly1305` in 64 KB chunks, padded to Padmé sizes, and uploaded to R2 at `blob/<treeId>/<blobId>` through a Worker endpoint that checks `editor` role. The blob key, sealed under the tree key, lives only inside the encrypted `MediaAsset` record, next to the hash of the encrypted blob. A reader checks the hash before decrypting, so neither a viewer working with the server nor a removed member can swap a photo or certificate. Blob keys stay sealed under the tree key rather than raw: everyone who reads the document holds the tree key anyway, and moving a photo to another tree is open, then reseal. Downloads check `viewer` role. Thumbnails (max 512 px) are separate blobs so the tree view never downloads originals.
 
 ## 3. Server-side schema (D1)
 
@@ -282,21 +283,23 @@ Photos and documents are encrypted on the device with `crypto_secretstream_xchac
 CREATE TABLE accounts (
   id               TEXT PRIMARY KEY,            -- random, base32
   login_hash       BLOB UNIQUE,                 -- HMAC-SHA256(server pepper, normalised email/phone); NULL for passkey-only accounts
-  sign_pk          BLOB NOT NULL,               -- Ed25519 identity public key (32 B)
-  box_pk           BLOB NOT NULL,               -- X25519 identity public key (32 B)
+  sign_pk          BLOB NOT NULL,               -- Ed25519 identity public key (32 B); never served to other accounts
+  box_pk           BLOB NOT NULL,               -- X25519 identity public key (32 B); never served to other accounts
   key_bundle       BLOB NOT NULL,               -- identity secret keys encrypted under the user master key
-  key_bundle_ver   INTEGER NOT NULL DEFAULT 1,
+  key_bundle_ver   INTEGER NOT NULL DEFAULT 1,  -- rises with every master key rotation (compare-and-set)
   created_at       INTEGER NOT NULL,
   deleted_at       INTEGER
 );
 
 CREATE TABLE password_logins (
   account_id       TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
-  kdf_salt         BLOB NOT NULL,               -- 16 B
-  kdf_opslimit     INTEGER NOT NULL,
-  kdf_memlimit     INTEGER NOT NULL,
-  auth_verifier    BLOB NOT NULL,               -- SHA-256 of the auth half of the Argon2id output
+  kdf_salt         BLOB NOT NULL,               -- exactly 16 B
+  kdf_opslimit     INTEGER NOT NULL,            -- 3..16
+  kdf_memlimit     INTEGER NOT NULL,            -- 64..512 MiB, a multiple of 1024
+  auth_verifier    BLOB NOT NULL,               -- SHA-256 of the authKey the client sends
   wrapped_umk      BLOB NOT NULL,               -- user master key wrapped by the password key
+  failed_count     INTEGER NOT NULL DEFAULT 0,  -- failed logins since the last success, per account
+  locked_until     INTEGER,                     -- back-off after repeated failures
   updated_at       INTEGER NOT NULL
 );
 
@@ -305,7 +308,6 @@ CREATE TABLE passkeys (
   account_id       TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
   public_key       BLOB NOT NULL,               -- COSE key for WebAuthn assertions
   sign_count       INTEGER NOT NULL DEFAULT 0,
-  prf_salt         BLOB,                        -- 32 B, input to the PRF extension
   wrapped_umk      BLOB,                        -- NULL if the authenticator has no PRF
   created_at       INTEGER NOT NULL,
   last_used_at     INTEGER
@@ -314,11 +316,12 @@ CREATE INDEX passkeys_account ON passkeys(account_id);
 
 CREATE TABLE recovery_kits (
   account_id       TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
-  kit_id           BLOB NOT NULL,               -- public half printed on the kit, used to look the kit up
-  auth_verifier    BLOB NOT NULL,
+  kit_id           BLOB NOT NULL,               -- 16 B derived from the kit, used to look the kit up
+  auth_verifier    BLOB NOT NULL,               -- SHA-256 of the kit's authKey
   wrapped_umk      BLOB NOT NULL,
   created_at       INTEGER NOT NULL
 );
+CREATE UNIQUE INDEX recovery_kits_kit_id ON recovery_kits(kit_id);
 
 CREATE TABLE recovery_shares (
   account_id       TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
@@ -360,9 +363,10 @@ CREATE TABLE devices (
 CREATE INDEX devices_account ON devices(account_id);
 
 CREATE TABLE sessions (
-  token_hash       BLOB PRIMARY KEY,            -- SHA-256 of the bearer token
+  token_hash       BLOB PRIMARY KEY,            -- SHA-256 of the session token
   account_id       TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-  device_id        TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+  device_id        TEXT REFERENCES devices(id) ON DELETE CASCADE, -- NULL only for kind 'enrolment'
+  kind             TEXT NOT NULL CHECK (kind IN ('full','enrolment')), -- enrolment: register one device, then spent
   created_at       INTEGER NOT NULL,
   expires_at       INTEGER NOT NULL
 );
@@ -456,6 +460,7 @@ CREATE TABLE invites (
   role             TEXT NOT NULL,
   created_by       TEXT NOT NULL REFERENCES accounts(id),
   proof_hash       BLOB NOT NULL,               -- hash of the proof derived from the fragment secret
+  failed_proofs    INTEGER NOT NULL DEFAULT 0,  -- the invite is revoked at 10
   sealed_payload   BLOB NOT NULL,               -- inviter identity + (view-link mode only) tree key, encrypted under the link key
   mode             TEXT NOT NULL CHECK (mode IN ('join','view')),
   requires_approval INTEGER NOT NULL DEFAULT 1,

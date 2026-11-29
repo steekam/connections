@@ -236,8 +236,14 @@ export type Note = typeof Note.Type
 export const MediaAsset = Schema.Struct({
   id: MediaId,
   blobId: Schema.String,
-  /** 32-byte secretstream key; never leaves the encrypted document. */
+  /** The blob's secretstream key, sealed under the tree key (`sealBlobKey` in @tawi/crypto). */
   blobKey: Schema.Uint8Array,
+  /**
+   * Hash of the encrypted blob (`encryptBlob` in @tawi/crypto), checked before decrypting. Every
+   * member can derive the blob key, so only this hash, in a signed update, says which bytes the
+   * editor added.
+   */
+  blobHash: Schema.Uint8Array,
   mime: Schema.String,
   byteLength: Schema.Int,
   width: Schema.optionalKey(Schema.Int),
@@ -247,6 +253,7 @@ export const MediaAsset = Schema.Struct({
     Schema.Struct({
       blobId: Schema.String,
       blobKey: Schema.Uint8Array,
+      blobHash: Schema.Uint8Array,
       width: Schema.Int,
       height: Schema.Int,
     }),

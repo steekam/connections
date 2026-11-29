@@ -22,6 +22,27 @@ export class Authentication extends HttpApiMiddleware.Service<
   error: Unauthorized,
 }) {}
 
+export interface Enrolment {
+  readonly accountId: AccountId
+}
+
+export class CurrentEnrolment extends Context.Service<CurrentEnrolment, Enrolment>()(
+  '@tawi/api-contract/CurrentEnrolment',
+) {}
+
+/**
+ * The short-lived session a sign-in returns before a device is registered. It can do one thing:
+ * register one device. It lasts at most 10 minutes and is spent by that registration.
+ */
+export class EnrolmentAuthentication extends HttpApiMiddleware.Service<
+  EnrolmentAuthentication,
+  { provides: CurrentEnrolment; requires: never }
+>()('@tawi/api-contract/EnrolmentAuthentication', {
+  requiredForClient: true,
+  security: { enrolment: HttpApiSecurity.bearer },
+  error: Unauthorized,
+}) {}
+
 /** Turns request decoding failures into a `BadRequest` problem that names only the failing paths. */
 export class RequestValidation extends HttpApiMiddleware.Service<RequestValidation>()(
   '@tawi/api-contract/RequestValidation',

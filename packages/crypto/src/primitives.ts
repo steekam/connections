@@ -52,7 +52,13 @@ export function hash(length: number, message: Uint8Array, key?: Uint8Array): Uin
 }
 
 export function seal(message: Uint8Array, recipientPublicKey: Uint8Array): Uint8Array {
-  return sodium().crypto_box_seal(message, recipientPublicKey)
+  const lib = sodium()
+  try {
+    return lib.crypto_box_seal(message, recipientPublicKey)
+  } catch {
+    // libsodium refuses low-order points.
+    return fail('invalid-argument', 'invalid public key')
+  }
 }
 
 export function openSealed(

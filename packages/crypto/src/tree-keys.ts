@@ -8,7 +8,6 @@ import { type Identity, identityBoxSecret } from './identity'
 import {
   KEY_BYTES,
   NONCE_BYTES,
-  PUBLIC_KEY_BYTES,
   aeadDecrypt,
   aeadEncrypt,
   equalBytes,
@@ -19,6 +18,7 @@ import {
   zero,
 } from './primitives'
 import { randomBytes } from './random'
+import { type VerifiedIdentity, assertVerified } from './verified-identity'
 
 export const MAX_EPOCH = 0xffffffff
 
@@ -99,12 +99,12 @@ function decodeWrapPlaintext(plaintext: Uint8Array): TreeKey {
   return treeKeyFromBytes(treeId, epoch, key)
 }
 
-// crypto_box_seal of the tree key, its tree id and epoch to a recipient X25519 key.
-export function wrapTreeKey(key: TreeKey, recipientBoxPublicKey: Uint8Array): Uint8Array {
-  assertBytes(recipientBoxPublicKey, PUBLIC_KEY_BYTES, 'recipientBoxPublicKey')
+// crypto_box_seal of the tree key, its tree id and epoch to a recipient's X25519 key.
+export function wrapTreeKey(key: TreeKey, recipient: VerifiedIdentity): Uint8Array {
+  assertVerified(recipient)
   const plaintext = encodeWrapPlaintext(key)
   try {
-    return seal(plaintext, recipientBoxPublicKey)
+    return seal(plaintext, recipient.boxPublicKey)
   } finally {
     zero(plaintext)
   }
@@ -253,11 +253,6 @@ export function openKeyring(current: TreeKey, sealed: Uint8Array): TreeKeyring {
   }
 }
 
-export interface Recipient {
-  recipientId: string
-  boxPublicKey: Uint8Array
-}
-
 export interface Rotation {
   keyring: TreeKeyring
   sealedKeyring: Uint8Array
@@ -265,16 +260,20 @@ export interface Rotation {
   wraps: { recipientId: string; wrappedKey: Uint8Array }[]
 }
 
-// Starts epoch e+1 (crypto-design §9). `recipients` must be the remaining members and groups,
+// Starts epoch e+1 (crypto-design §9). `recipients` must be the remaining members,
 // including the rotating owner, and must not include anyone being removed. The old keyring is left
 // untouched: dispose it once the server accepts the rotation, or dispose the new one if it does not.
-export function rotateTreeKey(keyring: TreeKeyring, recipients: readonly Recipient[]): Rotation {
+export function rotateTreeKey(
+  keyring: TreeKeyring,
+  recipients: readonly VerifiedIdentity[],
+): Rotation {
   if (keyring.currentEpoch >= MAX_EPOCH) fail('invalid-argument', 'epoch overflow')
   if (recipients.length === 0) fail('invalid-argument', 'no recipients')
   const seen = new Set<string>()
   for (const recipient of recipients) {
-    if (seen.has(recipient.recipientId)) fail('invalid-argument', 'duplicate recipient')
-    seen.add(recipient.recipientId)
+    assertVerified(recipient)
+    if (seen.has(recipient.accountId)) fail('invalid-argument', 'duplicate recipient')
+    seen.add(recipient.accountId)
   }
   const next = generateTreeKey(keyring.treeId, keyring.currentEpoch + 1)
   const older = keyring.epochs.map((epoch) => keyring.require(epoch))
@@ -285,9 +284,9 @@ export function rotateTreeKey(keyring: TreeKeyring, recipients: readonly Recipie
       keyring: rotated,
       sealedKeyring: sealKeyring(rotated),
       commitment: treeKeyCommitment(rotated.current),
-      wraps: recipients.map(({ recipientId, boxPublicKey }) => ({
-        recipientId,
-        wrappedKey: wrapTreeKey(rotated.current, boxPublicKey),
+      wraps: recipients.map((recipient) => ({
+        recipientId: recipient.accountId,
+        wrappedKey: wrapTreeKey(rotated.current, recipient),
       })),
     }
   } catch (error) {

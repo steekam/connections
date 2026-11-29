@@ -24,6 +24,7 @@ import {
 import { randomBelow, randomBytes } from './random'
 import { type TreeKey, treeKeyBytes, treeKeyFromBytes } from './tree-keys'
 import { argon2id } from './unlock'
+import { VerifiedIdentity } from './verified-identity'
 
 export type InviteMode = 'join' | 'view'
 export type InviteRole = 'viewer' | 'editor' | 'owner'
@@ -67,17 +68,24 @@ export class InviteLink extends SecretHandle {
 // Keys derived from the fragment secret (and spoken code, if any).
 export class InviteKeys extends SecretHandle {
   readonly kind = 'invite-keys'
+  // Private, so that printing or serialising the handle does not leak it.
+  readonly #proof: Uint8Array
 
   constructor(
     token: typeof INTERNAL,
     readonly inviteId: string,
     readonly requiresSpokenCode: boolean,
-    // Bearer value the invitee posts to redeem; the server stores only SHA-256(proof).
-    readonly proof: Uint8Array,
+    proof: Uint8Array,
     linkKey: Uint8Array,
     bindKey: Uint8Array,
   ) {
     super(token, [linkKey, bindKey])
+    this.#proof = proof
+  }
+
+  // Bearer value the invitee posts to redeem; the server stores only SHA-256(proof).
+  get proof(): Uint8Array {
+    return this.#proof
   }
 }
 
@@ -108,8 +116,9 @@ export async function unlockInvite(link: InviteLink, spokenCode?: string): Promi
   if (link.requiresSpokenCode !== (spokenCode !== undefined)) {
     fail('invalid-argument', link.requiresSpokenCode ? 'spoken code required' : 'no spoken code')
   }
-  const secret = reveal(link)
-  let effective = secret
+  // A copy, so that disposing the link while Argon2id runs cannot derive keys from zeros.
+  const secret = new Uint8Array(reveal(link))
+  let effective: Uint8Array = secret
   if (spokenCode !== undefined) {
     const salt = hash(16, concat(label('invite-code-salt'), secret))
     const stretched = await argon2id(
@@ -130,7 +139,7 @@ export async function unlockInvite(link: InviteLink, spokenCode?: string): Promi
     kdf(effective, 1, KdfContext.inviteLink),
     kdf(effective, 3, KdfContext.inviteBind),
   )
-  if (effective !== secret) zero(effective)
+  zero(secret, effective)
   return keys
 }
 
@@ -313,11 +322,21 @@ export function inviteBindingMac(keys: InviteKeys, invitee: InviteeKeys): Uint8A
   return mac(bindingMessage(keys.inviteId, invitee), reveal(keys, 1))
 }
 
-// Inviter: a server that swapped the invitee's keys cannot produce a valid MAC.
+// Inviter: a server that swapped the invitee's keys cannot produce a valid MAC. The result is the
+// only form of the invitee that wrapTreeKey accepts.
 export function verifyInviteBinding(
   keys: InviteKeys,
   invitee: InviteeKeys,
   bindingMac: Uint8Array,
-): boolean {
-  return verifyMac(bindingMac, bindingMessage(keys.inviteId, invitee), reveal(keys, 1))
+): VerifiedIdentity {
+  if (!verifyMac(bindingMac, bindingMessage(keys.inviteId, invitee), reveal(keys, 1))) {
+    fail('bad-signature', 'invite binding')
+  }
+  return new VerifiedIdentity(
+    INTERNAL,
+    'invite',
+    invitee.accountId,
+    invitee.signPublicKey,
+    invitee.boxPublicKey,
+  )
 }

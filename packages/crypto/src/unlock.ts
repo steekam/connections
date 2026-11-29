@@ -2,8 +2,8 @@
 // a password (Argon2id, sumo build) or a passkey PRF output (WebAuthn runs in the app).
 import { assertBytes } from './codec'
 import { fail } from './errors'
-import { KdfContext } from './formats'
-import { KEY_BYTES, kdf, zero } from './primitives'
+import { KdfContext, label } from './formats'
+import { KEY_BYTES, hash, kdf, zero } from './primitives'
 import { randomBytes } from './random'
 import { loadSumo } from './sodium'
 import { type UnlockKey, unlockKeyFromBytes } from './umk'
@@ -92,10 +92,11 @@ export async function derivePasswordUnlock(
 export const PRF_SALT_BYTES = 32
 export const PRF_OUTPUT_BYTES = 32
 
-// Salt for the WebAuthn PRF extension (`prf: { eval: { first: salt } }`). Public; stored with the
-// credential.
-export function createPrfSalt(): Uint8Array {
-  return randomBytes(PRF_SALT_BYTES)
+// Salt for the WebAuthn PRF extension (`prf: { eval: { first: salt } }`). One public value for the
+// whole app: the output already differs for every credential, and a sign-in that starts without
+// knowing the account cannot ask the server for a per-credential salt.
+export function passkeyPrfSalt(): Uint8Array {
+  return hash(PRF_SALT_BYTES, label('passkey-prf-salt'))
 }
 
 // Pure function of the 32-byte PRF output the authenticator returned. The caller should zero its

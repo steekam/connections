@@ -9,7 +9,7 @@ Status: proposal from the architecture worker. All primitives come from libsodiu
 3. **Unlock with a passkey first, a password second.** The passkey's PRF output, or an Argon2id hash of the password, unwraps the UMK.
 4. **Recovery: printed kit for everyone, trusted-relative recovery optional, device linking by QR.** Plus a structural rule: every shared tree should have two owners, so losing one account never loses the tree.
 5. **Invite links default to "join" mode**: the link carries a secret in the URL fragment that authenticates both sides but no tree key; an owner approves the newcomer. A "view" mode that carries the key (Excalidraw-style) exists for short-lived read-only sharing.
-6. **No public key directory.** You learn a relative's key only through an invite link, a QR scan, or a shared tree's signed membership log. This removes the classic "server swaps the key" attack on a directory.
+6. **No public key directory.** You learn a relative's key only through an invite link, a QR scan, or a shared tree's signed membership log. This removes the classic "server swaps the key" attack on a directory. The code enforces it: functions that seal a secret to someone else accept only a `VerifiedIdentity`, which only those three sources can create. The API contract has no endpoint that returns another account's public keys.
 7. Same-person proposals (BRIEF 9) travel as ordinary encrypted inbox items, with no identifier the server can link across the two trees (§8).
 
 ---
@@ -30,7 +30,7 @@ Status: proposal from the architecture worker. All primitives come from libsodiu
 | Padding | `sodium_pad` / `sodium_unpad` (`pad`/`unpad` in JS) | ISO/IEC 7816-4 padding to bucket sizes. |
 | Compare | `sodium.compare` / `memcmp` | Constant time. |
 
-Secret sharing is not in libsodium. Use `shamir-secret-sharing` (Privy; small, no dependencies, published third-party audits — verify the audit reports before adopting) over GF(256).
+Secret sharing is not in libsodium. Use `shamir-secret-sharing` 0.0.4 (Privy; small, no dependencies) over GF(256), pinned to that exact version. Crypto review #1 (note N1) read its two audits (Cure53, February 2023; Zellic, June 2023) and compared the installed source with the tag. Neither audit covers 0.0.4 exactly and both were short, so an upgrade needs a fresh comparison.
 
 All crypto runs in a dedicated Web Worker. Keys never enter React state.
 
@@ -73,23 +73,29 @@ Why keep the keyring: new members must read history written under earlier epochs
 
 ### 3.1 Creating an account (on the device)
 1. `UMK = crypto_kdf_keygen()`; `IK_sign = crypto_sign_keypair()`; `IK_box = crypto_box_keypair()`; `DK_sign = crypto_sign_keypair()`.
-2. `key_bundle = AEAD(UMK, CBOR{IK_sign.sk, IK_box.sk}, ad = "bundle-v1" ‖ accountId)`.
-3. `device_cert = crypto_sign_detached(CBOR{accountId, deviceId, DK_sign.pk, createdAt}, IK_sign.sk)`.
+2. `key_bundle` = identity secrets encrypted under a key derived from the UMK, bound to the account id and a bundle version that starts at 1 (`sealKeyBundle`, layout in FORMATS.md).
+3. `device_cert` = account id, device id, device public key and time, followed by the identity signature over them (`issueDeviceCertificate`; 162 bytes with 26-character ids). The server parses it with `@tawi/crypto/wire` (`parseDeviceCertificateFor`) and verifies the signature with the account's `signPk`.
 4. Set up at least one unlock method (passkey or password) and print the recovery kit (§5).
 5. Upload public keys, `key_bundle`, wrapped UMKs, device certificate. Nothing else.
 
 ### 3.2 Passkey with PRF (preferred, elder-friendly: fingerprint or face)
-- Registration: `navigator.credentials.create` with `extensions: { prf: { eval: { first: prf_salt } } }`, `prf_salt = randombytes_buf(32)`.
-- Unlock: `navigator.credentials.get` with the same salt → 32-byte PRF output `P`. `KEK_pk = kdf(P, 1, "passkey_")`. `wrapped_umk = AEAD(KEK_pk, UMK)`.
+- Registration: `navigator.credentials.create` with `extensions: { prf: { eval: { first: prf_salt } } }`. `prf_salt` is one fixed value for the whole app (`passkeyPrfSalt()`): the output already differs for every credential, and a passkey sign-in does not know the account before the assertion, so it cannot ask the server for a per-credential salt.
+- Unlock: `navigator.credentials.get` with the same salt → 32-byte PRF output `P`. `KEK_pk = kdf(P, 1, "passkey_")`. `wrapped_umk = AEAD(KEK_pk, UMK)`. The server's challenges are single use.
 - The same assertion logs into the server (standard WebAuthn verification in the Worker).
 - Support (2026, needs device testing before launch): Android Chrome with Google Password Manager has PRF; iOS/iPadOS 18.4+ iCloud Keychain passkeys have PRF; Windows Hello reportedly gained it in early-2026 updates (sources conflict); cross-device QR flows are unreliable. Sources are mostly secondary, so test on real devices before launch. If PRF is missing, the passkey still logs in, and the device is unlocked by device linking (§3.4) or the password.
 
 ### 3.3 Password
 - `out = crypto_pwhash(64, password, salt, opslimit, memlimit, ARGON2ID13)`; `KEK_pw = out[0..32]`, `authKey = out[32..64]`.
-- Server stores `auth_verifier = SHA-256(authKey)`, `salt`, limits, `wrapped_umk`. Login sends `authKey`; the server compares, then returns `key_bundle` and `wrapped_umk`.
-- For an unknown login, the server returns a deterministic fake salt (`HMAC(pepper, login_hash)`) so attackers cannot test which emails have accounts.
+- The client sends `authKey` at registration and at login. The server stores only `auth_verifier = SHA-256(authKey)`, with `salt`, limits and `wrapped_umk`. At login it hashes what it received and compares with `crypto.subtle.timingSafeEqual`, doing a dummy compare for unknown logins. It never accepts the stored value in place of `authKey` (WP-08 tests this), so a leaked database is not enough to sign in.
+- The server validates parameters at registration: salt exactly 16 bytes, `opslimit` 3–16, `memlimit` 64–512 MiB and a multiple of 1024. The API contract enforces the same bounds.
+- For an unknown login, the server returns stable fake parameters of the same shape (a 16-byte salt from `HMAC(pepper, login_hash)` and the current limits) so attackers cannot test which emails have accounts.
+- **Failed logins are counted per account**, as well as per client address.
+- **New passwords** must pass `passwordWeakness` (at least 10 characters; not only digits, a repeating pattern or a common word). `createPasswordUnlock` and password backups enforce it. The app offers a five-word passphrase (`generatePassphrase`) and keeps passkey-only as the default.
 - Parameters: `opslimit = 3`, `memlimit = 64 MiB`. Measured 118 ms in WASM on an M-series Mac; expect roughly 0.6–1.5 s on a mid-range Android phone. 256 MiB (`MODERATE`) took 548 ms on the Mac and risks tab crashes on 3–4 GB iPhones. Store the limits per account so they can be raised later.
-- Upgrade path: OPAQUE (aPAKE) removes `authKey` from the wire and blocks precomputation; consider once a vetted WASM library exists.
+- **OPAQUE is deferred** (recorded after crypto review #1; the roadmap asked for it in WP-08). WP-08 ships the `authKey` scheme above. OPAQUE (aPAKE) removes `authKey` from the wire and blocks precomputation; revisit once a vetted WASM library exists.
+- **Argon2id is not yet measured on a low-end phone.** Benchmark a 2 GB Android phone and an older iPhone before the first real account (WP-08): the client floor equals the default, so lowering it later needs new clients everywhere. Run Argon2id in a short-lived worker, because WASM memory does not shrink.
+
+**Sign-in and device registration.** A password, passkey or kit sign-in cannot name a registered device: a new phone has none until it opens the key bundle and certifies a key. So every sign-in returns an **enrolment session** (at most 10 minutes), the key bundle and the wrapped UMK. The enrolment session can do one thing: register one device (`devices.enrol`), which returns the full session. Registering an existing device id with the same key is allowed; a revoked device id or key is refused.
 
 ### 3.4 Linking a new device by QR (no password typed)
 1. New device: `eph = crypto_box_keypair()`; shows a QR with `{eph.pk, requestId}`.
@@ -98,11 +104,11 @@ Why keep the keyring: new members must read history written under earlier epochs
 The server relays only ciphertext; it cannot substitute `eph.pk` because the old device read it from the screen.
 
 ### 3.5 App lock
-After 5 minutes in the background, the Worker wipes UMK, identity secrets and tree keys from memory (`memzero`, best effort in JS). Unlock again by passkey (biometric) or password. `K_local` (random per device) is stored wrapped twice: by `K_wrapLocal` and by a non-extractable WebCrypto AES-GCM key, so stolen IndexedDB files alone are useless.
+After 5 minutes in the background, the app **terminates the crypto Worker** and starts a new one at unlock. Wiping keys from memory (`memzero`, `dispose()`) is best effort in JS, and libsodium.js keeps copies we cannot reach, so only ending the Worker clears them. The one state we can reach, the 52-byte secretstream state, is wiped and freed after every stream. Unlock again by passkey (biometric) or password. `K_local` (random per device) is stored wrapped twice: by `K_wrapLocal` and by a non-extractable WebCrypto AES-GCM key, so stolen IndexedDB files alone are useless.
 
 ## 4. Sharing a tree
 
-1. **Learning a key.** Owners learn a person's `IK_sign`/`IK_box` only from (a) a redeemed invite whose binding MAC verifies (§7), (b) a QR scan in person, or (c) another tree's verified membership log. Each profile shows a **safety code**: the first 60 bits of `crypto_generichash(IK_sign.pk ‖ IK_box.pk)` as 12 digits, for comparison at a family gathering.
+1. **Learning a key.** Owners learn a person's `IK_sign`/`IK_box` only from (a) a redeemed invite whose binding MAC verifies (§7), (b) a QR scan in person, or (c) a verified membership log. Never from `/members` or any other server list. Each profile shows a **safety code**: 30 digits in six groups of five (about 99 bits), derived from `crypto_generichash(IK_sign.pk ‖ IK_box.pk)`, for comparison at a family gathering. The same screen shows the **identity QR**, which carries both public keys in full; scanning it is the stronger check. The review found the earlier 12-digit code (about 40 bits) cheap to forge.
 2. **Adding.** Owner appends `MemberAdded{account, role, keys fingerprint, epoch}` to the membership log, signed by the owner's device key, and uploads `crypto_box_seal(TK_e, recipient.IK_box.pk)`. The server records the role for enforcement.
 3. **Reading.** Member fetches the wrap, opens it, fetches the keyring, decrypts snapshot and updates.
 
@@ -141,10 +147,12 @@ Derived: `K_link = kdf(s, 1, "invlink_")`, `proof = kdf(s, 2, "invproof")`, `K_b
 **Join mode (default).**
 1. `sealed_payload = AEAD(K_link, {inviter accountId, IK_sign.pk, IK_box.pk, display name, tree title hint, role})`.
 2. The invitee opens the link, sees "Wanjiru invited you to the Kamau family tree", and signs in or creates an account (a passkey in two taps).
-3. The invitee posts `{proof, accountId, binding_mac = crypto_auth(inviteId ‖ IK_sign.pk ‖ IK_box.pk, K_bind)}`. The server checks `proof`, uses, expiry, and records a pending redemption.
-4. The inviter's device checks `binding_mac` with its copy of `s`. A server that swapped the invitee's keys cannot forge this MAC. The inviter sees the newcomer's name and safety code and taps Approve (or Decline). Approval adds the member (§4).
+3. The invitee posts `{proof, accountId, binding_mac = crypto_auth(inviteId ‖ IK_sign.pk ‖ IK_box.pk, K_bind)}`. The server checks `proof`, uses, expiry, and records a pending redemption. **The server counts failed proofs per invite and revokes the invite after 10**, as well as limiting per client address.
+4. The inviter's device checks `binding_mac` with its copy of `s` (`verifyInviteBinding`, which returns the only form of the newcomer that `wrapTreeKey` accepts). A server that swapped the invitee's keys cannot forge this MAC. The inviter sees the newcomer's name and safety code and taps Approve (or Decline). Approval adds the member (§4). At approval the inviter takes the role and the tree from **their own vault record**, not from the server's invite row, so the vault keeps the fragment, the spoken code, the role and the tree id.
 
-Someone who intercepts or is forwarded the link gets only a pending request the inviter must approve. Default: single use, 7-day expiry, approval required.
+Someone who intercepts or is forwarded the link gets only a pending request the inviter must approve. Default: single use, 7-day expiry, approval required. A spoken code does not protect against a server that also has the link (FORMATS.md §7).
+
+**Handling the link (WP-14).** Browsers keep fragments in history and history sync. Read the fragment, call `history.replaceState` at once, keep it encrypted through sign-up, and never put it in a redirect, log or error report. `inviterName` and `treeTitleHint` are untrusted text from whoever made the link. A view-link holder keeps the tree key after the link expires, so revoking a view link rotates the key.
 
 **View mode (opt-in, read-only).** `sealed_payload` also contains `TK_e`, so the link alone opens the tree in the browser without an account, as in Excalidraw's shared links. Anyone with the link can read until it expires or is revoked; revocation stops the server serving ciphertext, and if the link was ever opened by the wrong person the owner rotates the epoch. Default expiry 24 hours. Show a clear warning.
 
@@ -171,6 +179,19 @@ Removing a member, or a device reported lost by a tree owner:
 3. Owner writes a fresh snapshot under `e+1`.
 
 What the removed person keeps: everything they had already synced, and the old keys. What they lose: all future edits and new photos, and server access to anything (old blobs and updates included). **Deep rotation** (optional, for abuse cases): re-encrypt every blob with new keys and delete the old R2 objects; this matters only if the removed person also gets the server's ciphertext (for example, a server breach).
+
+### 9.1 Rotating the master key
+
+Rotating tree keys does not change the master key, so an old secret (a replaced recovery kit, a former password, a former trustee set) plus an old copy of the matching wrap, from a backup or a copy of the database, would still open the account. So the master key itself rotates (`rotateMasterKey`):
+
+- **When:** a device that may have been unlocked is lost or stolen; a trustee is removed or replaced; a trusted-relative recovery happens or is suspected to be false; a recovery kit is replaced; a password is changed because it may have leaked.
+- **What the client does:** new UMK; new key bundle with the next bundle version; a fresh wrap for every unlock method that stays (methods not listed are deleted); a new vault (every vault record encrypted again under the new vault key); the local key of this device wrapped again; and, if trusted-relative recovery is on, a new secret, set id and shares (§5).
+- **Identity keys** are replaced too when the lost device might have been unlocked, or after a suspected takeover: that device held them and could certify new devices. Every device then gets a new certificate.
+- **The server** applies the new bundle, wraps, certificate list and share set in one transaction with compare-and-set on the bundle version, deletes the old wraps, and ends every other session.
+- **Other devices** of the account cannot unwrap the old UMK into the new bundle. They unlock again with a method that was rewrapped, or are linked again.
+- **Other members learn a new identity only from the membership log** (an "identity changed" entry, §6), which an owner signs **after scanning the person's new identity QR**. A server update never changes a member's keys.
+
+A lost or revoked device keeps what it already had; rotation protects only what comes after.
 
 ## 10. Groups
 

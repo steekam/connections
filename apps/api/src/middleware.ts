@@ -3,6 +3,7 @@ import {
   Authentication,
   AuthRateLimit,
   BadRequest,
+  EnrolmentAuthentication,
   RateLimited,
   RequestValidation,
   Unauthorized,
@@ -17,6 +18,12 @@ import { logEvent } from './log'
 export const AuthenticationDenyAll = Layer.succeed(
   Authentication,
   Authentication.of({ bearer: () => Effect.fail(new Unauthorized()) }),
+)
+
+/** Rejects every enrolment token. WP-08 replaces this layer with the real check. */
+export const EnrolmentDenyAll = Layer.succeed(
+  EnrolmentAuthentication,
+  EnrolmentAuthentication.of({ enrolment: () => Effect.fail(new Unauthorized()) }),
 )
 
 const formatIssues = SchemaIssue.makeFormatterStandardSchemaV1()

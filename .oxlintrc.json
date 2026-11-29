@@ -22,8 +22,8 @@
           {
             "patterns": [
               {
-                "group": ["@tawi/crypto", "@tawi/crypto/*"],
-                "message": "The API never decrypts. Do not import crypto key handling into apps/api."
+                "group": ["@tawi/crypto", "@tawi/crypto/*", "!@tawi/crypto/wire"],
+                "message": "The API never decrypts. Only @tawi/crypto/wire (parsing, no keys) may be imported into apps/api."
               }
             ]
           }

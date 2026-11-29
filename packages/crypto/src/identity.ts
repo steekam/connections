@@ -133,14 +133,20 @@ export function verify(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Key bundle: identity secrets encrypted under kdf(UMK, 4, "bundle__"), bound to the account id.
+// Key bundle: identity secrets encrypted under kdf(UMK, 4, "bundle__"), bound to the account id
+// and to a version that rises on every master key rotation.
 
 export function sealKeyBundle(
   umk: UserMasterKey,
   identity: Identity,
   accountId: string,
+  version: number,
 ): Uint8Array {
-  const header = writePrefix(new Writer(), Format.keyBundle).id(accountId, 'accountId').finish()
+  if (version < 1) fail('invalid-argument', 'version')
+  const header = writePrefix(new Writer(), Format.keyBundle)
+    .id(accountId, 'accountId')
+    .u32(version)
+    .finish()
   const key = kdf(umkBytes(umk), 4, KdfContext.bundle)
   const plaintext = concat(
     reveal(identity, IDENTITY_SIGN_SEED),
@@ -151,10 +157,24 @@ export function sealKeyBundle(
   return concat(header, nonce, ciphertext)
 }
 
-export function openKeyBundle(umk: UserMasterKey, bundle: Uint8Array, accountId: string): Identity {
+export interface OpenedKeyBundle {
+  identity: Identity
+  version: number
+}
+
+// `minVersion` is the highest version this device has seen, so that a server cannot bring back an
+// identity that was rotated away. The caller also compares the public keys with the ones it knows.
+export function openKeyBundle(
+  umk: UserMasterKey,
+  bundle: Uint8Array,
+  accountId: string,
+  minVersion = 1,
+): OpenedKeyBundle {
   const reader = new Reader(bundle)
   readPrefix(reader, Format.keyBundle)
   if (reader.id() !== accountId) fail('wrong-context')
+  const version = reader.u32()
+  if (version < minVersion) fail('stale')
   const header = bundle.slice(0, reader.position)
   const nonce = reader.fixed(NONCE_BYTES)
   const ciphertext = reader.rest()
@@ -164,7 +184,7 @@ export function openKeyBundle(umk: UserMasterKey, bundle: Uint8Array, accountId:
     if (plaintext.length !== 2 * KEY_BYTES) fail('malformed')
     const identity = identityFromSeeds(plaintext.slice(0, KEY_BYTES), plaintext.slice(KEY_BYTES))
     zero(plaintext)
-    return identity
+    return { identity, version }
   } finally {
     zero(key)
   }
@@ -236,18 +256,24 @@ export function unwrapDeviceKey(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Safety code: 12 decimal digits shown on a profile, compared aloud at a family gathering.
+// Safety code: 30 decimal digits (about 99 bits) in six groups of five, shown on a profile and
+// compared aloud. In person, scan the identity QR code instead (verified-identity.ts).
 
 export function safetyCode(signPublicKey: Uint8Array, boxPublicKey: Uint8Array): string {
   assertBytes(signPublicKey, PUBLIC_KEY_BYTES, 'signPublicKey')
   assertBytes(boxPublicKey, PUBLIC_KEY_BYTES, 'boxPublicKey')
   const digest = hash(32, concat(label('safety-code'), signPublicKey, boxPublicKey))
-  const value = new DataView(digest.buffer, digest.byteOffset, 8).getBigUint64(0)
-  const digits = (value % 1_000_000_000_000n).toString().padStart(12, '0')
-  return `${digits.slice(0, 4)} ${digits.slice(4, 8)} ${digits.slice(8)}`
+  const groups: string[] = []
+  // Five bytes per group; the bias of a 40-bit value modulo 100000 is below 1 in 10 million.
+  for (let offset = 0; offset < 30; offset += 5) {
+    let value = 0
+    for (let i = 0; i < 5; i++) value = value * 256 + digest[offset + i]!
+    groups.push((value % 100_000).toString().padStart(5, '0'))
+  }
+  return groups.join(' ')
 }
 
-// Public-key fingerprint used inside other formats (for example a membership event).
+// Public-key fingerprint, compared in full by QR codes and used inside other formats.
 export function identityFingerprint(
   signPublicKey: Uint8Array,
   boxPublicKey: Uint8Array,
