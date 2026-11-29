@@ -404,7 +404,10 @@ describe('the server runs a rotation (F7)', () => {
       counter === 4 ? { epoch: 2, hash: new Uint8Array(32).fill(4) } : undefined,
   }
   const check = (seenSeq: number, change: Partial<typeof cutoff> = {}, epoch = 2) =>
-    checkRotation({ seenSeq, cutoffs: [{ ...cutoff, ...change }] }, { ...stored, epoch })
+    checkRotation(
+      { seenSeq, cutoffs: [{ ...cutoff, ...change }], dropped: [] },
+      { ...stored, epoch, heads: [cutoff] },
+    )
 
   test('nothing may have arrived since the owner looked', () => {
     expect(check(10)).toBeUndefined()

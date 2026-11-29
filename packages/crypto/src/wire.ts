@@ -47,14 +47,26 @@ export {
 export { type LogRejection, type LogRules, PILOT_LOG_RULES } from './log-state'
 
 export {
+  type MasterKeyRotationRequest,
+  type RegisteredDevice,
+  type RegistrationRejection,
+  type RotationHolds,
   type RotationRejection,
   type StoredEnvelope,
   type StoredSnapshot,
+  type StreamName,
+  ROTATION_HOLD_MS,
   TRUSTEE_CANCELLATIONS,
   UPDATE_RETENTION_MS,
+  checkDeviceRegistration,
   checkRotation,
+  heldByRotation,
+  masterKeyRotationMessage,
+  mayCreateInvite,
+  omittedStreams,
   prunableUpdates,
   recoveryCancelled,
+  rotationHolds,
 } from './server-rules'
 
 // The bytes any Ed25519 signature covers, including those made with sign() (for example over

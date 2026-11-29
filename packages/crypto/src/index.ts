@@ -22,6 +22,7 @@ export {
   safetyCode,
   sealKeyBundle,
   sign,
+  signMasterKeyRotation,
   unwrapDeviceKey,
   verify,
   verifyDeviceCertificate,
@@ -154,6 +155,8 @@ export {
   mayWrite,
   parseEnvelopeHeader,
 } from './wire'
+
+export type { MasterKeyRotationRequest, StreamName } from './server-rules'
 
 export { type BlobContext, type EncryptedBlob, blobHash, decryptBlob, encryptBlob } from './blob'
 

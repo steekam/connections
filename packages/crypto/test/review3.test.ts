@@ -13,10 +13,13 @@ import { ReplayGuard, envelopeHash } from '../src/envelope'
 import { CryptoError } from '../src/errors'
 import { SecretHandle } from '../src/handles'
 import {
+  generateDeviceKey,
   generateIdentity,
   issueDeviceCertificate,
   sealKeyBundle,
+  sign,
   signAsDevice,
+  signMasterKeyRotation,
 } from '../src/identity'
 import { ReservedSignPurpose } from '../src/formats'
 import { encodeLogBody } from '../src/log-wire'
@@ -31,6 +34,16 @@ import {
 } from '../src/tree-keys'
 import { planRotation } from '../src/tree-rotation'
 import { generateUserMasterKey, wrapUserMasterKey } from '../src/umk'
+import { CHAIN_START, checkEnvelopePush } from '../src/log-wire'
+import {
+  checkDeviceRegistration,
+  checkRotation,
+  heldByRotation,
+  masterKeyRotationMessage,
+  mayCreateInvite,
+  omittedStreams,
+  rotationHolds,
+} from '../src/server-rules'
 import { derivePasskeyUnlock } from '../src/unlock'
 import { checkLogAppend, logMembers } from '../src/wire'
 import { errorCode, verified } from './helpers'
@@ -357,6 +370,211 @@ describe('the server stores nothing a reader would refuse (M3)', () => {
       cutoffs: [],
     })
     expect(await append(tree, [skipped])).toMatchObject({ detail: 'epochs are consecutive' })
+  })
+})
+
+describe('the server accepts no rotation that silently leaves work behind (H1)', () => {
+  const head = (n: number, counter = 2, kind: 'update' | 'inbox' = 'update') => ({
+    devicePublicKey: new Uint8Array(32).fill(n),
+    kind,
+    counter,
+    hash: new Uint8Array(32).fill(counter),
+  })
+  const heads = [head(1), head(2), head(1, 3, 'inbox')]
+  const stored = {
+    lastSeq: 7,
+    epoch: 1,
+    heads,
+    envelopeAt: (_key: Uint8Array, _kind: string, counter: number) => ({
+      epoch: 1,
+      hash: new Uint8Array(32).fill(counter),
+    }),
+  }
+  const check = (cutoffs: ReturnType<typeof head>[], dropped: ReturnType<typeof head>[] = []) =>
+    checkRotation({ seenSeq: 7, cutoffs, dropped }, stored)
+
+  test('every stream of the closing epoch needs a cutoff at its end', () => {
+    expect(check(heads)).toBeUndefined()
+    expect(check(heads.slice(1))).toBe('omitted-stream')
+    expect(check(heads.slice(0, 2))).toBe('omitted-stream')
+    // Cut short: the last envelope would be refused by every reader.
+    expect(check([head(1, 1), head(2), head(1, 3, 'inbox')])).toBe('omitted-stream')
+  })
+
+  test('or the owner names it as dropped', () => {
+    expect(check(heads.slice(1), [head(1)])).toBeUndefined()
+    expect(check([head(1, 1), head(2), head(1, 3, 'inbox')], [head(1)])).toBeUndefined()
+    // Naming one kind drops that kind alone.
+    expect(check(heads.slice(0, 2), [head(1)])).toBe('omitted-stream')
+    expect(omittedStreams({ cutoffs: [head(2)], dropped: [] }, heads)).toMatchObject([
+      { kind: 'update' },
+      { kind: 'inbox' },
+    ])
+  })
+})
+
+describe('a member being removed cannot delay their removal (L4)', () => {
+  test('whoever a rotation takes something from is held', async () => {
+    const { tree, wanjiru, njeri, juma } = await family()
+    const entries = [
+      tree.entry(wanjiru, { type: 'member-removed', accountId: 'juma' }),
+      tree.entry(wanjiru, {
+        type: 'device-revoked',
+        accountId: 'njeri',
+        deviceId: njeri.deviceId,
+        devicePublicKey: njeri.device.publicKey,
+      }),
+    ]
+    const holds = rotationHolds(entries)
+    const held = (who: Person) =>
+      heldByRotation(holds, { accountId: who.accountId, devicePublicKey: who.device.publicKey })
+    expect([held(juma), held(njeri), held(wanjiru)]).toEqual([true, true, false])
+    // Njeri's other devices go on writing.
+    expect(held(person('njeri', 'tablet', njeri.identity))).toBe(false)
+    const demoted = tree.entry(wanjiru, {
+      type: 'role-changed',
+      accountId: 'njeri',
+      role: 'viewer',
+      details: false,
+    })
+    expect(rotationHolds([demoted]).accountIds).toEqual(['njeri'])
+  })
+
+  test('and their push is refused while held', () => {
+    const expected = {
+      treeId: TREE,
+      sessionDeviceId: 'phone',
+      deviceRevoked: false,
+      role: 'editor' as const,
+      details: false,
+      currentEpoch: 1,
+      last: CHAIN_START,
+      rotating: false,
+      certified: true,
+    }
+    const header = {
+      kind: 'update' as const,
+      streamId: TREE,
+      deviceId: 'phone',
+      epoch: 1,
+      counter: 1,
+      prevHash: new Uint8Array(32),
+    }
+    expect(checkEnvelopePush(header, { ...expected, held: false })).toBeUndefined()
+    expect(checkEnvelopePush(header, { ...expected, held: true })).toBe('held')
+  })
+})
+
+describe("nobody registers or certifies another account's device (M1)", () => {
+  const key = new Uint8Array(32).fill(1)
+  const mine = { accountId: 'njeri', deviceId: 'phone', devicePublicKey: key, revoked: false }
+  const certificate = { accountId: 'njeri', deviceId: 'phone', devicePublicKey: key }
+  const none = { byId: undefined, byKey: undefined }
+  const check = (
+    action: 'enrol' | 'certify',
+    registered: Parameters<typeof checkDeviceRegistration>[2],
+    change: Partial<typeof certificate> = {},
+    sessionAccountId = 'njeri',
+  ) =>
+    checkDeviceRegistration(
+      action,
+      { sessionAccountId, certificate: { ...certificate, ...change } },
+      registered,
+    )
+
+  test('a new device, and the same one again', () => {
+    expect(check('enrol', none)).toBeUndefined()
+    expect(check('enrol', { byId: mine, byKey: mine })).toBeUndefined()
+    expect(check('certify', { byId: mine, byKey: mine })).toBeUndefined()
+    expect(check('certify', none)).toBe('unknown-device')
+  })
+
+  test("another account's device, id or key", () => {
+    // Juma certifies Njeri's device under Juma's own account.
+    const squat = { accountId: 'juma' }
+    expect(check('certify', { byId: mine, byKey: mine }, squat, 'juma')).toBe('key-taken')
+    expect(check('enrol', { byId: undefined, byKey: mine }, squat, 'juma')).toBe('key-taken')
+    expect(check('enrol', { byId: mine, byKey: undefined }, squat, 'juma')).toBe('device-taken')
+    expect(check('certify', { byId: mine, byKey: mine }, {}, 'juma')).toBe('not-your-account')
+    // The same key again under a new id.
+    expect(check('enrol', { byId: undefined, byKey: mine }, { deviceId: 'tablet' })).toBe(
+      'key-taken',
+    )
+    const other = { devicePublicKey: new Uint8Array(32).fill(2) }
+    expect(check('enrol', { byId: mine, byKey: undefined }, other)).toBe('device-taken')
+    const revoked = { ...mine, revoked: true }
+    expect(check('enrol', { byId: revoked, byKey: revoked })).toBe('revoked')
+  })
+})
+
+describe('only owners invite in the pilot', () => {
+  test.each([
+    ['owner', true],
+    ['editor', false],
+    ['viewer', false],
+  ] as const)('%s', (role, allowed) => {
+    expect(mayCreateInvite(role)).toBe(allowed)
+  })
+})
+
+describe('a master key rotation is signed over all of it (M5)', () => {
+  const request = {
+    keyBundleVer: 2,
+    keyBundle: new Uint8Array(100).fill(1),
+    signPk: new Uint8Array(32).fill(2),
+    boxPk: new Uint8Array(32).fill(3),
+    deviceCertificate: new Uint8Array(160).fill(4),
+    password: {
+      kdfSalt: new Uint8Array(16).fill(5),
+      kdfOpslimit: 3,
+      kdfMemlimit: 64 * 1024 * 1024,
+      authKey: new Uint8Array(32).fill(6),
+      wrappedUmk: new Uint8Array(72).fill(7),
+    },
+    passkeys: [{ credentialId: new Uint8Array(16).fill(8), wrappedUmk: new Uint8Array(72) }],
+    recoveryKit: {
+      kitId: new Uint8Array(16).fill(9),
+      authKey: new Uint8Array(32),
+      wrappedUmk: new Uint8Array(72),
+    },
+  }
+
+  // As the Worker verifies it.
+  async function verifies(publicKey: Uint8Array, message: Uint8Array, signature: Uint8Array) {
+    const key = await crypto.subtle.importKey('raw', publicKey.slice(), 'Ed25519', false, [
+      'verify',
+    ])
+    return crypto.subtle.verify('Ed25519', key, signature.slice(), message.slice())
+  }
+
+  test('by the identity the account has, and nothing in it can be changed', async () => {
+    const identity = generateIdentity()
+    const signature = signMasterKeyRotation(identity, 'njeri', request)
+    const holds = (accountId: string, changed: typeof request) =>
+      verifies(identity.signPublicKey, masterKeyRotationMessage(accountId, changed), signature)
+    expect(await holds('njeri', request)).toBe(true)
+    expect(await holds('juma', request)).toBe(false)
+    const other = new Uint8Array(72).fill(10)
+    const changes: Partial<typeof request>[] = [
+      { keyBundleVer: 3 },
+      { keyBundle: other },
+      { signPk: other.slice(0, 32) },
+      { boxPk: other.slice(0, 32) },
+      { deviceCertificate: other },
+      { password: { ...request.password, authKey: other.slice(0, 32) } },
+      { password: { ...request.password, kdfOpslimit: 4 } },
+      { passkeys: [] },
+      { passkeys: [{ ...request.passkeys[0]!, wrappedUmk: other }] },
+      { recoveryKit: { ...request.recoveryKit, wrappedUmk: other } },
+    ]
+    for (const change of changes)
+      expect(await holds('njeri', { ...request, ...change })).toBe(false)
+  })
+
+  test('no device key signs it', () => {
+    expect(
+      errorCode(() => sign(generateDeviceKey(), 'master-key-rotation', new Uint8Array(1))),
+    ).toBe('invalid-argument')
   })
 })
 

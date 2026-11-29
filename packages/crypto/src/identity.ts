@@ -27,6 +27,7 @@ import {
   zero,
 } from './primitives'
 import { randomBytes } from './random'
+import { type MasterKeyRotationRequest, masterKeyRotationMessage } from './server-rules'
 import {
   KeyWrapKind,
   type LocalKey,
@@ -243,6 +244,19 @@ export function openKeyBundle(
 }
 
 // ---------------------------------------------------------------------------------------------
+// Goes with `PUT /accounts/me/master-key`. Sign with the identity the account has now, also when
+// the request brings a new one: a session alone must not be able to replace an account's keys.
+export function signMasterKeyRotation(
+  current: Identity,
+  accountId: string,
+  request: MasterKeyRotationRequest,
+): Uint8Array {
+  return signDetached(
+    masterKeyRotationMessage(accountId, request),
+    reveal(current, IDENTITY_SIGN_SECRET),
+  )
+}
+
 // Device certificate: the identity key vouches for a device signing key.
 
 export interface DeviceCertificateFields {
