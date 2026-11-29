@@ -4,6 +4,9 @@ import fc from 'fast-check'
 import { split } from 'shamir-secret-sharing'
 import { beforeAll, describe, expect, test } from 'vitest'
 import {
+  DEVICE_LINK_TTL_MS,
+  type DeviceLinkRequest,
+  type Reauthentication,
   createDeviceLinkRequest,
   deviceLinkQrText,
   openDeviceLink,
@@ -50,7 +53,9 @@ import {
   identityCheckFromText,
   identityCheckFromWords,
   identityCheckWords,
+  verifyScannedIdentity,
 } from '../src/verified-identity'
+import { derivePasskeyUnlock } from '../src/unlock'
 import {
   asyncErrorCode,
   combinations,
@@ -545,34 +550,117 @@ describe('trusted-relative recovery', () => {
 })
 
 describe('adding a device by QR', () => {
-  test('the scanned request receives the master key', () => {
+  const NOW = 1_795_000_000_000
+
+  function oldDevice() {
     const umk = generateUserMasterKey()
-    const request = createDeviceLinkRequest()
+    const passkey = derivePasskeyUnlock(new Uint8Array(32).fill(1))
+    const wrappedUmk = wrapUserMasterKey(passkey, umk, 'account-1')
+    const reauthenticate = () =>
+      Promise.resolve({
+        unlockKey: derivePasskeyUnlock(new Uint8Array(32).fill(1)),
+        wrappedUmk,
+      })
+    return { umk, wrappedUmk, reauthenticate }
+  }
+
+  const link = (request: DeviceLinkRequest, at = NOW) =>
+    parseDeviceLinkQrText(deviceLinkQrText(request), at)
+
+  test('the scanned request receives the master key', async () => {
+    const { umk, reauthenticate } = oldDevice()
+    const request = createDeviceLinkRequest(NOW)
     const text = deviceLinkQrText(request)
-    expect(text).toMatch(/^TAWI-DL1:[A-Z2-7]{77}$/)
-    const scanned = parseDeviceLinkQrText(` ${text}\n`)
-    expect(scanned).toEqual({ requestId: request.requestId, publicKey: request.publicKey })
-    const sealed = sealDeviceLink(umk, 'account-1', scanned)
-    const opened = openDeviceLink(request, sealed)
+    expect(text).toMatch(/^TAWI-DL1:[A-Z2-7]{90}$/)
+    const scanned = parseDeviceLinkQrText(` ${text}\n`, NOW)
+    expect(scanned).toEqual({
+      requestId: request.requestId,
+      publicKey: request.publicKey,
+      expiresAt: NOW + DEVICE_LINK_TTL_MS,
+    })
+    const sealed = await sealDeviceLink({
+      scanned,
+      accountId: 'account-1',
+      reauthenticate,
+      now: () => NOW,
+    })
+    const opened = openDeviceLink(request, sealed, NOW)
     expect(opened.accountId).toBe('account-1')
     expect(reveal(opened.userMasterKey)).toEqual(reveal(umk))
   })
 
-  test('wrong request, tampering and bad QR text', () => {
-    const request = createDeviceLinkRequest()
-    const scanned = parseDeviceLinkQrText(deviceLinkQrText(request))
-    const sealed = sealDeviceLink(generateUserMasterKey(), 'account-1', scanned)
-    expect(errorCode(() => openDeviceLink(createDeviceLinkRequest(), sealed))).toBe(
+  test('nothing is sealed unless the person unlocks again', async () => {
+    const { wrappedUmk, reauthenticate } = oldDevice()
+    const scanned = link(createDeviceLinkRequest(NOW))
+    const seal = (override: () => Promise<Reauthentication>) =>
+      sealDeviceLink({ scanned, accountId: 'account-1', reauthenticate: override, now: () => NOW })
+    const wrong = derivePasskeyUnlock(new Uint8Array(32).fill(2))
+    expect(
+      await asyncErrorCode(() => seal(() => Promise.resolve({ unlockKey: wrong, wrappedUmk }))),
+    ).toBe('decrypt-failed')
+    expect(wrong.disposed).toBe(true)
+    await expect(seal(() => Promise.reject(new Error('cancelled')))).rejects.toThrow('cancelled')
+    // The unlock key is used once.
+    const used = await reauthenticate()
+    await seal(() => Promise.resolve(used))
+    expect(used.unlockKey.disposed).toBe(true)
+    expect(await asyncErrorCode(() => seal(() => Promise.resolve(used)))).toBe('disposed')
+  })
+
+  test('codes expire after two minutes, even while the person is unlocking', async () => {
+    const { reauthenticate } = oldDevice()
+    const request = createDeviceLinkRequest(NOW)
+    expect(DEVICE_LINK_TTL_MS).toBe(120_000)
+    expect(errorCode(() => link(request, NOW + DEVICE_LINK_TTL_MS))).toBe('accepted')
+    expect(errorCode(() => link(request, NOW + DEVICE_LINK_TTL_MS + 1))).toBe('expired')
+    // A code made to last an hour is refused.
+    expect(errorCode(() => link(createDeviceLinkRequest(NOW + 3_600_000), NOW))).toBe('expired')
+
+    let clock = NOW
+    const slow = async () => {
+      clock = NOW + DEVICE_LINK_TTL_MS + 1
+      return reauthenticate()
+    }
+    const scanned = link(request)
+    const options = { scanned, accountId: 'account-1', now: () => clock }
+    expect(await asyncErrorCode(() => sealDeviceLink({ ...options, reauthenticate: slow }))).toBe(
+      'expired',
+    )
+    let asked = false
+    const spy = () => {
+      asked = true
+      return reauthenticate()
+    }
+    expect(await asyncErrorCode(() => sealDeviceLink({ ...options, reauthenticate: spy }))).toBe(
+      'expired',
+    )
+    expect(asked).toBe(false)
+  })
+
+  test('wrong request, late opening, tampering and bad QR text', async () => {
+    const { reauthenticate } = oldDevice()
+    const request = createDeviceLinkRequest(NOW)
+    const options = { accountId: 'account-1', reauthenticate, now: () => NOW }
+    const sealed = await sealDeviceLink({ ...options, scanned: link(request) })
+    expect(errorCode(() => openDeviceLink(createDeviceLinkRequest(NOW), sealed, NOW))).toBe(
       'decrypt-failed',
     )
+    expect(errorCode(() => openDeviceLink(request, sealed, NOW + 600_000))).toBe('expired')
     // Sealed to the right key but answering another request id.
-    const mismatched = sealDeviceLink(generateUserMasterKey(), 'account-1', {
-      requestId: new Uint8Array(16),
-      publicKey: request.publicKey,
+    const mismatched = await sealDeviceLink({
+      ...options,
+      scanned: { ...link(request), requestId: new Uint8Array(16) },
     })
-    expect(errorCode(() => openDeviceLink(request, mismatched))).toBe('wrong-context')
-    expectEveryBitFlipRejected(sealed, (data) => openDeviceLink(request, data))
+    expect(errorCode(() => openDeviceLink(request, mismatched, NOW))).toBe('wrong-context')
+    expectEveryBitFlipRejected(sealed, (data) => openDeviceLink(request, data, NOW))
     expect(errorCode(() => parseDeviceLinkQrText('TAWI-RK1:AAAA'))).toBe('unsupported-format')
     expect(errorCode(() => parseDeviceLinkQrText('TAWI-DL1:AAAA'))).toBe('malformed')
+  })
+
+  test('every other scanner refuses a device-link code with a warning', () => {
+    const text = deviceLinkQrText(createDeviceLinkRequest(NOW))
+    for (const parse of [verifyScannedIdentity, identityCheckFromText, recoveryKitFromQrText]) {
+      expect(errorCode(() => parse(text))).toBe('wrong-purpose')
+    }
   })
 })

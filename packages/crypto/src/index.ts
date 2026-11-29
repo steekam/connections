@@ -150,7 +150,9 @@ export {
 } from './social-recovery'
 
 export {
+  DEVICE_LINK_TTL_MS,
   type DeviceLinkRequest,
+  type Reauthentication,
   type ScannedDeviceLink,
   createDeviceLinkRequest,
   deviceLinkQrText,

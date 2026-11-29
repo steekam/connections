@@ -314,9 +314,12 @@ person recovering. It checks keys; it does not create a `VerifiedIdentity`.
 from their own profile. `verifyScannedIdentity` turns a live camera scan into a
 `VerifiedIdentity`; never pass it a text that arrived any other way.
 
-**Device link QR.** `TAWI-DL1:` ‖ base32(requestId[16] ‖ X25519 pk[32]). The public key must reach
-the old device only through the camera. **Never send it to the server**: whoever knows it can seal
-a master key of their own choosing to the new device.
+**Device link QR.** `TAWI-DL1:` ‖ base32(requestId[16] ‖ X25519 pk[32] ‖ expiresAt u64 (ms)). The
+public key must reach the old device only through the camera. **Never send it to the server**:
+whoever knows it can seal a master key of their own choosing to the new device. A code lives 120
+seconds; the old device refuses an expired one and one that claims to live longer (allowing 60
+seconds of clock difference). `sealDeviceLink` seals only a master key it has just unwrapped with a
+fresh unlock key from the caller's re-authentication.
 
 **Invite fragment.** `1.<inviteId>.<base64url(s)>`, or `1c.…` when a spoken code is needed, with
 `s` 32 random bytes. It goes after `#` in the link.

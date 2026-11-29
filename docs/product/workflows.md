@@ -151,3 +151,16 @@ Rules the screens must keep (crypto-design §5). Each one closes a way for someo
 5. Expired time-limited shares follow the same path automatically, with a Home card "Kevin's access to your family ended today."
 
 **E2EE friction:** revocation cannot erase copies already decrypted on Brian's device. Softening: be honest in copy; for sensitive branches recommend sharing less rather than relying on revoke; the app on Brian's device deletes its local copy when it next syncs and sees removal (best effort, stated as such).
+
+## 11. Add a new phone
+
+The new phone shows a code; the old phone scans it. Whoever holds the new phone gets the whole account, so a person who is talked into scanning a stranger's code loses everything (crypto review H6). Elders are the likely target. These rules are for WP-08 and WP-11.
+
+1. **Only one door.** The old phone reads these codes only inside Settings → "Add a new phone". Every other scanner (adding a relative, the recovery kit, the check code) shows: "This is a code for adding a new phone. If someone sent it to you or asked you to scan it, stop." It offers no button to continue.
+2. **Live camera only.** No scanning from a photo, a screenshot, a link or pasted text. The app does not register the code's prefix as a link it opens.
+3. **Short life.** A code lasts two minutes, then the new phone shows a fresh one.
+4. **Say it plainly before sealing:** "This gives that phone your whole account: every family tree you can see, now and later. Continue only if you are holding that phone." Buttons: "I am holding it" and "Stop".
+5. **Ask again for the fingerprint, face or password** right before sending. An unlocked phone is not enough.
+6. **Tell everyone.** Every device of the account and the account email get "A new phone was added", with **"This wasn't me — remove it"**. Removing it revokes the device, **rotates the master key and identity keys** (the new phone had them), and rotates the trees the person owns.
+7. **Helping from far away is not this flow.** A relative who cannot hold the new phone uses the recovery kit or trusted-relative recovery.
+

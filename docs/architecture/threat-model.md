@@ -103,6 +103,11 @@ Status: proposal from the architecture worker. Assumes the designs in `crypto-de
 - **Couples checking relation.** The relationship result can surprise or hurt. The finder runs only on the asking user's device and shows unconfirmed links separately; it never notifies the other person.
 - **Supply chain.** A compromised npm package can steal keys. Pin dependencies, keep the crypto Worker's dependency list tiny (libsodium, Shamir, CBOR), review updates.
 
+### 4.10 Talked into adding the attacker's device
+- Someone shows or sends an "add a new phone" code and says "scan this to join the family". No server compromise is needed, and the victim's own phone would hand over the master key.
+- Mitigations (crypto-design §3.4, workflows §11): the code works only on its own screen, from the live camera, for two minutes; a plain warning; a fresh passkey or password; notice to every device and the email with a one-tap removal that rotates the master and identity keys.
+- **Not covered:** a victim who is on the right screen, ignores the warning and unlocks. Whatever the attacker copied before removal stays copied.
+
 ## 5. What we explicitly do not protect
 
 1. The membership, group and trustee graphs from the server.

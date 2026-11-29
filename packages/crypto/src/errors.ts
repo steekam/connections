@@ -16,6 +16,7 @@ export type CryptoErrorCode =
   | 'gap'
   | 'mismatch'
   | 'too-early'
+  | 'expired'
   | 'not-enough-shares'
   | 'disposed'
 
@@ -38,6 +39,7 @@ const MESSAGES: Record<CryptoErrorCode, string> = {
   gap: 'An earlier message from this device is missing',
   mismatch: 'These values do not match',
   'too-early': 'The waiting time has not passed',
+  expired: 'This code has expired',
   'not-enough-shares': 'Not enough recovery shares',
   disposed: 'Key was disposed',
 }

@@ -5,6 +5,7 @@ exports[`package surface > runtime exports 1`] = `
   "CryptoError",
   "DEFAULT_RECOVERY_DELAY_SECONDS",
   "DEFAULT_THRESHOLD",
+  "DEVICE_LINK_TTL_MS",
   "IDENTITY_CHECK_WORDS",
   "MAX_MEMLIMIT",
   "MAX_OPSLIMIT",

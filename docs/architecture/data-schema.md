@@ -577,3 +577,5 @@ The cryptography does not depend on these rules to keep keys secret, but the own
 - **Cancel** by any device of the account or any trustee of the set.
 - **`configureSocial`** replaces the set, its wrap, its shares and all open requests in one batch.
 - **After a completed recovery** the client rotates the master key and makes a new set (crypto-design §5, §9.1); the server marks the request `completed`.
+- **Device pairing** (the QR flow, brief 28): a pairing record holds only the request id and the sealed box, accepts one answer, requires a full session of the account to write it, and is deleted after 2 minutes. The new phone's public key is never sent to the server. A successful pairing notifies every device and the account email.
+

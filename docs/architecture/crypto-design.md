@@ -98,10 +98,13 @@ Why keep the keyring: new members must read history written under earlier epochs
 **Sign-in and device registration.** A password, passkey or kit sign-in cannot name a registered device: a new phone has none until it opens the key bundle and certifies a key. So every sign-in returns an **enrolment session** (at most 10 minutes), the key bundle and the wrapped UMK. The enrolment session can do one thing: register one device (`devices.enrol`), which returns the full session. Registering an existing device id with the same key is allowed; a revoked device id or key is refused.
 
 ### 3.4 Linking a new device by QR (no password typed)
-1. New device: `eph = crypto_box_keypair()`; shows a QR with `{eph.pk, requestId}`.
-2. Old, unlocked device scans it (camera, so the key is authentic), shows "Sign in on the new phone?", then posts `crypto_box_seal(CBOR{UMK, accountId}, eph.pk)` through the server.
-3. New device opens it, creates its `DK_sign`, gets a certificate signed by `IK_sign`, and registers.
+1. New device: `eph = crypto_box_keypair()`; shows a QR with `{requestId, eph.pk, expiresAt}`, valid for two minutes.
+2. Old, unlocked device, **from Settings → Add a new phone**, scans it with the live camera (so the key is authentic), warns "This gives that phone your whole account", **asks for the passkey or password again**, then posts `crypto_box_seal(CBOR{UMK, accountId}, eph.pk)` through the server.
+3. New device opens it, opens the key bundle, creates its `DK_sign`, certifies it with `IK_sign` and registers it.
+
 The server relays only ciphertext; it cannot substitute `eph.pk` because the old device read it from the screen.
+
+**The attack that needs no server (crypto review H6)** is persuading someone to scan the attacker's code. The code in `device-link.ts` enforces the short life, rejects the code everywhere else (`wrong-purpose`) and cannot seal without a fresh unlock key. The app must also keep the rules in `docs/product/workflows.md` §11: its own screen only, live camera only, plain warning, notice to every device and the email, and a button that removes the new device. Removing it rotates the master and identity keys, because it had them.
 
 ### 3.5 App lock
 After 5 minutes in the background, the app **terminates the crypto Worker** and starts a new one at unlock. Wiping keys from memory (`memzero`, `dispose()`) is best effort in JS, and libsodium.js keeps copies we cannot reach, so only ending the Worker clears them. The one state we can reach, the 52-byte secretstream state, is wiped and freed after every stream. Unlock again by passkey (biometric) or password. `K_local` (random per device) is stored wrapped twice: by `K_wrapLocal` and by a non-extractable WebCrypto AES-GCM key, so stolen IndexedDB files alone are useless.

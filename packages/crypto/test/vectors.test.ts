@@ -144,7 +144,7 @@ async function build() {
       vault: sealEnvelope(vaultKey, device, { ...content, kind: 'vault' }),
     }
 
-    const linkRequest = createDeviceLinkRequest()
+    const linkRequest = createDeviceLinkRequest(CREATED_AT)
     const recoveryRequest = createRecoveryRequest()
 
     const inviteBase = {
@@ -309,7 +309,16 @@ async function build() {
       return {
         treeKeyWrap: hex(wrapTreeKey(tree, verified(identity, 'account-1'))),
         deviceLink: hex(
-          sealDeviceLink(umk, 'account-1', parseDeviceLinkQrText(deviceLinkQrText(linkRequest))),
+          await sealDeviceLink({
+            scanned: parseDeviceLinkQrText(deviceLinkQrText(linkRequest), CREATED_AT),
+            accountId: 'account-1',
+            reauthenticate: () =>
+              Promise.resolve({
+                unlockKey: derivePasskeyUnlock(prfOutput),
+                wrappedUmk: wrapUserMasterKey(passkey, umk, 'account-1'),
+              }),
+            now: () => CREATED_AT,
+          }),
         ),
         social: {
           wrappedUmk: hex(wrapUserMasterKey(social.unlockKey, umk, 'account-1')),
@@ -463,7 +472,7 @@ describe('committed bytes still decode', () => {
       commitment: treeKeyCommitment(tree),
     })
     expect(hex(reveal(unwrapped))).toBe(vectors.testSecrets.treeKeyEpoch1)
-    const linked = openDeviceLink(linkRequest, unhex(vectors.sealed.deviceLink))
+    const linked = openDeviceLink(linkRequest, unhex(vectors.sealed.deviceLink), CREATED_AT)
     expect(linked.accountId).toBe('account-1')
     expect(hex(reveal(linked.userMasterKey))).toBe(vectors.testSecrets.umk)
   })
