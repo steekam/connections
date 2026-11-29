@@ -551,6 +551,9 @@
 .password-field > .field {
   justify-self: stretch;
 }
+.password-field > .button-quiet {
+  padding-inline: 0;
+}
 .recovery-words {
   columns: 2;
   padding-inline-start: 2rem;

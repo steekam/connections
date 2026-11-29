@@ -10,6 +10,11 @@ const pages = [
   '/kit',
   '/me/text-size',
   '/search',
+  '/me',
+  '/me/add-phone',
+  '/me/export',
+  '/me/restore',
+  '/recovery-kit',
   '/family/list',
   '/family/tree',
   ochieng,
@@ -100,3 +105,20 @@ test('simple mode keeps two tabs', async ({ page }) => {
   })
   await expect(tabs).toHaveText(['Family', 'Me'])
 })
+
+// The screens a phone without an account sees.
+for (const look of looks) {
+  test(`no axe violations or small targets before signing in: ${look.name}`, async ({ page }) => {
+    await use(page, { ...look.settings, reducedMotion: true })
+    for (const path of ['/sign-up', '/sign-in', '/recover', '/recover/page']) {
+      await page.goto(path)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      expect(await violations(page), path).toEqual([])
+      expect(await smallTargets(page), path).toEqual([])
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      )
+      expect(overflow, `${path} scrolls sideways`).toBeLessThanOrEqual(0)
+    }
+  })
+}
