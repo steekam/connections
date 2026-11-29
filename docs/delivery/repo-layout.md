@@ -125,15 +125,14 @@ The root `package.json` scripts are thin aliases, such as `"test": "mise run tes
 
 ## CI (GitHub Actions)
 
-**`ci.yml`** runs on every PR and every push to `main`:
+**`ci.yml`** runs on pull requests and pushes to `main`. A change that touches only `docs/` or Markdown files skips it.
 
-1. Check out the code. Set up mise with `jdx/mise-action`, which installs Node and pnpm from `mise.toml`. Cache the pnpm store.
-2. `mise run install`
-3. `mise run format:check`, `lint` and `typecheck`, in parallel jobs.
-4. `mise run test`: unit, property and worker-pool tests. The fast-check seed is printed, and a failing seed is uploaded as an artifact.
-5. `mise run test:e2e`: Playwright on the Chromium and WebKit mobile projects, against `wrangler dev` with local bindings. Trace and video are uploaded when a test fails.
-6. `mise run build` and upload `dist-manifest.json`.
-7. Check bundle size. Fail if the app's first-load JS, not counting libsodium WASM, grows more than 10% over the size recorded on `main`.
+1. `plan` reads the changed files. A pull request runs the packages changed since `origin/main` and their dependents. A change outside `apps/`, `packages/`, `e2e/` and `docs/` (root config, lockfile, scripts), or a push to `main`, runs everything.
+2. The fast gate runs in parallel: `format:check` with `lint`, `typecheck`, and unit tests. Each job uses `.github/actions/setup`, which installs the mise tools and the workspace from a pnpm store cached on the lockfile.
+3. `build` runs once and uploads `apps/app/dist`, `apps/api/dist` and `dist-manifest.json`. The bundle-size check runs after it: fail if the app's first-load JS, not counting libsodium WASM, grows more than 10% over the size recorded on `main`. The landing site builds with `build:site` on `main` and when `apps/site/` changes.
+4. `e2e` waits for the fast gate and the build, and runs only when `apps/`, `packages/` or `e2e/` changed. It downloads the build output rather than rebuilding. Pull requests run Chromium. `main` runs Chromium and WebKit in separate jobs. The Playwright browser is cached per Flashwright version. The report is uploaded when a test fails.
+
+**`perf.yml`** runs `mise run test:perf` nightly and on pushes to `main`. The finder perf test, the village test and the search benchmarks run there, one package at a time, with their thresholds unchanged.
 
 **`deploy.yml`** runs on push to `main` and on PR labels:
 

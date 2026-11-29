@@ -319,3 +319,36 @@ applies migration `0003_accounts`.
 17. **Tests:** WebKit has no virtual passkey authenticator, so the passkey flow runs in Chromium only. The add-a-phone test replaces the camera with a canvas, and the backup test takes the download path, not the share sheet. No real phone was tried.
 18. **`log-wire.ts` uses `crypto.subtle`** without `globalThis`, so that the Worker's types accept `@tawi/crypto/wire`.
 19. **`failFastWhenIdle` is off in the end-to-end config:** Flashwright gave up on unlocks that were still stretching the password on a busy machine. The WebKit offline test of WP-12 note 16 still hangs now and then under load.
+
+## CI speed-up (2026-11-29)
+
+Timings are from this Mac. Another worker shared the CPU, with load between 30 and 77, so treat them as rough. Before is current `main` (6cfb73c), after is this branch merged with `main`. Both ran the same tasks.
+
+| Task | Before | After |
+|---|---|---|
+| install, warm pnpm store | 3.8 s | 0.5 s |
+| lint | 0.6 s | 0.3 s |
+| typecheck, all packages | 4.3 s | 2.7 s |
+| test, all packages | 35.7 s | 18.5 s |
+| build, apps and API | 3.8 s | 2.5 s |
+| build:site (now separate) | 0.7 s | 2.2 s |
+| e2e, Playwright, both projects | 90.4 s | 84.7 s |
+| test:perf (new job, not in the default run) | none | 18.3 s |
+| ci (format, lint, typecheck, test) | none | 19.7 s |
+
+e2e time barely moves, because its work is the same. The CI savings come from running Chromium only on pull requests, caching browsers, and not building twice.
+
+1. **Unit tests run with `pnpm -r --no-sort`.** Topological order made packages wait for packages they do not need. The api package waited for app, which waited for sync. Two interleaved rounds on the same machine: 29.2 s to 16.8 s, and 22.3 s to 15.1 s. Build keeps the topological order, because `apps/api` reads `apps/app/dist`.
+2. **Timing tests moved to `test:perf`.** The finder perf test, the village test (renamed to `relationship.village.perf.test.ts`) and the search benchmark run one package at a time, nightly and on pushes to `main`. Thresholds are unchanged. The default run skips them through `vitest.config.ts`.
+3. **TypeScript is incremental.** A warm typecheck took 0.9 to 1.0 s against 2.3 s cold, locally. CI does not cache the `.tsbuildinfo` files: a cache restore costs more than the 1.3 s it saves.
+4. **`build` skips `apps/site`.** `build:site` builds it, and `deploy:prod` depends on both, so the production deploy is unchanged.
+5. **CI shape.** A `plan` job reads the changed files. A pull request runs the packages changed since `origin/main` and their dependents; a change outside `apps/`, `packages/`, `e2e/` and `docs/`, or a push to `main`, runs everything. Format, lint, typecheck and unit tests run in parallel. The build runs once and uploads `apps/app/dist`, `apps/api/dist` and the manifest, and e2e downloads them. e2e waits for the fast gate and runs only when app code changed. Pull requests run Chromium; `main` runs Chromium and WebKit as separate jobs. The Flashwright browser download is cached on its version. `.github/actions/setup` holds the one install step, with the pnpm store cached on the lockfile.
+6. **e2e is not sharded.** The whole suite takes about 85 s for both projects. Shards would each start their own `wrangler dev` pair, which costs more than it saves.
+7. **Source maps.** Vite's production build already leaves them off, and the Worker dry run does not emit them, so there was nothing to turn off.
+8. **`ci` is the fast gate.** `ci:full` adds e2e. `check` runs format, lint, typecheck and the tests of packages changed since `main`.
+
+**Known, not changed**
+
+- Some load-sensitive tests use Vitest's default 5 s timeout and failed once each under load of 30 to 80: `relationship.properties.test.ts` (domain, a property test that took 5.97 s), `membership.test.ts` (crypto), and the WebKit tests `family.spec.ts` "a second wife" and `pwa.spec.ts`. Each passed when rerun alone. Raising their timeouts or moving them to `test:perf` is a follow-up.
+- A workflow with `paths-ignore` reports no check on a docs-only pull request. If the branch protection requires these checks, the merge waits forever. Mark them as not required, or add a no-op job that always reports.
+- Line 269 of this file, `||||||| 5491581`, is a merge-conflict marker left in `main` before this change. It is not part of this change.
