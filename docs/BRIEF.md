@@ -71,6 +71,8 @@ People sign up, build their family tree (by tapping or by talking), share it pri
     - **Trusted-relative recovery follows the review's H1 fix in full**, including the out-of-band identity fingerprint check and owner-signed share records. Safety codes become 30 digits plus a QR code (H2).
     - **Adopt `shamir-secret-sharing` 0.0.4, pinned** (N1: audited).
 
+30. **Editors can invite, owners admit (from crypto fixes).** An editor may create a join invite, but the newcomer is admitted only when an owner signs them into the membership log (join mode already needs owner approval, item 21). This replaces "owners and editors can re-share" in item 13. A second crypto review (#2) checks the fixes before WP-06, WP-08 and WP-09 build on them.
+
 ## Open decisions
 
 None right now. New questions go here.
