@@ -60,18 +60,20 @@
         { "name": "API_LIMIT", "namespace_id": "2002", "simple": { "limit": 300, "period": 60 } },
       ],
     },
+    // Pilot: served from workers.dev until a domain is chosen (no custom domain yet).
     "production": {
-      "routes": [{ "pattern": "app.example.invalid", "custom_domain": true }],
+      "name": "tawi",
+      "workers_dev": true,
       "vars": { "ENVIRONMENT": "production" },
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "connections-prod",
-          "database_id": "00000000-0000-0000-0000-000000000000",
+          "database_name": "tawi-prod",
+          "database_id": "b5861eba-4220-46b2-878c-37f9d9631bc1",
           "migrations_dir": "migrations",
         },
       ],
-      "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "connections-blobs-prod" }],
+      "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "tawi-blobs-prod" }],
       "durable_objects": { "bindings": [{ "name": "TREE_SYNC", "class_name": "TreeSync" }] },
       "ratelimits": [
         { "name": "AUTH_LIMIT", "namespace_id": "3001", "simple": { "limit": 10, "period": 60 } },
