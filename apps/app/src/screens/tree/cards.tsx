@@ -22,10 +22,10 @@ export const Household = (props: {
   seen: { left: number; right: number }
 }) => {
   const h = () => props.household
-  /** The saffron band, rounded at the top like the panel under it. */
+  /** The house header: one colour for every house, so colour never ranks them. */
   const band = () => {
     const { x, y, width, band: height } = h()
-    const r = 16
+    const r = 2
     return `M ${x} ${y + height} V ${y + r} Q ${x} ${y} ${x + r} ${y} H ${x + width - r} Q ${x + width} ${y} ${x + width} ${y + r} V ${y + height} Z`
   }
   /**
@@ -51,7 +51,7 @@ export const Household = (props: {
         y={h().y}
         width={h().width}
         height={h().height}
-        rx="16"
+        rx="2"
       />
       <path class="chart-band" d={band()} />
       <text
@@ -138,7 +138,7 @@ export const PersonCard = (props: PersonCardProps) => {
           y={props.card.y}
           width={props.card.width}
           height={props.card.height}
-          rx="14"
+          rx="2"
         />
         <For each={lines()}>
           {(line, at) => (
@@ -161,7 +161,7 @@ export const PersonCard = (props: PersonCardProps) => {
                 y={props.card.y + 98 * s() - 4}
                 width={props.card.width - 16}
                 height={26 * s()}
-                rx="8"
+                rx="2"
               />
               <text
                 class="chart-tag"
@@ -189,7 +189,7 @@ export const PersonCard = (props: PersonCardProps) => {
               props.onExpand()
             }}
           >
-            <rect x={box().x} y={box().y} width={box().width} height={box().height} rx="28" />
+            <rect x={box().x} y={box().y} width={box().width} height={box().height} rx="4" />
             <text
               x={box().x + box().width / 2}
               y={box().y + box().height / 2}
@@ -212,7 +212,7 @@ export const UnknownCard = (props: { card: SceneCard; scale: number }) => (
       y={props.card.y}
       width={props.card.width}
       height={props.card.height}
-      rx="14"
+      rx="2"
     />
     <text
       x={props.card.x + props.card.width / 2}
@@ -246,7 +246,7 @@ export const GhostCard = (props: {
         y={props.card.y}
         width={props.card.width}
         height={props.card.height}
-        rx="14"
+        rx="2"
       />
       <text
         x={props.card.x + props.card.width / 2}

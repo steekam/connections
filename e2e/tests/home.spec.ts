@@ -11,9 +11,9 @@ test('Home shows the family and its actions', async ({ page }) => {
   await expect(page.getByRole('searchbox', { name: 'Find a relative' })).toBeVisible()
   for (const name of [
     'Add someone',
-    'How am I related to…',
-    'Share this tree',
-    'Open the family',
+    'How are we related?',
+    'Share with a relative',
+    'See the family',
   ]) {
     await expect(page.getByRole('link', { name })).toBeVisible()
   }
@@ -25,7 +25,7 @@ test('Home shows the family and its actions', async ({ page }) => {
 
 test('the finder opens from Home, and Back returns', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('link', { name: 'How am I related to…' }).click()
+  await page.getByRole('link', { name: 'How are we related?' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'How are we related?' })).toBeVisible()
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Ochieng family' })).toBeVisible()
