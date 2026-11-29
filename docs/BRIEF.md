@@ -52,6 +52,14 @@ People sign up, build their family tree (by tapping or by talking), share it pri
 
 25. **Encrypted backups to the user's own cloud storage, like WhatsApp** (user idea). The app writes an encrypted backup file that the user saves to Google Drive, iCloud or anywhere else; the cloud provider sees only ciphertext. The backup key comes from the recovery kit (or a separate backup password), never from the server. MVP: "Save a backup" through the share sheet or a file download, plus "Restore from backup" during sign-in and recovery. Later: automatic scheduled backup to Google Drive or iCloud.
 
+26. **Stack changes from the user (2026-11-28), overriding items 8 and 14 and docs/delivery/stack.md:**
+    - **SolidJS replaces React** for the PWA (`solid-js` 2.x). Routing and state follow Solid's own tools (e.g. @solidjs/router, signals/stores) instead of TanStack Router and Zustand unless a Solid version of those is clearly better.
+    - **Vercel Labs UI SDK** (`@ui-sdk/core` + `@ui-sdk/solid`, https://ui-sdk.dev, Apache-2.0, beta) provides the primitive behaviours (focus, keyboard, selection, popups, dismissal, ARIA). Tawi's design system is built on those primitives with the Kanga tokens.
+    - **Effect** (`effect` 4.x) for backend pieces: the API Worker, the sync Durable Object, server-side validation (Effect Schema) and typed errors. **Revised 2026-11-28:** Effect is used in shared packages too. Measured: Effect + Schema costs about 21 KB gzipped in a Vite/Rollup production build (core alone about 10 KB). So `domain` defines its types with Effect Schema (one source of truth for validation of decrypted documents and API payloads), `sync` uses Effect for retries, backoff and streams, and the HTTP API contract lives in a shared package (`@tawi/api-contract`) that the Worker implements and the app uses as a typed client. `crypto` stays plain TypeScript with a small synchronous API, to keep the audited surface small. Import from `effect` normally; check that production bundles tree-shake (add a size budget in CI).
+    - **Flashwright replaces Playwright** for end-to-end tests and walkthrough recordings (`flashwright`, a drop-in Playwright fork; import from `flashwright/test`, config in `e2e/flashwright.config.ts`).
+
+27. **Isometric illustrations add character** (user request). Built with the Anatomy agent skill (github.com/wheresryan22/anatomy) with Overflow Design's isometric set (overflow.design/isometric) as the visual reference: each illustration is a physical object whose form explains the idea, with one camera, scale, line weight and shading across the set, Kanga palette, light and dark themes, calm eased motion that respects reduced motion. They live in `packages/illustrations` as SVG plus Solid components and are used for onboarding, empty states, feature highlights, the relation reveal and the marketing site.
+
 ## Open decisions
 
 None right now. New questions go here.
