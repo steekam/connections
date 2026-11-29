@@ -41,7 +41,13 @@ export const createSyncClient = (options: ClientOptions) => {
   /** The events of the connection that is open now. */
   let inbox: Queue.Queue<Event> | undefined
 
-  const call = <T>(task: () => Promise<T>): Effect.Effect<T> => Effect.promise(task)
+  /** A failure of the network behind the replica reconnects; a stopped replica ends the client. */
+  const call = <T>(task: () => Promise<T>): Effect.Effect<T, Disconnected> =>
+    Effect.tryPromise({ try: task, catch: (error) => error }).pipe(
+      Effect.catch((error) =>
+        replica.stopped ? Effect.die(error) : Effect.fail(new Disconnected({ live: false })),
+      ),
+    )
 
   const connection = Effect.scoped(
     Effect.gen(function* () {
@@ -99,7 +105,7 @@ export const createSyncClient = (options: ClientOptions) => {
     ),
   )
 
-  const flush = call(() => replica.flush()).pipe(
+  const flush = Effect.promise(() => replica.flush()).pipe(
     Effect.andThen(
       Effect.sync(() => {
         if (inbox) Queue.offerUnsafe(inbox, { type: 'push' })
@@ -121,9 +127,13 @@ export const createSyncClient = (options: ClientOptions) => {
   })
 
   let fiber: Fiber.Fiber<never, unknown> | undefined
+  let unsubscribe: (() => void) | undefined
 
   return {
     start: (): void => {
+      unsubscribe ??= replica.subscribe((event) => {
+        if (event.type === 'local' && changes) Queue.offerUnsafe(changes, undefined)
+      })
       fiber ??= Effect.runFork(
         program.pipe(
           Effect.tapCause((cause) =>
@@ -134,14 +144,12 @@ export const createSyncClient = (options: ClientOptions) => {
         ) as Effect.Effect<never>,
       )
     },
-    /** Call on every `local` event of the replica. */
-    changed: (): void => {
-      if (changes) Queue.offerUnsafe(changes, undefined)
-    },
     stop: async (): Promise<void> => {
       const running = fiber
       fiber = undefined
       changes = undefined
+      unsubscribe?.()
+      unsubscribe = undefined
       if (running) await Effect.runPromise(Fiber.interrupt(running))
       status('offline')
     },

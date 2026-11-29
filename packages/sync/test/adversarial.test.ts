@@ -124,21 +124,9 @@ describe('a removed editor', () => {
     const key = editor.phone.deviceKey.publicKey
     const seen = replayGuard.last('update', family.treeId, key)
     expect(seen.counter).toBe(1)
-    const current = await owner.membership.refresh()
-    const { planRotation } = await import('@tawi/crypto')
-    const planned = await planRotation({
-      view: current.view,
-      keys: current.keys,
-      detailsKeys: current.detailsKeys!,
-      changes: [],
-      replayGuard,
-      signer: { deviceKey: owner.phone.deviceKey, certificate: owner.phone.certificate },
-      at: 1,
-    })
-    expect(server.rotate(planned, server.seq, [])).toBe('omitted-stream')
-    expect(server.rotate(planned, server.seq, [{ devicePublicKey: key, kind: 'update' }])).toBe(
-      undefined,
-    )
+    expect(await family.rotate([], owner, { dropped: [] })).toBe('omitted-stream')
+    const dropped = [{ devicePublicKey: key, kind: 'update' as const }]
+    expect(await family.rotate([], owner, { dropped })).toBeUndefined()
     await server.settle()
 
     const warning = other.replica.warnings().find((w) => w.code === 'work-left-out')!
@@ -147,6 +135,24 @@ describe('a removed editor', () => {
     expect(warningText(warning, 'Njeri')).not.toMatch(/attack|tamper|hack/i)
     // What the phone holds stays.
     expect(names(other.state())).toEqual(['Kept', 'Left out'])
+
+    // The author carries on. A phone that had the dropped change refuses the new one until it
+    // rebuilds; a new phone reads it at once.
+    await sync(server, editor, owner)
+    add(editor, 'Afterwards')
+    await sync(server, editor, owner, other)
+    expect(names(owner.state())).toEqual(['Afterwards', 'Kept'])
+    expect(names(other.state())).toEqual(['Kept', 'Left out'])
+    expect(reasons(other)).toContain('replayed')
+    const fresh = await createDevice(server, family, family.owner)
+    await sync(server, fresh)
+    expect(names(fresh.state())).toEqual(['Afterwards', 'Kept'])
+
+    await other.replica.rebuild()
+    other.disconnect()
+    await sync(server, other)
+    expect(names(other.state())).toEqual(['Afterwards', 'Kept', 'Left out'])
+    expect(other.replica.held()).toEqual([])
   })
 })
 

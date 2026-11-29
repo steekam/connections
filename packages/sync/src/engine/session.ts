@@ -92,7 +92,7 @@ export const createSession = (replica: Replica, send: (message: ClientMessage) =
 
   return {
     /** The first thing to send. */
-    hello: (): void => send({ type: 'hello', lastSeq: replica.head, logSeq: replica.logSeq }),
+    hello: (): void => send({ type: 'hello', lastSeq: replica.since, logSeq: replica.logSeq }),
     receive: (message: ServerMessage): Promise<SessionOutcome> => run(() => handle(message)),
     /** After new local changes were sealed, or after a pause. */
     push: (): Promise<void> => run(async () => push()),

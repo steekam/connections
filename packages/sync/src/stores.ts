@@ -109,7 +109,7 @@ export const flatStore = (root: Y.Map<unknown>): Store => {
       }
     },
     remove: (id) => {
-      for (const key of [...keysOf(id)]) root.delete(id + key)
+      for (const key of keysOf(id)) root.delete(id + key)
       index?.delete(id)
     },
   }

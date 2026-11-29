@@ -189,7 +189,7 @@ export const createFakeServer = (treeId: string) => {
 
     /** Closes every connection, as a network failure does: queued messages are lost. */
     disconnect(deviceId?: string): void {
-      for (const link of [...links]) {
+      for (const link of links) {
         if (deviceId === undefined || link.deviceId === deviceId) self.drop(link)
       }
     },

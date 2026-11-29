@@ -35,6 +35,7 @@ import { createSession, type Session } from '../engine/session'
 import { memoryStore, type SyncStore } from '../engine/store'
 import { readTree, writeTreeChange } from '../mapping'
 import type { FakeServer } from './server'
+import type { StreamName } from '@tawi/crypto/wire'
 
 const AT = 1_795_000_000_000
 
@@ -140,10 +141,16 @@ export const createFamily = async (server: FakeServer, treeId: string, owner = p
         detailsKey: details.current,
       })
     },
+    /** A change that takes nothing away is one entry and no rotation. */
+    async promote(who: Person, role: MemberRole, withDetails: boolean): Promise<void> {
+      await append({ type: 'role-changed', accountId: who.accountId, role, details: withDetails })
+    },
     /** What the owner's phone does for a removal or demotion, after catching up. */
     async rotate(
       changes: RotationChange[],
       owners: Awaited<ReturnType<typeof createDevice>>,
+      /** For an owner who has seen that streams are left out and chooses to drop them. */
+      drop?: { dropped: StreamName[] },
     ): Promise<string | undefined> {
       const { replayGuard, seenSeq } = owners.replica.rotationInputs()
       const current = await owners.membership.refresh()
@@ -159,7 +166,7 @@ export const createFamily = async (server: FakeServer, treeId: string, owner = p
       const before = { keys, details }
       keys = planned.keys
       details = planned.detailsKeys
-      const refusal = server.rotate(planned, seenSeq)
+      const refusal = server.rotate(planned, drop ? server.seq : seenSeq, drop?.dropped)
       if (refusal) ({ keys, details } = before)
       else head = await logHeadOf(planned.logEntries.at(-1)!)
       return refusal

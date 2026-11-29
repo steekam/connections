@@ -116,7 +116,8 @@ type Verdict = { held: string } | 'done'
 export const openReplica = async (options: ReplicaOptions) => {
   const { treeId, device, membership: source, store } = options
   const now = options.now ?? Date.now
-  const emit = options.onEvent ?? (() => {})
+  const listeners = new Set(options.onEvent ? [options.onEvent] : [])
+  const emit = (event: ReplicaEvent): void => listeners.forEach((listener) => listener(event))
   const maxBatchBytes = options.maxBatchBytes ?? MAX_BATCH_BYTES
   const ownKey = device.deviceKey.publicKey
 
@@ -126,10 +127,11 @@ export const openReplica = async (options: ReplicaOptions) => {
     main: stored.docs.main,
     ...(hasDetails ? { details: stored.docs.details } : {}),
   })
-  const guard = new ReplayGuard(stored.state?.guard)
+  let guard = new ReplayGuard(stored.state?.guard)
   const registry = new ClientIdRegistry(stored.state?.clientIds)
+  let head = stored.state?.head ?? 0
   // Access gained since the last session: the server never sent the details envelopes.
-  let head = hasDetails && stored.state?.details === false ? 0 : (stored.state?.head ?? 0)
+  let fetchAll = hasDetails && stored.state?.details === false
   const chains: Partial<Record<EnvelopeKind, ChainState>> = { ...stored.state?.chains }
   let checkedEpoch = stored.state?.checkedEpoch ?? source.current().view.epoch
   const warnings = new Map((stored.state?.warnings ?? []).map((w) => [w.key, w]))
@@ -145,7 +147,8 @@ export const openReplica = async (options: ReplicaOptions) => {
     chains,
     checkedEpoch,
     warnings: [...warnings.values()],
-    details: hasDetails,
+    // Recorded only once everything has been fetched again.
+    details: hasDetails && !fetchAll,
   })
 
   // --- One thing at a time -----------------------------------------------------------------
@@ -160,6 +163,16 @@ export const openReplica = async (options: ReplicaOptions) => {
     queue = result.catch(() => {})
     return result
   }
+  /** Runs a task that changes memory step by step: failing half way stops the replica. */
+  const apply = (task: () => Promise<void>): Promise<void> =>
+    run(async () => {
+      try {
+        await task()
+      } catch (error) {
+        broken = error
+        throw error
+      }
+    })
   const write = async (change: SyncWrite): Promise<void> => {
     try {
       await store.write({ ...change, state: snapshot() })
@@ -349,6 +362,8 @@ export const openReplica = async (options: ReplicaOptions) => {
     detail: string,
     accountId?: string,
   ): 'done' => {
+    // Fetched again, refused again: once is enough.
+    if (quarantine.some((q) => q.seq === seq && sameBytes(q.envelope, envelope))) return 'done'
     const entry: Quarantined = {
       seq,
       envelope,
@@ -362,13 +377,20 @@ export const openReplica = async (options: ReplicaOptions) => {
     return 'done'
   }
 
-  /** Whether the log or the certificates grew, so that a refusal is worth a second look. */
-  const refreshed = async (before: Membership): Promise<boolean> => {
-    const after = await source.refresh()
-    return (
-      after.view.head.seq > before.view.head.seq ||
-      after.certificates.length > before.certificates.length
-    )
+  /**
+   * Whether the log or the certificates grew, so that a refusal is worth a second look.
+   * Undefined when the log cannot be fetched now.
+   */
+  const refreshed = async (before: Membership): Promise<boolean | undefined> => {
+    try {
+      const after = await source.refresh()
+      return (
+        after.view.head.seq > before.view.head.seq ||
+        after.certificates.length > before.certificates.length
+      )
+    } catch {
+      return undefined
+    }
   }
 
   const open = (envelope: Uint8Array, current: Membership, confirmed?: ConfirmedEnvelopes) =>
@@ -464,9 +486,14 @@ export const openReplica = async (options: ReplicaOptions) => {
           code === 'unknown-epoch' ||
           code === 'wrong-context' ||
           (code === 'unauthorised' && !String(error).includes('client id'))
-        if (behind && attempt === 0 && (await refreshed(current))) {
-          current = source.current()
-          continue
+        if (behind && attempt === 0) {
+          const grew = await refreshed(current)
+          // Not refused on stale knowledge: it waits until the log can be fetched.
+          if (grew === undefined) return { held: 'no-log' }
+          if (grew) {
+            current = source.current()
+            continue
+          }
         }
         if (code === 'unknown-epoch') return { held: 'no-key' }
         return classify(change, seq, envelope, header, error, current)
@@ -573,6 +600,7 @@ export const openReplica = async (options: ReplicaOptions) => {
   }
 
   let reopenAsked = false
+  const cutSeen = new Set<string>()
 
   /** The checks after the log changed (crypto-design §6.2). */
   const checkLog = (): void => {
@@ -582,6 +610,13 @@ export const openReplica = async (options: ReplicaOptions) => {
       warn('foreign-key', String(record.seq))
     }
     for (const { kind, devicePublicKey, epoch } of guard.conflicts(view)) {
+      if (sameBytes(devicePublicKey, ownKey) && !cutSeen.has(`${epoch}/${kind}`)) {
+        // Others do not have what was left out, so nothing new may continue from it.
+        cutSeen.add(`${epoch}/${kind}`)
+        const doc = docs[envelopeScope(kind)]
+        if (doc)
+          doc.clientID = new Uint32Array(crypto.getRandomValues(new Uint8Array(4)).buffer)[0]!
+      }
       const certificate = current.certificates
         .map(parseDeviceCertificate)
         .find((c) => sameBytes(c.devicePublicKey, devicePublicKey))
@@ -595,11 +630,11 @@ export const openReplica = async (options: ReplicaOptions) => {
   }
 
   const receive = (items: readonly { seq: number; envelope: Uint8Array }[], refetch: boolean) =>
-    run(async () => {
+    apply(async () => {
       await save()
       const change: SyncWrite = {}
       const fresh = items
-        .filter((item) => (refetch || item.seq > head) && !held.has(item.seq))
+        .filter((item) => (refetch || fetchAll || item.seq > head) && !held.has(item.seq))
         .sort((a, b) => a.seq - b.seq)
       const confirmed = confirm([...held.values(), ...fresh])
       for (const item of fresh) {
@@ -624,14 +659,15 @@ export const openReplica = async (options: ReplicaOptions) => {
       await write(change)
     })
 
-  const membershipChanged = (update: LogUpdate) =>
-    run(async () => {
-      await source.refresh(update)
+  const membershipChanged = async (update: LogUpdate): Promise<void> => {
+    await run(() => source.refresh(update))
+    await apply(async () => {
       const change: SyncWrite = {}
       await retryHeld(change)
       checkLog()
       await write(change)
     })
+  }
 
   /** Call after catching up: what is still missing is worth telling. */
   const reportMissing = () =>
@@ -645,7 +681,23 @@ export const openReplica = async (options: ReplicaOptions) => {
       for (const name of DOC_NAMES) {
         if (docs[name]?.store.pendingStructs) warn('missing-changes', name)
       }
+      fetchAll = false
       await write({})
+    })
+
+  /**
+   * After a `work-left-out` or `history-conflict` warning has been shown: forgets the stream
+   * positions and fetches everything again, so the affected streams carry on (crypto-design
+   * §6.2). The documents keep what they hold. Reconnect afterwards.
+   */
+  const rebuild = () =>
+    run(async () => {
+      guard = new ReplayGuard()
+      const removeHeld = [...held.keys()]
+      held.clear()
+      fetchAll = true
+      head = 0
+      await write({ removeHeld })
     })
 
   // --- Sending -----------------------------------------------------------------------------
@@ -708,6 +760,10 @@ export const openReplica = async (options: ReplicaOptions) => {
     get head(): number {
       return head
     },
+    /** What `hello` asks for: the server sends everything after it. */
+    get since(): number {
+      return fetchAll ? 0 : head
+    },
     get logSeq(): number {
       return source.current().view.head.seq
     },
@@ -720,6 +776,15 @@ export const openReplica = async (options: ReplicaOptions) => {
     acknowledged,
     reseal,
     rejected,
+    rebuild,
+    subscribe: (listener: (event: ReplicaEvent) => void): (() => void) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    /** True once the store has failed: close this replica and open a new one. */
+    get stopped(): boolean {
+      return broken !== undefined
+    },
     /** Whether something waits for envelopes the server should have sent. */
     hasGaps: (): boolean =>
       [...held.values()].some((h) => h.reason === 'gap' || h.reason === 'unconfirmed'),
