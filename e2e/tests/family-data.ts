@@ -78,6 +78,11 @@ const sealedAccount = (async () => {
       seal('docs', `${TREE_ID}/details`, encodeDoc(docs.details!)),
     ],
     device: seal('device', 'local', new TextEncoder().encode(device)),
+    emptyDevice: seal(
+      'device',
+      'local',
+      new TextEncoder().encode(JSON.stringify({ accountId, recent: [], hidden: [] })),
+    ),
   }
 })()
 
@@ -111,15 +116,29 @@ export const go = async (page: Page, path: string): Promise<void> => {
   await expect(page).toHaveURL((url) => url.pathname === path)
 }
 
+const write = async (page: Page, family: boolean): Promise<void> => {
+  const { docs, device, emptyDevice, ...account } = await sealedAccount
+  await page.goto('/')
+  // The first screen shows only once the database is open.
+  await expect(page.getByRole('heading', { level: 1, name: 'Your family' })).toBeVisible()
+  await put(page, {
+    ...account,
+    docs: family ? docs : [],
+    device: family ? device : emptyDevice,
+  })
+  await openApp(page, '/')
+}
+
+/** An account with no family yet, as after signing up. */
+export const seedAccount = (page: Page): Promise<void> => write(page, false)
+
 /**
  * Writes the family into the app's own database, sealed as the app seals it, with Otieno
  * (first son of the first wife) as the person holding the phone.
  */
-export const seedFamily = async (page: Page): Promise<void> => {
-  const data = await sealedAccount
-  await page.goto('/')
-  // The first screen shows only once the database is open.
-  await expect(page.getByRole('heading', { level: 1, name: 'Your family' })).toBeVisible()
+export const seedFamily = (page: Page): Promise<void> => write(page, true)
+
+const put = async (page: Page, data: Omit<Awaited<typeof sealedAccount>, 'emptyDevice'>) => {
   await page.evaluate(async ({ account, password, docs, device }) => {
     const bytes = (value: unknown) => new Uint8Array(value as number[])
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -154,5 +173,4 @@ export const seedFamily = async (page: Page): Promise<void> => {
     })
     db.close()
   }, data)
-  await openApp(page, '/')
 }

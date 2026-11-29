@@ -1,5 +1,5 @@
 import type { Locator, Page } from 'flashwright/test'
-import { personPath, seedFamily, openApp, reloadApp } from './family-data'
+import { personPath, seedAccount, seedFamily, openApp, reloadApp } from './family-data'
 import { expect, test } from './fixtures'
 
 // Exact, so that a name does not match "Add Ochieng’s wife" on the form still showing.
@@ -18,7 +18,7 @@ const typeFirstName = (page: Page, name: string) =>
   page.getByRole('textbox', { name: 'First name' }).fill(name)
 
 const addFirstPerson = async (page: Page, name: string, sex: string) => {
-  await openApp(page, '/')
+  await seedAccount(page)
   await page.getByRole('link', { name: 'Add my name' }).click()
   await typeFirstName(page, name)
   await page.getByRole('radio', { name: sex }).click()
@@ -245,7 +245,7 @@ test('a family can be built with the keyboard alone', async ({ page, browserName
     await expect(target).toBeFocused()
   }
 
-  await openApp(page, '/')
+  await seedAccount(page)
   await tabTo(page.getByRole('link', { name: 'Add my name' }))
   await page.keyboard.press('Enter')
   await expect(heading(page, 'Let’s start with you')).toBeVisible()

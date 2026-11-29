@@ -1,5 +1,5 @@
 import type { Page } from 'flashwright/test'
-import { sample, seedFamily, openApp } from './family-data'
+import { sample, seedAccount, seedFamily, openApp } from './family-data'
 import { expect, test } from './fixtures'
 
 // Offline use is pwa.spec's subject. Installing the service worker again for each of these tests
@@ -179,7 +179,7 @@ test('List and Tree switch both ways, keeping the person', async ({ page }) => {
 })
 
 test('one person is offered places to add relatives', async ({ page }) => {
-  await openApp(page, '/')
+  await seedAccount(page)
   await page.getByRole('link', { name: 'Add my name' }).click()
   await page.getByRole('textbox', { name: 'First name' }).fill('Wanjiru')
   await page.getByRole('radio', { name: 'Woman or girl' }).click()
