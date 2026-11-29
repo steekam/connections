@@ -1,5 +1,5 @@
 import type { Locator, Page } from 'flashwright/test'
-import { personPath, seedFamily } from './family-data'
+import { personPath, seedFamily, openApp, reloadApp } from './family-data'
 import { expect, test } from './fixtures'
 
 // Exact, so that a name does not match "Add Ochieng’s wife" on the form still showing.
@@ -18,7 +18,7 @@ const typeFirstName = (page: Page, name: string) =>
   page.getByRole('textbox', { name: 'First name' }).fill(name)
 
 const addFirstPerson = async (page: Page, name: string, sex: string) => {
-  await page.goto('/')
+  await openApp(page, '/')
   await page.getByRole('link', { name: 'Add my name' }).click()
   await typeFirstName(page, name)
   await page.getByRole('radio', { name: sex }).click()
@@ -54,13 +54,13 @@ const startAdding = async (page: Page, kind: string) => {
 
 test('a person is added, and is still there after closing the app', async ({ page }) => {
   await addFirstPerson(page, 'Wanjiru', 'Woman or girl')
-  await page.goto('/family/add')
+  await openApp(page, '/family/add')
   await page.getByRole('link', { name: 'Someone not linked to anyone yet' }).click()
   await typeFirstName(page, 'Kamau')
   await save(page)
   await expect(page.getByText('Added Kamau to the family.')).toBeVisible()
   await written(page)
-  await page.goto('/')
+  await openApp(page, '/')
   await expect(page.getByText('2 people · not shared yet')).toBeVisible()
 })
 
@@ -97,13 +97,13 @@ test('a second wife and her children, grouped under their mother', async ({ page
   await expect(second.getByRole('link')).toContainText(['Omondi', 'Achieng'])
 
   await written(page)
-  await page.reload()
+  await reloadApp(page)
   await expect(second.getByRole('link')).toContainText(['Omondi', 'Achieng'])
 })
 
 test('Save pressed twice in a row adds one person, not two', async ({ page }) => {
   await seedFamily(page)
-  await page.goto(personPath('akoth'))
+  await openApp(page, personPath('akoth'))
   await startAdding(page, 'A brother or sister')
   await typeFirstName(page, 'Adhiambo')
   // Both submits happen before the form has been left, as a quick double tap would.
@@ -119,7 +119,7 @@ test('saying whose child it is cannot be skipped when there are several wives', 
   page,
 }) => {
   await seedFamily(page)
-  await page.goto(`${personPath('ochieng')}/add/child`)
+  await openApp(page, `${personPath('ochieng')}/add/child`)
   await typeFirstName(page, 'Zawadi')
   await save(page)
   await expect(page.getByText('Choose the other parent, or “Not known”.')).toBeVisible()
@@ -128,7 +128,7 @@ test('saying whose child it is cannot be skipped when there are several wives', 
 
 test('a date is changed to "about 1940", and the change can be undone', async ({ page }) => {
   await seedFamily(page)
-  await page.goto(personPath('awino'))
+  await openApp(page, personPath('awino'))
   await expect(page.getByText('Born April 1938', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Change details' }).click()
   await page.getByRole('textbox', { name: 'Year born' }).fill('1940')
@@ -138,7 +138,7 @@ test('a date is changed to "about 1940", and the change can be undone', async ({
   await save(page)
   await expect(page.getByText('Born about 1940', { exact: true })).toBeVisible()
   await written(page)
-  await page.reload()
+  await reloadApp(page)
   await expect(page.getByText('Born about 1940', { exact: true })).toBeVisible()
 
   await page.getByRole('link', { name: 'Change details' }).click()
@@ -152,7 +152,7 @@ test('a date is changed to "about 1940", and the change can be undone', async ({
 test('remove and undo, then remove and bring back later', async ({ page }) => {
   await seedFamily(page)
   const remove = async () => {
-    await page.goto(personPath('anyango'))
+    await openApp(page, personPath('anyango'))
     await chooseFromMenu(page, 'Remove from this family')
     await expect(page.getByText('Removed Anyango from this family.')).toBeVisible()
     await written(page)
@@ -168,11 +168,11 @@ test('remove and undo, then remove and bring back later', async ({ page }) => {
   await written(page)
 
   await remove()
-  await page.goto('/me/removed')
+  await openApp(page, '/me/removed')
   await page.getByRole('button', { name: 'Bring back Anyango' }).click()
   await expect(page.getByText('Brought back: Anyango.')).toBeVisible()
   await written(page)
-  await page.goto(personPath('anyango'))
+  await openApp(page, personPath('anyango'))
   await expect(section(page, 'Husband').getByRole('link')).toContainText(['Ochieng Odhiambo'])
   await expect(section(page, 'Children').getByRole('link')).toHaveCount(4)
 })
@@ -198,7 +198,7 @@ test('the simple list shows the family around one person', async ({ page }) => {
     localStorage.setItem('tawi.settings', JSON.stringify({ simpleMode: true })),
   )
   await seedFamily(page)
-  await page.goto('/')
+  await openApp(page, '/')
   await expect(heading(page, 'Otieno Ochieng')).toBeVisible()
   await expect(section(page, 'Parents').getByRole('link')).toContainText([
     'your father',
@@ -222,12 +222,12 @@ test('the simple list shows the family around one person', async ({ page }) => {
 
 test('a "please check" card appears for a date that cannot be right', async ({ page }) => {
   await seedFamily(page)
-  await page.goto(`${personPath('anyango')}/edit`)
+  await openApp(page, `${personPath('anyango')}/edit`)
   await page.getByRole('textbox', { name: 'Year born' }).fill('1952')
   await save(page)
   await expect(page.getByText(/Anyango was under 10 when Omondi/)).toBeVisible()
   await written(page)
-  await page.goto('/')
+  await openApp(page, '/')
   await page.getByRole('link', { name: /^Please check/ }).click()
   await page.getByRole('button', { name: 'This is right' }).first().click()
   await expect(page.getByText('Marked as right.')).toBeVisible()
@@ -245,7 +245,7 @@ test('a family can be built with the keyboard alone', async ({ page, browserName
     await expect(target).toBeFocused()
   }
 
-  await page.goto('/')
+  await openApp(page, '/')
   await tabTo(page.getByRole('link', { name: 'Add my name' }))
   await page.keyboard.press('Enter')
   await expect(heading(page, 'Let’s start with you')).toBeVisible()

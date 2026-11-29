@@ -7,8 +7,12 @@ const secureURL = 'https://localhost:8788'
 // A small phone, the size the screens are drawn for.
 const viewport = { width: 390, height: 844 }
 
-const worker = (args: string, url: string) => ({
-  command: `pnpm --filter @tawi/api exec wrangler dev ${args}`,
+// Each server gets its own local database, migrated before it starts.
+const worker = (args: string, url: string, state: string) => ({
+  command: [
+    `pnpm --filter @tawi/api exec wrangler d1 migrations apply DB --local --persist-to ${state}`,
+    `pnpm --filter @tawi/api exec wrangler dev --persist-to ${state} ${args}`,
+  ].join(' && '),
   url: `${url}/api/health`,
   ignoreHTTPSErrors: true,
   reuseExistingServer: !process.env.CI,
@@ -18,6 +22,8 @@ const worker = (args: string, url: string) => ({
 export default defineConfig({
   testDir: './tests',
   forbidOnly: Boolean(process.env.CI),
+  // Unlocking stretches a password on purpose, so screens that reload take longer.
+  timeout: 60_000,
   projects: [
     { name: 'chromium', use: { ...devices['Pixel 7'], viewport, baseURL } },
     {
@@ -26,7 +32,11 @@ export default defineConfig({
     },
   ],
   webServer: [
-    worker('--port 8787 --inspector-port 9229', baseURL),
-    worker('--port 8788 --inspector-port 9230 --local-protocol https', secureURL),
+    worker('--port 8787 --inspector-port 9229', baseURL, '.wrangler/e2e-http'),
+    worker(
+      '--port 8788 --inspector-port 9230 --local-protocol https',
+      secureURL,
+      '.wrangler/e2e-https',
+    ),
   ],
 })

@@ -314,12 +314,13 @@ export class DevicesApi extends HttpApiGroup.make('devices')
     // The new phone, which has no session yet. The request id is in the QR code, so knowing it must
     // get nothing: the server compares SHA-256(proof) first. The phone needs the key bundle to show whose account it
     // is joining before it uses it.
+    // Polled while the old phone answers, so only the API-wide limit: the proof is 256 bits.
     HttpApiEndpoint.post('pairingCollect', '/pairings/:requestId/collect', {
       params: { requestId: PairingId },
       payload: Schema.Struct({ proof: Digest }),
       success: Schema.Struct({ sealed: Ciphertext, ...EnrolmentSession.fields }),
       error: [NotFound],
-    }).middleware(AuthRateLimit),
+    }),
   )
   .prefix('/api/devices') {}
 

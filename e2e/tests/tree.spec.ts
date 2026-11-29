@@ -1,5 +1,5 @@
 import type { Page } from 'flashwright/test'
-import { sample, seedFamily } from './family-data'
+import { sample, seedFamily, openApp } from './family-data'
 import { expect, test } from './fixtures'
 
 // Offline use is pwa.spec's subject. Installing the service worker again for each of these tests
@@ -16,7 +16,7 @@ const card = (page: Page, label: string) => page.locator(`.chart-card[data-perso
 
 const open = async (page: Page, path = '/family/tree') => {
   await seedFamily(page)
-  await page.goto(path)
+  await openApp(page, path)
   await expect(page.locator('.chart-card').first()).toBeVisible()
 }
 
@@ -179,7 +179,7 @@ test('List and Tree switch both ways, keeping the person', async ({ page }) => {
 })
 
 test('one person is offered places to add relatives', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page, '/')
   await page.getByRole('link', { name: 'Add my name' }).click()
   await page.getByRole('textbox', { name: 'First name' }).fill('Wanjiru')
   await page.getByRole('radio', { name: 'Woman or girl' }).click()
@@ -188,7 +188,7 @@ test('one person is offered places to add relatives', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Saved on this phone' })).not.toHaveAttribute(
     'data-busy',
   )
-  await page.goto('/family/tree')
+  await openApp(page, '/family/tree')
   for (const name of ['Add a parent', 'Add a partner', 'Add a child']) {
     await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible()
   }

@@ -561,11 +561,14 @@
 }
 .file-field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
 }
 .file-field input {
   min-height: 56px;
-  max-width: 100%;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
   font: inherit;
 }
 .file-field input::file-selector-button {

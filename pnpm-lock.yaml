@@ -328,6 +328,9 @@ importers:
       '@tawi/api':
         specifier: workspace:*
         version: link:../apps/api
+      '@tawi/crypto':
+        specifier: workspace:*
+        version: link:../packages/crypto
       '@tawi/domain':
         specifier: workspace:*
         version: link:../packages/domain

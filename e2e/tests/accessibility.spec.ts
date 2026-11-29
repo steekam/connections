@@ -1,6 +1,6 @@
 import axe from 'axe-core'
 import type { Page } from 'flashwright/test'
-import { personPath, seedFamily } from './family-data'
+import { personPath, seedFamily, openApp, reloadApp } from './family-data'
 import { expect, test } from './fixtures'
 
 const ochieng = personPath('ochieng')
@@ -68,7 +68,7 @@ for (const look of looks) {
     await use(page, { ...look.settings, reducedMotion: true })
     await seedFamily(page)
     for (const path of pages) {
-      await page.goto(path)
+      await openApp(page, path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       expect(await violations(page), path).toEqual([])
       expect(await smallTargets(page), path).toEqual([])
@@ -81,11 +81,11 @@ for (const look of looks) {
 }
 
 test('the writing size is kept after closing the app', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page, '/')
   await page.getByRole('button', { name: 'Writing size' }).click()
   await page.getByRole('radio', { name: 'Biggest' }).click()
   await page.getByRole('button', { name: 'Done' }).click()
-  await page.reload()
+  await reloadApp(page)
   await expect(page.locator('html')).toHaveAttribute('data-text', 'biggest')
   await expect(page.locator('body')).toHaveCSS('font-size', '28px')
 })
@@ -93,7 +93,7 @@ test('the writing size is kept after closing the app', async ({ page }) => {
 test('simple mode keeps two tabs', async ({ page }) => {
   await use(page, { simpleMode: true })
   await seedFamily(page)
-  await page.goto('/family')
+  await openApp(page, '/family')
   await expect(page.getByRole('heading', { level: 1, name: 'Otieno Ochieng' })).toBeVisible()
   const tabs = page.getByRole('navigation', { name: 'Main' }).getByRole('link', {
     name: /^(Family|Search|Connections|Me)$/,

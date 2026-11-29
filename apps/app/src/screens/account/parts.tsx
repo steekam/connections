@@ -30,7 +30,6 @@ export const QrCode = (props: { text: string; label: string }) => {
       class="qr"
       role="img"
       aria-label={props.label}
-      data-code={props.text}
       viewBox={`0 0 ${qr().size} ${qr().size}`}
       shape-rendering="crispEdges"
     >

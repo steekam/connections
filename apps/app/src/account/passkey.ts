@@ -8,9 +8,14 @@ const bytes = (buffer: ArrayBuffer | ArrayBufferView): Uint8Array =>
     ? new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength).slice()
     : new Uint8Array(buffer).slice()
 
-export const canUsePasskey = async (): Promise<boolean> =>
-  'PublicKeyCredential' in window &&
-  (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())
+/** Some browsers never answer, so after a moment the answer is no. */
+export const canUsePasskey = (): Promise<boolean> =>
+  Promise.race([
+    (async () =>
+      'PublicKeyCredential' in window &&
+      (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()))(),
+    new Promise<boolean>((resolve) => setTimeout(resolve, 1500, false)),
+  ]).catch(() => false)
 
 const prfInput = () => ({ prf: { eval: { first: passkeyPrfSalt() as BufferSource } } })
 

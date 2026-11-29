@@ -9,6 +9,7 @@
   },
   "devDependencies": {
     "@tawi/api": "workspace:*",
+    "@tawi/crypto": "workspace:*",
     "@tawi/domain": "workspace:*",
     "@tawi/sync": "workspace:*",
     "axe-core": "4.12.1",

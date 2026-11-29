@@ -23,7 +23,8 @@ export const ChooseLock = (props: {
   onPasskey: () => Promise<void>
   onPassword: (password: string, login: string) => Promise<void>
 }) => {
-  const [usePassword, setUsePassword] = createSignal(false)
+  // Unknown until the phone has said whether it can, so that the choices never jump.
+  const [usePassword, setUsePassword] = createSignal<boolean>()
   const [login, setLogin] = createSignal('')
   const [password, setPassword] = createSignal('')
   const [loginError, setLoginError] = createSignal('')
@@ -31,7 +32,7 @@ export const ChooseLock = (props: {
   const task = useTask()
 
   onSettled(() => {
-    void canUsePasskey().then((can) => can || setUsePassword(true))
+    void canUsePasskey().then((can) => setUsePassword(!can))
   })
 
   const passkey = () =>
@@ -59,20 +60,18 @@ export const ChooseLock = (props: {
   return (
     <>
       <Problem text={task.problem()} />
-      <Show
-        when={usePassword()}
-        fallback={
-          <>
-            <p>You will open Tawi the same way you open this phone.</p>
-            <Button block disabled={task.busy()} onClick={passkey}>
-              Use my fingerprint or face
-            </Button>
-            <Button variant="quiet" onClick={() => setUsePassword(true)}>
-              Use a password instead
-            </Button>
-          </>
-        }
-      >
+      <Show when={usePassword() === false}>
+        <>
+          <p>You will open Tawi the same way you open this phone.</p>
+          <Button block disabled={task.busy()} onClick={passkey}>
+            Use my fingerprint or face
+          </Button>
+          <Button variant="quiet" onClick={() => setUsePassword(true)}>
+            Use a password instead
+          </Button>
+        </>
+      </Show>
+      <Show when={usePassword()}>
         <form class="task-form" novalidate onSubmit={save}>
           <p>
             <strong>We cannot reset your password,</strong> because we never see your family.
