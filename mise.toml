@@ -36,7 +36,7 @@ run = "pnpm --filter @tawi/crypto test -- vectors"
 
 [tasks."test:e2e"]
 depends = ["build"]
-run = "pnpm --filter e2e exec playwright test"
+run = "pnpm --filter e2e exec playwright test -c flashwright.config.ts"
 
 [tasks.build]
 run = "pnpm -r build && node scripts/build-manifest.mjs"
@@ -46,17 +46,17 @@ description = "Rebuild from clean and compare asset hashes with the published ma
 run = "node scripts/verify-build.mjs"
 
 [tasks."db:migrate:local"]
-run = "pnpm --filter @tawi/api exec wrangler d1 migrations apply connections --local"
+run = "pnpm --filter @tawi/api exec wrangler d1 migrations apply DB --local"
 
 [tasks."db:migrate:preview"]
-run = "pnpm --filter @tawi/api exec wrangler d1 migrations apply connections --env preview --remote"
+run = "pnpm --filter @tawi/api exec wrangler d1 migrations apply DB --env preview --remote"
 
 [tasks."db:migrate:prod"]
-run = "pnpm --filter @tawi/api exec wrangler d1 migrations apply connections --env production --remote"
+run = "pnpm --filter @tawi/api exec wrangler d1 migrations apply DB --env production --remote"
 
 [tasks."video:walkthroughs"]
 depends = ["build"]
-run = "pnpm --filter e2e exec playwright test --project=walkthrough"
+run = "pnpm --filter e2e exec playwright test -c flashwright.config.ts --project=walkthrough"
 
 [tasks.ci]
 depends = ["format:check", "lint", "typecheck", "test", "test:e2e"]

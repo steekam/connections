@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from 'flashwright/test'
 
 test('the Worker answers /api/health', async ({ request }) => {
   const res = await request.get('/api/health')

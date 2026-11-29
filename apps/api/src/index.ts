@@ -1,17 +1,11 @@
-import { Hono } from 'hono'
+import { env } from 'cloudflare:workers'
+import { makeApp } from './app'
 
-export type Env = {
-  ASSETS: Fetcher
-}
+export { TreeSync } from './tree-sync'
 
-export const hello = (): string => 'hello from @tawi/api'
+// Built once per isolate, at module scope, as Effect requires on Workers.
+const app = makeApp(env)
 
-const app = new Hono<{ Bindings: Env }>()
-
-app.get('/api/health', (c) => c.json({ ok: true }))
-
-app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404))
-
-app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw))
-
-export default app
+export default {
+  fetch: (request) => app.fetch(request),
+} satisfies ExportedHandler<Cloudflare.Env>
