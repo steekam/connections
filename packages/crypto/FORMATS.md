@@ -41,6 +41,7 @@ formats carried in a sealed box (`02`, `0c`, `0d`), the prefix is inside the box
 | `06` | device certificate | `0d` | device link |
 | `07` | key wrap | `0e` | backup |
 | | | `0f` | membership log entry |
+| | | `10` | invite attestation |
 
 **Labels and signatures.** `label(name)` is the bytes `tawi:<name>:v1` then `0x00`. A signature
 always covers `label(purpose) ‖ payload`, so a signature for one purpose never verifies for
@@ -190,11 +191,15 @@ wrap   = header ‖ nonce ‖ AEAD(KEK, UMK[32], ad = header)
 
 ```
 header = 05 01 | accountId id | version u32 (≥ 1)
-bundle = header ‖ nonce ‖ AEAD(bundle key, Ed25519 seed[32] ‖ X25519 secret[32], ad = header)
+plain  = n u8 (≥ 1) | (Ed25519 seed[32] | X25519 secret[32]) × n
+         | m u8 | (sign pk[32] | box pk[32]) × m
+bundle = header ‖ nonce ‖ AEAD(bundle key, plain, ad = header)
 ```
 
-The version rises on every master key rotation. A device remembers the highest it has opened and
-`openKeyBundle` refuses anything older (`stale`).
+The first of the `n` identities is the current one; the others are replaced identities that some
+tree still records, newest first. The `m` public keys belong to identities no tree records any
+more. The version rises on every master key rotation. A device remembers the highest it has opened
+and `openKeyBundle` refuses anything older (`stale`).
 
 ### Device certificate (`06`)
 
@@ -202,6 +207,9 @@ The version rises on every master key rotation. A device remembers the highest i
 body        = 06 01 | accountId id | deviceId id | device sign pk[32] | createdAt u64 (ms)
 certificate = body ‖ sig_identity(label("device-cert") ‖ body)
 ```
+
+A device has one certificate for each identity it was certified under, and all are kept. A reader
+picks the one that verifies against the identity the membership log records for the epoch.
 
 ### Key wrap (`07`)
 
@@ -250,19 +258,32 @@ header  = 0b 01 | inviteId id | flags u8 (bit 0: spoken code)
 plain   = mode u8 (1 join, 2 view) | role u8 (1 viewer, 2 editor, 3 owner)
           | inviterAccountId id | sign pk[32] | box pk[32] | treeId id
           | inviterName str (≤ 256) | treeTitleHint str (≤ 256)
-          | view mode only: logSeq u64 | logHash[32] | epoch u32 | TK[32]
-            | hasDetails u8 (0, 1) | DK[32] if 1
+          | logSeq u64 | logHash[32]                  the inviter's log head
+          | view mode only: epoch u32 | TK[32] | hasDetails u8 (0, 1) | DK[32] if 1
 payload = header ‖ nonce ‖ AEAD(K_link, pad(plain), ad = header)
 ```
 
-A view-mode payload must have the viewer role; its reader accepts only a log that still contains
-`logSeq`/`logHash`. A join-mode newcomer pins the inviter and the tree id and accepts only the log
-in which that inviter added them.
+Both modes carry the inviter's log head, and their reader accepts only a log that still contains
+it. A view-mode payload must have the viewer role. A join-mode newcomer also requires the pinned
+inviter to be an editor or owner at that head, and an entry after it that adds the newcomer's own
+keys. The inviter keys are the ones the tree's log records for them.
+
+### Invite attestation (`10`)
+
+```
+body of an inbox envelope =
+  10 01 | inviteId id | treeId id | accountId id | sign pk[32] | box pk[32] | role u8
+```
+
+An inviter who is not an owner posts it after checking the newcomer's binding MAC. The envelope's
+signature says who vouches. It carries nothing of the link secret. The owner caps the role and the
+details access at what the inviter holds and admits only with the newcomer's safety code typed in
+(`admitInvitee`).
 
 ### Recovery share (`0c`)
 
 ```
-body   = 0c 01 | accountId id | setId[16] | threshold u8 | shareCount u8 | delaySeconds u32
+body   = 0c 01 | accountId id | setId[16] | generation u32 (≥ 1) | threshold u8 | shareCount u8 | delaySeconds u32
          | owner sign pk[32] | owner box pk[32] | trustee fingerprint[32] | share[33]
 signed = body ‖ sig_identity(label("recovery-share") ‖ body)
 sealed(signed, trustee box pk)      at setup
@@ -271,7 +292,9 @@ sealed(signed, request pk)          after the trustee's checks
 
 `share` is 32 bytes of y-values then the x-coordinate (1–255), as produced by
 `shamir-secret-sharing` over GF(2^8) with the AES polynomial. `threshold` is 3 to `shareCount`;
-readers refuse anything lower. `createSocialRecovery` returns `setId` as base64url.
+readers refuse anything lower. `createSocialRecovery` returns `setId` as base64url. `generation`
+rises with every set the owner makes; a trustee refuses to replace the set they hold with an older
+one, or with another of the same generation (`stale`).
 
 ```
 trustee proof   = what the requester sends to collect:  kdf(request secret key, 1, "reqproof")
@@ -281,14 +304,14 @@ sighting        = base64url(H(label("recovery-sighting") ‖ request pk)), kept 
 
 Trustee checks: signature under the owner keys in the record, those keys equal to the owner they
 already know, their own fingerprint, the typed request words, and the delay since first sight.
-Requester checks: signature, owner fingerprint equal to the identity check, same account, at least
+Requester checks: signature, owner fingerprint equal to every identity check, same account, at least
 `max(3, threshold)` distinct x-coordinates of one set, and the opened key bundle's public keys equal
 to those in the record and matching the check.
 
 ### Device link (`0d`)
 
 ```
-sealed(0d 01 | accountId id | requestId[16] | UMK[32], new device's pk)
+sealed(0d 01 | accountId id | requestId[16] | UMK[32] | accountName str (≤ 256), new device's pk)
 ```
 
 ### Backup file (`0e`)
@@ -419,9 +442,17 @@ proofs per invite and revokes it after 10 (a link thief then succeeds with proba
 
 ## 8. Who may be sealed to
 
-`wrapTreeKey`, `createSocialRecovery` and the log entries that bring in keys
-accept only a `VerifiedIdentity`. `planRotation` is the only way to rotate tree keys: it takes the
-recipients and the cutoffs from the verified log and the owner's replay guard. A `VerifiedIdentity`
+`wrapTreeKey`, `createSocialRecovery` and the log entries that bring in keys accept only a
+`VerifiedIdentity`. `planRotation` is the only way to rotate tree keys: it takes the recipients and
+the cutoffs from the verified log and the owner's replay guard. A `VerifiedIdentity` never comes
+from the server; there is no public key directory. Its sources:
 
-comes from the verified membership log, a verified invite binding (`verifyInviteBinding`) or a QR
-scan (`verifyScannedIdentity`), never from the server. There is no public key directory.
+| Source | From | Counts for |
+|---|---|---|
+| `membership-log` | the replayed log | **that tree only** (it carries `treeId`) |
+| `invite` | a verified invite binding or attestation | any tree |
+| `qr` | a live camera scan (`verifyScannedIdentity`) | anything, including trustees |
+| `safety-code` | `confirmSafetyCode`: the other person's code, typed | anything, including trustees |
+| `own` | the account's new identity while it records it | inside the package only |
+
+Trusted-relative recovery (choosing trustees, accepting a share) takes only `qr` or `safety-code`.

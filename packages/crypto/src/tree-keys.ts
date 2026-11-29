@@ -19,7 +19,7 @@ import {
   zero,
 } from './primitives'
 import { randomBytes } from './random'
-import { type VerifiedIdentity, assertVerified } from './verified-identity'
+import { type VerifiedIdentity, assertForTree, assertVerified } from './verified-identity'
 
 export const MAX_EPOCH = 0xffffffff
 
@@ -126,7 +126,7 @@ function decodeWrapPlaintext(plaintext: Uint8Array): TreeKey {
 
 // crypto_box_seal of the tree key, its tree id and epoch to a recipient's X25519 key.
 export function wrapTreeKey(key: TreeKey, recipient: VerifiedIdentity): Uint8Array {
-  assertVerified(recipient)
+  assertForTree(recipient, key.treeId)
   const plaintext = encodeWrapPlaintext(key)
   try {
     return seal(plaintext, recipient.boxPublicKey)

@@ -13,7 +13,7 @@ import {
   mayWrite,
   parseLogEntry,
 } from '../src/log-wire'
-import { type LogAnchor, type NewLogEvent, logHeadOf } from '../src/membership'
+import { type LogAnchor, type NewLogEvent, logHeadOf, replayMembershipLog } from '../src/membership'
 import { init } from '../src/sodium'
 import {
   type TreeKey,
@@ -24,7 +24,19 @@ import {
 } from '../src/tree-keys'
 import { deriveVaultKey, generateUserMasterKey } from '../src/umk'
 import { bytes, errorCode, flipBit, verified } from './helpers'
-import { AT, type Person, TREE, Tree, card, code, envelope, family, person, reader } from './tree'
+import {
+  AT,
+  type Person,
+  TREE,
+  Tree,
+  card,
+  code,
+  envelope,
+  family,
+  person,
+  reader,
+  reading,
+} from './tree'
 
 beforeAll(init)
 
@@ -307,15 +319,19 @@ describe('membership log', () => {
   test('the creator rejects a tree the server made under their account', async () => {
     const { tree, wanjiru } = await family()
     const forged = await Tree.create(person('wanjiru'))
-    expect(await code(() => tree.view(forged.entries))).toBe('fork')
+    expect(await code(() => tree.view(forged.entries))).toBe('mismatch')
     // The server's own tree, with the real creator's keys added as an owner.
     const planted = await Tree.create(person('server'))
     await planted.add(wanjiru, 'owner')
     expect(await code(() => tree.view(planted.entries))).toBe('fork')
+    // After the first read the creator also holds a head, which an older prefix lacks (F12).
+    const anchor: LogAnchor = { type: 'created-by-me', head: tree.head! }
+    expect(await code(() => tree.view(tree.entries, anchor))).toBe('accepted')
+    expect(await code(() => tree.view(tree.entries.slice(0, 2), anchor))).toBe('fork')
   })
 
   // Crypto review H4: a newcomer has no history to compare with.
-  test('a newcomer accepts only the log in which the pinned inviter added them', async () => {
+  test('a newcomer accepts only a log that holds the head they were sent and then adds them', async () => {
     const { tree, wanjiru } = await family()
     const newcomer = person('kamau')
     const invite = await createInvite({
@@ -327,6 +343,7 @@ describe('membership log', () => {
       treeId: TREE,
       inviterName: 'Wanjiru',
       treeTitleHint: 'Kamau',
+      logHead: tree.head!,
     })
     const payload = openInvitePayload(
       await unlockInvite(parseInviteFragment(invite.fragment)),
@@ -334,26 +351,66 @@ describe('membership log', () => {
     )
     const anchor: LogAnchor = {
       type: 'invite',
+      head: payload.logHead,
       inviter: { accountId: payload.inviterAccountId, signPublicKey: payload.inviterSignPublicKey },
-      invitee: {
-        accountId: newcomer.accountId,
-        signPublicKey: newcomer.identity.signPublicKey,
-        boxPublicKey: newcomer.identity.boxPublicKey,
-      },
     }
+    const read = (entries: Uint8Array[], me = reading(newcomer), from: LogAnchor = anchor) =>
+      code(() => replayMembershipLog(entries, { treeId: TREE, anchor: from, me }))
     // Not added yet.
-    expect(await code(() => tree.view(tree.entries, anchor))).toBe('fork')
+    expect(await read(tree.entries)).toBe('fork')
     await tree.add(newcomer, 'viewer')
-    expect(await code(() => tree.view(tree.entries, anchor))).toBe('accepted')
+    expect(await read(tree.entries)).toBe('accepted')
+    expect(
+      await code(() => replayMembershipLog(tree.entries, { treeId: TREE, anchor, me: null })),
+    ).toBe('invalid-argument')
 
     // The server's own tree, with the newcomer added by the server's keys.
     const planted = await Tree.create(person('wanjiru'))
+    await planted.add(person('njeri'), 'editor')
+    await planted.add(person('juma'), 'viewer')
     await planted.add(newcomer, 'viewer')
-    expect(await code(() => planted.view(planted.entries, anchor))).toBe('fork')
-    // Added with keys that are not theirs.
-    const swapped = await family()
-    await swapped.tree.add(person('kamau'), 'viewer')
-    expect(await code(() => swapped.tree.view(swapped.tree.entries, anchor))).toBe('fork')
+    expect(await read(planted.entries)).toBe('fork')
+    // The same history, with keys added for the newcomer that are not theirs.
+    const history = tree.entries.slice(0, -1)
+    const swapped = tree.entry(
+      wanjiru,
+      {
+        type: 'member-added',
+        member: card(person('kamau')),
+        role: 'viewer',
+        details: false,
+        treeKey: tree.keys.current,
+        detailsKey: tree.details.current,
+      },
+      await logHeadOf(history.at(-1)!),
+    )
+    expect(await read([...history, swapped])).toBe('mismatch')
+    // The inviter must be in the log at that head, with these keys and the right to invite.
+    const named = (accountId: string, signPublicKey: Uint8Array): LogAnchor => ({
+      type: 'invite',
+      head: payload.logHead,
+      inviter: { accountId, signPublicKey },
+    })
+    const { signPublicKey } = wanjiru.identity
+    expect(await read(tree.entries, undefined, named('wanjiru', signPublicKey))).toBe('accepted')
+    expect(await read(tree.entries, undefined, named('stranger', signPublicKey))).toBe('fork')
+    const other = generateIdentity().signPublicKey
+    expect(await read(tree.entries, undefined, named('wanjiru', other))).toBe('fork')
+    const juma = tree.entries.length
+    const viewer = (await tree.view()).member('juma')!.identity.signPublicKey
+    expect(juma).toBeGreaterThan(0)
+    expect(await read(tree.entries, undefined, named('juma', viewer))).toBe('fork')
+  })
+
+  // The entry that adds the newcomer must come after the head, or an old log would do.
+  test('being added before the head that was sent is not an invitation', async () => {
+    const { tree, wanjiru, juma } = await family()
+    const anchor: LogAnchor = {
+      type: 'invite',
+      head: tree.head!,
+      inviter: { accountId: wanjiru.accountId, signPublicKey: wanjiru.identity.signPublicKey },
+    }
+    expect(await code(() => tree.view(tree.entries, anchor, reading(juma)))).toBe('fork')
   })
 
   // Commitments are public in the log, so a server can copy them into a log of its own. The head
@@ -376,12 +433,13 @@ describe('membership log', () => {
       await unlockInvite(parseInviteFragment(invite.fragment)),
       invite.sealedPayload,
     )
-    const anchor: LogAnchor = { type: 'known', head: payload.logHead! }
-    expect(await code(() => tree.view(tree.entries, anchor))).toBe('accepted')
+    const anchor: LogAnchor = { type: 'known', head: payload.logHead }
+    // A view-link reader has no account.
+    expect(await code(() => tree.view(tree.entries, anchor, null))).toBe('accepted')
     const forged = await Tree.create(person('wanjiru'))
     await forged.add(person('njeri'), 'editor')
     await forged.add(person('juma'), 'viewer')
-    expect(await code(() => forged.view(forged.entries, anchor))).toBe('fork')
+    expect(await code(() => forged.view(forged.entries, anchor, null))).toBe('fork')
   })
 
   test('the server can check the chain and signatures without libsodium', async () => {
@@ -465,7 +523,7 @@ describe('which envelopes a client applies', () => {
         openTreeEnvelope(inbox, {
           view: client.view,
           keys: tree.keys,
-          certificate: juma.certificate,
+          certificates: [juma.certificate],
           kinds: ['update', 'snapshot'],
           replayGuard: client.replayGuard,
           clientIds: client.clientIds,
@@ -596,7 +654,7 @@ describe('which envelopes a client applies', () => {
         openTreeEnvelope(envelope(tree, njeri, { kind: 'details-update' }), {
           view,
           keys: tree.keys,
-          certificate: njeri.certificate,
+          certificates: [njeri.certificate],
           kinds: ['details-update'],
           replayGuard: new ReplayGuard(),
           clientIds: new ClientIdRegistry(),

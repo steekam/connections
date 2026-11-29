@@ -21,6 +21,7 @@ import {
   identityFingerprint,
   sealKeyBundle,
   signAsIdentity,
+  safetyCode,
 } from '../src/identity'
 import { openSealed, seal } from '../src/primitives'
 import {
@@ -166,6 +167,7 @@ async function recovery(threshold = 3, count = 5) {
   const social = await createSocialRecovery({
     accountId: 'account-1',
     owner,
+    generation: 1,
     threshold,
     delaySeconds: DELAY,
     trustees: trustees.map((t) => verified(t.identity, t.accountId)),
@@ -356,6 +358,7 @@ describe('trusted-relative recovery', () => {
     const older = await createSocialRecovery({
       accountId: 'account-1',
       owner,
+      generation: 2,
       threshold: 3,
       delaySeconds: 0,
       trustees: trustees.map((t) => verified(t.identity, t.accountId)),
@@ -465,6 +468,7 @@ describe('trusted-relative recovery', () => {
     const replaced = await createSocialRecovery({
       accountId: 'account-1',
       owner,
+      generation: 2,
       threshold: 3,
       delaySeconds: 0,
       trustees: trustees.map((t) => verified(t.identity, t.accountId)),
@@ -527,7 +531,14 @@ describe('trusted-relative recovery', () => {
     ]
     const code = (threshold: number, trustees: VerifiedIdentity[], delaySeconds = DELAY) =>
       asyncErrorCode(() =>
-        createSocialRecovery({ accountId: 'me', owner, threshold, delaySeconds, trustees }),
+        createSocialRecovery({
+          accountId: 'me',
+          owner,
+          generation: 1,
+          threshold,
+          delaySeconds,
+          trustees,
+        }),
       )
     expect(await code(3, [a, b, c])).toBe('accepted')
     expect(await code(2, [a, b, c])).toBe('invalid-argument')
@@ -567,14 +578,16 @@ describe('adding a device by QR', () => {
         unlockKey: derivePasskeyUnlock(new Uint8Array(32).fill(1)),
         wrappedUmk,
       })
-    return { umk, wrappedUmk, reauthenticate }
+    const identity = generateIdentity()
+    const keyBundle = sealKeyBundle(umk, identity, 'account-1', 1)
+    return { umk, identity, keyBundle, wrappedUmk, reauthenticate }
   }
 
   const link = (request: DeviceLinkRequest, at = NOW) =>
     parseDeviceLinkQrText(deviceLinkQrText(request), at)
 
   test('the scanned request receives the master key', async () => {
-    const { umk, reauthenticate } = oldDevice()
+    const { umk, identity, keyBundle, reauthenticate } = oldDevice()
     const request = createDeviceLinkRequest(NOW)
     const text = deviceLinkQrText(request)
     expect(text).toMatch(/^TAWI-DL1:[A-Z2-7]{90}$/)
@@ -587,19 +600,59 @@ describe('adding a device by QR', () => {
     const sealed = await sealDeviceLink({
       scanned,
       accountId: 'account-1',
+      accountName: 'Wanjiru',
       reauthenticate,
       now: () => NOW,
     })
-    const opened = openDeviceLink(request, sealed, NOW)
-    expect(opened.accountId).toBe('account-1')
-    expect(reveal(opened.userMasterKey)).toEqual(reveal(umk))
+    const pending = openDeviceLink(request, sealed, { keyBundle, now: NOW })
+    expect(pending).toMatchObject({ accountId: 'account-1', accountName: 'Wanjiru' })
+    // Nothing usable before the person confirms (review 2, F14).
+    expect(Object.keys(pending).sort()).toEqual([
+      'accountId',
+      'accountName',
+      'confirm',
+      'reject',
+      'safetyCode',
+    ])
+    expect(pending.safetyCode).toBe(safetyCode(identity.signPublicKey, identity.boxPublicKey))
+    const linked = pending.confirm()
+    expect(reveal(linked.userMasterKey)).toEqual(reveal(umk))
+    expect(linked.identity.signPublicKey).toEqual(identity.signPublicKey)
+    expect(errorCode(() => pending.confirm())).toBe('invalid-argument')
+    const refused = openDeviceLink(request, sealed, { keyBundle, now: NOW })
+    refused.reject()
+    expect(errorCode(() => refused.confirm())).toBe('invalid-argument')
+  })
+
+  test('someone else answering the code shows another safety code', async () => {
+    const mine = oldDevice()
+    const attacker = oldDevice()
+    const request = createDeviceLinkRequest(NOW)
+    const sealed = await sealDeviceLink({
+      scanned: link(request),
+      accountId: 'account-1',
+      accountName: 'Wanjiru',
+      reauthenticate: attacker.reauthenticate,
+      now: () => NOW,
+    })
+    const pending = openDeviceLink(request, sealed, { keyBundle: attacker.keyBundle, now: NOW })
+    expect(pending.accountName).toBe('Wanjiru')
+    expect(pending.safetyCode).not.toBe(
+      safetyCode(mine.identity.signPublicKey, mine.identity.boxPublicKey),
+    )
   })
 
   test('nothing is sealed unless the person unlocks again', async () => {
     const { wrappedUmk, reauthenticate } = oldDevice()
     const scanned = link(createDeviceLinkRequest(NOW))
     const seal = (override: () => Promise<Reauthentication>) =>
-      sealDeviceLink({ scanned, accountId: 'account-1', reauthenticate: override, now: () => NOW })
+      sealDeviceLink({
+        scanned,
+        accountId: 'account-1',
+        accountName: 'Wanjiru',
+        reauthenticate: override,
+        now: () => NOW,
+      })
     const wrong = derivePasskeyUnlock(new Uint8Array(32).fill(2))
     expect(
       await asyncErrorCode(() => seal(() => Promise.resolve({ unlockKey: wrong, wrappedUmk }))),
@@ -628,7 +681,12 @@ describe('adding a device by QR', () => {
       return reauthenticate()
     }
     const scanned = link(request)
-    const options = { scanned, accountId: 'account-1', now: () => clock }
+    const options = {
+      scanned,
+      accountId: 'account-1',
+      accountName: 'Wanjiru',
+      now: () => clock,
+    }
     expect(await asyncErrorCode(() => sealDeviceLink({ ...options, reauthenticate: slow }))).toBe(
       'expired',
     )
@@ -644,21 +702,26 @@ describe('adding a device by QR', () => {
   })
 
   test('wrong request, late opening, tampering and bad QR text', async () => {
-    const { reauthenticate } = oldDevice()
+    const { keyBundle, reauthenticate } = oldDevice()
+    const open = (request: DeviceLinkRequest, data: Uint8Array, now = NOW) =>
+      openDeviceLink(request, data, { keyBundle, now })
     const request = createDeviceLinkRequest(NOW)
-    const options = { accountId: 'account-1', reauthenticate, now: () => NOW }
+    const options = {
+      accountId: 'account-1',
+      accountName: 'Wanjiru',
+      reauthenticate,
+      now: () => NOW,
+    }
     const sealed = await sealDeviceLink({ ...options, scanned: link(request) })
-    expect(errorCode(() => openDeviceLink(createDeviceLinkRequest(NOW), sealed, NOW))).toBe(
-      'decrypt-failed',
-    )
-    expect(errorCode(() => openDeviceLink(request, sealed, NOW + 600_000))).toBe('expired')
+    expect(errorCode(() => open(createDeviceLinkRequest(NOW), sealed))).toBe('decrypt-failed')
+    expect(errorCode(() => open(request, sealed, NOW + 600_000))).toBe('expired')
     // Sealed to the right key but answering another request id.
     const mismatched = await sealDeviceLink({
       ...options,
       scanned: { ...link(request), requestId: new Uint8Array(16) },
     })
-    expect(errorCode(() => openDeviceLink(request, mismatched, NOW))).toBe('wrong-context')
-    expectEveryBitFlipRejected(sealed, (data) => openDeviceLink(request, data, NOW))
+    expect(errorCode(() => open(request, mismatched))).toBe('wrong-context')
+    expectEveryBitFlipRejected(sealed, (data) => open(request, data))
     expect(errorCode(() => parseDeviceLinkQrText('TAWI-RK1:AAAA'))).toBe('unsupported-format')
     expect(errorCode(() => parseDeviceLinkQrText('TAWI-DL1:AAAA'))).toBe('malformed')
   })

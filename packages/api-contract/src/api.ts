@@ -80,6 +80,30 @@ export const PasswordLogin = Schema.Struct({
   wrappedUmk: Ciphertext,
 })
 
+export const RotateAccountKeys = Schema.Struct({
+  // The version being replaced, plus one.
+  keyBundleVer: Schema.Int,
+  keyBundle: Ciphertext,
+  // The same keys as before for routine rotation; new ones whenever access is revoked (brief 31).
+  signPk: PublicKey,
+  boxPk: PublicKey,
+  deviceCertificate: DeviceCertificate,
+  password: Schema.optionalKey(
+    Schema.Struct({
+      kdfSalt: Salt,
+      kdfOpslimit: KdfOpslimit,
+      kdfMemlimit: KdfMemlimit,
+      authKey: AuthKey,
+      wrappedUmk: Ciphertext,
+    }),
+  ),
+  passkeys: Schema.Array(Schema.Struct({ credentialId: Bytes(16, 1024), wrappedUmk: Ciphertext })),
+  recoveryKit: Schema.optionalKey(
+    Schema.Struct({ kitId: Bytes(16, 16), authKey: AuthKey, wrappedUmk: Ciphertext }),
+  ),
+  // A trusted-relative set is not carried over: `configureSocial` makes the new one.
+})
+
 export const AccountProfile = Schema.Struct({
   id: AccountId,
   signPk: PublicKey,
@@ -106,6 +130,15 @@ export class AccountsApi extends HttpApiGroup.make('accounts')
     HttpApiEndpoint.get('me', '/me', {
       success: AccountProfile,
       error: NotImplemented,
+    }).middleware(Authentication),
+    // Master key rotation (`rotateMasterKey`), applied in one transaction with compare-and-set on
+    // the bundle version. Wraps not listed are deleted and every other session ends. When the
+    // identity changed, the server keeps the old public key (old certificates and log entries
+    // verify against it) and the request carries this device's certificate under the new one.
+    HttpApiEndpoint.put('rotateKeys', '/me/master-key', {
+      payload: RotateAccountKeys,
+      success: HttpApiSchema.NoContent,
+      error: [Conflict, NotImplemented],
     }).middleware(Authentication),
   )
   .prefix('/api/accounts') {}
@@ -175,6 +208,9 @@ export class SessionsApi extends HttpApiGroup.make('sessions')
   .prefix('/api/sessions') {}
 
 // ---------------------------------------------------------------- devices (WP-08)
+/** The 16 random bytes of a device-link request, in base64url. */
+export const PairingId = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{22}$/))
+
 export class DevicesApi extends HttpApiGroup.make('devices')
   .add(
     // Registers a device for an enrolment session. Repeating it with the same id and key is
@@ -189,6 +225,30 @@ export class DevicesApi extends HttpApiGroup.make('devices')
       success: HttpApiSchema.NoContent,
       error: [NotFound, NotImplemented],
     }).middleware(Authentication),
+    // Another certificate for a registered device, under one of the account's identity keys,
+    // current or earlier. The server keeps every one, keyed by device and identity key: a device
+    // uses the old one in a tree until that tree's log records the new identity.
+    HttpApiEndpoint.post('certify', '/:deviceId/certificates', {
+      params: { deviceId: DeviceId },
+      payload: Schema.Struct({ identityPk: PublicKey, certificate: DeviceCertificate }),
+      success: HttpApiSchema.NoContent,
+      error: [BadRequest, NotFound, NotImplemented],
+    }).middleware(Authentication),
+    // Adding a phone by QR (data-schema §4). The old phone posts the box from `sealDeviceLink`;
+    // one answer per request id, deleted after 2 minutes. The new phone's public key is never sent.
+    HttpApiEndpoint.post('pairingAnswer', '/pairings/:requestId', {
+      params: { requestId: PairingId },
+      payload: Schema.Struct({ sealed: Ciphertext }),
+      success: HttpApiSchema.NoContent,
+      error: [Conflict, NotImplemented],
+    }).middleware(Authentication),
+    // The new phone, which has no session yet. It needs the key bundle to show whose account it
+    // is joining before it uses it.
+    HttpApiEndpoint.post('pairingCollect', '/pairings/:requestId/collect', {
+      params: { requestId: PairingId },
+      success: Schema.Struct({ sealed: Ciphertext, ...EnrolmentSession.fields }),
+      error: [NotFound, NotImplemented],
+    }).middleware(AuthRateLimit),
   )
   .prefix('/api/devices') {}
 
@@ -201,13 +261,22 @@ export const DelaySeconds = Schema.Int.check(
   Schema.isBetween({ minimum: 0, maximum: 30 * 24 * 60 * 60 }),
 )
 
+/** Rises with every new set; the server refuses one that is not higher than the last. */
+export const Generation = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 0xffffffff }))
+
 export const SocialRecoveryConfig = Schema.Struct({
   setId: SetId,
+  generation: Generation,
   threshold: Threshold,
   delaySeconds: DelaySeconds,
   wrappedUmk: Ciphertext,
   shares: Schema.Array(Schema.Struct({ trusteeId: AccountId, sealedShare: Ciphertext })).check(
     Schema.isBetweenLength(3, 255),
+    Schema.makeFilter(
+      (shares: ReadonlyArray<{ readonly trusteeId: string }>) =>
+        new Set(shares.map((share) => share.trusteeId)).size === shares.length,
+      { message: 'each trustee once' },
+    ),
   ),
 })
 
@@ -300,7 +369,8 @@ export class RecoveryApi extends HttpApiGroup.make('recovery')
       success: CollectedRecovery,
       error: [NotFound, NotImplemented],
     }).middleware(AuthRateLimit),
-    // Any device of the account, or any listed trustee.
+    // Any device of the account cancels alone. A listed trustee's call counts as one of the two
+    // trustee cancellations it takes (`recoveryCancelled` in @tawi/crypto/wire).
     HttpApiEndpoint.delete('cancel', '/requests/:requestId', {
       params: { requestId: RecoveryRequestId },
       success: HttpApiSchema.NoContent,
@@ -398,14 +468,16 @@ export class TreesApi extends HttpApiGroup.make('trees')
       ),
       error: [NotFound, NotImplemented],
     }),
-    // Certificates of every device that has written, current and past members, revoked included.
-    // Clients verify each against the identity the log records.
+    // Certificates of every device that has written, current and past members, revoked included,
+    // and every certificate of each: one per identity it was certified under. Clients verify each
+    // against the identity the log records for the epoch.
     HttpApiEndpoint.get('devices', '/:treeId/devices', {
       params: { treeId: TreeId },
       success: Schema.Array(
         Schema.Struct({
           accountId: AccountId,
           deviceId: DeviceId,
+          identityPk: PublicKey,
           certificate: DeviceCertificate,
         }),
       ),
@@ -448,6 +520,8 @@ export const RedemptionDecision = Schema.Union([
 
 export class InvitesApi extends HttpApiGroup.make('invites')
   .add(
+    // Owners and editors may create a join invite, with a role no higher than their own
+    // (brief 30); only owners create view links.
     HttpApiEndpoint.post('create', '/', {
       payload: Schema.Struct({
         id: InviteId,
@@ -478,6 +552,21 @@ export class InvitesApi extends HttpApiGroup.make('invites')
       success: Created(Schema.Struct({ status: Schema.Literals(['pending', 'approved']) })),
       error: [NotFound, Conflict, NotImplemented],
     }).middleware(Authentication),
+    // For the invite's creator, who alone can check the binding MACs. The keys here count for
+    // nothing until a MAC verifies. An editor then posts an attestation to the tree's inbox.
+    HttpApiEndpoint.get('redemptions', '/:inviteId/redemptions', {
+      params: { inviteId: InviteId },
+      success: Schema.Array(
+        Schema.Struct({
+          accountId: AccountId,
+          signPk: PublicKey,
+          boxPk: PublicKey,
+          bindingMac: Digest,
+        }),
+      ),
+      error: [Forbidden, NotFound, NotImplemented],
+    }).middleware(Authentication),
+    // An owner of the tree, who need not be the invite's creator.
     HttpApiEndpoint.post('decide', '/:inviteId/redemptions/:accountId', {
       params: { inviteId: InviteId, accountId: AccountId },
       payload: RedemptionDecision,

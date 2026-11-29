@@ -108,14 +108,18 @@ describe('accounts and sign-in', () => {
     const share = { trusteeId: '01JDZ8Q9X3M4N5P6R7S8T9V0WX', sealedShare: b64(200) }
     const valid = {
       setId: 'A'.repeat(22),
+      generation: 1,
       threshold: 3,
       delaySeconds: 72 * 60 * 60,
       wrappedUmk: b64(72),
-      shares: [share, share, share],
+      shares: [share, ...['B', 'C'].map((c) => ({ ...share, trusteeId: c.repeat(26) }))],
     }
     expect(accepts(SocialRecoveryConfig, valid)).toBe(true)
     expect(accepts(SocialRecoveryConfig, { ...valid, threshold: 2 })).toBe(false)
-    expect(accepts(SocialRecoveryConfig, { ...valid, shares: [share, share] })).toBe(false)
+    expect(accepts(SocialRecoveryConfig, { ...valid, shares: valid.shares.slice(1) })).toBe(false)
+    // The same trustee more than once.
+    expect(accepts(SocialRecoveryConfig, { ...valid, shares: [share, share, share] })).toBe(false)
+    expect(accepts(SocialRecoveryConfig, { ...valid, generation: 0 })).toBe(false)
     expect(accepts(SocialRecoveryConfig, { ...valid, delaySeconds: -1 })).toBe(false)
   })
 

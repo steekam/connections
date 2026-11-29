@@ -11,6 +11,8 @@ export {
   type DeviceCertificateFields,
   type DeviceKey,
   type Identity,
+  type IdentityHistory,
+  type PublicIdentity,
   generateDeviceKey,
   type OpenedKeyBundle,
   generateIdentity,
@@ -31,6 +33,7 @@ export {
   type IdentityCheck,
   type IdentitySource,
   type VerifiedIdentity,
+  confirmSafetyCode,
   identityCheckFromText,
   identityCheckFromWords,
   identityQrText,
@@ -48,7 +51,7 @@ export {
   passwordWeakness,
 } from './password'
 
-export { type MasterKeyRotation, rotateMasterKey } from './rotate'
+export { type MasterKeyRotation, type RotationReason, rotateMasterKey } from './rotate'
 
 export {
   type LocalKey,
@@ -123,14 +126,18 @@ export {
 } from './acceptance'
 export {
   type EpochGrant,
+  type IdentityChange,
   type LogAnchor,
   type LogHead,
+  type LogReader,
   type Member,
   type MembershipView,
   type NewLogEvent,
   createLogEntry,
+  identityForTree,
   logHeadOf,
   replayMembershipLog,
+  retireMovedIdentities,
 } from './membership'
 export { type PlannedRotation, type RotationChange, planRotation } from './tree-rotation'
 export {
@@ -188,6 +195,8 @@ export {
 export {
   DEVICE_LINK_TTL_MS,
   type DeviceLinkRequest,
+  type LinkedAccount,
+  type PendingDeviceLink,
   type Reauthentication,
   type ScannedDeviceLink,
   createDeviceLinkRequest,
@@ -215,6 +224,13 @@ export {
   unlockInvite,
   verifyInviteBinding,
 } from './invite'
+
+export {
+  type InviteAttestation,
+  admitInvitee,
+  createInviteAttestation,
+  readInviteAttestation,
+} from './invite-attestation'
 
 export {
   type BackupInfo,

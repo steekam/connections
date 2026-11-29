@@ -19,6 +19,7 @@ export const Format = {
   deviceLink: 0x0d,
   backup: 0x0e,
   logEntry: 0x0f,
+  inviteAttestation: 0x10,
 } as const
 
 export type FormatId = (typeof Format)[keyof typeof Format]

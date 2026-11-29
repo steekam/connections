@@ -14,10 +14,10 @@ import {
   mayWrite,
 } from './log-wire'
 import type { MembershipView } from './membership'
-import { equalBytes } from './primitives'
+import { equalBytes, verifyDetached } from './primitives'
 import type { TreeKeyring } from './tree-keys'
 import type { VaultKey } from './umk'
-import { parseDeviceCertificate, parseEnvelope } from './wire'
+import { envelopeSigningMessage, parseDeviceCertificate, parseEnvelope } from './wire'
 
 // Which device owns each Yjs client id, per document (main and details are separate documents).
 // A device comes to own an id by writing the update that starts it, so callers must process
@@ -112,9 +112,11 @@ export interface TreeEnvelopeContext {
   keys: TreeKeyring
   // Only for members who hold the details key.
   detailsKeys?: TreeKeyring
-  // The signing device's certificate, as served by the server. Verified here against the identity
-  // the log records for that account in the envelope's epoch.
-  certificate: Uint8Array
+  // Certificates as served by the server, at least every one it holds for the signing device: one
+  // per identity the account has certified it under. The one that verifies against the identity
+  // the log records for that account in the envelope's epoch counts, so old envelopes stay
+  // readable after an identity is replaced.
+  certificates: readonly Uint8Array[]
   // What this channel expects.
   kinds: readonly EnvelopeKind[]
   replayGuard: ReplayGuard
@@ -141,13 +143,41 @@ export type EnvelopeVerdict =
   // cutoff, for confirmClosedEnvelopes) and try again.
   | { status: 'hold'; reason: 'epoch-ahead' | 'log-behind' | 'gap' | 'unconfirmed' }
 
+// The device that signed, by a certificate under the identity in force in the envelope's epoch.
+function signingDevice(envelope: Uint8Array, { view, certificates }: TreeEnvelopeContext) {
+  const { header, signature } = parseEnvelope(envelope)
+  const claimed = certificates
+    .map((certificate) => parseDeviceCertificate(certificate))
+    .filter((certificate) => certificate.deviceId === header.deviceId)
+  if (claimed.length === 0) fail('wrong-context', 'device')
+  const members = claimed.flatMap((certificate) => {
+    const grant = view.grant(certificate.accountId, header.epoch)
+    return grant === undefined ? [] : [{ ...certificate, grant }]
+  })
+  if (members.length === 0) fail('unauthorised', 'not a member in that epoch')
+  const certified = members.filter((certificate) =>
+    verifyDetached(
+      certificate.signature,
+      certificate.signingMessage,
+      certificate.grant.signPublicKey,
+    ),
+  )
+  const signed = envelopeSigningMessage(envelope)
+  const signer =
+    certified.find((certificate) =>
+      verifyDetached(signature, signed, certificate.devicePublicKey),
+    ) ?? certified[0]
+  if (signer === undefined) return fail('bad-signature', 'certificate')
+  return signer
+}
+
 // Throws CryptoError for an envelope that must never be applied.
 export function openTreeEnvelope(
   envelope: Uint8Array,
   context: TreeEnvelopeContext,
 ): EnvelopeVerdict {
   const { header } = parseEnvelope(envelope)
-  const { view, keys, detailsKeys, certificate, kinds, replayGuard, clientIds } = context
+  const { view, keys, detailsKeys, kinds, replayGuard, clientIds } = context
   if (
     header.streamId !== view.treeId ||
     keys.treeId !== view.treeId ||
@@ -160,14 +190,7 @@ export function openTreeEnvelope(
   if (header.kind === 'vault' || !kinds.includes(header.kind)) fail('wrong-context', 'kind')
   if (header.epoch > view.epoch) return { status: 'hold', reason: 'epoch-ahead' }
 
-  const claimed = parseDeviceCertificate(certificate)
-  if (claimed.deviceId !== header.deviceId) fail('wrong-context', 'device')
-  const grant = view.grant(claimed.accountId, header.epoch)
-  if (grant === undefined) return fail('unauthorised', 'not a member in that epoch')
-  const { accountId, deviceId, devicePublicKey } = verifyDeviceCertificate(
-    certificate,
-    grant.signPublicKey,
-  )
+  const { accountId, deviceId, devicePublicKey, grant } = signingDevice(envelope, context)
   if (!mayWrite(grant.role, grant.details, header.kind)) fail('unauthorised', 'role')
   if (view.isRevoked({ accountId, deviceId, devicePublicKey }, header.epoch)) {
     fail('unauthorised', 'revoked device')

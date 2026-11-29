@@ -33,9 +33,11 @@ export {
   type RotationRejection,
   type StoredEnvelope,
   type StoredSnapshot,
+  TRUSTEE_CANCELLATIONS,
   UPDATE_RETENTION_MS,
   checkRotation,
   prunableUpdates,
+  recoveryCancelled,
 } from './server-rules'
 
 // The bytes any Ed25519 signature covers, including those made with sign() (for example over

@@ -192,6 +192,7 @@ async function build() {
     })
 
     const inviteBase = {
+      logHead: { seq: 2, hash: unhex('22'.repeat(32)) },
       treeId: 'tree-1',
       inviter: identity,
       inviterAccountId: 'account-1',
@@ -210,7 +211,6 @@ async function build() {
       mode: 'view',
       role: 'viewer',
       treeKey: tree,
-      logHead: { seq: 2, hash: unhex('22'.repeat(32)) },
     })
     const spoken = await createInvite({
       ...inviteBase,
@@ -354,6 +354,7 @@ async function build() {
       const social = await createSocialRecovery({
         accountId: 'account-1',
         owner: identity,
+        generation: 1,
         threshold: 3,
         delaySeconds: 0,
         trustees: trustees.map((t) => verified(t.identity, t.trusteeId)),
@@ -365,6 +366,7 @@ async function build() {
           await sealDeviceLink({
             scanned: parseDeviceLinkQrText(deviceLinkQrText(linkRequest), CREATED_AT),
             accountId: 'account-1',
+            accountName: 'Wanjiru',
             reauthenticate: () =>
               Promise.resolve({
                 unlockKey: derivePasskeyUnlock(prfOutput),
@@ -521,7 +523,8 @@ describe('committed bytes still decode', () => {
     const { identity, device } = built.handles
     const view = await replayMembershipLog(v.membershipLog.entries.map(unhex), {
       treeId: 'tree-1',
-      anchor: { type: 'created-by-me', accountId: 'account-1', identity },
+      anchor: { type: 'created-by-me' },
+      me: { accountId: 'account-1', identities: [identity] },
     })
     expect(view.epoch).toBe(2)
     expect(hex(view.head.hash)).toBe(v.membershipLog.hashes[1])
@@ -553,9 +556,13 @@ describe('committed bytes still decode', () => {
       commitment: treeKeyCommitment(tree),
     })
     expect(hex(reveal(unwrapped))).toBe(vectors.testSecrets.treeKeyEpoch1)
-    const linked = openDeviceLink(linkRequest, unhex(vectors.sealed.deviceLink), CREATED_AT)
-    expect(linked.accountId).toBe('account-1')
-    expect(hex(reveal(linked.userMasterKey))).toBe(vectors.testSecrets.umk)
+    const pending = openDeviceLink(linkRequest, unhex(vectors.sealed.deviceLink), {
+      keyBundle: unhex(vectors.deterministic.keyBundle),
+      now: CREATED_AT,
+    })
+    expect(pending).toMatchObject({ accountId: 'account-1', accountName: 'Wanjiru' })
+    expect(pending.safetyCode).toBe(vectors.deterministic.identity.safetyCode)
+    expect(hex(reveal(pending.confirm().userMasterKey))).toBe(vectors.testSecrets.umk)
   })
 
   test('trusted-relative shares: any 3 of the stored 5 rebuild the account', async () => {

@@ -351,6 +351,7 @@ CREATE UNIQUE INDEX recovery_kits_kit_id ON recovery_kits(kit_id);
 CREATE TABLE recovery_sets (                    -- one current set per account
   account_id       TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
   set_id           TEXT NOT NULL UNIQUE,        -- new on every recovery or trustee change
+  generation       INTEGER NOT NULL,            -- must rise with every new set
   threshold        INTEGER NOT NULL CHECK (threshold >= 3),
   delay_seconds    INTEGER NOT NULL,            -- chosen by the owner, default 72 h (brief 20, 28)
   wrapped_umk      BLOB NOT NULL,               -- user master key wrapped by the social unlock key
@@ -386,6 +387,13 @@ CREATE TABLE recovery_responses (
   PRIMARY KEY (request_id, trustee_id)
 );
 
+CREATE TABLE recovery_cancellations (           -- trustee cancellations; two cancel the request
+  request_id       TEXT NOT NULL REFERENCES recovery_requests(id) ON DELETE CASCADE,
+  trustee_id       TEXT NOT NULL,
+  created_at       INTEGER NOT NULL,
+  PRIMARY KEY (request_id, trustee_id)
+);
+
 CREATE TABLE webauthn_challenges (              -- single use, short lived
   challenge_hash   BLOB PRIMARY KEY,
   account_id       TEXT,                        -- NULL for a sign-in
@@ -402,12 +410,28 @@ CREATE TABLE devices (                          -- revoked rows are kept: old en
   id               TEXT PRIMARY KEY,
   account_id       TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
   sign_pk          BLOB NOT NULL,               -- Ed25519 device key
-  certificate      BLOB NOT NULL,               -- identity signature over (device id, sign_pk, created_at)
   created_at       INTEGER NOT NULL,
   last_seen_day    INTEGER,                     -- day granularity only
   revoked_at       INTEGER
 );
 CREATE INDEX devices_account ON devices(account_id);
+
+CREATE TABLE device_certificates (              -- every certificate is kept (review 2, F4)
+  device_id        TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+  identity_pk      BLOB NOT NULL,               -- the identity signing key that signed it
+  certificate      BLOB NOT NULL,               -- identity signature over (device id, sign_pk, created_at)
+  created_at       INTEGER NOT NULL,
+  PRIMARY KEY (device_id, identity_pk)
+);
+
+CREATE TABLE account_identities (               -- every identity the account has had; accounts holds the current one
+  account_id       TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  sign_pk          BLOB NOT NULL,
+  box_pk           BLOB NOT NULL,
+  created_at       INTEGER NOT NULL,
+  retired_at       INTEGER,
+  PRIMARY KEY (account_id, sign_pk)
+);
 
 CREATE TABLE sessions (
   token_hash       BLOB PRIMARY KEY,            -- SHA-256 of the session token
@@ -570,7 +594,9 @@ CREATE TABLE inbox     (seq INTEGER PRIMARY KEY AUTOINCREMENT, epoch INTEGER NOT
 | Recovery `trustee_id`, `threshold`, `delay_seconds` | D1 | Route shares to trustees; run the release gate | **Who trusts whom**: a strong hint of family ties |
 | Recovery request status and times, request key | D1 | Run the cancel window; trustees need the key | That a recovery is in progress |
 | `account_emails.email` | D1 | Security notices (brief 28) | The person's email address. Used for nothing else; emails never contain tree data or key material |
-| `devices.*` | D1 | Device revocation, signature checks | Number of devices; last-seen day |
+| `devices.*`, `device_certificates.*` | D1 | Device revocation, signature checks | Number of devices; last-seen day |
+| `account_identities.*` | D1 | Verify old certificates | How often identity keys were replaced |
+| `recovery_cancellations` | D1 | Cancel rule | Which trustee objected |
 | `sessions.*` | D1 | Authentication | Login times |
 | `trees.id`, `created_by`, `current_epoch`, times | D1 | Route, authorise, enforce epoch | Tree age; how often members are removed (epoch count) |
 | `tree_members` (account, role, time) | D1 | Enforce read/write rights (BRIEF 1) | **The membership graph**: who shares a tree with whom |
@@ -604,9 +630,14 @@ None. BRIEF 8's Durable-Objects-per-tree model fits well: the DO is a natural or
 The cryptography does not depend on these rules to keep keys secret, but the owner's chance to refuse does.
 
 - **Release gate.** `collect` returns the resealed shares, the wrapped UMK, the key bundle and an enrolment session only when `responses` from distinct trustees of the request's set ≥ threshold, now ≥ `release_after` and the status is not `cancelled` or `expired`. It checks `SHA-256(proof)` in constant time first. Before that it says only how many responded and when release is possible.
-- **Requests are unauthenticated**, so limit them per account (for example 3 a day) as well as per client, answer unknown logins and account ids with a plausible response, and tell every device of the account and its email at once.
-- **Cancel** by any device of the account or any trustee of the set.
+- **Requests are unauthenticated.** Limit them per client address (for example 3 a day) with a higher ceiling per account (for example 10 a day), answer unknown logins and account ids with a plausible response, and tell every device of the account and its email at once. A stranger with several addresses can still use up an account's ceiling and delay a real recovery; support can reset it.
+- **Cancel** (`recoveryCancelled`): one call from any device of the account cancels; a trustee's call adds a row to `recovery_cancellations`, and two distinct trustees of the set cancel.
+- **`configureSocial`** refuses a `generation` that is not higher than the current one, and the same trustee twice.
 - **`configureSocial`** replaces the set, its wrap, its shares and all open requests in one batch.
-- **After a completed recovery** the client rotates the master key and makes a new set (crypto-design §5, §9.1); the server marks the request `completed`.
-- **Device pairing** (the QR flow, brief 28): a pairing record holds only the request id and the sealed box, accepts one answer, requires a full session of the account to write it, and is deleted after 2 minutes. The new phone's public key is never sent to the server. A successful pairing notifies every device and the account email.
+- **After a completed recovery** the client rotates the master key, replaces its identity and makes a new set (crypto-design §5, §9.1); the server marks the request `completed`.
+- **Master key rotation** (`PUT /accounts/me/master-key`): one batch with compare-and-set on `key_bundle_ver`: new bundle, public keys, wraps; the replaced keys stay in `account_identities`; wraps not listed are deleted; other sessions end.
+- **Certificates:** the server accepts one only if it verifies under an identity in `account_identities` for that account and names a registered, unrevoked device. It never deletes one while the device exists.
+- **Log appends** are verified against the identity the **log** records for the signer, not `accounts.sign_pk`: an owner records their own new identity with the old certificate, and a device writes under the old one until then.
+- **Invites:** owners and editors create join invites (role at most their own; view links owners only). Removing or demoting a member revokes their pending invites. `GET /invites/:id/redemptions` is for the invite's creator only. Any owner of the tree may decide.
+- **Device pairing** (the QR flow, brief 28): a pairing record holds only the request id and the sealed box, accepts one answer, requires a full session of the account to write it, and is deleted after 2 minutes. The new phone's public key is never sent to the server. Collecting returns the box, the key bundle and an enrolment session, so the phone can show whose account it is before using it. A successful pairing notifies every device and the account email.
 

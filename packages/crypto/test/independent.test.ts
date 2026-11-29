@@ -260,8 +260,10 @@ describe('vectors.json, read independently', () => {
     const bundle = unhex(v.keyBundle)
     const r = reader(bundle)
     expect([r.u8(), r.u8(), r.str(), r.u32()]).toEqual([5, 1, 'account-1', 1])
-    const seeds = openWrap(kdf(umk, 4, 'bundle__'), bundle, r.at)
-    expect(hex(publicFromSeed(seeds.subarray(0, 32)))).toBe(v.identity.signPublicKey)
+    // One identity, then no retired public keys.
+    const plain = openWrap(kdf(umk, 4, 'bundle__'), bundle, r.at)
+    expect([plain.length, plain[0], plain[65]]).toEqual([66, 1, 0])
+    expect(hex(publicFromSeed(plain.subarray(1, 33)))).toBe(v.identity.signPublicKey)
 
     for (const [wrap, kek] of [
       [v.umkWraps.passkey, kdf(unhex(v.passkey.prfOutput), 1, 'passkey_')],

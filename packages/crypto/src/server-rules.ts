@@ -37,6 +37,19 @@ export function checkRotation(
   return undefined
 }
 
+export const TRUSTEE_CANCELLATIONS = 2
+
+// Whether a trusted-relative recovery request is cancelled. Any device of the account stops it
+// alone; trustees need two, so that one faulty or coerced trustee cannot block recovery for good.
+export function recoveryCancelled(cancellations: {
+  byAccountDevice: boolean
+  // Trustees of the request's set who cancelled.
+  trusteeIds: readonly string[]
+}): boolean {
+  const { byAccountDevice, trusteeIds } = cancellations
+  return byAccountDevice || new Set(trusteeIds).size >= TRUSTEE_CANCELLATIONS
+}
+
 export interface StoredEnvelope {
   seq: number
   kind: EnvelopeKind

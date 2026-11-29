@@ -15,6 +15,7 @@ export type CryptoErrorCode =
   | 'stale'
   | 'gap'
   | 'broken-chain'
+  | 'unconfirmed-identity'
   | 'mismatch'
   | 'too-early'
   | 'expired'
@@ -42,6 +43,7 @@ const MESSAGES: Record<CryptoErrorCode, string> = {
   stale: 'Older than a version already seen',
   gap: 'An earlier message from this device is missing',
   'broken-chain': 'This message does not follow the one before it from the same device',
+  'unconfirmed-identity': 'Scan their QR code or compare safety codes first',
   mismatch: 'These values do not match',
   'too-early': 'The waiting time has not passed',
   expired: 'This code has expired',

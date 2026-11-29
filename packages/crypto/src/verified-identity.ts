@@ -1,17 +1,27 @@
 // Another account's public keys, with proof of where they came from. There is no key directory
 // (crypto-design §1 decision 6): the only sources are the verified membership log, a verified invite
-// binding and a QR code scanned in person. Functions that seal secrets to someone else take a
-// VerifiedIdentity, so public keys handed over by the server do not type-check.
+// binding, a QR code scanned in person and a safety code compared aloud. Functions that seal secrets
+// to someone else take a VerifiedIdentity, so public keys handed over by the server do not
+// type-check.
+//
+// What a log says about someone is only as good as that tree's owners, so an identity from a log
+// carries the tree it came from and counts for that tree alone.
 import { Reader, Writer, assertBytes, fromBase32, toBase32 } from './codec'
 import { fail } from './errors'
 import { INTERNAL } from './handles'
-import { identityFingerprint } from './identity'
+import { identityFingerprint, safetyCode } from './identity'
 import { PUBLIC_KEY_BYTES, equalBytes } from './primitives'
 import { IDENTITY_CHECK_PREFIX, IDENTITY_QR_PREFIX, qrPayload } from './qr'
 import { checkRecoveryWords } from './recovery-kit'
 import { WORDLIST } from './wordlist'
 
-export type IdentitySource = 'membership-log' | 'invite' | 'qr'
+export type IdentitySource =
+  | 'membership-log'
+  | 'invite'
+  | 'qr'
+  | 'safety-code'
+  // The account's own new keys, while it records them.
+  | 'own'
 
 export class VerifiedIdentity {
   readonly #signPublicKey: Uint8Array
@@ -23,6 +33,8 @@ export class VerifiedIdentity {
     readonly accountId: string,
     signPublicKey: Uint8Array,
     boxPublicKey: Uint8Array,
+    // The tree whose log gave these keys. Set for `membership-log` only.
+    readonly treeId?: string,
   ) {
     if (token !== INTERNAL) fail('invalid-argument', 'identities are verified by @tawi/crypto only')
     assertBytes(signPublicKey, PUBLIC_KEY_BYTES, 'signPublicKey')
@@ -60,6 +72,39 @@ export class VerifiedIdentity {
 // Casts can get past the type, so every function that seals to an identity checks at run time too.
 export function assertVerified(identity: VerifiedIdentity): void {
   if (!VerifiedIdentity.is(identity)) fail('invalid-argument', 'identity is not verified')
+}
+
+// For an identity learned from a tree or an invite: the other person reads out the safety code on
+// their own profile and this one is typed in. There is no "they match" button to tap.
+export function confirmSafetyCode(identity: VerifiedIdentity, heard: string): VerifiedIdentity {
+  assertVerified(identity)
+  const digits = (text: string): string => text.replace(/[\s-]/g, '')
+  if (digits(heard) !== digits(safetyCode(identity.signPublicKey, identity.boxPublicKey))) {
+    fail('mismatch', 'safety code')
+  }
+  return new VerifiedIdentity(
+    INTERNAL,
+    'safety-code',
+    identity.accountId,
+    identity.signPublicKey,
+    identity.boxPublicKey,
+  )
+}
+
+// Whether these keys were checked with the person themselves, not taken from a tree or the server.
+export function assertConfirmed(identity: VerifiedIdentity): void {
+  assertVerified(identity)
+  if (identity.source !== 'qr' && identity.source !== 'safety-code') {
+    fail('unconfirmed-identity')
+  }
+}
+
+// An identity from a tree's log says nothing about another tree.
+export function assertForTree(identity: VerifiedIdentity, treeId: string): void {
+  assertVerified(identity)
+  if (identity.treeId !== undefined && identity.treeId !== treeId) {
+    fail('wrong-context', 'identity from another tree')
+  }
 }
 
 // The QR code a person shows from their own profile, to be scanned face to face. It carries both

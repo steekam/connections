@@ -4,7 +4,7 @@
 // caller can leave a removed member on the list.
 import type { ReplayGuard } from './envelope'
 import { fail } from './errors'
-import type { DeviceKey } from './identity'
+import { type DeviceKey, type Identity, verifyDeviceCertificate } from './identity'
 import { type Cutoff, type KeyScope, type MemberRole, ROLE_CODES } from './log-wire'
 import {
   type LogHead,
@@ -14,9 +14,10 @@ import {
   createLogEntry,
   logHeadOf,
 } from './membership'
+import { INTERNAL } from './handles'
 import { equalBytes } from './primitives'
 import { type TreeKeyring, rotateTreeKey, treeKeyCommitment } from './tree-keys'
-import type { VerifiedIdentity } from './verified-identity'
+import { VerifiedIdentity, assertForTree } from './verified-identity'
 import { parseDeviceCertificate } from './wire'
 
 // What takes something away, and so needs the new keys.
@@ -26,6 +27,9 @@ export type RotationChange =
   | { type: 'device-revoked'; accountId: string; deviceId: string; devicePublicKey: Uint8Array }
   // Another member's new identity, from a fresh scan of their QR code.
   | { type: 'identity-changed'; identity: VerifiedIdentity }
+  // The signing owner's own new identity, with this device's certificate under it. The change is
+  // signed with the old certificate and everything after it with the new one.
+  | { type: 'own-identity-changed'; identity: Identity; certificate: Uint8Array }
 
 export interface PlannedRotation {
   epoch: number
@@ -81,8 +85,23 @@ function membersAfter(
         require(change.accountId)
         break
       case 'identity-changed': {
+        assertForTree(change.identity, view.treeId)
         const member = require(change.identity.accountId)
         members.set(member.accountId, { ...member, identity: change.identity })
+        break
+      }
+      case 'own-identity-changed': {
+        const { signPublicKey, boxPublicKey } = change.identity
+        const certified = verifyDeviceCertificate(change.certificate, signPublicKey)
+        if (certified.accountId !== signerAccountId) fail('wrong-context', 'certificate')
+        const identity = new VerifiedIdentity(
+          INTERNAL,
+          'own',
+          signerAccountId,
+          signPublicKey,
+          boxPublicKey,
+        )
+        members.set(signerAccountId, { ...require(signerAccountId), identity })
         break
       }
     }
@@ -125,19 +144,26 @@ export async function planRotation(options: {
 
   const logEntries: Uint8Array[] = []
   let head: LogHead = view.head
+  let { certificate } = signer
   const append = async (event: NewLogEvent): Promise<void> => {
     const entry = createLogEntry({
       treeId: view.treeId,
       after: head,
       deviceKey: signer.deviceKey,
-      certificate: signer.certificate,
+      certificate,
       at,
       event,
     })
     logEntries.push(entry)
     head = await logHeadOf(entry)
   }
-  for (const change of changes) await append(change)
+  for (const change of changes) {
+    if (change.type !== 'own-identity-changed') await append(change)
+    else {
+      await append({ type: 'identity-changed', accountId: signerAccountId, own: change.identity })
+      certificate = change.certificate
+    }
+  }
   await append({
     type: 'key-rotated',
     treeKey: main.keyring.current,

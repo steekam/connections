@@ -12,6 +12,7 @@ import { CHAIN_START, type EnvelopeKind } from '../src/log-wire'
 import {
   type LogAnchor,
   type LogHead,
+  type LogReader,
   type NewLogEvent,
   createLogEntry,
   logHeadOf,
@@ -54,6 +55,12 @@ export function person(
 }
 
 export const card = (who: Person) => verified(who.identity, who.accountId)
+
+// Who replays a log: the account and its identities.
+export const reading = (who: Person, ...earlier: Identity[]): LogReader => ({
+  accountId: who.accountId,
+  identities: [who.identity, ...earlier],
+})
 
 // A tree as its owners write it.
 export class Tree {
@@ -123,13 +130,12 @@ export class Tree {
     })
   }
 
-  anchor(): LogAnchor {
-    const { accountId, identity } = this.owner
-    return { type: 'created-by-me', accountId, identity }
-  }
-
-  view(entries = this.entries, anchor = this.anchor()) {
-    return replayMembershipLog(entries, { treeId: TREE, anchor })
+  view(
+    entries = this.entries,
+    anchor: LogAnchor = { type: 'created-by-me' },
+    me: LogReader | null = reading(this.owner),
+  ) {
+    return replayMembershipLog(entries, { treeId: TREE, anchor, me })
   }
 }
 
@@ -161,6 +167,12 @@ export const ALL_KINDS: readonly EnvelopeKind[] = [
   'details-inbox',
 ]
 
+// The test bodies name the client ids they start.
+function startsOf(body: Uint8Array): number[] {
+  const text = new TextDecoder().decode(body)
+  return text.startsWith('{') ? JSON.parse(text).starts : []
+}
+
 export async function reader(tree: Tree, replayGuard = new ReplayGuard()) {
   const view = await tree.view()
   const clientIds = new ClientIdRegistry()
@@ -169,17 +181,16 @@ export async function reader(tree: Tree, replayGuard = new ReplayGuard()) {
     replayGuard,
     clientIds,
     confirmed: undefined as ConfirmedEnvelopes | undefined,
-    open(envelope: Uint8Array, author: Person) {
+    open(envelope: Uint8Array, author: Person, certificates = [author.certificate]) {
       return openTreeEnvelope(envelope, {
         view,
         keys: tree.keys,
         detailsKeys: tree.details,
-        certificate: author.certificate,
+        certificates,
         kinds: ALL_KINDS,
         replayGuard,
         clientIds,
-        // The test bodies name the client ids they start.
-        startingClientIds: (body) => JSON.parse(new TextDecoder().decode(body)).starts,
+        startingClientIds: startsOf,
         ...(this.confirmed === undefined ? {} : { confirmed: this.confirmed }),
       })
     },
@@ -205,6 +216,8 @@ export interface Sealing {
   // Of those, the ids this change starts. All of them unless said otherwise.
   starts?: number[]
   text?: string
+  // Replaces the test body, for example with an inbox item.
+  body?: Uint8Array
 }
 
 export function envelope(tree: Tree, author: Person, options: Sealing = {}): Uint8Array {
@@ -220,7 +233,9 @@ export function envelope(tree: Tree, author: Person, options: Sealing = {}): Uin
     logHead: options.logHead ?? tree.head!,
     clientIds,
     stateVector: new Uint8Array(),
-    body: bytes(JSON.stringify({ starts: options.starts ?? clientIds, text: options.text })),
+    body:
+      options.body ??
+      bytes(JSON.stringify({ starts: options.starts ?? clientIds, text: options.text })),
   })
 }
 
