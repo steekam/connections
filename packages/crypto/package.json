@@ -6,10 +6,20 @@
   "license": "MIT",
   "description": "libsodium wrapper, key hierarchy and envelopes",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./wire": "./src/wire.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "typecheck": "tsc -p tsconfig.json && tsc -p test/tsconfig.json",
+    "test": "vitest run",
+    "vectors:generate": "env TAWI_WRITE_VECTORS=1 vitest run test/vectors.test.ts"
+  },
+  "dependencies": {
+    "libsodium-wrappers": "0.8.4",
+    "libsodium-wrappers-sumo": "0.8.4",
+    "shamir-secret-sharing": "0.0.4"
+  },
+  "devDependencies": {
+    "fast-check": "4.11.0"
   }
 }

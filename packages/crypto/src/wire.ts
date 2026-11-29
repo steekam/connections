@@ -1,0 +1,117 @@
+// Server-safe helpers: parse envelope headers and device certificates, and build the exact bytes
+// their Ed25519 signatures cover, so the Worker can verify with WebCrypto. No libsodium, no
+// secrets; exported as `@tawi/crypto/wire`.
+import { Reader } from './codec'
+import { fail } from './errors'
+import { Format, ReservedSignPurpose, readPrefix, signingMessage } from './formats'
+
+export const ENVELOPE_NONCE_BYTES = 24
+export const ENVELOPE_SIGNATURE_BYTES = 64
+const AEAD_TAG_BYTES = 16
+
+export type EnvelopeKind = 'update' | 'snapshot' | 'inbox' | 'vault'
+
+export const ENVELOPE_KIND_CODES: Record<EnvelopeKind, number> = {
+  update: 1,
+  snapshot: 2,
+  inbox: 3,
+  vault: 4,
+}
+
+const KIND_BY_CODE = new Map<number, EnvelopeKind>([
+  [1, 'update'],
+  [2, 'snapshot'],
+  [3, 'inbox'],
+  [4, 'vault'],
+])
+
+export interface EnvelopeHeader {
+  kind: EnvelopeKind
+  streamId: string
+  deviceId: string
+  epoch: number
+  counter: number
+  nonce: Uint8Array
+}
+
+export interface ParsedEnvelope {
+  header: EnvelopeHeader
+  // Bytes authenticated as AEAD associated data: everything up to and including the nonce.
+  headerBytes: Uint8Array
+  ciphertext: Uint8Array
+  signature: Uint8Array
+}
+
+export function parseEnvelope(envelope: Uint8Array): ParsedEnvelope {
+  const reader = new Reader(envelope)
+  readPrefix(reader, Format.envelope)
+  const kind = KIND_BY_CODE.get(reader.u8())
+  if (kind === undefined) return fail('malformed', 'unknown envelope kind')
+  if (reader.u8() !== 0) fail('malformed', 'reserved flags set')
+  const streamId = reader.id()
+  const deviceId = reader.id()
+  const epoch = reader.u32()
+  const counter = reader.u64()
+  const nonce = reader.fixed(ENVELOPE_NONCE_BYTES)
+  if ((kind === 'vault') !== (epoch === 0)) fail('malformed', 'bad epoch for kind')
+  if (counter === 0) fail('malformed', 'counter starts at 1')
+  const headerBytes = envelope.slice(0, reader.position)
+  if (reader.remaining < AEAD_TAG_BYTES + ENVELOPE_SIGNATURE_BYTES) fail('malformed', 'truncated')
+  const ciphertext = reader.fixed(reader.remaining - ENVELOPE_SIGNATURE_BYTES)
+  const signature = reader.rest()
+  return {
+    header: { kind, streamId, deviceId, epoch, counter, nonce },
+    headerBytes,
+    ciphertext,
+    signature,
+  }
+}
+
+export function parseEnvelopeHeader(envelope: Uint8Array): EnvelopeHeader {
+  return parseEnvelope(envelope).header
+}
+
+// The message the device signature covers: tawi:envelope:v1 || 0x00 || header || ciphertext.
+export function envelopeSigningMessage(envelope: Uint8Array): Uint8Array {
+  if (envelope.length < ENVELOPE_SIGNATURE_BYTES) fail('malformed', 'truncated')
+  parseEnvelope(envelope)
+  return signingMessage(
+    ReservedSignPurpose.envelope,
+    envelope.slice(0, envelope.length - ENVELOPE_SIGNATURE_BYTES),
+  )
+}
+
+export function envelopeSignature(envelope: Uint8Array): Uint8Array {
+  return parseEnvelope(envelope).signature
+}
+
+export interface DeviceCertificateInfo {
+  accountId: string
+  deviceId: string
+  devicePublicKey: Uint8Array
+  createdAt: number
+  // Verify with the account's identity signing key over `signingMessage`.
+  signingMessage: Uint8Array
+  signature: Uint8Array
+}
+
+// Parses a device certificate WITHOUT checking its signature.
+export function parseDeviceCertificate(certificate: Uint8Array): DeviceCertificateInfo {
+  if (certificate.length < ENVELOPE_SIGNATURE_BYTES) fail('malformed', 'truncated')
+  const body = certificate.slice(0, certificate.length - ENVELOPE_SIGNATURE_BYTES)
+  const reader = new Reader(body)
+  readPrefix(reader, Format.deviceCertificate)
+  const accountId = reader.id()
+  const deviceId = reader.id()
+  const devicePublicKey = reader.fixed(32)
+  const createdAt = reader.u64()
+  reader.end()
+  return {
+    accountId,
+    deviceId,
+    devicePublicKey,
+    createdAt,
+    signingMessage: signingMessage(ReservedSignPurpose.deviceCertificate, body),
+    signature: certificate.slice(certificate.length - ENVELOPE_SIGNATURE_BYTES),
+  }
+}
