@@ -5,6 +5,7 @@
     "correctness": "error"
   },
   "ignorePatterns": [
+    "**/vendor/**",
     "**/dist/**",
     "**/coverage/**",
     "**/.cache/**",
