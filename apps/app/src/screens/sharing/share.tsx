@@ -31,6 +31,7 @@ import { SettingSwitch } from '../../ui/switch'
 import { TextField } from '../../ui/text-field'
 import { Problem, Working } from '../account/parts'
 import { useTask } from '../account/task'
+import { explainSharing } from './explain'
 import { WithFamily } from '../guards'
 
 const roleWords: Record<Role, string> = {
@@ -47,7 +48,7 @@ const Invitation = (props: { invite: PendingInvite }) => {
     `Join our family tree on Tawi. Open this link: ${share().link}` +
     (share().spokenCode ? ' I will tell you the code.' : '')
   const [copied, setCopied] = createSignal(false)
-  const task = useTask()
+  const task = useTask(explainSharing)
 
   return (
     <section class="notice" aria-label={`Invite for ${props.invite.name}`}>
@@ -90,7 +91,7 @@ const Invitation = (props: { invite: PendingInvite }) => {
 }
 
 const Waiting = (props: { newcomer: Newcomer; done: () => void }) => {
-  const task = useTask()
+  const task = useTask(explainSharing)
   const decide = (action: (newcomer: Newcomer) => Promise<void>) =>
     task.run(async () => {
       await action(props.newcomer)
@@ -122,7 +123,7 @@ const Waiting = (props: { newcomer: Newcomer; done: () => void }) => {
 const Person = (props: { member: Member; mayRemove: boolean }) => {
   const [asking, setAsking] = createSignal(false)
   const [leftBehind, setLeftBehind] = createSignal<LeftBehind>()
-  const task = useTask()
+  const task = useTask(explainSharing)
   const name = () => nameOfMember(props.member)
   const remove = () =>
     task.run(async () => {
@@ -176,7 +177,7 @@ const InviteForm = (props: { needsSecondKeeper: boolean }) => {
   const [role, setRole] = createSignal<Role>('editor')
   const [spoken, setSpoken] = createSignal(false)
   const [error, setError] = createSignal('')
-  const task = useTask()
+  const task = useTask(explainSharing)
 
   const send = (event: Event) => {
     event.preventDefault()
@@ -257,9 +258,15 @@ const Sharing = () => {
   const needsSecondKeeper = () => members().filter((m) => m.role === 'owner').length < 2
   const invites = () => (deviceRecord()?.invites ?? []).filter((i) => i.expiresAt > Date.now())
 
+  let seen = ''
   const look = async () => {
     try {
-      setWaiting(await newcomers())
+      const found = await newcomers()
+      // Only when someone new arrives or leaves: a new list would rebuild the cards.
+      const signature = found.map((n) => `${n.invite.id}/${n.identity.accountId}`).join()
+      if (signature === seen) return
+      seen = signature
+      setWaiting(found)
     } catch (error) {
       // Offline, or signed out: asked again shortly.
       console.warn(error)

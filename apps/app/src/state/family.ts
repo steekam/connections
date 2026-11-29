@@ -159,12 +159,14 @@ export const openFamily = async (
   const stored = await repo.loadDevice()
   device = stored ?? { accountId: accountId as AccountId, recent: [], hidden: [], ...initial }
   if (!stored) await repo.saveDevice(device)
-  // A shared tree is opened by the sync engine, from the same rows.
-  const opened = !device.shared && device.treeId && (await repo.loadTree(device.treeId))
+  // A shared tree shows what is stored, read-only, until the sync engine takes it over. It may
+  // never do so here: another tab can be holding it.
+  if (device.shared) shared = { mayEdit: () => false }
+  const opened = device.treeId && (await repo.loadTree(device.treeId))
   if (opened) open(opened)
   setRecord(device)
   setStatus('ready')
-  if (device.shared) await (await import('../sharing/live')).startSync()
+  if (device.shared) void import('../sharing/live').then((live) => live.startSync())
 }
 
 /** The open vault, for the sync engine's own rows. */
@@ -190,6 +192,8 @@ export const reloadShared = (): void => {
 /** Reloading is the surest way to forget every key and every name. */
 export const lockFamily = async (): Promise<void> => {
   await saving
+  // The engine stores what it is still holding before the page goes.
+  if (shared) await (await import('../sharing/live')).flushSync()
   window.location.assign('/')
 }
 

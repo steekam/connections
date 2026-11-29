@@ -1,0 +1,16 @@
+import { refusal } from '../../account/api'
+import { explainFailure } from '../account/task'
+
+export const explainSharing = (error: unknown): string => {
+  const tag = refusal(error)
+  if (tag === 'Conflict') return 'Something changed in the meantime. Try again.'
+  if (tag === 'Forbidden') return 'Only a keeper can do this.'
+  if (tag === 'NotFound') return 'That is no longer there. The invite may be old or used.'
+  if ((error as Error)?.message === 'sync-timeout') {
+    return 'Not everything has arrived yet. Check your internet and try again.'
+  }
+  if ((error as Error)?.message === 'sync is not running') {
+    return 'Tawi is open in another tab. Close it, then try again.'
+  }
+  return explainFailure(error)
+}

@@ -1,8 +1,10 @@
 import { defineConfig, devices } from 'flashwright/test'
 
-const baseURL = 'http://localhost:8787'
+// `E2E_PORT` moves both servers when another run holds the usual ports.
+const port = Number(process.env.E2E_PORT ?? 8787)
+const baseURL = `http://localhost:${port}`
 // WebKit applies the policy's upgrade-insecure-requests to localhost too, so it needs https.
-const secureURL = 'https://localhost:8788'
+const secureURL = `https://localhost:${port + 1}`
 
 // A small phone, the size the screens are drawn for.
 const viewport = { width: 390, height: 844 }
@@ -35,9 +37,9 @@ export default defineConfig({
     },
   ],
   webServer: [
-    worker('--port 8787 --inspector-port 9229', baseURL, '.wrangler/e2e-http'),
+    worker(`--port ${port} --inspector-port ${port + 442}`, baseURL, '.wrangler/e2e-http'),
     worker(
-      '--port 8788 --inspector-port 9230 --local-protocol https',
+      `--port ${port + 1} --inspector-port ${port + 443} --local-protocol https`,
       secureURL,
       '.wrangler/e2e-https',
     ),

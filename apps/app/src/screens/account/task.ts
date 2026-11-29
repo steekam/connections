@@ -24,7 +24,7 @@ export const explainFailure = (error: unknown): string => {
   return 'Tawi could not finish. Try again.'
 }
 
-export const useTask = () => {
+export const useTask = (explain: (error: unknown) => string = explainFailure) => {
   const [busy, setBusy] = createSignal(false)
   const [problem, setProblem] = createSignal('')
   let running = false
@@ -37,7 +37,7 @@ export const useTask = () => {
       await work()
     } catch (error) {
       console.warn(error)
-      setProblem(explainFailure(error))
+      setProblem(explain(error))
     } finally {
       running = false
       setBusy(false)

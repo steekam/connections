@@ -11,6 +11,7 @@ import { Button } from '../../ui/button'
 import { TextField } from '../../ui/text-field'
 import { Problem, Working } from '../account/parts'
 import { useTask } from '../account/task'
+import { explainSharing } from './explain'
 
 const Join = () => {
   const navigate = useNavigate()
@@ -22,7 +23,7 @@ const Join = () => {
   const [code, setCode] = createSignal('')
   const [answer, setAnswer] = createSignal<'asking' | 'pending' | 'declined'>('asking')
   const [safety, setSafety] = createSignal('')
-  const task = useTask()
+  const task = useTask(explainSharing)
   let current = join()
   let asking = deviceRecord()?.join !== undefined && current !== undefined
   let busy = false

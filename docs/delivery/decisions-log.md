@@ -319,3 +319,62 @@ applies migration `0003_accounts`.
 17. **Tests:** WebKit has no virtual passkey authenticator, so the passkey flow runs in Chromium only. The add-a-phone test replaces the camera with a canvas, and the backup test takes the download path, not the share sheet. No real phone was tried.
 18. **`log-wire.ts` uses `crypto.subtle`** without `globalThis`, so that the Worker's types accept `@tawi/crypto/wire`.
 19. **`failFastWhenIdle` is off in the end-to-end config:** Flashwright gave up on unlocks that were still stretching the password on a busy machine. The WebKit offline test of WP-12 note 16 still hangs now and then under load.
+
+## WP-09 and WP-14 Server sync and sharing, pilot package B (2026-11-29)
+
+**Before the next production deploy:** `deploy:prod` applies migration `0004_invite_guesses`. No
+new secret or binding.
+
+**Server**
+
+1. **The tree's Durable Object holds the membership log, key wraps and keyrings** in its SQLite
+   storage, not D1 (`data-schema.md` 2.4.1 and 3.1). D1 mirrors only who is in the tree. A
+   rotation is therefore checked and stored with no `await` in between, so no push can slip in:
+   there is no `rotating` flag and no recovery step after a restart. The D1 tables
+   `membership_log`, `tree_key_wraps` and `tree_keyrings` are unused. Holds (L4) are kept. To
+   reverse: move the three writes into one D1 batch and add the flag.
+2. **Updates and inbox items share one `envelopes` table.** Nothing is pruned.
+3. **The Worker only authenticates and forwards.** All signature checks run in the Durable Object.
+4. **`POST /trees/:id/membership-log` takes only `role changed`.** `member added` comes only from
+   approving an invite, and removals only from `/epochs`.
+5. **Invites may carry the owner role**, to make the second keeper. Until a tree has two owners,
+   the server refuses any other invite and admission. Removing a keeper may leave one keeper.
+6. **An invite takes one redemption.** Redeeming again with the same account returns the answer
+   (`pending`, `approved` or `declined`). Ten wrong proofs end the invite. Losing owner rights
+   revokes that person's invites.
+7. **Review items closed:** H1 (cutoff at every stream's end or `dropped`), M3 (`checkLogAppend`),
+   L4 (holds), L6 (socket `Origin`), `uncertified` pushes, invites by owners only. M4 does not
+   apply, since nothing is pruned.
+
+**App**
+
+8. **Only the phone that made an invite can approve it**, because only it keeps the link secret.
+9. **The owner compares the safety code and presses a button** instead of typing the 30 digits
+   (`confirmSafetyCode` is not used). The link's MAC has already tied the keys to the link.
+10. **Member names are a `memberNames` map in the main document.** The server holds none. Any
+    editor with a modified app could rename someone.
+11. **A shared tree syncs in one tab.** A second tab shows the stored copy read-only.
+12. **One family per phone:** joining is refused on a phone that already has people in a tree.
+13. **Not built:** a second phone of the same account does not receive shared trees (it needs the
+    log anchor carried over by the QR link); a backup cannot be restored over a shared tree;
+    changing someone's role in the app; the warning about hiding a person (no screen hides one);
+    a list of an owner's invites made on another phone.
+14. **First publish sends each document as one envelope**, and the server accepts 1.9 MB. A tree
+    of a few thousand people would not fit. Split the first publish before such a tree is shared.
+15. **No per-tree quota.** A member can fill a tree's storage.
+16. **Tests:** the Durable Object tests sign real log entries and envelopes but use random
+    ciphertext, because libsodium cannot load in workerd. The end-to-end test covers the engine
+    against the real server with two browser contexts. The spoken-code path and the WhatsApp and
+    SMS links have no end-to-end test. `E2E_PORT` moves the end-to-end servers. The screen sweep
+    in `home.spec.ts` now ignores 401s, which "My phones" gets for the made-up test account.
+
+**CPU per request**, measured in local workerd on an M-series Mac. Expect Cloudflare to be slower.
+These run inside the Durable Object, whose CPU limit is far above the Worker's 10 ms.
+
+| Work | CPU |
+|---|---|
+| Push of a one-field edit (720 B), relayed to 4 sockets | 0.26 ms |
+| Push of a 128 KiB envelope, relayed to 4 sockets | 2.1 ms |
+| Log append onto 9 entries | 0.7 ms |
+| Log append onto 49 entries | 1.8 ms |
+| Log append onto 199 entries | 6.6 ms |

@@ -117,19 +117,24 @@ const acquire = (name: string): Promise<void> =>
     })
   })
 
+let listed = ''
+
 const listMembers = (membership: MembershipSource, accountId: string): void => {
-  setMembers(
-    membership
-      .current()
-      .view.members()
-      .map((member) => ({
-        accountId: member.accountId,
-        role: member.role,
-        details: member.details,
-        name: memberName(member.accountId),
-        me: member.accountId === accountId,
-      })),
-  )
+  const next: Member[] = membership
+    .current()
+    .view.members()
+    .map((member) => ({
+      accountId: member.accountId,
+      role: member.role,
+      details: member.details,
+      name: memberName(member.accountId),
+      me: member.accountId === accountId,
+    }))
+  // Only when something changed: a new list would rebuild rows someone is working in.
+  const signature = JSON.stringify(next)
+  if (signature === listed) return
+  listed = signature
+  setMembers(next)
 }
 
 const run = async (): Promise<void> => {
@@ -158,6 +163,7 @@ const run = async (): Promise<void> => {
   let status: SyncStatus = 'connecting'
   let removed = false
   let settled = false
+  let stopped = false
 
   const update = (): void => {
     const mine = membership.current().view.member(me.accountId)
@@ -174,7 +180,11 @@ const run = async (): Promise<void> => {
             ? 'everywhere'
             : 'sending',
     )
-    if (removed) void client.stop()
+    // Once: stopping reports a status, which comes back here.
+    if (removed && !stopped) {
+      stopped = true
+      void client.stop()
+    }
   }
 
   const client = createSyncClient({
@@ -182,11 +192,15 @@ const run = async (): Promise<void> => {
     transport: webSocketTransport(treeId, {
       ensureSession,
       refused: () => {
-        void api((c) => c.trees.list()).then((trees) => {
-          if (trees.some((tree) => tree.id === apiTreeId)) return
-          removed = true
-          update()
-        })
+        void api((c) => c.trees.list()).then(
+          (trees) => {
+            if (trees.some((tree) => tree.id === apiTreeId)) return
+            removed = true
+            update()
+          },
+          // Offline: the client tries again.
+          () => {},
+        )
       },
     }),
     flushWindow: '500 millis',
@@ -230,6 +244,11 @@ export const startSync = (): Promise<void> =>
     starting = undefined
     console.error(error)
   }))
+
+/** Resolves once the engine has stored every change. */
+export const flushSync = async (): Promise<void> => {
+  await live?.replica.idle()
+}
 
 export const stopSync = async (): Promise<void> => {
   await starting
