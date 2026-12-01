@@ -18,6 +18,7 @@ import {
   type UnionKind,
   type UnionStatus,
 } from '@tawi/domain'
+import { Result } from 'effect'
 import { createSignal, For, Match, Show, Switch } from 'solid-js'
 import { dateFormOf, parseDate, type DateForm } from '../data/forms'
 import { childRole, parentRole } from '../data/relatives'
@@ -113,8 +114,8 @@ const useLinkSave = (id: PersonId) => {
       if (steps.length === 0) return done(fallback)
       const before = currentState()
       const result = change(message, (state) => chain(state, steps))
-      if (result.ok) done(fallback)
-      else setProblem(explain(before, result.violations))
+      if (Result.isSuccess(result)) done(fallback)
+      else setProblem(explain(before, result.failure))
     },
   }
 }
@@ -168,15 +169,15 @@ const UnionEdit = (props: Props & { union: Union }) => {
     const began = parseDate(start(), stored.start)
     const ended = parseDate(end(), stored.end)
     setErrors({
-      ...(began.ok ? {} : { start: began.error }),
-      ...(ended.ok ? {} : { end: ended.error }),
+      ...(Result.isFailure(began) ? { start: began.failure } : {}),
+      ...(Result.isFailure(ended) ? { end: ended.failure } : {}),
     })
-    if (!began.ok || !ended.ok) return
+    if (Result.isFailure(began) || Result.isFailure(ended)) return
     const patch = {
       ...(kind() === union.kind ? {} : { kind: kind() }),
       ...(status() === union.status ? {} : { status: status() }),
-      ...(began.date === undefined ? {} : { start: began.date }),
-      ...(ended.date === undefined ? {} : { end: ended.date }),
+      ...(began.success === undefined ? {} : { start: began.success }),
+      ...(ended.success === undefined ? {} : { end: ended.success }),
     }
     const steps: Step[] = []
     if (Object.keys(patch).length > 0) steps.push((s) => editUnion(s, union.id, patch))

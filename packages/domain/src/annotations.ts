@@ -2,12 +2,12 @@
  * Commands for places, notes, sources and media references. Places, notes and sources have no
  * tombstone: removing one deletes it, so removal is refused while something still points at it.
  */
+import { Result } from 'effect'
 import type { CommandResult } from './commands'
 import { editPerson } from './commands'
 import { isValidFuzzyDate } from './dates'
 import type { MediaId, NoteId, PersonId, PlaceId, SourceId } from './ids'
 import type { Citation, MediaRef, Note, Place, Source, TreeState } from './records'
-import { err, ok } from './result'
 import type { RuleViolation } from './rules'
 import { isActivePerson, valuesOf } from './tree'
 
@@ -24,7 +24,7 @@ export type SourcePatch = {
   date?: Source['date'] | null
 }
 
-const refuse = (violation: RuleViolation): CommandResult => err([violation])
+const refuse = (violation: RuleViolation): CommandResult => Result.fail([violation])
 
 const blank = (recordId: string, field: string): CommandResult =>
   refuse({ code: 'blank-text', recordId, field })
@@ -65,7 +65,7 @@ const putPlace = (state: TreeState, place: Place): CommandResult => {
       return refuse({ code: 'place-cycle', recordId: place.id })
     }
   }
-  return ok({ ...state, places: { ...state.places, [place.id]: place } })
+  return Result.succeed({ ...state, places: { ...state.places, [place.id]: place } })
 }
 
 export const addPlace = (state: TreeState, place: Place): CommandResult =>
@@ -84,7 +84,7 @@ export const removePlace = (state: TreeState, id: PlaceId): CommandResult => {
     valuesOf(state.persons).some((p) => valuesOf(p.events).some((e) => e.placeId === id)) ||
     valuesOf(state.unions).some((u) => u.placeId === id) ||
     valuesOf(state.places).some((p) => p.parentPlaceId === id)
-  return used ? inUse(id) : ok({ ...state, places: omit(state.places, id) })
+  return used ? inUse(id) : Result.succeed({ ...state, places: omit(state.places, id) })
 }
 
 const noteTargetExists = (state: TreeState, about: Note['about']): boolean => {
@@ -102,25 +102,25 @@ export const addNote = (state: TreeState, note: Note): CommandResult => {
   if (state.notes[note.id]) return refuse({ code: 'duplicate-id', recordId: note.id })
   if (!noteTargetExists(state, note.about)) return unknown(note.about.id)
   if (note.body.trim() === '') return blank(note.id, 'body')
-  return ok({ ...state, notes: { ...state.notes, [note.id]: note } })
+  return Result.succeed({ ...state, notes: { ...state.notes, [note.id]: note } })
 }
 
 export const editNote = (state: TreeState, id: NoteId, body: string): CommandResult => {
   const current = state.notes[id]
   if (!current) return unknown(id)
   if (body.trim() === '') return blank(id, 'body')
-  return ok({ ...state, notes: { ...state.notes, [id]: { ...current, body } } })
+  return Result.succeed({ ...state, notes: { ...state.notes, [id]: { ...current, body } } })
 }
 
 export const removeNote = (state: TreeState, id: NoteId): CommandResult =>
-  state.notes[id] ? ok({ ...state, notes: omit(state.notes, id) }) : unknown(id)
+  state.notes[id] ? Result.succeed({ ...state, notes: omit(state.notes, id) }) : unknown(id)
 
 const putSource = (state: TreeState, source: Source): CommandResult => {
   if (source.title.trim() === '') return blank(source.id, 'title')
   if (source.date && !isValidFuzzyDate(source.date)) {
     return refuse({ code: 'invalid-date', recordId: source.id, field: 'date' })
   }
-  return ok({ ...state, sources: { ...state.sources, [source.id]: source } })
+  return Result.succeed({ ...state, sources: { ...state.sources, [source.id]: source } })
 }
 
 export const addSource = (state: TreeState, source: Source): CommandResult =>
@@ -146,7 +146,7 @@ export const removeSource = (state: TreeState, id: SourceId): CommandResult => {
   if (!state.sources[id]) return unknown(id)
   return citationsIn(state).some((c) => c.sourceId === id)
     ? inUse(id)
-    : ok({ ...state, sources: omit(state.sources, id) })
+    : Result.succeed({ ...state, sources: omit(state.sources, id) })
 }
 
 /** Records that a person points at a photo or document. Uploading the bytes comes later. */

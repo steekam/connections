@@ -1,4 +1,5 @@
 /** "Add a wife, a child, a parent, a brother": the compound changes the editor makes. */
+import { Result } from 'effect'
 import {
   addParentLink,
   addPerson,
@@ -102,7 +103,7 @@ export const moveUnion = (
 ): CommandResult => {
   const unions = activeUnions(state, personId)
   const moved = unions.find((u) => u.id === unionId)
-  if (!moved) return { ok: false, error: [{ code: 'unknown-record', recordId: unionId }] }
+  if (!moved) return Result.fail([{ code: 'unknown-record', recordId: unionId }])
   const order = unions.filter((u) => u !== moved)
   order.splice(clampRank(rank, unions.length) - 1, 0, moved)
   return chain(

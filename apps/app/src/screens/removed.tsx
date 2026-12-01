@@ -6,6 +6,7 @@ import {
   type Tombstone,
   type TreeState,
 } from '@tawi/domain'
+import { Result } from 'effect'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { formatDate } from '../data/format'
 import { explain, nameOf, shortName } from '../data/words'
@@ -66,7 +67,7 @@ export const Removed = () => {
     const result = change(`Brought back: ${item.title}.`, (state) =>
       restoreRecord(state, item.kind, item.id),
     )
-    setProblem(result.ok ? '' : explain(before, result.violations))
+    setProblem(Result.isSuccess(result) ? '' : explain(before, result.failure))
   }
 
   return (

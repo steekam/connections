@@ -1,3 +1,4 @@
+import { Result } from 'effect'
 import { describe, expect, test } from 'vitest'
 import {
   activeUnions,
@@ -116,7 +117,9 @@ describe('children, parents, brothers and sisters', () => {
       )
     }
     const third = addParentOf(state, child.id, { parent: person('C'), type: 'biological' }, ids)
-    expect(third.ok ? [] : third.error.map((v) => v.code)).toEqual(['too-many-biological-parents'])
+    expect(Result.isFailure(third) ? third.failure.map((v) => v.code) : []).toEqual([
+      'too-many-biological-parents',
+    ])
   })
 
   test('siblings with no known parent share one unnamed parent', () => {

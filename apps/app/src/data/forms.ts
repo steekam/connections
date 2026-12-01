@@ -7,6 +7,7 @@ import {
   type PartialDate,
   type PersonName,
 } from '@tawi/domain'
+import { Result } from 'effect'
 
 export type NameForm = Partial<Record<NamePartType, string>>
 
@@ -86,9 +87,11 @@ const parseMonth = (text: string): number | undefined => {
   return index === -1 ? undefined : index + 1
 }
 
-export type ParsedDate =
-  /** `date` undefined: leave what is stored; null: remove it. */
-  { ok: true; date: FuzzyDate | null | undefined } | { ok: false; error: string }
+export type ParsedDate = Result.Result<
+  /** `undefined`: leave what is stored; `null`: remove it. */
+  FuzzyDate | null | undefined,
+  string
+>
 
 /** Accepts "1940", and also "about 1940" or "around 1940" typed into the year box. */
 export const parseDate = (form: DateForm, previous?: FuzzyDate): ParsedDate => {
@@ -96,29 +99,28 @@ export const parseDate = (form: DateForm, previous?: FuzzyDate): ParsedDate => {
   const month = form.month.trim()
   const day = form.day.trim()
   if (!typed && !month && !day) {
-    return { ok: true, date: previous && isEditableDate(previous) ? null : undefined }
+    return Result.succeed(previous && isEditableDate(previous) ? null : undefined)
   }
   const match = /^(about|around|circa|c\.|~)?\s*(\d{3,4})$/i.exec(typed)
   if (!match) {
-    return {
-      ok: false,
-      error: typed ? 'Type the year as a number, like 1945.' : 'Type the year too, like 1945.',
-    }
+    return Result.fail(
+      typed ? 'Type the year as a number, like 1945.' : 'Type the year too, like 1945.',
+    )
   }
   const date: PartialDate = { y: Number(match[2]) }
-  if (date.y > new Date().getFullYear()) return { ok: false, error: 'That year has not come yet.' }
+  if (date.y > new Date().getFullYear()) return Result.fail('That year has not come yet.')
   if (month) {
     const m = parseMonth(month)
-    if (m === undefined) return { ok: false, error: 'Type the month as March, or 3.' }
+    if (m === undefined) return Result.fail('Type the month as March, or 3.')
     Object.assign(date, { m })
   }
   if (day) {
-    if (!month) return { ok: false, error: 'Type the month as well as the day.' }
+    if (!month) return Result.fail('Type the month as well as the day.')
     Object.assign(date, { d: Number(day) })
   }
   const calendar = previous?.calendar ?? 'gregorian'
   if (!isValidPartialDate(date, calendar)) {
-    return { ok: false, error: 'There is no such day. Check the month and day.' }
+    return Result.fail('There is no such day. Check the month and day.')
   }
   const kind = form.about || match[1] ? 'about' : 'exact'
   const same =
@@ -127,9 +129,11 @@ export const parseDate = (form: DateForm, previous?: FuzzyDate): ParsedDate => {
     previous.start?.y === date.y &&
     previous.start.m === date.m &&
     previous.start.d === date.d
-  if (same) return { ok: true, date: undefined }
-  return {
-    ok: true,
-    date: { kind, start: date, calendar, ...(previous?.text ? { text: previous.text } : {}) },
-  }
+  if (same) return Result.succeed(undefined)
+  return Result.succeed({
+    kind,
+    start: date,
+    calendar,
+    ...(previous?.text ? { text: previous.text } : {}),
+  })
 }

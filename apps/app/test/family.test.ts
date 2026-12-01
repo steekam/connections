@@ -8,6 +8,7 @@ import {
   readTree,
   type TreeDocs,
 } from '@tawi/sync'
+import { Result } from 'effect'
 import 'fake-indexeddb/auto'
 import { expect, test } from 'vitest'
 import { TawiDb } from '../src/data/db'
@@ -40,7 +41,7 @@ test('undo takes back its own change and keeps the later ones', () => {
   const first = tree.commit((s) => addPerson(s, named('Akoth')))
   tree.commit((s) => addPerson(s, named('Anyango')))
   expect(names(tree.state)).toEqual(['Akoth', 'Anyango'])
-  if (first.ok) first.undo()
+  if (Result.isSuccess(first)) first.success.undo()
   expect(names(tree.state)).toEqual(['Anyango'])
   // Marked removed rather than deleted, so a link made elsewhere does not dangle.
   expect(Object.keys(tree.state.persons)).toHaveLength(2)
@@ -50,7 +51,7 @@ test('a refused change writes nothing', () => {
   const tree = session()
   const person = named('Akoth')
   tree.commit((s) => addPerson(s, person))
-  expect(tree.commit((s) => addPerson(s, person))).toMatchObject({ ok: false })
+  expect(tree.commit((s) => addPerson(s, person))).toMatchObject({ _tag: 'Failure' })
   expect(names(tree.state)).toEqual(['Akoth'])
 })
 
@@ -108,23 +109,23 @@ test('the edit form writes only what was changed', () => {
   const { state, people } = polygamousFamily()
   const id = people['ochieng']!
   const unchanged = editsOf(state, id, draftOf(state, id))
-  expect(unchanged).toEqual({ ok: true, steps: [] })
+  expect(unchanged).toEqual(Result.succeed({ steps: [] }))
   const tree = open(state)
   const draft = draftOf(tree.state, id)
   const edit = editsOf(tree.state, id, {
     ...draft,
     birth: { ...draft.birth, year: '1918', about: false },
   })
-  if (!edit.ok) throw new Error('refused')
-  expect(edit.steps).toHaveLength(1)
-  for (const step of edit.steps) tree.commit(step)
+  if (Result.isFailure(edit)) throw new Error('refused')
+  expect(edit.success.steps).toHaveLength(1)
+  for (const step of edit.success.steps) tree.commit(step)
   expect(draftOf(tree.state, id)).toMatchObject({ birth: { year: '1918', about: false } })
   expect(draftOf(tree.state, id).clan).toBe('Kakello')
 })
 
 test('a new person needs a first name', () => {
   expect(newPerson(draftOf(undefined), stamp)).toMatchObject({
-    ok: false,
-    errors: { name: 'Type a first name.' },
+    _tag: 'Failure',
+    failure: { name: 'Type a first name.' },
   })
 })

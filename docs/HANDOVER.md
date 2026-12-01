@@ -76,6 +76,26 @@ from the landing page. Deploy with `mise run deploy:prod`.
    backup cannot be restored over a shared tree; only the inviting phone can approve; a very large
    first publish may not fit.
 
+## Code conventions for errors
+
+Effect's `Result` is the one way a computation reports success or failure as data. Domain,
+sync and the app's form/change helpers all return it, and tests read it with `Result.isSuccess`,
+`Result.isFailure`, `Result.getOrThrow`.
+
+- A pure function that can fail returns `Result.Result<A, E>`. Do not add a local
+  `{ ok, value }` shape; there were five, all with different field names, and they are gone.
+- `E` is a named type — `RuleViolation[]`, `WriteError`, `DraftErrors`. Import the type; never
+  copy another module's codes into a second union. `Refusal` is `RuleViolation | WriteError |
+  { code: 'view-only' }` for exactly this reason.
+- Anything that can throw stays throwing: crypto, WebCrypto, the Worker's HTTP handlers. Convert
+  to `Result` only at the boundary where the caller has to branch. `apps/api` expresses failures
+  with `HttpApiError.Problem` classes and `catchTags`, which is the same discipline in Effect's
+  error channel.
+- A value that crosses a boundary and can be refused is a tagged value, not an exception: a
+  socket frame that does not decode is `{ code: 'bad-frame' }` (`decodeServerMessage`), and the
+  client closes and re-syncs while the server closes with 1008. `Data.TaggedError` is for
+  failures inside an Effect fibre, e.g. `Disconnected` in `packages/sync/src/engine/client.ts`.
+
 ## Housekeeping
 
 - Production now holds the invented test data from this run: 2 accounts, 1 tree, 1 invite, 1

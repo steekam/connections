@@ -1,5 +1,6 @@
 import { addPerson, createPlaceholder, emptyTree, seededIds } from '@tawi/domain'
 import { FIXTURE_ACCOUNT, FIXTURE_INSTANT } from '@tawi/domain/fixtures'
+import { Result } from 'effect'
 import { describe, expect, it } from 'vitest'
 import { createSearchIndex, INDEX_VERSION, loadSearchIndex } from '../src'
 import { corpus } from './corpus'
@@ -30,9 +31,9 @@ describe('edge cases', () => {
 
   it('skips placeholders', () => {
     const added = addPerson(emptyTree('t'), createPlaceholder(stamp, seededIds(3)))
-    if (!added.ok) throw new Error('refused')
+    if (Result.isFailure(added)) throw new Error('refused')
     const index = createSearchIndex()
-    index.setTree(TREE, added.value)
+    index.setTree(TREE, added.success)
     expect(index.size).toBe(0)
     expect(index.search('Unknown')).toEqual([])
   })

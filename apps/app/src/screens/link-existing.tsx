@@ -10,6 +10,7 @@ import {
   type Step,
   type UnionKind,
 } from '@tawi/domain'
+import { Result } from 'effect'
 import { createSignal, Show } from 'solid-js'
 import { explain, LINK_TYPES, nameOf, possessive, shortName, UNION_KINDS } from '../data/words'
 import { FORM_ID, TaskForm } from '../forms/task-form'
@@ -56,8 +57,8 @@ const LinkScreen = (props: { id: PersonId; family: Family }) => {
     }
     const [message, step] = steps[tie()]
     const result = change(message, step)
-    if (result.ok) done(`/family/person/${props.id}`)
-    else setProblem(explain(state, result.violations))
+    if (Result.isSuccess(result)) done(`/family/person/${props.id}`)
+    else setProblem(explain(state, result.failure))
   }
 
   return (

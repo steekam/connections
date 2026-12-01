@@ -1,6 +1,7 @@
 /** Adding someone who is not yet linked to anyone: yourself first, or a relative to link later. */
 import { useNavigate } from '@solidjs/router'
 import { addPerson, chain, type TreeState } from '@tawi/domain'
+import { Result } from 'effect'
 import { createSignal, onSettled, Show } from 'solid-js'
 import { draftOf, newPerson, type DraftErrors } from '../data/person-draft'
 import { explain } from '../data/words'
@@ -31,22 +32,19 @@ const NewPersonScreen = (props: { me: boolean }) => {
 
   const save = () => {
     const entry = newPerson(draft(), stamp())
-    setErrors(entry.ok ? {} : entry.errors)
-    if (!entry.ok) return
-    const { person, details } = entry
+    setErrors(Result.isFailure(entry) ? entry.failure : {})
+    if (Result.isFailure(entry)) return
+    const { person, details } = entry.success
     const given = draft().name.given!.trim()
     if (!family()) startFamily(`${given}’s family`)
     const root = (state: TreeState) =>
       props.me
-        ? {
-            ok: true as const,
-            value: { ...state, meta: { ...state.meta, rootPersonId: person.id } },
-          }
-        : { ok: true as const, value: state }
+        ? Result.succeed({ ...state, meta: { ...state.meta, rootPersonId: person.id } })
+        : Result.succeed(state)
     const result = change(`Added ${given} to the family.`, (state) =>
       chain(state, [(s) => addPerson(s, person), ...details, root]),
     )
-    if (!result.ok) return setProblem(explain(currentState(), result.violations))
+    if (Result.isFailure(result)) return setProblem(explain(currentState(), result.failure))
     if (!props.me) return done(`/family/person/${person.id}`)
     setMe(person.id)
     navigate(`/family/person/${person.id}`, { replace: true })

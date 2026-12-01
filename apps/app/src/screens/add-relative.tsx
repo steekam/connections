@@ -24,6 +24,7 @@ import {
   type UnionKind,
   type UnionStatus,
 } from '@tawi/domain'
+import { Result } from 'effect'
 import { createSignal, Match, Show, Switch } from 'solid-js'
 import { parseDate, emptyDate, type DateForm } from '../data/forms'
 import { draftOf, newPerson, type DraftErrors, type PersonDraft } from '../data/person-draft'
@@ -104,8 +105,8 @@ const useNewRelative = (id: PersonId, initial: Partial<PersonDraft> = {}) => {
     finish(message: string, steps: Step[]) {
       const before = currentState()
       const result = change(message, (state) => chain(state, steps))
-      if (result.ok) done(`/family/person/${id}`)
-      else setProblem(explain(before, result.violations))
+      if (Result.isSuccess(result)) done(`/family/person/${id}`)
+      else setProblem(explain(before, result.failure))
     },
   }
 }
@@ -185,10 +186,11 @@ const ChildForm = (props: Props) => {
 
   const save = () => {
     const entry = newPerson(form.draft(), stamp())
-    form.setErrors(entry.ok ? {} : entry.errors)
+    form.setErrors(Result.isFailure(entry) ? entry.failure : {})
     setOtherError(other() === '' ? 'Choose the other parent, or “Not known”.' : '')
     setNameError(other() === OTHER && !otherName().trim() ? 'Type their name.' : '')
-    if (!entry.ok || other() === '' || (other() === OTHER && !otherName().trim())) return
+    if (Result.isFailure(entry) || other() === '' || (other() === OTHER && !otherName().trim()))
+      return
 
     const myself = state.persons[props.id]!
     const someone =
@@ -202,24 +204,32 @@ const ChildForm = (props: Props) => {
             stamp(),
           )
         : undefined
-    const otherParentId = someone?.ok
-      ? someone.person.id
+    const otherPerson = someone && Result.isSuccess(someone) ? someone.success.person : undefined
+    const otherParentId = otherPerson
+      ? otherPerson.id
       : other() === UNKNOWN || other() === OTHER
         ? undefined
         : (other() as PersonId)
 
     const given = form.draft().name.given!.trim()
-    form.finish(`Added ${given} as ${possessive(name)} ${childRole(entry.person, type())}.`, [
-      ...(someone?.ok ? [(s: TreeState) => addPerson(s, someone.person)] : []),
-      (s) =>
-        addChildOf(
-          s,
-          props.id,
-          { child: entry.person, type: type(), ...(otherParentId ? { otherParentId } : {}) },
-          randomIds,
-        ),
-      ...entry.details,
-    ])
+    form.finish(
+      `Added ${given} as ${possessive(name)} ${childRole(entry.success.person, type())}.`,
+      [
+        ...(otherPerson ? [(s: TreeState) => addPerson(s, otherPerson)] : []),
+        (s) =>
+          addChildOf(
+            s,
+            props.id,
+            {
+              child: entry.success.person,
+              type: type(),
+              ...(otherParentId ? { otherParentId } : {}),
+            },
+            randomIds,
+          ),
+        ...entry.success.details,
+      ],
+    )
   }
 
   return (
@@ -290,9 +300,9 @@ const PartnerForm = (props: Props) => {
   const save = () => {
     const entry = newPerson(form.draft(), stamp())
     const began = parseDate(start())
-    form.setErrors(entry.ok ? {} : entry.errors)
-    setStartError(began.ok ? '' : began.error)
-    if (!entry.ok || !began.ok) return
+    form.setErrors(Result.isFailure(entry) ? entry.failure : {})
+    setStartError(Result.isSuccess(began) ? '' : began.failure)
+    if (Result.isFailure(entry) || Result.isFailure(began)) return
     form.finish(
       `Added ${form.draft().name.given!.trim()} as ${possessive(name)} ${existing > 0 ? `${ordinal(rank())} ` : ''}${word()}.`,
       [
@@ -300,16 +310,16 @@ const PartnerForm = (props: Props) => {
           addPartnership(
             s,
             props.id,
-            entry.person,
+            entry.success.person,
             {
               id: newId('union'),
               kind: kind(),
               status: status(),
-              ...(began.date ? { start: began.date } : {}),
+              ...(began.success ? { start: began.success } : {}),
             },
             rank(),
           ),
-        ...entry.details,
+        ...entry.success.details,
       ],
     )
   }
@@ -388,13 +398,14 @@ const ParentForm = (props: Props) => {
 
   const save = () => {
     const entry = unnamed() ? undefined : newPerson(form.draft(), stamp())
-    form.setErrors(entry && !entry.ok ? entry.errors : {})
+    form.setErrors(entry && Result.isFailure(entry) ? entry.failure : {})
     const ask = others.length > 0 && couple() === ''
     setCoupleError(ask ? 'Choose one, or “No, or not sure”.' : '')
-    if ((entry && !entry.ok) || ask) return
-    const parent = entry?.ok
-      ? entry.person
-      : createPlaceholder({ ...stamp(), sex: form.draft().sex })
+    if ((entry && Result.isFailure(entry)) || ask) return
+    const parent =
+      entry && Result.isSuccess(entry)
+        ? entry.success.person
+        : createPlaceholder({ ...stamp(), sex: form.draft().sex })
     const coupleWith = couple() && couple() !== UNKNOWN ? (couple() as PersonId) : undefined
     const added = entry ? form.draft().name.given!.trim() : `an unknown ${word()}`
     form.finish(`Added ${added} as ${possessive(name)} ${word()}.`, [
@@ -405,7 +416,7 @@ const ParentForm = (props: Props) => {
           { parent, type: type(), ...(coupleWith ? { coupleWith } : {}) },
           randomIds,
         ),
-      ...(entry?.ok ? entry.details : []),
+      ...(entry && Result.isSuccess(entry) ? entry.success.details : []),
     ])
   }
 
@@ -482,12 +493,15 @@ const SiblingForm = (props: Props) => {
 
   const save = () => {
     const entry = newPerson(form.draft(), stamp())
-    form.setErrors(entry.ok ? {} : entry.errors)
-    if (!entry.ok) return
+    form.setErrors(Result.isFailure(entry) ? entry.failure : {})
+    if (Result.isFailure(entry)) return
     const with_ = parents.length === 0 ? NONE : shared() === ALL ? parents : [shared() as PersonId]
     form.finish(
-      `Added ${form.draft().name.given!.trim()} as ${possessive(name)} ${siblingRole(entry.person, 'full')}.`,
-      [(s) => addSiblingOf(s, props.id, entry.person, with_, stamp(), randomIds), ...entry.details],
+      `Added ${form.draft().name.given!.trim()} as ${possessive(name)} ${siblingRole(entry.success.person, 'full')}.`,
+      [
+        (s) => addSiblingOf(s, props.id, entry.success.person, with_, stamp(), randomIds),
+        ...entry.success.details,
+      ],
     )
   }
 

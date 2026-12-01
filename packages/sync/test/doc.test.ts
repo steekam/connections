@@ -1,5 +1,6 @@
 import { addPerson, createPerson, emptyTree, personName } from '@tawi/domain'
 import { FIXTURE_ACCOUNT, FIXTURE_INSTANT } from '@tawi/domain/fixtures'
+import { Result } from 'effect'
 import { expect, test } from 'vitest'
 import {
   createTreeDocs,
@@ -27,9 +28,8 @@ test('stored documents reopen, and two copies merge without losing either change
     [docs, 'Akoth'],
     [copy, 'Anyango'],
   ] as const) {
-    const added = addPerson(before, named(name))
-    if (!added.ok) throw new Error('refused')
-    writeTreeChange(target, before, added.value)
+    const next = Result.getOrThrow(addPerson(before, named(name)))
+    writeTreeChange(target, before, next)
   }
   mergeIntoDoc(docs.main, encodeDoc(copy.main))
   mergeIntoDoc(docs.main, encodeDoc(copy.main))
@@ -41,11 +41,10 @@ test('the stored state plus the local updates reopens the tree', () => {
   const stored = { main: [encodeDoc(docs.main)], details: [encodeDoc(docs.details!)] }
   const stop = onLocalUpdate(docs, (name, update) => stored[name].push(update))
   const before = readTree(docs).state
-  const added = addPerson(before, named('Akoth'))
-  if (!added.ok) throw new Error('refused')
-  writeTreeChange(docs, before, added.value)
+  const next = Result.getOrThrow(addPerson(before, named('Akoth')))
+  writeTreeChange(docs, before, next)
   stop()
   // The person's birth is unknown, so nothing restricted was written.
   expect([stored.main.length, stored.details.length]).toEqual([2, 1])
-  expect(readTree(openTreeDocs(stored)).state).toEqual(added.value)
+  expect(readTree(openTreeDocs(stored)).state).toEqual(next)
 })

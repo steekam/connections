@@ -20,6 +20,7 @@ import {
   type Fixture,
 } from '@tawi/domain/fixtures'
 import { arbPerson, arbTreeState } from '@tawi/domain/testing'
+import { Result } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import * as Y from 'yjs'
@@ -63,9 +64,9 @@ const stateOf = (docs: TreeDocs): TreeState => {
   return state
 }
 
-const unwrap = <T, E>(result: { ok: true; value: T } | { ok: false; error: E }): T => {
-  if (!result.ok) throw new Error(JSON.stringify(result.error))
-  return result.value
+const unwrap = <T, E>(result: Result.Result<T, E>): T => {
+  if (Result.isFailure(result)) throw new Error(JSON.stringify(result.failure))
+  return result.success
 }
 
 const must = <T>(value: T | undefined): T => {
@@ -291,10 +292,9 @@ describe('forward compatibility', () => {
     const docs = createTreeDocs(state)
     expect(schemaVersionOf(docs.main)).toBe(SCHEMA_VERSION)
     docs.main.getMap('m').set('v', SCHEMA_VERSION + 1)
-    expect(writeTreeChange(docs, state, { ...state, persons: {} })).toEqual({
-      ok: false,
-      error: { code: 'newer-schema', version: SCHEMA_VERSION + 1 },
-    })
+    expect(writeTreeChange(docs, state, { ...state, persons: {} })).toEqual(
+      Result.fail({ code: 'newer-schema', version: SCHEMA_VERSION + 1 }),
+    )
     expect(Object.keys(readTree(docs).state.persons).length).toBeGreaterThan(0)
   })
 })

@@ -17,6 +17,7 @@ import {
 } from '@tawi/domain'
 import { FIXTURE_ACCOUNT, FIXTURE_INSTANT } from '@tawi/domain/fixtures'
 import { arbTreeState } from '@tawi/domain/testing'
+import { Result } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { createSearchIndex, loadSearchIndex, type SearchIndex } from '../src'
@@ -62,7 +63,8 @@ const step: fc.Arbitrary<Step> = fc.oneof(
 const applier = () => {
   const ids = seededIds(11)
   const stamp = { createdBy: FIXTURE_ACCOUNT, createdAt: FIXTURE_INSTANT }
-  const or = (state: TreeState, result: CommandResult) => (result.ok ? result.value : state)
+  const or = (state: TreeState, result: CommandResult) =>
+    Result.isSuccess(result) ? result.success : state
   return (state: TreeState, s: Step): TreeState => {
     const people = Object.keys(state.persons) as PersonId[]
     const at = (n: number) => people[n % Math.max(people.length, 1)]
@@ -221,9 +223,9 @@ describe('changes', () => {
     const renamed = editPerson(state, people['father']!, {
       names: { [nameId]: personName({ given: 'Mutua' }) },
     })
-    if (!renamed.ok) throw new Error('rename refused')
+    if (Result.isFailure(renamed)) throw new Error('rename refused')
     // The child is re-indexed too, because the father's name is searchable on them.
-    expect(index.setTree(TREE, renamed.value)).toEqual({ added: 0, updated: 2, removed: 0 })
+    expect(index.setTree(TREE, renamed.success)).toEqual({ added: 0, updated: 2, removed: 0 })
     expect(index.search('Kamau Mutua')[0]?.matched.map((m) => m.field)).toEqual([
       'name',
       'relative',
@@ -238,8 +240,8 @@ describe('changes', () => {
       by: FIXTURE_ACCOUNT,
       at: FIXTURE_INSTANT,
     })
-    if (!removed.ok) throw new Error('remove refused')
-    expect(index.setTree(TREE, removed.value)).toEqual({ added: 0, updated: 1, removed: 1 })
+    if (Result.isFailure(removed)) throw new Error('remove refused')
+    expect(index.setTree(TREE, removed.success)).toEqual({ added: 0, updated: 1, removed: 1 })
     expect(index.search('Njoroge')).toEqual([])
     expect(JSON.stringify(index)).not.toContain('njoroge')
     expect(index.size).toBe(2)

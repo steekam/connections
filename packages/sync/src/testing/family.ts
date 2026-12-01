@@ -24,6 +24,7 @@ import {
   type TreeKeyring,
 } from '@tawi/crypto'
 import { newId, type Step, type TreeState } from '@tawi/domain'
+import { Result } from 'effect'
 import {
   openReplica,
   type Membership,
@@ -235,9 +236,9 @@ export const createDevice = async (
     edit(step: Step): void {
       const before = readTree(replica.docs).state
       const result = step(before)
-      if (!result.ok) throw new Error(JSON.stringify(result.error))
-      const written = writeTreeChange(replica.docs, before, result.value)
-      if (!written.ok) throw new Error(written.error.code)
+      if (Result.isFailure(result)) throw new Error(JSON.stringify(result.failure))
+      const written = writeTreeChange(replica.docs, before, result.success)
+      if (Result.isFailure(written)) throw new Error(written.failure.code)
     },
     /** Seals what changed and, when connected, starts sending it. */
     async flush(): Promise<void> {

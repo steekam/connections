@@ -1,4 +1,5 @@
 import { chain, personDetails, type PersonId } from '@tawi/domain'
+import { Result } from 'effect'
 import { createSignal } from 'solid-js'
 import { draftOf, editsOf, type DraftErrors } from '../data/person-draft'
 import { explain, nameOf, shortName } from '../data/words'
@@ -20,14 +21,14 @@ const EditScreen = (props: { id: PersonId; family: Family }) => {
   const save = () => {
     const state = currentState()
     const edit = editsOf(state, props.id, draft())
-    setErrors(edit.ok ? {} : edit.errors)
-    if (!edit.ok) return
-    if (edit.steps.length === 0) return done(person())
+    setErrors(Result.isFailure(edit) ? edit.failure : {})
+    if (Result.isFailure(edit)) return
+    if (edit.success.steps.length === 0) return done(person())
     const result = change(`Changed ${nameOf(state, props.id)}’s details.`, (s) =>
-      chain(s, edit.steps),
+      chain(s, edit.success.steps),
     )
-    if (result.ok) done(person())
-    else setProblem(explain(state, result.violations))
+    if (Result.isSuccess(result)) done(person())
+    else setProblem(explain(state, result.failure))
   }
 
   return (

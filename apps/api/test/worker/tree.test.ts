@@ -27,6 +27,7 @@ import {
 } from '@tawi/sync/protocol'
 import { evictDurableObject } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
+import { Result } from 'effect'
 import { describe, expect, test } from 'vitest'
 import { makeApp } from '../../src/app'
 import { b64url, newId, url } from './helpers'
@@ -222,10 +223,11 @@ const connect = async (who: User, treeId: string, lastSeq = 0) => {
   let closedWith: ((code: number) => void) | undefined
   const closed = new Promise<number>((resolve) => (closedWith = resolve))
   socket.addEventListener('message', (event) => {
-    const message = decodeServerMessage(new Uint8Array(event.data as ArrayBuffer))
+    const decoded = decodeServerMessage(new Uint8Array(event.data as ArrayBuffer))
+    if (Result.isFailure(decoded)) throw new Error(`bad frame: ${decoded.failure.code}`)
     const next = waiting.shift()
-    if (next) next(message)
-    else queue.push(message)
+    if (next) next(decoded.success)
+    else queue.push(decoded.success)
   })
   socket.addEventListener('close', (event) => closedWith!(event.code))
   socket.binaryType = 'arraybuffer'

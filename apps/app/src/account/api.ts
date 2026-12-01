@@ -12,12 +12,18 @@ const client = HttpApiClient.make(Api, {
   transformClient: HttpClient.mapRequest(HttpClientRequest.setHeader(requestHeader, '1')),
 }).pipe(Effect.provide(FetchHttpClient.layer))
 
-/** Runs one call. A refusal rejects with the contract's error, which has a `_tag`. */
-export const api = <A, E>(call: (client: Client) => Effect.Effect<A, E>): Promise<A> =>
-  Effect.runPromise(Effect.flatMap(client, call)).catch((error: unknown) => {
-    reportApiFailure(refusal(error))
-    throw error
-  })
+/**
+ * Runs one call. A refusal rejects with the contract's error, whose `_tag` names the problem,
+ * so the tag is read from the typed failure channel rather than sniffed off the rejection.
+ */
+export const api = <A, E extends { readonly _tag: string }>(
+  call: (client: Client) => Effect.Effect<A, E>,
+): Promise<A> =>
+  Effect.runPromise(
+    Effect.flatMap(client, call).pipe(
+      Effect.tapError((error) => Effect.sync(() => reportApiFailure(error._tag))),
+    ),
+  )
 
 export const refusal = (error: unknown): string | undefined =>
   typeof error === 'object' && error !== null && '_tag' in error ? String(error._tag) : undefined

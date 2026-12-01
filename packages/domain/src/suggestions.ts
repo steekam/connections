@@ -1,4 +1,4 @@
-import { Schema, Struct } from 'effect'
+import { Result, Schema, Struct } from 'effect'
 import {
   addParentLink,
   addPerson,
@@ -32,7 +32,6 @@ import {
   UnionPatch,
   type TreeState,
 } from './records'
-import { err, ok, type Result } from './result'
 import type { RuleViolation } from './rules'
 
 /**
@@ -139,13 +138,16 @@ export interface ProposeInput {
 }
 
 /** Step 1, Propose: any member (viewer or above) may post a suggestion to the inbox. */
-export const proposeSuggestion = (input: ProposeInput): Result<Suggestion, SuggestionError> => {
+export const proposeSuggestion = (
+  input: ProposeInput,
+): Result.Result<Suggestion, SuggestionError> => {
   if (!ENABLED_SUGGESTION_SOURCES.has(input.source)) {
-    return err({ code: 'source-not-enabled', source: input.source })
+    return Result.fail({ code: 'source-not-enabled', source: input.source })
   }
-  if (input.proposerRole === undefined) return err({ code: 'not-allowed', reason: 'not-a-member' })
-  if (input.changes.length === 0) return err({ code: 'no-changes' })
-  return ok({
+  if (input.proposerRole === undefined)
+    return Result.fail({ code: 'not-allowed', reason: 'not-a-member' })
+  if (input.changes.length === 0) return Result.fail({ code: 'no-changes' })
+  return Result.succeed({
     type: 'suggestion',
     id: input.id,
     source: input.source,
@@ -256,15 +258,16 @@ export const reviewSuggestion = (
   state: TreeState,
   view: SuggestionView,
   decision: ReviewDecision,
-): Result<AppliedReview, SuggestionError> => {
+): Result.Result<AppliedReview, SuggestionError> => {
   if (decision.reviewerRole !== 'owner' && decision.reviewerRole !== 'editor') {
-    return err({ code: 'not-allowed', reason: 'needs-editor' })
+    return Result.fail({ code: 'not-allowed', reason: 'needs-editor' })
   }
-  if (view.status !== 'pending') return err({ code: 'already-decided', status: view.status })
+  if (view.status !== 'pending')
+    return Result.fail({ code: 'already-decided', status: view.status })
   const { changes } = view.suggestion
   const accepted = [...new Set(decision.accept)].sort((a, b) => a - b)
   const bad = accepted.find((i) => !Number.isInteger(i) || i < 0 || i >= changes.length)
-  if (bad !== undefined) return err({ code: 'bad-change-index', index: bad })
+  if (bad !== undefined) return Result.fail({ code: 'bad-change-index', index: bad })
 
   let current = state
   const applied: number[] = []
@@ -273,11 +276,11 @@ export const reviewSuggestion = (
     const change = decision.edits?.[index] ?? changes[index]
     if (!change) continue
     const result = applyChange(current, change, { by: decision.reviewer, at: decision.at })
-    if (result.ok) {
-      current = result.value
+    if (Result.isSuccess(result)) {
+      current = result.success
       applied.push(index)
     } else {
-      failed.push({ index, violations: result.error })
+      failed.push({ index, violations: result.failure })
     }
   }
   const outcome: ReviewOutcome =
@@ -295,7 +298,7 @@ export const reviewSuggestion = (
     appliedChangeIndexes: applied,
     ...(decision.comment === undefined ? {} : { comment: decision.comment }),
   }
-  return ok({ state: current, review, failed })
+  return Result.succeed({ state: current, review, failed })
 }
 
 /** Only the proposer may withdraw, and only while the suggestion is pending. */
@@ -303,9 +306,10 @@ export const withdrawSuggestion = (
   view: SuggestionView,
   by: AccountId,
   at: IsoInstant,
-): Result<WithdrawRecord, SuggestionError> => {
+): Result.Result<WithdrawRecord, SuggestionError> => {
   if (by !== view.suggestion.proposedBy)
-    return err({ code: 'not-allowed', reason: 'needs-proposer' })
-  if (view.status !== 'pending') return err({ code: 'already-decided', status: view.status })
-  return ok({ type: 'withdraw', suggestionId: view.suggestion.id, by, at })
+    return Result.fail({ code: 'not-allowed', reason: 'needs-proposer' })
+  if (view.status !== 'pending')
+    return Result.fail({ code: 'already-decided', status: view.status })
+  return Result.succeed({ type: 'withdraw', suggestionId: view.suggestion.id, by, at })
 }

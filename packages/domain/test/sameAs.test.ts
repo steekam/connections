@@ -91,12 +91,12 @@ describe('SameAsProposal (brief 9)', () => {
   test('placeholders and same-tree pairs cannot be proposed', () => {
     const placeholderRef = ref(treeBId, treeB.people['unknownFather'])
     expect(confirm(undefined, { ref: placeholderRef, tree: treeB.state })).toMatchObject({
-      ok: false,
-      error: { code: 'placeholder' },
+      _tag: 'Failure',
+      failure: { code: 'placeholder' },
     })
     expect(confirm(undefined, { ref: { ...refA }, tree: treeA.state })).toMatchObject({
-      ok: false,
-      error: { code: 'same-tree' },
+      _tag: 'Failure',
+      failure: { code: 'same-tree' },
     })
   })
 
@@ -117,13 +117,13 @@ describe('SameAsProposal (brief 9)', () => {
     p = unwrap(answerSide(p, 'B', 'rejected', by, at))
     expect(proposalStatus(p)).toBe('rejected')
     expect(answerSide(p, 'B', 'approved', by, at)).toMatchObject({
-      ok: false,
-      error: { code: 'wrong-state', status: 'rejected' },
+      _tag: 'Failure',
+      failure: { code: 'wrong-state', status: 'rejected' },
     })
-    expect(postSide(p, 'B', ids.next('suggestion'))).toMatchObject({ ok: false })
+    expect(postSide(p, 'B', ids.next('suggestion'))).toMatchObject({ _tag: 'Failure' })
     expect(answerSide(unwrap(confirm()), 'A', 'approved', by, at)).toMatchObject({
-      ok: false,
-      error: { status: 'private' },
+      _tag: 'Failure',
+      failure: { status: 'private' },
     })
   })
 

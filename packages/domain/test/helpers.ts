@@ -9,6 +9,7 @@ import {
   type Sex,
 } from '../src/index'
 import { FIXTURE_ACCOUNT, FIXTURE_INSTANT } from '../src/fixtures'
+import { Result } from 'effect'
 
 export const ids = seededIds(9001)
 export const by = FIXTURE_ACCOUNT
@@ -26,11 +27,13 @@ export const placeholder = (sex: Sex = 'male'): Person =>
 
 export const tree = () => emptyTree('Test')
 
-export const unwrap = <T, E>(result: { ok: true; value: T } | { ok: false; error: E }): T => {
-  if (!result.ok) throw new Error(`expected ok, got ${JSON.stringify(result.error)}`)
-  return result.value
+export const unwrap = <T, E>(result: Result.Result<T, E>): T => {
+  if (Result.isFailure(result)) {
+    throw new Error(`expected ok, got ${JSON.stringify(result.failure)}`)
+  }
+  return result.success
 }
 
 export const codes = <E extends { code: string }>(
-  result: { ok: true } | { ok: false; error: E[] },
-): string[] => (result.ok ? [] : result.error.map((e) => e.code))
+  result: Result.Result<unknown, readonly E[]>,
+): string[] => (Result.isFailure(result) ? result.failure.map((e) => e.code) : [])

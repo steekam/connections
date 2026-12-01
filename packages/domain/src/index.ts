@@ -1,5 +1,4 @@
 export * from './ids'
-export * from './result'
 export * from './dates'
 export * from './names'
 export * from './records'

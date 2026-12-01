@@ -1,5 +1,5 @@
+import { Result } from 'effect'
 import type { AccountId, IsoInstant, ParentLinkId, PersonId, UnionId } from './ids'
-import { err, ok, type Result } from './result'
 import type {
   ParentLink,
   ParentLinkPatch,
@@ -15,9 +15,9 @@ import type {
 } from './records'
 import { checkParentLink, checkPerson, checkUnion, type RuleViolation } from './rules'
 
-export type CommandResult = Result<TreeState, RuleViolation[]>
+export type CommandResult = Result.Result<TreeState, RuleViolation[]>
 
-const refuse = (violations: RuleViolation[]): CommandResult => err(violations)
+const refuse = (violations: RuleViolation[]): CommandResult => Result.fail(violations)
 
 /** Applies a patch: absent or undefined keys stay, null clears. */
 const patched = <T extends object>(current: T, patch: object): T => {
@@ -36,7 +36,7 @@ export const addPerson = (state: TreeState, person: Person): CommandResult => {
   if (exists(state, person.id)) return refuse([{ code: 'duplicate-id', recordId: person.id }])
   const violations = checkPerson(person)
   if (violations.length > 0) return refuse(violations)
-  return ok({ ...state, persons: { ...state.persons, [person.id]: person } })
+  return Result.succeed({ ...state, persons: { ...state.persons, [person.id]: person } })
 }
 
 export const editPerson = (state: TreeState, id: PersonId, patch: PersonPatch): CommandResult => {
@@ -58,7 +58,7 @@ export const editPerson = (state: TreeState, id: PersonId, patch: PersonPatch): 
       countEvents(next, v.event) > countEvents(current, v.event),
   )
   if (violations.length > 0) return refuse(violations)
-  return ok({ ...state, persons: { ...state.persons, [id]: next } })
+  return Result.succeed({ ...state, persons: { ...state.persons, [id]: next } })
 }
 
 const countEvents = (person: Person, type: 'birth' | 'death'): number =>
@@ -68,7 +68,7 @@ export const addUnion = (state: TreeState, union: Union): CommandResult => {
   if (exists(state, union.id)) return refuse([{ code: 'duplicate-id', recordId: union.id }])
   const violations = checkUnion(state, union)
   if (violations.length > 0) return refuse(violations)
-  return ok({ ...state, unions: { ...state.unions, [union.id]: union } })
+  return Result.succeed({ ...state, unions: { ...state.unions, [union.id]: union } })
 }
 
 export const editUnion = (state: TreeState, id: UnionId, patch: UnionPatch): CommandResult => {
@@ -77,14 +77,14 @@ export const editUnion = (state: TreeState, id: UnionId, patch: UnionPatch): Com
   const next = patched(current, patch)
   const violations = checkUnion(state, next)
   if (violations.length > 0) return refuse(violations)
-  return ok({ ...state, unions: { ...state.unions, [id]: next } })
+  return Result.succeed({ ...state, unions: { ...state.unions, [id]: next } })
 }
 
 export const addParentLink = (state: TreeState, link: ParentLink): CommandResult => {
   if (exists(state, link.id)) return refuse([{ code: 'duplicate-id', recordId: link.id }])
   const violations = checkParentLink(state, link)
   if (violations.length > 0) return refuse(violations)
-  return ok({ ...state, parentLinks: { ...state.parentLinks, [link.id]: link } })
+  return Result.succeed({ ...state, parentLinks: { ...state.parentLinks, [link.id]: link } })
 }
 
 export const editParentLink = (
@@ -97,7 +97,7 @@ export const editParentLink = (
   const next = patched(current, patch)
   const violations = checkParentLink(state, next)
   if (violations.length > 0) return refuse(violations)
-  return ok({ ...state, parentLinks: { ...state.parentLinks, [id]: next } })
+  return Result.succeed({ ...state, parentLinks: { ...state.parentLinks, [id]: next } })
 }
 
 export const changeLinkType = (state: TreeState, id: ParentLinkId, type: ParentLinkType) =>
@@ -129,7 +129,7 @@ export const removeRecord = (
     case 'person': {
       const record = state.persons[id as PersonId]
       if (!record) break
-      return ok({
+      return Result.succeed({
         ...state,
         persons: { ...state.persons, [record.id]: { ...record, removed: tombstone } },
         unions: entomb(state.unions, (u) => u.partnerA === id || u.partnerB === id, tombstone),
@@ -144,7 +144,7 @@ export const removeRecord = (
     case 'union': {
       const record = state.unions[id as UnionId]
       if (!record) break
-      return ok({
+      return Result.succeed({
         ...state,
         unions: { ...state.unions, [record.id]: { ...record, removed: tombstone } },
       })
@@ -152,7 +152,7 @@ export const removeRecord = (
     case 'parentLink': {
       const record = state.parentLinks[id as ParentLinkId]
       if (!record) break
-      return ok({
+      return Result.succeed({
         ...state,
         parentLinks: { ...state.parentLinks, [record.id]: { ...record, removed: tombstone } },
       })
@@ -185,7 +185,7 @@ export const restoreRecord = (state: TreeState, kind: RecordKind, id: string): C
         persons: { ...state.persons, [record.id]: without(record) },
       }
       const keep = (result: CommandResult) => {
-        if (result.ok) next = result.value
+        if (Result.isSuccess(result)) next = result.success
       }
       for (const union of Object.values<Union>(state.unions)) {
         const touches = union.partnerA === id || union.partnerB === id
@@ -202,7 +202,7 @@ export const restoreRecord = (state: TreeState, kind: RecordKind, id: string): C
           next = { ...next, sameAsLinks: { ...next.sameAsLinks, [link.id]: without(link) } }
         }
       }
-      return ok(next)
+      return Result.succeed(next)
     }
     case 'union': {
       const record = state.unions[id as UnionId]
@@ -210,7 +210,7 @@ export const restoreRecord = (state: TreeState, kind: RecordKind, id: string): C
       const restored = without(record)
       const violations = checkUnion(state, restored)
       if (violations.length > 0) return refuse(violations)
-      return ok({ ...state, unions: { ...state.unions, [record.id]: restored } })
+      return Result.succeed({ ...state, unions: { ...state.unions, [record.id]: restored } })
     }
     case 'parentLink': {
       const record = state.parentLinks[id as ParentLinkId]
@@ -218,7 +218,10 @@ export const restoreRecord = (state: TreeState, kind: RecordKind, id: string): C
       const restored = without(record)
       const violations = checkParentLink(state, restored)
       if (violations.length > 0) return refuse(violations)
-      return ok({ ...state, parentLinks: { ...state.parentLinks, [record.id]: restored } })
+      return Result.succeed({
+        ...state,
+        parentLinks: { ...state.parentLinks, [record.id]: restored },
+      })
     }
   }
   return refuse([{ code: 'unknown-record', recordId: id }])
@@ -229,7 +232,7 @@ export const addSameAsLink = (state: TreeState, link: SameAsLink): CommandResult
   if (!(link.localPersonId in state.persons)) {
     return refuse([{ code: 'unknown-person', personId: link.localPersonId }])
   }
-  return ok({ ...state, sameAsLinks: { ...state.sameAsLinks, [link.id]: link } })
+  return Result.succeed({ ...state, sameAsLinks: { ...state.sameAsLinks, [link.id]: link } })
 }
 
 export type Step = (state: TreeState) => CommandResult
@@ -239,10 +242,10 @@ export const chain = (state: TreeState, steps: readonly Step[]): CommandResult =
   let current = state
   for (const step of steps) {
     const result = step(current)
-    if (!result.ok) return result
-    current = result.value
+    if (Result.isFailure(result)) return result
+    current = result.success
   }
-  return ok(current)
+  return Result.succeed(current)
 }
 
 /** "Add a child": the new person plus one link per parent, all or nothing. */

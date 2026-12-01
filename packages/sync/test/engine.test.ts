@@ -1,4 +1,4 @@
-import { Duration } from 'effect'
+import { Duration, Result } from 'effect'
 import { describe, expect, test, vi } from 'vitest'
 import { createSyncClient, memoryStore, openSnapshot, type SyncStatus } from '../src/engine'
 import {
@@ -313,16 +313,18 @@ describe('frames', () => {
         { seq: 2, envelope: new Uint8Array() },
       ],
     }
-    expect(decodeServerMessage(encodeServerMessage(message))).toEqual(message)
+    expect(decodeServerMessage(encodeServerMessage(message))).toEqual(Result.succeed(message))
     const push = { type: 'push', envelope: new Uint8Array(70_000).fill(7) } as const
     const frame = encodeClientMessage(push)
     expect(frame.length).toBeLessThan(70_100)
-    expect(decodeClientMessage(frame)).toEqual(push)
+    expect(decodeClientMessage(frame)).toEqual(Result.succeed(push))
   })
 
-  test('a frame that is not a message throws', () => {
-    expect(() => decodeClientMessage(new Uint8Array([0, 0, 0, 9, 1]))).toThrow()
+  test('a frame that is not a message is refused', () => {
+    expect(decodeClientMessage(new Uint8Array([0, 0, 0, 9, 1]))).toEqual(
+      Result.fail({ code: 'bad-frame' }),
+    )
     const server = encodeServerMessage({ type: 'caught-up', seq: 1 })
-    expect(() => decodeClientMessage(server)).toThrow()
+    expect(decodeClientMessage(server)).toEqual(Result.fail({ code: 'bad-frame' }))
   })
 })

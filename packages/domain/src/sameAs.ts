@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { Result, Schema } from 'effect'
 import type { FuzzyDate } from './dates'
 import { DESCENT_TYPES, indexTree } from './tree'
 import {
@@ -12,7 +12,6 @@ import {
 } from './ids'
 import { birthDate, displayName, isMatchCandidate } from './person'
 import { PersonSummary, type SameAsLink, type TreeState } from './records'
-import { err, ok, type Result } from './result'
 import { parentsOf } from './graph'
 
 /** A person in a specific tree: the global key for cross-tree discovery. */
@@ -154,20 +153,20 @@ export interface ConfirmInput {
  * The user confirms that two people are the same. Both sides start private. Placeholders cannot
  * be linked: an "Unknown father" in two trees says nothing about who he was (brief 13).
  */
-export const confirmSameAs = (input: ConfirmInput): Result<SameAsProposal, SameAsError> => {
+export const confirmSameAs = (input: ConfirmInput): Result.Result<SameAsProposal, SameAsError> => {
   const { a, b } = input
-  if (a.ref.treeId === b.ref.treeId) return err({ code: 'same-tree' })
+  if (a.ref.treeId === b.ref.treeId) return Result.fail({ code: 'same-tree' })
   const personA = a.tree.persons[a.ref.personId]
   const personB = b.tree.persons[b.ref.personId]
-  if (!personA || !personB) return err({ code: 'missing-person' })
-  if (personA.isPlaceholder || personB.isPlaceholder) return err({ code: 'placeholder' })
+  if (!personA || !personB) return Result.fail({ code: 'missing-person' })
+  if (personA.isPlaceholder || personB.isPlaceholder) return Result.fail({ code: 'placeholder' })
   if (!isMatchCandidate(personA) || !isMatchCandidate(personB)) {
-    return err({ code: 'missing-person' })
+    return Result.fail({ code: 'missing-person' })
   }
   const aboutA = personSummary(a.tree, a.ref.personId)
   const aboutB = personSummary(b.tree, b.ref.personId)
-  if (!aboutA || !aboutB) return err({ code: 'missing-person' })
-  return ok({
+  if (!aboutA || !aboutB) return Result.fail({ code: 'missing-person' })
+  return Result.succeed({
     id: input.id,
     refA: a.ref,
     refB: b.ref,
@@ -188,11 +187,11 @@ const moveSide = (
   side: Side,
   from: readonly SideStatus[],
   next: SideState,
-): Result<SameAsProposal, SameAsError> => {
+): Result.Result<SameAsProposal, SameAsError> => {
   const current = proposal.sides[side]
   if (!from.includes(current.status))
-    return err({ code: 'wrong-state', side, status: current.status })
-  return ok({ ...proposal, sides: { ...proposal.sides, [side]: next } })
+    return Result.fail({ code: 'wrong-state', side, status: current.status })
+  return Result.succeed({ ...proposal, sides: { ...proposal.sides, [side]: next } })
 }
 
 /** private → pending: the side's 'same-as' suggestion was posted to that tree's inbox. */

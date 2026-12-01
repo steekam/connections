@@ -7,6 +7,7 @@ import {
   type CommandResult,
 } from '@tawi/domain'
 import { syntheticTree } from '@tawi/domain/fixtures'
+import { Result } from 'effect'
 import { expect, test } from 'vitest'
 import * as Y from 'yjs'
 import { readTree, writeTreeChange } from '../src/index'
@@ -38,7 +39,7 @@ test('5,000 people: document size, one-field updates and a new phone’s load ti
   const [, write] = await timed(() => {
     const before = readTree(owner.replica.docs).state
     const next = { ...state, meta: { ...state.meta, title: 'Synthetic' } }
-    expect(writeTreeChange(owner.replica.docs, before, next).ok).toBe(true)
+    expect(Result.isSuccess(writeTreeChange(owner.replica.docs, before, next))).toBe(true)
   })
   const [, publish] = await timed(async () => {
     await owner.flush()
@@ -98,8 +99,8 @@ test('5,000 people: document size, one-field updates and a new phone’s load ti
     details!.on('update', record)
     const current = owner.state()
     const result = step(current)
-    if (!result.ok) throw new Error(label)
-    const [, ms] = await timed(() => writeTreeChange(owner.replica.docs, current, result.value))
+    if (Result.isFailure(result)) throw new Error(label)
+    const [, ms] = await timed(() => writeTreeChange(owner.replica.docs, current, result.success))
     main.off('update', record)
     details!.off('update', record)
     await owner.flush()

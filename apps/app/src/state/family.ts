@@ -23,6 +23,7 @@ import {
   type DocName,
   type TreeDocs,
 } from '@tawi/sync'
+import { Result } from 'effect'
 import { createSignal } from 'solid-js'
 import { TawiDb } from '../data/db'
 import { createTreeRepo, type DeviceRecord, type DocUpdate, type TreeRepo } from '../data/tree-repo'
@@ -261,10 +262,10 @@ export const startFamily = (title: string): void => {
 export const change = (message: string, step: Step): Commit => {
   if (shared && !shared.mayEdit()) {
     showToast('You can look at this family, but not change it.')
-    return { ok: false, violations: [{ code: 'view-only' }] }
+    return Result.fail([{ code: 'view-only' }])
   }
   const result = session!.commit(step)
-  if (result.ok) undoStack.push({ message, undo: result.undo })
+  if (Result.isSuccess(result)) undoStack.push({ message, undo: result.success.undo })
   return result
 }
 

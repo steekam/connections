@@ -1,13 +1,11 @@
 import type { RuleViolation, Step, Tombstone, TreeState } from '@tawi/domain'
-import { readTree, writeTreeChange, type TreeDocs } from '@tawi/sync'
+import { readTree, writeTreeChange, type TreeDocs, type WriteError } from '@tawi/sync'
+import { Result } from 'effect'
 
-export type Refusal =
-  | RuleViolation
-  | { code: 'newer-schema' }
-  | { code: 'needs-details' }
-  | { code: 'view-only' }
+/** Everything that can stop a change: a domain rule, a write the documents refuse, or access. */
+export type Refusal = RuleViolation | WriteError | { code: 'view-only' }
 
-export type Commit = { ok: true; undo: () => void } | { ok: false; violations: Refusal[] }
+export type Commit = Result.Result<{ undo: () => void }, Refusal[]>
 
 /**
  * `before`, plus a tombstone on every record the change added: records are marked removed,
@@ -59,18 +57,17 @@ export const createTreeSession = (
     commit(change: Step): Commit {
       const before = state
       const result = change(before)
-      if (!result.ok) return { ok: false, violations: result.error }
-      const after = result.value
+      if (Result.isFailure(result)) return Result.fail(result.failure)
+      const after = result.success
       const written = writeTreeChange(docs, before, after)
-      if (!written.ok) return { ok: false, violations: [{ code: written.error.code }] }
+      if (Result.isFailure(written)) return Result.fail([written.failure])
       refresh()
-      return {
-        ok: true,
+      return Result.succeed({
         undo: () => {
           writeTreeChange(docs, after, reverted(before, after, tombstone()))
           refresh()
         },
-      }
+      })
     },
   }
 }

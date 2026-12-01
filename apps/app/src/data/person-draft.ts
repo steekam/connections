@@ -19,6 +19,7 @@ import {
   type Step,
   type TreeState,
 } from '@tawi/domain'
+import { Result } from 'effect'
 import {
   dateFormOf,
   nameFormOf,
@@ -61,7 +62,7 @@ export type DraftErrors = { name?: string; birth?: string; death?: string }
 
 type Dates = Record<LifeMoment, FuzzyDate | null | undefined>
 
-type Checked = { ok: true; dates: Dates } | { ok: false; errors: DraftErrors }
+type Checked = Result.Result<Dates, DraftErrors>
 
 const check = (
   draft: PersonDraft,
@@ -72,16 +73,13 @@ const check = (
   if (nameNeeded && !nameFromForm(draft.name)) errors.name = 'Type a first name.'
   const birth = parseDate(draft.birth, previous?.birth)
   const death = parseDate(draft.death, previous?.death)
-  if (!birth.ok) errors.birth = birth.error
-  if (draft.lifeStatus === 'deceased' && !death.ok) errors.death = death.error
-  if (errors.name || errors.birth || errors.death) return { ok: false, errors }
-  return {
-    ok: true,
-    dates: {
-      birth: birth.ok ? birth.date : undefined,
-      death: death.ok ? death.date : undefined,
-    },
-  }
+  if (Result.isFailure(birth)) errors.birth = birth.failure
+  if (draft.lifeStatus === 'deceased' && Result.isFailure(death)) errors.death = death.failure
+  if (errors.name || errors.birth || errors.death) return Result.fail(errors)
+  return Result.succeed({
+    birth: Result.isSuccess(birth) ? birth.success : undefined,
+    death: Result.isSuccess(death) ? death.success : undefined,
+  })
 }
 
 const cite = (id: PersonId, toldBy: string): Step[] => {
@@ -92,7 +90,7 @@ const cite = (id: PersonId, toldBy: string): Step[] => {
       const known = Object.values(state.sources).find((s) => s.title === title && s.kind === 'oral')
       const sourceId = known?.id ?? newId('source')
       const citations = state.persons[id]?.citations ?? []
-      if (citations.some((c) => c.sourceId === sourceId)) return { ok: true, value: state }
+      if (citations.some((c) => c.sourceId === sourceId)) return Result.succeed(state)
       return chain(state, [
         ...(known
           ? []
@@ -117,14 +115,12 @@ const moment =
       randomIds,
     )
 
-export type NewPerson =
-  | { ok: true; person: Person; details: Step[] }
-  | { ok: false; errors: DraftErrors }
+export type NewPerson = Result.Result<{ person: Person; details: Step[] }, DraftErrors>
 
 /** A new person, plus the steps to run once the person is in the tree. */
 export const newPerson = (draft: PersonDraft, stamp: PlaceholderInput): NewPerson => {
   const checked = check(draft, true)
-  if (!checked.ok) return checked
+  if (Result.isFailure(checked)) return Result.fail(checked.failure)
   const clan = draft.clan.trim()
   const person = createPerson({
     names: [nameFromForm(draft.name)!],
@@ -134,18 +130,17 @@ export const newPerson = (draft: PersonDraft, stamp: PlaceholderInput): NewPerso
     ...stamp,
   })
   const died = draft.lifeStatus === 'deceased'
-  return {
-    ok: true,
+  return Result.succeed({
     person,
     details: [
-      moment(person.id, 'birth', checked.dates.birth, draft.birthPlace),
-      ...(died ? [moment(person.id, 'death', checked.dates.death, draft.deathPlace)] : []),
+      moment(person.id, 'birth', checked.success.birth, draft.birthPlace),
+      ...(died ? [moment(person.id, 'death', checked.success.death, draft.deathPlace)] : []),
       ...cite(person.id, draft.toldBy),
     ],
-  }
+  })
 }
 
-export type PersonEdit = { ok: true; steps: Step[] } | { ok: false; errors: DraftErrors }
+export type PersonEdit = Result.Result<{ steps: Step[] }, DraftErrors>
 
 /** Only what the person changed on the form, so nothing else in the tree is rewritten. */
 export const editsOf = (state: TreeState, id: PersonId, draft: PersonDraft): PersonEdit => {
@@ -156,12 +151,12 @@ export const editsOf = (state: TreeState, id: PersonId, draft: PersonDraft): Per
     ...(details.birth.date ? { birth: details.birth.date } : {}),
     ...(details.death.date ? { death: details.death.date } : {}),
   })
-  if (!checked.ok) return checked
+  if (Result.isFailure(checked)) return Result.fail(checked.failure)
 
   const previous = primaryName(person)
   const name = nameFromForm(draft.name, previous)
   const nameChanged = JSON.stringify(name?.parts) !== JSON.stringify(previous?.parts)
-  if (!name && previous) return { ok: false, errors: { name: 'Type a name.' } }
+  if (!name && previous) return Result.fail({ name: 'Type a name.' })
   const nameId = person.primaryNameId ?? newId('name')
   const clan = draft.clan.trim()
 
@@ -177,14 +172,13 @@ export const editsOf = (state: TreeState, id: PersonId, draft: PersonDraft): Per
   const changedMoment = (type: LifeMoment): Step[] => {
     const placeKey = type === 'birth' ? 'birthPlace' : 'deathPlace'
     const place = draft[placeKey].trim() === before[placeKey] ? undefined : draft[placeKey]
-    const date = checked.dates[type]
+    const date = checked.success[type]
     return date === undefined && place === undefined ? [] : [moment(id, type, date, place)]
   }
 
   // Someone marked living has no death to record.
   const revived = draft.lifeStatus === 'living' && before.lifeStatus === 'deceased'
-  return {
-    ok: true,
+  return Result.succeed({
     steps: [
       ...(Object.keys(patch).length > 0 ? [(s: TreeState) => editPerson(s, id, patch)] : []),
       ...changedMoment('birth'),
@@ -192,5 +186,5 @@ export const editsOf = (state: TreeState, id: PersonId, draft: PersonDraft): Per
       ...(revived ? [moment(id, 'death', null, '')] : []),
       ...cite(id, draft.toldBy),
     ],
-  }
+  })
 }

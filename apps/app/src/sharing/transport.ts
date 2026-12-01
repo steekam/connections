@@ -1,5 +1,6 @@
 /** The sync engine's `Transport` over the Worker's WebSocket. */
 import { decodeServerMessage, encodeClientMessage, type Transport } from '@tawi/sync/protocol'
+import { Result } from 'effect'
 
 export const webSocketTransport = (
   treeId: string,
@@ -16,7 +17,6 @@ export const webSocketTransport = (
     url.protocol = url.protocol === 'http:' ? 'ws:' : 'wss:'
     const socket = new WebSocket(url)
     socket.binaryType = 'arraybuffer'
-    socket.onmessage = (event) => message(decodeServerMessage(new Uint8Array(event.data)))
     await new Promise<void>((resolve, reject) => {
       socket.onopen = () => resolve()
       socket.onclose = () => {
@@ -33,6 +33,13 @@ export const webSocketTransport = (
       socket.onclose = null
       socket.close()
       lost()
+    }
+    socket.onmessage = (event) => {
+      const decoded = decodeServerMessage(new Uint8Array(event.data))
+      // A frame this build cannot read means the stream is out of step: reconnect and re-sync
+      // rather than ignore it and keep a connection that silently drops what the server says.
+      if (Result.isFailure(decoded)) return drop()
+      message(decoded.success)
     }
     window.addEventListener('offline', drop)
     socket.onclose = lost

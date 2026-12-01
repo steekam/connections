@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { Result, Schema } from 'effect'
 import { describe, expect, test } from 'vitest'
 import {
   addPerson,
@@ -111,7 +111,7 @@ describe('Suggestion → Review → Apply', () => {
     const view = { suggestion, status: 'pending' as const }
     expect(
       reviewSuggestion(base, view, { reviewer: viewer, reviewerRole: 'viewer', at, accept: [0] }),
-    ).toMatchObject({ ok: false, error: { code: 'not-allowed' } })
+    ).toMatchObject({ _tag: 'Failure', failure: { code: 'not-allowed' } })
     // A forged review by a viewer in the stream is ignored.
     const forged: InboxItem = {
       type: 'review',
@@ -147,15 +147,15 @@ describe('Suggestion → Review → Apply', () => {
     if (!view) throw new Error('no view')
     expect(
       reviewSuggestion(base, view, { reviewer: by, reviewerRole: 'owner', at, accept: [0] }),
-    ).toMatchObject({ ok: false, error: { code: 'already-decided' } })
+    ).toMatchObject({ _tag: 'Failure', failure: { code: 'already-decided' } })
   })
 
   test('only the proposer withdraws', () => {
     const suggestion = unwrap(propose())
     const view = { suggestion, status: 'pending' as const }
     expect(withdrawSuggestion(view, editor, at)).toMatchObject({
-      ok: false,
-      error: { code: 'not-allowed' },
+      _tag: 'Failure',
+      failure: { code: 'not-allowed' },
     })
     const withdraw = unwrap(withdrawSuggestion(view, viewer, at))
     expect(foldInbox([suggestion, withdraw], roleAt).get(suggestion.id)?.status).toBe('withdrawn')
@@ -183,10 +183,10 @@ describe('Suggestion → Review → Apply', () => {
 
   test('sources: relative, match, same-as and import work; voice is reserved', () => {
     for (const source of ['relative', 'match', 'same-as', 'import'] as const)
-      expect(propose(addDaughter, source).ok).toBe(true)
+      expect(Result.isSuccess(propose(addDaughter, source))).toBe(true)
     expect(propose(addDaughter, 'voice')).toMatchObject({
-      ok: false,
-      error: { code: 'source-not-enabled' },
+      _tag: 'Failure',
+      failure: { code: 'source-not-enabled' },
     })
   })
 
@@ -200,8 +200,8 @@ describe('Suggestion → Review → Apply', () => {
         createdAt: at,
         changes: addDaughter,
       }),
-    ).toMatchObject({ ok: false, error: { code: 'not-allowed' } })
-    expect(propose([])).toMatchObject({ ok: false, error: { code: 'no-changes' } })
+    ).toMatchObject({ _tag: 'Failure', failure: { code: 'not-allowed' } })
+    expect(propose([])).toMatchObject({ _tag: 'Failure', failure: { code: 'no-changes' } })
     const suggestion = unwrap(propose())
     expect(
       reviewSuggestion(
@@ -209,7 +209,7 @@ describe('Suggestion → Review → Apply', () => {
         { suggestion, status: 'pending' },
         { reviewer: editor, reviewerRole: 'editor', at, accept: [5] },
       ),
-    ).toMatchObject({ ok: false, error: { code: 'bad-change-index', index: 5 } })
+    ).toMatchObject({ _tag: 'Failure', failure: { code: 'bad-change-index', index: 5 } })
   })
 
   test('remove and edit changes run through the same commands', () => {

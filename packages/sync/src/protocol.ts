@@ -3,7 +3,7 @@
  * §2.4), and the binary frame each message travels in. No Yjs and no libsodium, so the Worker can
  * import it. Both sides decode with these schemas and trust nothing else.
  */
-import { Schema } from 'effect'
+import { Result, Schema } from 'effect'
 
 const Bytes = Schema.Uint8Array
 const Seq = Schema.Int
@@ -127,11 +127,29 @@ const decodeFrame = (frame: Uint8Array): unknown => {
 export const encodeClientMessage = (message: ClientMessage): Uint8Array => encodeFrame(message)
 export const encodeServerMessage = (message: ServerMessage): Uint8Array => encodeFrame(message)
 
-const decodeClient = Schema.decodeUnknownSync(ClientMessage)
-const decodeServer = Schema.decodeUnknownSync(ServerMessage)
+const decodeClient = Schema.decodeUnknownResult(ClientMessage)
+const decodeServer = Schema.decodeUnknownResult(ServerMessage)
 
-/** Throws for a frame that is not a message. */
-export const decodeClientMessage = (frame: Uint8Array): ClientMessage =>
-  decodeClient(decodeFrame(frame))
-export const decodeServerMessage = (frame: Uint8Array): ServerMessage =>
-  decodeServer(decodeFrame(frame))
+/** A frame that is not a message this build understands: corrupt, or from a newer server. */
+export type BadFrame = { readonly code: 'bad-frame' }
+
+const badFrame: BadFrame = { code: 'bad-frame' }
+
+type Codec<A> = (input: unknown) => Result.Result<A, Schema.SchemaError>
+
+/**
+ * Reads the frame, then the message. A frame from a newer server is a refusal, not a throw, so
+ * each side can decide whether to close, retry or ignore.
+ */
+const decodeMessage =
+  <A>(codec: Codec<A>) =>
+  (frame: Uint8Array): Result.Result<A, BadFrame> => {
+    try {
+      return Result.mapError(codec(decodeFrame(frame)), () => badFrame)
+    } catch {
+      return Result.fail(badFrame)
+    }
+  }
+
+export const decodeClientMessage = decodeMessage(decodeClient)
+export const decodeServerMessage = decodeMessage(decodeServer)

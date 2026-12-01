@@ -8,6 +8,7 @@ import {
   type NoteId,
   type PersonId,
 } from '@tawi/domain'
+import { Result } from 'effect'
 import { createSignal, Show } from 'solid-js'
 import { explain, shortName } from '../data/words'
 import { FORM_ID, TaskForm } from '../forms/task-form'
@@ -46,8 +47,8 @@ const NoteScreen = (props: { id: PersonId; family: Family; noteId?: NoteId }) =>
               body: text,
             }),
     )
-    if (result.ok) done(person())
-    else setError(explain(currentState(), result.violations))
+    if (Result.isSuccess(result)) done(person())
+    else setError(explain(currentState(), result.failure))
   }
 
   const remove = () => {

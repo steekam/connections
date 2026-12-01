@@ -1,3 +1,4 @@
+import { Result } from 'effect'
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import {
@@ -54,7 +55,7 @@ const run = (people: readonly Person[], script: EditStep[]): TreeState => {
         break
       }
     }
-    if (result.ok) state = result.value
+    if (Result.isSuccess(result)) state = result.success
   }
   return state
 }

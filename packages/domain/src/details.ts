@@ -4,12 +4,12 @@
  * a separate "details" document under a second key. Screens read and write them only through
  * this file, so that split changes this file and not the screens.
  */
+import { Result } from 'effect'
 import { addPlace } from './annotations'
 import { chain, editPerson, type CommandResult } from './commands'
 import type { FuzzyDate } from './dates'
 import type { EventId, IdSource, PersonId, PlaceId, UnionId } from './ids'
 import type { LifeEvent, Note, Place, Source, TreeState } from './records'
-import { err } from './result'
 import { valuesOf } from './tree'
 
 export type LifeMoment = 'birth' | 'death'
@@ -92,7 +92,7 @@ export const setLifeMoment = (
   change: MomentChange,
   ids: IdSource,
 ): CommandResult => {
-  if (!state.persons[id]) return err([{ code: 'unknown-record', recordId: id }])
+  if (!state.persons[id]) return Result.fail([{ code: 'unknown-record', recordId: id }])
   const entry = eventEntry(state, id, type)
   const next: { -readonly [K in keyof LifeEvent]: LifeEvent[K] } = { ...entry?.[1], type }
   let newPlace: Place | undefined
@@ -117,7 +117,7 @@ export const setLifeMoment = (
 
   const eventId = entry ? (entry[0] as EventId) : undefined
   const empty = Object.keys(next).length === 1
-  if (empty && !eventId) return { ok: true, value: state }
+  if (empty && !eventId) return Result.succeed(state)
   // Setting the moment settles which one is right: any second birth or death goes.
   const others = Object.fromEntries(
     Object.entries(state.persons[id]!.events)

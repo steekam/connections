@@ -10,15 +10,13 @@
  */
 import {
   decodeTree,
-  err,
-  ok,
   SCHEMA_VERSION,
   type DecodeProblem,
   type NoteId,
-  type Result,
   type TreeCollection,
   type TreeState,
 } from '@tawi/domain'
+import { Result } from 'effect'
 import * as Y from 'yjs'
 import { isObject, PLAIN_COLLECTIONS, records, ROOT, same, type Plain } from './layout'
 import { emptyParts, splitTree, type Parts } from './split'
@@ -305,11 +303,11 @@ const write = (
   before: TreeState | undefined,
   next: TreeState,
   { origin, asOf = new Date() }: WriteOptions,
-): Result<void, WriteError> => {
+): Result.Result<void, WriteError> => {
   const version = schemaVersionOf(docs.main)
   // An older app must not write over a newer document: it goes read-only and asks to update.
   if (version !== undefined && version > SCHEMA_VERSION) {
-    return err({ code: 'newer-schema', version })
+    return Result.fail({ code: 'newer-schema', version })
   }
   const after = splitTree(next, asOf)
   let sources: Sources
@@ -324,7 +322,7 @@ const write = (
   } else {
     // Without details access nothing moves between documents: whole records go to the main one,
     // once it is certain the change adds nothing restricted.
-    if (writesRestricted(before, after.details)) return err({ code: 'needs-details' })
+    if (writesRestricted(before, after.details)) return Result.fail({ code: 'needs-details' })
     sources = {
       before: [asParts(before), emptyParts()],
       next: [next, emptyParts()],
@@ -333,7 +331,7 @@ const write = (
     }
   }
   writeDocs(docs, sources, origin)
-  return ok(undefined)
+  return Result.succeed(undefined)
 }
 
 /**
@@ -345,7 +343,7 @@ export const writeTreeChange = (
   before: TreeState,
   next: TreeState,
   options: WriteOptions = {},
-): Result<void, WriteError> => write(docs, before, next, options)
+): Result.Result<void, WriteError> => write(docs, before, next, options)
 
 /** New documents holding the whole tree. Only for a tree that does not exist yet. */
 export const createTreeDocs = (state: TreeState, options: WriteOptions = {}): TreeDocs => {

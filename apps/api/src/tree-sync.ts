@@ -22,6 +22,7 @@ import {
 } from '@tawi/crypto/wire'
 import { decodeClientMessage, encodeServerMessage, type ServerMessage } from '@tawi/sync/protocol'
 import { DurableObject } from 'cloudflare:workers'
+import { Result } from 'effect'
 import { bytes, equal, verifyEd25519 } from './auth/hash'
 import type { Env } from './env'
 
@@ -277,7 +278,9 @@ export class TreeSync extends DurableObject<Env> {
       return socket.close(1008, 'bad message')
     }
     try {
-      const message = decodeClientMessage(new Uint8Array(data))
+      const decoded = decodeClientMessage(new Uint8Array(data))
+      if (Result.isFailure(decoded)) return socket.close(1008, 'bad message')
+      const message = decoded.success
       if (message.type === 'hello') this.hello(socket, peer, message.lastSeq, message.logSeq)
       else await this.push(socket, peer, message.envelope)
     } catch {

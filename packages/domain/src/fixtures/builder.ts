@@ -1,3 +1,4 @@
+import { Result } from 'effect'
 import {
   addParentLink,
   addPerson,
@@ -60,8 +61,10 @@ export interface UnionOptions {
 }
 
 const must = (result: CommandResult, what: string): TreeState => {
-  if (!result.ok) throw new Error(`fixture is invalid at ${what}: ${JSON.stringify(result.error)}`)
-  return result.value
+  if (Result.isFailure(result)) {
+    throw new Error(`fixture is invalid at ${what}: ${JSON.stringify(result.failure)}`)
+  }
+  return result.success
 }
 
 /** Builds a fixture through the real commands, so every fixture passes the hard rules. */
