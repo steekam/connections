@@ -1,5 +1,5 @@
 /*
-  Tawi design tokens, "Pindo" (docs/design/direction-3.html).
+  Tawi design tokens, "Pindo" (docs/design/README.md).
   Light mode is the default. Dark mode follows the OS unless the app sets data-theme.
   Text size: the app sets data-text="bigger" or data-text="biggest" on <html>.
   Fonts are self-hosted (both are SIL OFL):

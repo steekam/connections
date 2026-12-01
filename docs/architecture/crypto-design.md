@@ -146,7 +146,7 @@ What remains: two false checks that agree (two lying helpers, or an attacker who
 
 ## 6. Roles, signing and the membership log
 
-Rewritten after crypto review #1 (H4, H5, M6, M10). The code is `membership.ts`, `acceptance.ts` and `log-wire.ts`; the byte layout is in `FORMATS.md`.
+Rewritten after crypto review #1 (H4, H5, M6, M10). The code is `membership.ts`, `acceptance.ts` and `log-wire.ts`; the byte layout is in `packages/crypto/FORMATS.md`.
 
 - The **server enforces** writes (§6.3) and **clients enforce again** (§6.2). The server's tables are a first line only; clients decide from signed data.
 - Limit: the CRDT cannot restrict an editor to "only their branch". Roles are tree-wide. Viewers propose through the inbox.

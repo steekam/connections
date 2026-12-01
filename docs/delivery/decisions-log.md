@@ -4,7 +4,7 @@ Builders record here the choices they made when the docs conflicted or something
 
 ## WP-01 Monorepo scaffold (2026-11-28)
 
-1. **Sync uses Yjs, not the record CRDT.** `repo-layout.md` and `stack.md` still describe our own CRDT. Brief decision 19 wins (decision 24). `packages/sync` depends on `yjs` 13.6.33 and keeps it behind its own interface.
+1. **Sync uses Yjs, not the record CRDT.** Brief decision 19 wins over the stack spec's own record CRDT (decision 24). `packages/sync` depends on `yjs` 13.6.33 and keeps it behind its own interface.
 2. **Package scope stays `@tawi/*`.** `repo-layout.md` uses it, and brief decision 18 makes "Connections" the internal codename. The product name Tawi appears in the README, page titles and the root package name. To reverse: find and replace `@tawi/` across `package.json` files, imports, `mise.toml` and `.oxlintrc.json`.
 3. **API tests run in Node for now, not in workerd.** `@cloudflare/vitest-pool-workers` 0.23.0 (latest) needs Vitest 4, and the stack pins Vitest 5.1.2. The health test calls the Hono app with `app.request()`. WP-07 must either pin Vitest 4 in `apps/api` only or wait for a pool-workers release that supports Vitest 5.
 4. **Libraries have no build step.** Each package in `packages/` exports `./src/index.ts`. Vite, wrangler and Vitest compile it directly. Add a build only if something outside the monorepo needs to consume a package.
@@ -89,8 +89,8 @@ byte and keep the old reader.
 
 ## WP-10 App shell (2026-11-29)
 
-1. **Solid equivalents for the React libraries in `stack.md`** (brief 26). `@solidjs/router` 2.0.1 replaces TanStack Router, and Solid signals replace Zustand. `dexie-react-hooks` has no replacement yet; WP-12 should wrap Dexie's `liveQuery` in a signal. Long lists and tree layout libraries wait for the packages that need them. Primitive behaviours come from `@ui-sdk/solid` and `@ui-sdk/core` 0.1.0-beta.17 (beta, pinned exactly; the agent skill is recorded in `skills-lock.json`).
-2. **Fonts are Archivo and Atkinson Hyperlegible Next** (brand), not Noto Sans (`stack.md`). Both are self-hosted through `@fontsource-variable`.
+1. **Solid equivalents for the React libraries in the original stack spec** (brief 26). `@solidjs/router` 2.0.1 replaces TanStack Router, and Solid signals replace Zustand. `dexie-react-hooks` has no replacement yet; WP-12 should wrap Dexie's `liveQuery` in a signal. Long lists and tree layout libraries wait for the packages that need them. Primitive behaviours come from `@ui-sdk/solid` and `@ui-sdk/core` 0.1.0-beta.17 (beta, pinned exactly; the agent skill is recorded in `skills-lock.json`).
+2. **Fonts are Archivo and Atkinson Hyperlegible Next** (brand). Noto Sans was the original recommendation. Both are self-hosted through `@fontsource-variable`.
 3. **Sizes follow the brand tokens.** Body text is 20/24/28 px (Normal, Bigger, Biggest) and targets are 56 px. This replaces the roadmap's 48 px targets and the 18/20 px pair in `screens.md`. The header and tab captions stop growing at 21 px so that four tabs still fit a 390 px phone.
 4. **The CSP now names a Trusted Types policy, `tawi`.** WP-07's policy requires Trusted Types but named only `default dompurify react-pdf`, which would leave the app blank in Chrome. `apps/app/src/pwa/trusted-types.ts` creates `tawi`, gives it to Solid for compiled templates, and lets it sign only `/sw.js`. I changed `apps/api/src/http/security-headers.ts` and `_headers`. `deployment.md` still shows the old line. We did not use a `default` policy, because it would apply to every string sink on the page. WP-18 or the API owner can drop `react-pdf` and `default` once print no longer needs them.
 5. **The app registers the service worker itself.** `virtual:pwa-register` passes a plain string, which Trusted Types refuses. A new version waits until the person taps "Update now". Signature checks in `sw.ts` stay stubbed until WP-17.
@@ -141,7 +141,7 @@ Rules, ranking and timings are in `packages/search/README.md`.
 
 **Differences from the specs**
 
-1. **Search is its own package, `packages/search` (`@tawi/search`).** `repo-layout.md`, `stack.md` and the roadmap put `normaliseName()` and the index builder in `domain`. A separate package keeps MiniSearch out of bundles that only need types. `normaliseName` is exported from `@tawi/search`.
+1. **Search is its own package, `packages/search` (`@tawi/search`).** `repo-layout.md` and the roadmap put `normaliseName()` and the index builder in `domain`. A separate package keeps MiniSearch out of bundles that only need types. `normaliseName` is exported from `@tawi/search`.
 2. **Only MiniSearch's radix tree (`minisearch/SearchableMap`) is used, not its `MiniSearch` class** (`search-and-matching.md` §1 and §2.6). The package keeps the postings and ranks hits itself. With `MiniSearch.search()`, a query on 50,000 people took 45–315 ms, because it scores and allocates a result for every match; now the slowest takes under 30 ms. Strict exact > prefix > phonetic > fuzzy tiers leave no use for its BM25 score or field boosts. To reverse: rewrite `postings.ts` and `match.ts` over `MiniSearch`.
 3. **The saved index is the package's own JSON, not `MiniSearch.toJSON()`.** It holds each person's strings; keys are recomputed on load. `INDEX_VERSION` must be bumped when folding, keys, aliases or entry contents change.
 4. **Caching the index (`search-and-matching.md` §2.7) buys little.** Loading (1.1–1.6 s for 50,000) costs nearly as much as building (1.3–1.9 s), and the app still calls `setTree` afterwards. No state vectors are needed: `setTree` compares entries and re-indexes only what changed.
@@ -159,7 +159,7 @@ Rules, ranking and timings are in `packages/search/README.md`.
 
 ## Crypto review #1 fixes (2026-11-29)
 
-The design is in `crypto-design.md`, the layouts in `packages/crypto/FORMATS.md`, and the finding-by-finding status at the end of `crypto-review-1.md`. Choices that differ from the review's wording:
+The design is in `crypto-design.md`, the layouts in `packages/crypto/FORMATS.md`, and the finding-by-finding status in `crypto-reviews.md`. Choices that differ from the review's wording:
 
 1. **Format version stays 1.** Many layouts changed, but nothing was ever stored in them.
 2. **The log chain hashes with SHA-256**, not BLAKE2b, so the Worker can check `prevHash` with WebCrypto and no libsodium.
@@ -176,7 +176,7 @@ The design is in `crypto-design.md`, the layouts in `packages/crypto/FORMATS.md`
 
 ## WP-12 Tree editor and simple list view (2026-11-29)
 
-Screenshots at 390px are in `docs/delivery/screens/wp12/`.
+Screenshots from this work were retired in the 2026-12-01 docs cleanup; see `docs/design/applied/` for the current screens.
 
 **Storage**
 
@@ -237,7 +237,7 @@ Screenshots at 390px are in `docs/delivery/screens/wp12/`.
 
 ## WP-13 Tree view (2026-11-29)
 
-Screenshots are in `docs/delivery/screens/wp13/` (390px and 1280px; light, dark, biggest writing).
+Screenshots from this work were retired in the 2026-12-01 docs cleanup; see `docs/design/applied/` for the current screens.
 
 **Layout**
 
@@ -249,7 +249,7 @@ Screenshots are in `docs/delivery/screens/wp13/` (390px and 1280px; light, dark,
 
 **Screen**
 
-6. **Our own pointer, wheel and keyboard handling instead of d3-zoom** (`stack.md`). It is about 100 lines and nothing but Solid touches the SVG.
+6. **Our own pointer, wheel and keyboard handling instead of d3-zoom** . It is about 100 lines and nothing but Solid touches the SVG.
 7. **Layout always runs in a Web Worker** (`chart/layout.worker.ts`). `pwa/trusted-types.ts` now signs the worker's address as well as `/sw.js`, and `vite.config.ts` builds workers as ES modules.
 8. **The bottom bar has four buttons** (Find, Me, Smaller, Bigger) instead of one primary button (screens.md rule 1). "Add someone" moved to the header menu. The `/family/tree` placeholder left `screens/registry.ts`.
 9. **Tap opens the person's page.** To centre someone else, use Find, "Show in the tree" on their page, or "Show the tree" from the list. Back returns to the same view.
@@ -269,7 +269,7 @@ Screenshots are in `docs/delivery/screens/wp13/` (390px and 1280px; light, dark,
 
 ## WP-16 Search and "How are we related?" (2026-11-29)
 
-Screenshots at 390px are in `docs/delivery/screens/wp16/`.
+Screenshots from this work were retired in the 2026-12-01 docs cleanup; see `docs/design/applied/` for the current screens.
 
 **Finder**
 

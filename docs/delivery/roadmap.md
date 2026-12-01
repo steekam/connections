@@ -1,5 +1,8 @@
 # Roadmap: work packages for stages 3–5
 
+Stage 3 (the MVP) shipped on 2026-11-30; see `docs/handover.md` for where the build stands. This
+file is still the plan for stages 4 and 5, and the package list is the record of what was built.
+
 ## How to read this
 
 The work is split into small packages (WPs), each sized for one autonomous coding agent working one to three nights. Each package has:
@@ -59,7 +62,7 @@ Stage 5  Go to market
 
 ### WP-01 Monorepo scaffold 🌙
 - **Goal:** create a working, empty monorepo that follows `repo-layout.md`.
-- **Inputs:** `repo-layout.md`, `stack.md`.
+- **Inputs:** `repo-layout.md`, `../architecture/stack.md`.
 - **Outputs:**
   - `mise.toml`, `pnpm-workspace.yaml`, the oxlint and oxfmt configs and `tsconfig.base.json`.
   - The seven packages, each with a `hello` export and one test.
@@ -73,7 +76,7 @@ Stage 5  Go to market
 
 ### WP-02 Crypto core 🧑 (checkpoint: crypto review)
 - **Goal:** implement the key hierarchy and envelope format from the crypto spec in `packages/crypto`.
-- **Inputs:** the crypto spec in `docs/architecture/`, and `stack.md` (libsodium sumo).
+- **Inputs:** the crypto spec in `docs/architecture/`, and `../architecture/stack.md` (libsodium sumo).
 - **Outputs:**
   - `init()`, `generateIdentity()` and `deriveFromPhrase()` (Argon2id).
   - `seal()` and `open()` for versioned envelopes, plus `wrapTreeKey()` and `unwrapTreeKey()`.
@@ -93,7 +96,7 @@ Stage 5  Go to market
 - **Outputs:**
   - Person, Partnership (several at once or over time), ParentLink (biological, adopted, step, foster, guardian or unknown; one or two parents) and PartialDate (year only, approximate, or a range).
   - `Suggestion` with a source field (`manual`, `relative`, plus `voice` reserved for later) and `SamePersonLink` (private, proposed, approved or rejected).
-  - Valibot schemas, plus graph helpers for parents, children, partners and siblings (full, half or step).
+  - Effect Schema definitions, plus graph helpers for parents, children, partners and siblings (full, half or step).
   - Validation that rejects someone becoming their own ancestor.
 - **Acceptance:**
   - Unit tests cover every relationship type.
@@ -132,7 +135,7 @@ Stage 5  Go to market
 ### WP-07 API skeleton 🌙
 - **Goal:** the Worker shell, with no auth logic yet.
 - **Outputs:**
-  - The Hono router, D1 migration `0001_init.sql` (tables listed in `deployment.md`) and Kysely types.
+  - The Effect HTTP API contract and its handlers, D1 migration `0001_init.sql` (tables listed in `deployment.md`), and D1 queries through `@effect/sql-d1`.
   - The R2 binding and a padded-size blob upload endpoint.
   - The rate-limit binding, the redacting logger, security headers on API responses and the `_headers` file for static assets.
 - **Acceptance:**
@@ -168,7 +171,7 @@ Stage 5  Go to market
 ### WP-10 App shell 🧑 (checkpoint: look and feel)
 - **Goal:** an installable, offline-capable shell with the elder-friendly design system.
 - **Outputs:**
-  - The Vite PWA in `injectManifest` mode, a custom `sw.ts` (with update verification stubbed until WP-17) and TanStack Router routes.
+  - The Vite PWA in `injectManifest` mode, a custom `sw.ts` (with update verification stubbed until WP-17) and `@solidjs/router` routes.
   - The Dexie schema, encrypted at rest if the user approves that decision.
   - Design tokens: base type of 20px or larger, 48px targets, high contrast, plus a Simple mode and a Larger text setting.
   - The undo stack infrastructure, an install prompt helper and a `storage.persist()` request.
@@ -403,10 +406,3 @@ Stage 5  Go to market
 | 🌙 Overnight (unattended; CI green means done) | 01, 03, 05, 06, 07, 09, 12, 15, 16, 21, 22, 23, 26, 28, plus 29 after its first approval |
 | 🌙 then 🧑 (runs unattended, but a human checks wording or visuals before release) | 04, 13, 24, 25 |
 | 🧑 Checkpoint before dependent packages start | 02 (crypto review), 08 and 14 and 17 (security), 10 (look and feel), 11 (test with an elder), 18 (creating cloud resources), 19 (pilot gate), 20 (UX and security), 27 (copy), 30 (creative review), 31 (launch) |
-
-## Decisions needed
-
-1. **Is the within-tree relationship finder part of the MVP? (recommended: yes).** The brief puts the finder in stage 4. The product MVP scope makes "How are we related?" within the visible trees the core value moment. I scheduled the within-tree finder (WP-04 and WP-16) in stage 3 and the cross-tree finder (WP-22) in stage 4. *Recommendation: keep this split.*
-2. **Who reviews crypto at WP-02, WP-08 and WP-14.** *Recommendation: a separate review agent with the crypto spec, then the user. Before a public launch, pay for an external audit of `packages/crypto` and the invite and key hand-off flow.* An audit is a cost, not a business model, so it does not conflict with decision 10.
-3. **Voiceover on the explainer videos: none, synthetic, or a recorded human voice.** *Recommendation: captions-first with music and no voiceover for v1. Many viewers watch muted, and it avoids a voice-licensing decision. Add a human voice in Swahili and English later.*
-4. **Pilot families for WP-11 and WP-19.** The user must recruit 3–5 families, including at least one elder of 60 or older and one polygamous family structure.

@@ -6,19 +6,23 @@ Tawi (Swahili for "branch") is a private family-tree app. You build your family 
 
 It is an installable web app (PWA) that works offline. The server runs on Cloudflare Workers and stores only ciphertext.
 
-Status: early development. See [docs/BRIEF.md](docs/BRIEF.md) for the decisions and [docs/delivery/roadmap.md](docs/delivery/roadmap.md) for the plan.
+Status: early development, pilot build. Start at [docs/](docs/README.md): the decisions are in
+[docs/brief.md](docs/brief.md) and the current state is in [docs/handover.md](docs/handover.md).
 
 ## Layout
 
 | Path | Package | What it is |
 |---|---|---|
 | `apps/app` | `@tawi/app` | SolidJS + Vite PWA |
-| `apps/api` | `@tawi/api` | Cloudflare Worker: Hono API, sync, and the app's static assets |
+| `apps/api` | `@tawi/api` | Cloudflare Worker: Effect HTTP API, sync, and the app's static assets |
 | `apps/site` | `@tawi/site` | Astro marketing site |
 | `packages/crypto` | `@tawi/crypto` | libsodium wrapper, keys and envelopes |
-| `packages/domain` | `@tawi/domain` | Family graph types, validation, relationship finder, name search |
+| `packages/domain` | `@tawi/domain` | Family graph types, validation, relationship finder |
+| `packages/search` | `@tawi/search` | On-device name search, spelling variants and fuzzy matching |
+| `packages/api-contract` | `@tawi/api-contract` | The HTTP API contract shared by the app and the Worker |
 | `packages/sync` | `@tawi/sync` | Yjs document per tree, encrypted updates, protocol types |
-| `packages/print-templates` | `@tawi/print-templates` | On-device PDF templates |
+| `packages/print-templates` | `@tawi/print-templates` | On-device PDF templates (stub; printing is not built yet) |
+| `packages/illustrations` | `@tawi/illustrations` | Isometric illustrations, built at build time |
 | `e2e` | `e2e` | Flashwright tests (Chromium and WebKit) |
 
 "Connections" is the internal codename, and the packages use the `@tawi` scope.

@@ -4,8 +4,8 @@ This file lists every byte layout and key derivation in the package. `test/vecto
 fixed example of each, with the test secrets needed to reproduce it. A change to any layout needs a
 new version byte (or a new text prefix) and new vectors.
 
-Version 1 was revised after crypto reviews #1 and #2 (docs/architecture/crypto-review-1.md and
--2.md), before any data existed in these formats. The rule above applies from the first release.
+Version 1 was revised after crypto reviews #1 and #2 (docs/architecture/crypto-reviews.md), before
+any data existed in these formats. The rule above applies from the first release.
 
 ## 1. Rules
 

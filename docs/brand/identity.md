@@ -2,6 +2,10 @@
 
 **Chosen: Direction A, "Kanga".** The user picked it on 2026-11-28, with the name Tawi. It is the one visual world that families across East Africa know by heart, it is a family object that carries words, and its framed layout turns directly into app screens and printed flipbook pages. Tokens for it are in `tokens.css`; the brand board is `brand-board.html`.
 
+**Part-superseded on 2026-11-29.** The structure, the Fork mark, the type pairing and the rules below
+are current. The palette in this file (saffron and indigo) was replaced by the muted Pindo palette
+after the design critique; `tokens.css` and `docs/design/README.md` are the authority for colour.
+
 ## Scene that sets light or dark
 
 An elder sits outside or by a bright window in Nyeri, Kisumu or Mombasa, holding a mid-range Android phone at arm's length in strong daylight, while a grandchild leans in. Glare and weak eyesight decide the default: **light mode first**, with high-contrast ink on near-white. Dark mode exists for keepers editing at night and follows the same contrast rules.

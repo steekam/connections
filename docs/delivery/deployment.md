@@ -2,18 +2,18 @@
 
 ## Decision
 
-- **Environments:** three environments, `dev`, `preview` and `prod`, on **one Cloudflare account**. Each environment has its own D1 database, its own R2 buckets and its own Durable Object namespace, set as Wrangler environments.
-- **Workers:** two Workers. `connections-app` serves the PWA, the API and the DOs on one origin. `connections-site` serves the Astro marketing site.
+- **Environments:** one Cloudflare account. `dev` and `prod` exist; `preview` is configured but not created. Each gets its own D1 database, R2 bucket and Durable Object namespace through Wrangler environments.
+- **Workers:** two. `tawi` serves the PWA, the API and the `TreeSync` Durable Object on one origin. `tawi-site` serves the Astro marketing site.
 - **No third-party scripts in the app:** the app loads nothing from any other origin.
-- **Code integrity:** every release is a reproducible build whose hash manifest is signed and published. The service worker refuses to activate an update whose hashes do not match that signed manifest.
+- **Code integrity:** planned, not built. Every release is meant to be a reproducible build whose hash manifest is signed and published, with the service worker refusing an update that does not match. `apps/app/src/sw.ts` is a stub until WP-17.
 
 ## Environments
 
 | Env | URL | Data | Deployed by | Who uses it |
 |---|---|---|---|---|
 | dev | `localhost:5173`, proxied to `wrangler dev` on `:8787` | Local Miniflare D1, R2 and DO stored in `.wrangler/state` | Developers and agents | Agents running overnight |
-| preview | `preview.app.<domain>`, plus per-PR preview URLs | Separate D1 and R2, filled only with synthetic seed data | `deploy.yml` on push to `main` or on the `preview` label | Human checkpoints, Playwright walkthrough recordings |
-| prod | `app.<domain>` | Real ciphertext | `release.yml` on a `v*` tag, with a required reviewer | Families |
+| preview | `preview.app.<domain>`, plus per-PR preview URLs | Separate D1 and R2, synthetic seed data only | Not created yet (WP-18) | Human checkpoints |
+| prod | `tawi.steekam.workers.dev` until a domain is bought | Real ciphertext | `mise run deploy:prod`, run from this Mac (pilot) | Families |
 
 `prod` never receives seed data, and `preview` never receives real data.
 
@@ -33,9 +33,11 @@ The domain name waits on the brand worker's shortlist. Every config below uses `
 
 ### `apps/api/wrangler.jsonc` (outline)
 
+The file itself is the authority; this outline shows the shape.
+
 ```jsonc
 {
-  "name": "connections-app",
+  "name": "connections-app", // production names this Worker `tawi`
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -70,30 +72,24 @@ Static asset requests are free and do not invoke the Worker, so the security hea
 
 | Class | One per | Stores (SQLite inside the DO) | Does |
 |---|---|---|---|
-| `TreeSync` | tree id | An `ops` table (seq, client_id, hlc, envelope as a BLOB), a `snapshots` pointer table pointing at R2 keys, and `members_cache` | Accepts encrypted ops from members who are authorised (the Worker checks membership in D1 and passes a signed capability), gives each op a sequence number, stores it, broadcasts it over hibernated WebSockets, and serves `since(seq)` to clients catching up. A client uploads a snapshot to R2 after it compacts, and the DO then prunes the ops older than that snapshot. **It never decrypts anything** |
+| `TreeSync` | tree id | `log` (the membership log), `certificates`, `envelopes`, `streams`, `wraps`, `keyrings`, `meta` | Accepts signed entries from members the Worker has already authorised, gives the log a sequence number, and broadcasts and replays envelopes over hibernated WebSockets. Nothing is pruned in the pilot. **It never decrypts anything** |
 
 If groups or presence need more DO classes later, add them with new `migrations` tags. Never rename a class; use `renamed_classes` if a rename is unavoidable.
 
 ### D1, which stores metadata only
 
-These are the tables in migration `0001_init.sql`:
+`apps/api/migrations/` is the authority for table shapes. The tables fall into four groups:
 
-- `accounts`: id, created_at, auth_kind, public keys (identity and exchange), and a wrapped key bundle (ciphertext).
-- `credentials`: passkey credential id, public key and counter, or an OPAQUE registration record.
-- `email_identities`: account_id, the email address, verified_at. **The plaintext email is kept separate from the account row**, so it can be deleted on request without breaking the account.
-- `trees`: id, owner_account_id, created_at, and the current key epoch.
-- `memberships`: tree_id, account_id, role (owner, editor, viewer), the wrapped tree key for this epoch (ciphertext), and added_by.
-- `invites`: id, tree_id, a hash of the token, role, expires_at, accepted_by. An invite holds no key material (see Email below).
-- `same_person_proposals`: id, from_tree, to_tree, proposer, status, and an envelope encrypted to editors of the target tree (brief decision 9).
-- `blobs`: r2_key, tree_id, size, created_at.
-- `waitlist`: email, created_at, source. This table belongs to the site and is kept apart from the app tables.
-- `sessions`: id, account_id, expires_at, device label (ciphertext).
+- **Accounts:** `accounts`, `password_logins`, `passkeys`, `devices`, `device_certificates`, `device_pairings`, `account_identities`, `sessions`. Public keys and wrapped key bundles are ciphertext; the plaintext email lives in `account_emails`, apart from the account row, so deleting it does not break the account.
+- **Recovery:** `recovery_kits`, `recovery_shares`, `recovery_requests`, `recovery_responses`. Recovery routes answer 404 in the pilot.
+- **Trees:** `trees`, `tree_members`, `tree_key_wraps`, `tree_keyrings`, `tree_group_grants`, `membership_log`, `groups`, `group_members`, `group_key_wraps`. `membership_log` is the signed hash chain the readers and `checkLogAppend` check.
+- **Other:** `invites`, `invite_redemptions`, `blobs`, `auth_failures`, `webauthn_challenges`, `feedback`.
 
 Migrations are plain SQL files in `apps/api/migrations/NNNN_name.sql` and are applied with `wrangler d1 migrations apply`. The rules:
 
 - Every migration must be safe to run before the code that uses it is deployed: expand first, then contract.
 - CI applies every migration to an empty local D1 database and runs the API tests.
-- Before applying a migration in prod, release.yml records a D1 Time Travel bookmark so the database can be restored to that point.
+- Before applying a migration in prod, record a D1 Time Travel bookmark so the database can be restored to that point.
 
 ### R2
 
@@ -143,7 +139,7 @@ Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), us
 
 In any web app with end-to-end encryption, whoever controls the server can serve a modified bundle that copies keys as they are typed or unwrapped. A web app cannot fully solve this today. We reduce the risk in layers and state the remaining risk in plain words on the security page.
 
-1. **Reproducible builds.** These require a pinned lockfile, a pinned Node version through mise, a fixed `SOURCE_DATE_EPOCH`, no build-time randomness and sorted chunk names. `mise run verify:build` rebuilds the app from a git tag and must produce byte-identical `dist/`. CI runs the build twice and compares the results on every release.
+1. **Reproducible builds.** These require a pinned lockfile, a pinned Node version through mise, a fixed `SOURCE_DATE_EPOCH`, no build-time randomness and sorted chunk names. `mise run verify:build` exists; CI does not yet run the build twice, and nothing is published from a tag.
 2. **A published, signed manifest.** `dist-manifest.json` lists the SHA-256 of every file. It is signed with keyless Sigstore cosign, which records the signature in the public Rekor transparency log. The manifest is attached to the GitHub release and mirrored at `<domain>/security/releases`. Anyone can then check that the bytes served at `app.<domain>` match a signed public release.
 3. **The service worker pins the bundle.** After the first install, the service worker serves every asset from its own cache. When an update arrives, it fetches the new manifest, checks the signature against a **release public key built into the installed service worker** (trust on first use), checks each new asset's hash, and only then activates the update. Two limits remain:
    - A malicious server can still replace `sw.js` itself, because the browser re-fetches it at least every 24 hours. The new service worker must therefore also show the user a "New version vX.Y" notice that links to the changelog, which makes a silent change visible.
@@ -202,7 +198,7 @@ The device of each member also holds a full encrypted copy of the tree, which is
 
 ## Cost estimate
 
-Costs are monthly, at Cloudflare list prices as of 2026-11-28. The app has no business model (brief decision 10), so these are running costs only. The detailed breakdown is in `stack.md`.
+Costs are monthly, at Cloudflare list prices as of 2026-11-28. The app has no business model (brief decision 10), so these are running costs only. The detailed breakdown is in `../architecture/stack.md`.
 
 | Users | Workers, DO and D1 | R2 | Email | Off-site backup | **Total** |
 |---|---|---|---|---|---|

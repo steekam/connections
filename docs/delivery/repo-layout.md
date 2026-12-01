@@ -2,172 +2,140 @@
 
 ## Decision
 
-The repo is a **pnpm workspaces monorepo**, with Node 24 pinned by mise, lint by oxlint and format by oxfmt. These are the conventions the user already follows in `nova-takehome-fresh`, `maiven-takehome` and `my-blog-astro-port`. Those repos use pnpm workspaces with `apps/*` and `packages/*`, `mise.toml` with `node = "24"`, oxlint and oxfmt with a 100-column width, no semicolons and single quotes, and a GitHub Actions `ci.yml`. Bun appears only in `bun-playground`, a scratch project, so we do not use Bun.
+A **pnpm workspaces monorepo**: Node 24 pinned by mise, lint by oxlint, format by oxfmt, tests by
+Vitest, end-to-end tests by Flashwright, CI by GitHub Actions. These are the conventions the user
+already follows in `nova-takehome-fresh`, `maiven-takehome` and `my-blog-astro-port`. `mise.toml`,
+`package.json` and the config files are the authority for versions and task definitions; this file
+records the shape and the reasons.
 
 ## Tree
 
 ```
 connections/
-├─ mise.toml                 # tools and tasks (below)
-├─ package.json              # root scripts call mise tasks; devDeps: oxlint, oxfmt, typescript
+├─ mise.toml                 # tools and tasks
+├─ package.json              # root scripts alias the mise tasks
 ├─ pnpm-workspace.yaml       # apps/*, packages/*
 ├─ tsconfig.base.json        # strict, moduleResolution bundler, verbatimModuleSyntax
-├─ .oxlintrc.json  .oxfmtrc.json  .editorconfig
-├─ .github/workflows/ci.yml  deploy.yml  release.yml
+├─ .oxlintrc.json  .oxfmtrc.json  .oxlintignore  .editorconfig
+├─ .github/workflows/        # ci.yml, perf.yml, uptime.yml
 ├─ docs/                     # specs (this folder)
 ├─ apps/
-│  ├─ app/                   # @tawi/app   React + Vite PWA
-│  ├─ api/                   # @tawi/api   Worker: Hono API, Durable Objects, static assets of app
-│  └─ site/                  # @tawi/site  Astro marketing site + waitlist form
+│  ├─ app/                   # @tawi/app   SolidJS + Vite PWA, the screens and the service worker
+│  ├─ api/                   # @tawi/api   Worker: Effect HTTP API, TreeSync DO, app's static assets
+│  └─ site/                  # @tawi/site  Astro marketing site
 ├─ packages/
-│  ├─ crypto/                # @tawi/crypto      libsodium wrapper, key hierarchy, envelopes
-│  ├─ domain/                # @tawi/domain      types, validation, relationship calc, name search
-│  ├─ sync/                  # @tawi/sync        record CRDT, op log, client + protocol types
-│  └─ print-templates/       # @tawi/print-templates  react-pdf templates + layout reuse
-├─ e2e/                      # Playwright tests, fixtures, walkthrough scripts
-├─ videos/                   # HyperFrames projects for explainer videos
-└─ scripts/                  # build-manifest, verify-build, seed fixtures
+│  ├─ api-contract/          # @tawi/api-contract  the HTTP API, shared by app and Worker
+│  ├─ crypto/                # @tawi/crypto  libsodium wrapper, keys, envelopes, membership log
+│  ├─ domain/                # @tawi/domain  document types, commands, relationship finder
+│  ├─ illustrations/         # @tawi/illustrations  built at build time, vendored drawing kit
+│  ├─ print-templates/       # @tawi/print-templates  stub until printing is built
+│  ├─ search/                # @tawi/search  on-device name search, spelling variants
+│  └─ sync/                  # @tawi/sync   Yjs document per tree, encrypted updates, protocol
+├─ e2e/                      # Flashwright specs and fixtures
+└─ scripts/                  # build-manifest, check-bundle, verify-build, lint/tawi.js
 ```
 
-The brief names seven packages. Three of them (`app`, `api`, `site`) can be deployed, so they live in `apps/`. The other four are libraries in `packages/`.
+Three packages deploy (`app`, `api`, `site`), so they live in `apps/`. The rest are libraries.
+`crypto`, `domain`, `sync` and `api-contract` are real boundaries; `search` and `illustrations` earn
+their place; `print-templates` is a one-line stub that should be built or deleted
+(`stack.md` records the choices behind each).
 
 ## What each package owns
 
 | Package | Owns | Depends on | Must not depend on |
 |---|---|---|---|
-| `crypto` | Key generation, derivation (Argon2id), the envelope format (XChaCha20-Poly1305 with a versioned header), wrapping tree keys for members (sealed boxes and `crypto_kx`), signatures, the recovery-kit encoding, and constant-time comparison helpers | libsodium-wrappers-sumo | DOM, React, network |
-| `domain` | Types for Person, Partnership, ParentLink, Suggestion and SamePersonLink. Partial dates. Valibot schemas. The relationship finder (kinship path and naming). Name normalisation and the search index builder | — | crypto, network |
-| `sync` | Hybrid logical clock, per-field last-writer-wins merge, the op log, snapshot compaction, and the wire protocol types shared by the client and the DO. A `SyncClient` that persists ops to Dexie and talks WebSocket | domain, crypto | React |
-| `print-templates` | Wall chart, flipbook and the recovery-kit PDF. Templates are pure functions from domain data to a react-pdf document | domain, @react-pdf/renderer | app internals |
-| `app` | Screens, the service worker, the Dexie schema, the tree renderer, PWA install, and the unlock flow | everything above | — |
-| `api` | The Hono router (auth, accounts, trees, membership, invites, blobs, same-person link proposals as opaque envelopes, waitlist), the `TreeSync` DO class, D1 migrations, and serving the app's static assets | sync (protocol types only), domain (schemas only) | crypto key material, because the API never decrypts |
-| `site` | Marketing pages, the waitlist form that posts to `api`, and docs pages for security and verification | — | app |
+| `crypto` | Keys, Argon2id derivation, the envelope format, key wrapping, signatures, the membership log, the recovery-kit encoding | libsodium-wrappers-sumo, shamir-secret-sharing | `effect`, DOM, network |
+| `domain` | Document types and Effect schemas, person and relationship commands, partial dates, the relationship finder and namer | `effect` | crypto, network, `apps/*` |
+| `sync` | Yjs document per tree, envelopes, the membership-aware client, protocol decoders, reconnect backoff | `yjs`, `effect`, `@tawi/crypto`, `@tawi/domain` | `apps/*` |
+| `search` | Name normalisation, spelling variants, phonetic matching, fuzzy search | MiniSearch, double-metaphone, `@tawi/domain` | network |
+| `api-contract` | The `HttpApi` definition, its errors and payload schemas | `effect` | `@tawi/crypto`, `cloudflare:*`, `@effect/sql-d1`, `effect/sql` |
+| `api` | The HTTP handlers, auth, D1 queries through `@effect/sql-d1`, the `TreeSync` DO, migrations, the app's assets | `effect`, `@simplewebauthn/server`, `@tawi/crypto/wire` | the rest of `@tawi/crypto` |
+| `app` | Screens, the vault and Dexie schema, the tree renderer, the service worker, PWA install | everything above | server-only code |
+| `site` | Marketing pages | — | app |
+| `illustrations` | The twelve isometric drawings and their build scripts | — | app at runtime |
+| `print-templates` | Intended: wall chart, flipbook, recovery kit | `@tawi/domain` | app internals |
 
-The `api` package must not import key-handling code from `@tawi/crypto`. An oxlint `no-restricted-imports` rule enforces this, so a future change cannot quietly decrypt anything on the server.
+`apps/api` must never hold key material: it imports only `@tawi/crypto/wire` (parsing, no keys) and
+oxlint enforces this.
 
-## mise.toml
+## Tasks
 
-```toml
-[tools]
-node = "24"
-pnpm = "12.23.0"
+`mise.toml` defines every task; `pnpm <script>` and `mise run <task>` are interchangeable.
 
-[settings]
-idiomatic_version_file_enable_tools = ["node"]
-
-[tasks.install]
-run = "pnpm install --frozen-lockfile"
-
-[tasks.dev]
-description = "App (Vite) + API (wrangler dev with local D1/R2/DO)"
-run = "pnpm --parallel --filter @tawi/app --filter @tawi/api dev"
-
-[tasks."dev:site"]
-run = "pnpm --filter @tawi/site dev"
-
-[tasks.lint]
-run = "oxlint ."
-
-[tasks.format]
-run = "oxfmt"
-
-[tasks."format:check"]
-run = "oxfmt --check"
-
-[tasks.typecheck]
-run = "pnpm -r typecheck"
-
-[tasks.test]
-description = "Unit + property + worker tests"
-run = "pnpm -r test"
-
-[tasks."test:vectors"]
-run = "pnpm --filter @tawi/crypto test -- vectors"
-
-[tasks."test:e2e"]
-depends = ["build"]
-run = "pnpm --filter e2e exec playwright test"
-
-[tasks.build]
-run = "pnpm -r build && node scripts/build-manifest.mjs"
-
-[tasks."verify:build"]
-description = "Rebuild from clean and compare asset hashes with the published manifest"
-run = "node scripts/verify-build.mjs"
-
-[tasks."db:migrate:local"]
-run = "pnpm --filter @tawi/api exec wrangler d1 migrations apply connections --local"
-
-[tasks."db:migrate:preview"]
-run = "pnpm --filter @tawi/api exec wrangler d1 migrations apply connections --env preview --remote"
-
-[tasks."db:migrate:prod"]
-run = "pnpm --filter @tawi/api exec wrangler d1 migrations apply connections --env production --remote"
-
-[tasks."video:walkthroughs"]
-depends = ["build"]
-run = "pnpm --filter e2e exec playwright test --project=walkthrough"
-
-[tasks.ci]
-depends = ["format:check", "lint", "typecheck", "test", "test:e2e"]
-```
-
-The root `package.json` scripts are thin aliases, such as `"test": "mise run test"`, so `pnpm test` also works.
+| Task | What it does |
+|---|---|
+| `dev`, `dev:site` | Vite, the Worker on `wrangler dev`, and the Astro site |
+| `format`, `format:check` | oxfmt |
+| `lint` | oxlint, including the repo rules in `scripts/lint/tawi.js` |
+| `typecheck` | `tsc` in every workspace |
+| `test`, `test:vectors`, `test:perf` | Vitest: unit and property tests, the crypto vectors, the timing suites |
+| `build` | Apps and Worker bundle, then the asset manifest and the bundle-size check |
+| `verify:build` | Rebuild from clean and compare hashes with the published manifest |
+| `db:migrate:local`, `db:migrate:preview`, `db:migrate:prod` | D1 migrations |
+| `deploy:prod` | Build, migrate `tawi-prod`, deploy `tawi` and `tawi-site` |
+| `test:e2e`, `ci`, `ci:full` | Build then Flashwright; the fast gate; the fast gate plus build and end-to-end |
 
 ## Lint and format
 
-- Copy `.oxfmtrc.json` from `nova-takehome-fresh`: printWidth 100, no semicolons, single quotes, trailing commas.
-- oxlint uses the plugins `eslint`, `typescript`, `unicorn`, `oxc`, `import` and `react`, with `correctness` set to error. It adds these rules:
-  - `no-restricted-imports` in `apps/api`, blocking the crypto key modules.
-  - `no-restricted-globals` in `apps/app`, blocking `eval` and `Function`.
-  - A ban on `console.log` in `apps/api`, so logging goes through the redacting logger (see `deployment.md`).
-- There are no pre-commit hooks at the start. CI is the gate. Add husky and lint-staged later if agents keep pushing unformatted code.
+`.oxfmtrc.json` sets a 100-column width, no semicolons, single quotes and trailing commas.
 
-## CI (GitHub Actions)
+oxlint loads the `eslint`, `typescript`, `unicorn`, `oxc` and `import` plugins with `correctness` as
+error, plus a local plugin, `scripts/lint/tawi.js`:
 
-**`ci.yml`** runs on pull requests and pushes to `main`. A change that touches only `docs/` or Markdown files skips it.
+- `tawi/no-local-result` fails a hand-rolled `{ ok: true } | { ok: false }` union. Return
+  `effect/Result` instead.
+- `tawi/no-tag-sniff` fails `'_tag' in value` outside the one place that reads Effect's tag.
 
-1. `plan` reads the changed files. A pull request runs the packages changed since `origin/main` and their dependents. A change outside `apps/`, `packages/`, `e2e/` and `docs/` (root config, lockfile, scripts), or a push to `main`, runs everything.
-2. The fast gate runs in parallel: `format:check` with `lint`, `typecheck`, and unit tests. Each job uses `.github/actions/setup`, which installs the mise tools and the workspace from a pnpm store cached on the lockfile.
-3. `build` runs once and uploads `apps/app/dist`, `apps/api/dist` and `dist-manifest.json`. The bundle-size check runs after it: fail if the app's first-load JS, not counting libsodium WASM, grows more than 10% over the size recorded on `main`. The landing site builds with `build:site` on `main` and when `apps/site/` changes.
-4. `e2e` waits for the fast gate and the build, and runs only when `apps/`, `packages/` or `e2e/` changed. It downloads the build output rather than rebuilding. Pull requests run Chromium. `main` runs Chromium and WebKit in separate jobs. The Playwright browser is cached per Flashwright version. The report is uploaded when a test fails.
+Import restrictions narrow each boundary: `apps/api` cannot import key modules,
+`packages/api-contract` cannot reach server-only code, `packages/crypto` cannot import `effect`, and
+`apps/app` cannot use `eval` or `Function`. `apps/api` also bans `console`, so logging goes through
+the redacting logger. `apps/api/test/node/lint-rules.test.ts` runs deliberate violations from
+`.oxlintignore` against the rules, so a rule cannot silently stop working.
 
-**`perf.yml`** runs `mise run test:perf` nightly and on pushes to `main`. The finder perf test, the village test and the search benchmarks run there, one package at a time, with their thresholds unchanged.
+The judgement calls no rule can make are in `../coding-standards.md`.
 
-**`deploy.yml`** runs on push to `main` and on PR labels:
+## CI
 
-- PRs labelled `preview` deploy to the preview environment, using a Worker preview version and its preview URL.
-- Pushes to `main` deploy to **preview**.
-- **prod** deploys only from `release.yml`.
+**`ci.yml`** runs on pull requests and on pushes to `main`, and skips a change that touches only
+`docs/` or Markdown.
 
-**`release.yml`** runs when a `v*` tag is pushed:
+1. `plan` decides which packages changed since `origin/main` and which depend on them. A change
+   outside `apps/`, `packages/`, `e2e/` and `docs/` runs everything.
+2. `format and lint`, `typecheck` and `unit tests` run in parallel, each scoped to the changed
+   packages and their dependents.
+3. `build` runs once and uploads `apps/app/dist`, `apps/api/dist` and `dist-manifest.json`. The
+   landing site builds when `apps/site/` changes.
+4. `e2e` waits for the gate and the build, downloads the output, and runs Flashwright. Pull requests
+   run Chromium; `main` also runs WebKit.
 
-1. Build in a pinned container image.
-2. Run `verify:build` twice in separate jobs and compare the hashes, to prove the build is reproducible.
-3. Sign `dist-manifest.json` with Sigstore cosign, using keyless GitHub OIDC.
-4. Attach the manifest and signature to the GitHub release.
-5. Run `wrangler deploy --env production`.
-6. Run D1 migrations. Migrations must be backwards-compatible: expand first, contract in a later release.
+**`perf.yml`** runs `mise run test:perf` nightly and on pushes to `main`: the finder, village and
+search timing suites, one package at a time.
 
-Secrets are `CLOUDFLARE_API_TOKEN`, scoped to Workers, D1 and R2 on one account, and `CLOUDFLARE_ACCOUNT_ID`. Both are stored per GitHub environment, and the `production` environment requires a reviewer.
+**`uptime.yml`** checks the pilot once a day and emails the owner when it fails.
 
-## Test strategy
+Deployment is `mise run deploy:prod` from a machine, not from Actions; `deployment.md` records the
+production resources and why the pilot works this way.
 
-| Layer | What | Tool | Where |
-|---|---|---|---|
-| Crypto vectors | Fixed vectors for each primitive: our envelope format, key wrapping, Argon2id parameters and the recovery-kit encoding. The vectors are generated once with libsodium's reference CLI or PyNaCl and checked in as JSON. Any change to the format needs a new version byte and new vectors | Vitest | `packages/crypto/test/vectors/*.json` |
-| Crypto properties | `decrypt(encrypt(x)) == x`. Flipping any one bit makes decryption fail. A wrong key fails. Wrapping and unwrapping round-trips for N members | fast-check | `packages/crypto` |
-| Relationship finder | Properties checked: (1) the relation is symmetric under inversion (A is B's aunt ⇔ B is A's niece or nephew); (2) generated cousin graphs produce the expected degree and removal; (3) half and full siblings are classified by how many parents they share; (4) adding unrelated people never changes an existing answer; (5) the finder never loops on cycles created by bad data. A golden-file suite of 50 hand-written polygamous families covers cases with kinship names | fast-check + Vitest | `packages/domain` |
-| CRDT | Merge is commutative, associative and idempotent. Any delivery order of the same ops gives the same state. Compacting to a snapshot and replaying later ops equals replaying every op | fast-check | `packages/sync` |
-| Search | Recall fixtures for spelling variants and diacritics. Results stay under 100 ms for 50k people | Vitest bench | `packages/domain` |
-| API and DO | Auth flows, membership checks, invite lifecycle, op log ordering, hibernation and reconnect, blob upload limits. A "the server sees no plaintext" test asserts that every D1 row and R2 object contains no known plaintext marker from the fixtures | vitest-pool-workers | `apps/api` |
-| Components | Elder-mode rules: minimum font size, 48px targets, no icon-only buttons. The undo stack | Vitest + Testing Library | `apps/app` |
-| E2E | Sign up → first tree → invite → second user accepts → offline edit → reconnect → both see the merge. Revoke access. Print a PDF and check its page count. Each run also runs axe accessibility checks | Playwright (WebKit iPhone and Chromium Pixel) | `e2e/` |
-| Walkthroughs | The same flows, with `video: 'on'` and paced steps (see `roadmap.md`) | Playwright project `walkthrough` | `e2e/walkthroughs/` |
+## Tests
 
-**Fixtures:** `scripts/seed.mjs` generates realistic families, including polygamous unions, partial dates, adoptions and 5k-person trees for performance tests. The names are synthetic and must never come from real families.
+| Layer | What | Where |
+|---|---|---|
+| Crypto vectors | Fixed vectors for the formats in `packages/crypto/FORMATS.md`; a format change needs a version byte and new vectors | `packages/crypto/test/vectors.json` |
+| Crypto independence | A second small implementation of the formats over Node's crypto, so a bug cannot confirm itself | `packages/crypto/test/independent.test.ts` |
+| Crypto properties | Encrypt/decrypt round trips, a flipped bit fails, wrong keys fail, membership log replay and anchors | `packages/crypto/test` |
+| Domain | Golden families in `test/golden/`, the relationship properties (symmetry, cousin degree, half siblings, no loop on cycles), partial dates, commands | `packages/domain/test` |
+| Timing | Finder, village and search suites with thresholds; nightly in `perf.yml` | `*.perf.test.ts`, `packages/search` benches |
+| Sync | Protocol decoders, envelope handling, ordering, reconnect and backoff | `packages/sync/test` |
+| API and DO | Auth, membership, invites, rate limits, headers, migrations, telemetry, and "the server stores no plaintext", in workerd with real bindings | `apps/api/test/worker` |
+| App | Vault, undo, chart layout, forms, settings, and the local store under `fake-indexeddb` | `apps/app/test` |
+| End to end | Sign-up, family data, tree, relations, sharing, accessibility, keyboard, PWA and the API, as separate specs | `e2e/tests` |
+
+Fixtures are synthetic and must never come from real families (`e2e/tests/family-data.ts`).
 
 ## Decisions needed
 
-1. **pnpm (recommended) or Bun workspaces.** The user's real projects use pnpm, and Bun is used only in a scratch repo. Bun's runtime adds nothing here, because the Workers run on workerd. *Recommendation: pnpm.*
-2. **The GitHub repo is public from the first commit (recommended) or at launch.** Reproducible builds and published hashes mean little unless anyone can rebuild from source. *Recommendation: make it public from day one, with an MIT or AGPL licence decided by the user. AGPL stops closed forks of the hosted service. MIT is simpler.*
+1. **Licence.** The repo is MIT today. AGPL would stop closed forks of a hosted service; MIT is
+   simpler and keeps the "anyone can rebuild and check" promise easy to make. *Recommendation: keep
+   MIT unless a hosted business is planned.*
+2. **Public repo.** Reproducible builds and published hashes mean little unless anyone can rebuild
+   from source. *Recommendation: public before real families join, since the pilot data is real.*

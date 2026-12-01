@@ -1,6 +1,6 @@
 # Handover, 2026-11-30
 
-Where Tawi stands after the live proof run, and what is left. Start with `docs/BRIEF.md` for the
+Where Tawi stands after the live proof run, and what is left. Start with `docs/brief.md` for the
 decisions; this page is the short version.
 
 ## Live now
