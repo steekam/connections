@@ -1,5 +1,5 @@
 // Repo-specific checks. Each one states a convention that would otherwise be prose in
-// docs/CODING-STANDARDS.md. Anything the linter cannot see belongs in that file instead.
+// docs/coding-standards.md. Anything the linter cannot see belongs in that file instead.
 
 const TAG_SNIFF_EXEMPT = 'apps/app/src/account/api.ts'
 
@@ -51,7 +51,7 @@ export default {
             context.report({
               node,
               message:
-                'Return Effect’s Result instead of a local { ok: true } | { ok: false } union. See docs/CODING-STANDARDS.md.',
+                'Return Effect’s Result instead of a local { ok: true } | { ok: false } union. See docs/coding-standards.md.',
             })
           },
         }
