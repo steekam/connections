@@ -148,7 +148,7 @@ const Body = (props: { family: Family }) => {
     <Screen
       title="Couple check"
       crumbs={['Connections']}
-      parent="/connections/finder"
+      parent="/connections"
       tab="connections"
       actions={
         <Show
@@ -190,7 +190,7 @@ const Body = (props: { family: Family }) => {
 }
 
 const Couple = () => (
-  <NeedsFamily title="Couple check" parent="/" tab="connections">
+  <NeedsFamily title="Couple check" parent="/connections" tab="connections">
     {(family) => <Body family={family()} />}
   </NeedsFamily>
 )

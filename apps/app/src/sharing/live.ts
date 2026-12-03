@@ -306,8 +306,8 @@ export const caughtUp = async (timeoutMs = 20_000): Promise<Live> => {
   }
 }
 
-export const dismissWarning = async (key: string): Promise<void> => {
-  await live?.replica.dismissWarning(key)
+export const dismissWarnings = async (keys: string[]): Promise<void> => {
+  for (const key of keys) await live?.replica.dismissWarning(key)
   setWarnings(live?.replica.warnings() ?? [])
 }
 

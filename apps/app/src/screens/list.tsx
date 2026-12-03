@@ -19,7 +19,7 @@ import { PlusIcon, SpeakerIcon, WarningIcon } from '../ui/icons'
 import { List, ListRow } from '../ui/list'
 import { WithFamily } from './guards'
 import { PersonRow } from './person-row'
-import { familyMenu } from './registry'
+import { familyMenu } from './family-menu'
 
 /** Who the list starts with: the phone's owner, else the first person recorded. */
 export const startingPerson = (family: Family): PersonId => {

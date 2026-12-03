@@ -1,7 +1,6 @@
 import { Feedback, TelemetryEvent } from '@tawi/api-contract'
 import { Schema } from 'effect'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { screens } from '../src/screens/registry'
 import { setSharing } from '../src/support/consent'
 import { collectContext, contextLines } from '../src/support/context'
 import { errorType, ownFrames, reportError } from '../src/support/errors'
@@ -42,9 +41,8 @@ test('addresses become route templates, so ids stay on the phone', () => {
     '/family/person/:personId/note/:noteId',
   )
   expect(screenTemplate('/family/add/new')).toBe('/family/add/new')
-  expect(screenTemplate('/invite/secret-token')).toBe('/invite/:token')
+  expect(screenTemplate('/welcome/who')).toBe('other')
   expect(screenTemplate('/Amina')).toBe('other')
-  for (const { path } of screens) expect(screenTemplate(path)).not.toBe('other')
 })
 
 test('the feedback context holds only technical details', async () => {

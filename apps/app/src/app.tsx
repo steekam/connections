@@ -4,6 +4,7 @@ import { AddRelative, AddRelativeChooser } from './screens/add-relative'
 import { AddUnlinked, FirstPerson } from './screens/add-person'
 import { AddSomeone } from './screens/add-someone'
 import { Check } from './screens/check'
+import { Connections } from './screens/connections'
 import { EditPerson } from './screens/edit-person'
 import { FamilyTab, TreeScreen } from './screens/family'
 import { Home } from './screens/home'
@@ -13,8 +14,6 @@ import { SimpleList } from './screens/list'
 import { NotFound } from './screens/not-found'
 import { NotePage } from './screens/note'
 import { PersonPage } from './screens/person'
-import { Placeholder } from './screens/placeholder'
-import { screens } from './screens/registry'
 import { Removed } from './screens/removed'
 import { Search } from './screens/search'
 import { Welcome } from './screens/welcome'
@@ -79,6 +78,7 @@ const routes: RouteDefinition[] = [
   { path: `${person}/note`, component: NotePage },
   { path: `${person}/note/:noteId`, component: NotePage },
   { path: '/search', component: Search },
+  { path: '/connections', component: Connections },
   { path: '/connections/finder', component: lazy(() => import('./screens/relations/finder')) },
   { path: '/connections/couple', component: lazy(() => import('./screens/relations/couple')) },
   { path: '/me/text-size', component: WritingSettings },
@@ -86,7 +86,6 @@ const routes: RouteDefinition[] = [
   { path: '/me/privacy', component: lazy(() => import('./screens/privacy')) },
   { path: '/feedback', component: lazy(() => import('./screens/feedback')) },
   { path: '/kit', component: lazy(() => import('./screens/kit')) },
-  ...screens.map((spec) => ({ path: spec.path, component: () => <Placeholder spec={spec} /> })),
   { path: '*rest', component: NotFound },
 ]
 

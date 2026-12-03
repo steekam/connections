@@ -19,7 +19,6 @@ const signUp = async (page: Page, lock: 'password' | 'passkey' = 'password') => 
   const login = `${randomBytes(6).toString('hex')}@example.org`
   await page.goto('/welcome')
   await page.getByRole('link', { name: 'Start my family' }).click()
-  await page.getByRole('link', { name: 'It is for me' }).click()
   await page.getByLabel('Your first name').fill('Amina')
   await page.getByRole('button', { name: 'Continue' }).click()
   await heading(page, 'Lock your family')

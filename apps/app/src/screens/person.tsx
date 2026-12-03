@@ -69,7 +69,6 @@ const PersonScreen = (props: { id: PersonId; family: Family }) => {
     ...(props.family.device.meId === props.id
       ? []
       : [{ label: 'This is me', onSelect: () => setMe(props.id) }]),
-    { label: 'Is this the same person as someone else?', href: '/connections/matches/sample' },
     { label: 'Remove from this family', onSelect: remove },
   ]
 

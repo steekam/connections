@@ -65,12 +65,10 @@ export const Welcome = () => {
             <p>Keep your family’s story. Only the people you choose can see it, not even us.</p>
           </div>
 
-          <RelationExample />
-
           <div class="welcome-actions">
             <Button
               block
-              href="/welcome/who"
+              href="/sign-up"
               onClick={() => {
                 void requestPersistentStorage()
               }}
@@ -81,6 +79,8 @@ export const Welcome = () => {
               I already have an account
             </Button>
           </div>
+
+          <RelationExample />
 
           <div class="welcome-extra">
             <InstallHint />

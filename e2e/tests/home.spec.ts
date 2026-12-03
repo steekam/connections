@@ -31,11 +31,13 @@ test('the finder opens from Home, and Back returns', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Ochieng family' })).toBeVisible()
 })
 
-test('welcome leads to the first question', async ({ page }) => {
+test('welcome sends a phone that already has an account to that account', async ({ page }) => {
   await openApp(page, '/welcome')
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Know your people.')
   await page.getByRole('link', { name: 'Start my family' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Who is this for?' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'This phone has an account' }),
+  ).toBeVisible()
 })
 
 test('searching from Home opens the search screen', async ({ page }) => {
@@ -47,10 +49,9 @@ test('searching from Home opens the search screen', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Find a relative' })).toBeVisible()
 })
 
-// One address for every screen in docs/product/screens.md.
+// One address for every screen the app has.
 const akoth = personPath('akoth')
 const screens = [
-  '/welcome/who',
   '/sign-up',
   '/sign-in',
   '/recovery-kit',
@@ -71,32 +72,19 @@ const screens = [
   `${akoth}/relationship`,
   `${akoth}/links`,
   `${akoth}/note`,
-  '/family/review',
   '/family/share',
   '/family/access',
-  '/family/switch',
-  '/family/print',
-  '/family/print/wall-chart',
   '/j',
-  '/group/sample',
   '/search',
   '/connections',
   '/connections/finder',
-  '/connections/matches',
-  '/connections/matches/sample',
-  '/connections/approvals',
-  '/connections/approvals/sample',
-  '/connections/groups',
-  '/connections/groups/sample',
-  '/connections/shared',
+  '/connections/couple',
   '/me',
-  '/me/profile',
   '/me/text-size',
   '/me/security',
   '/me/devices',
   '/me/removed',
   '/me/export',
-  '/me/delete',
   '/recover',
 ]
 
@@ -124,7 +112,6 @@ test('the pictures draw under the Content Security Policy', async ({ page }) => 
   for (const [path, name] of [
     ['/welcome', 'welcome'],
     ['/search', 'no-results'],
-    ['/connections/shared', 'no-shared'],
     ['/nowhere', 'error'],
   ]) {
     await openApp(page, path!)

@@ -23,10 +23,10 @@ import { List, ListRow } from '../../ui/list'
 import { WithFamily } from '../guards'
 import { startingPerson } from '../list'
 import { PersonFinder } from '../person-picker'
-import { familyMenu } from '../registry'
+import { familyMenu } from '../family-menu'
 import { Canvas } from './canvas'
 import { layout } from './layout-client'
-import { openingView, surroundings, zoomAt, type Size, type View } from './viewport'
+import { fitZoom, openingView, surroundings, zoomAt, type Size, type View } from './viewport'
 import './tree.css'
 
 const SCALE: Record<TextSize, number> = { base: 1, bigger: 1.2, biggest: 1.4 }
@@ -161,6 +161,19 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
     if (chart && window) glide(opening(chart, window))
   }
 
+  /** The whole chart in the window, small enough to see the shape; Bigger zooms back in. */
+  const showAll = () => {
+    const chart = drawn()
+    const window = size()
+    if (!chart || !window) return
+    const k = Math.min(1, fitZoom(chart.scene, window))
+    glide({
+      k,
+      x: (window.width - chart.scene.width * k) / 2,
+      y: (window.height - chart.scene.height * k) / 2,
+    })
+  }
+
   onSettled(() => () => {
     cancelAnimationFrame(frame)
     memory.set(props.focusId, { expanded: expanded(), view: moved() })
@@ -198,6 +211,7 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
       }
       menu={[
         { label: 'Add someone', href: '/family/add' },
+        { label: 'Show the whole tree', onSelect: showAll },
         { label: 'Generations shown', onSelect: () => setChoosingDepth(true) },
         ...familyMenu,
       ]}

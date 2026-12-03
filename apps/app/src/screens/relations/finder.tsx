@@ -146,7 +146,7 @@ const Body = (props: { family: Family }) => {
     <Screen
       title="How are we related?"
       crumbs={['Connections']}
-      parent="/"
+      parent="/connections"
       tab="connections"
       actions={
         <Button block variant="secondary" href={`/connections/couple${pairQuery(pair())}`}>
@@ -173,7 +173,7 @@ const Body = (props: { family: Family }) => {
 }
 
 const Finder = () => (
-  <NeedsFamily title="How are we related?" parent="/" tab="connections">
+  <NeedsFamily title="How are we related?" parent="/connections" tab="connections">
     {(family) => <Body family={family()} />}
   </NeedsFamily>
 )

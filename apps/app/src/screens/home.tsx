@@ -11,7 +11,7 @@ import { Button } from '../ui/button'
 import { SearchField } from '../ui/search-field'
 import { WithFamily } from './guards'
 import { ListScreen, startingPerson } from './list'
-import { familyMenu } from './registry'
+import { familyMenu } from './family-menu'
 
 const actions = [
   { href: '/family', title: 'See the family', detail: 'Houses and generations' },

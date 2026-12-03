@@ -30,15 +30,14 @@ standing in for two phones:
 
 Full pass/fail detail and screenshots: `docs/delivery/proof/2026-11-29/REPORT.md`.
 
-## Fix before the first family
+## Fixed since the proof run
 
-1. **The "Start my family" placeholder (P1).** `apps/app/src/screens/welcome.tsx` links to
-   `/welcome/who`, a placeholder that tells people the page is still being built. Point it at
-   `/sign-up`. Then run `mise run check`, commit, and `mise run deploy:prod`.
-2. **The tree opens clipped (P2).** At 390 px the second house is off-screen until "Smaller" is
-   tapped twice. Fit the tree to the width on open, or add a "Fit" control.
-3. **Two "I have read this" buttons (P3).** Seen on the share screen after an approval. Check for
-   a doubled read receipt.
+1. **"Start my family" (P1).** It now opens sign-up directly. `/welcome/who` and the other
+   placeholder screens are gone, with their menu entries.
+2. **The tree opens clipped (P2).** Names stay large on open, so a wide family is panned; the tree
+   menu now offers **Show the whole tree**.
+3. **Two "I have read this" buttons (P3).** Still open: the share screen can show the same conflict
+   warning twice, once for each stale client id.
 
 ## Owed deliverable: the guides (brief item 40, part 2)
 
@@ -64,11 +63,11 @@ from the landing page. Deploy with `mise run deploy:prod`.
 
 ## Bigger gaps, in order of what the product promised
 
-1. **Printing and flipbooks are not built.** Print is in the MVP brief (item 7), the family menu
-   links to `/family/print`, and `@tawi/print-templates` is a stub. This is the largest missing
-   piece of the original idea.
+1. **Printing and flipbooks are not built.** Print is in the MVP brief (item 7) and
+   `@tawi/print-templates` is a stub; the placeholder page and its menu entry are gone, so nothing
+   in the app offers it. This is the largest missing piece of the original idea.
 2. **Cross-tree matching is not built.** Separate trees, groups, possible matches, same-person
-   links and "shared with me" are placeholders. The finder works inside one tree; it has not been
+   links and "shared with me" have no screens. The finder works inside one tree; it has not been
    tested across two trees on one account.
 3. **Second phone linking needs a real-phone test.** A headless browser cannot scan the QR. The
    same applies to a completed recovery and to install on a real iPhone and Android.
