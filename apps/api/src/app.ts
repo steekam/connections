@@ -25,6 +25,7 @@ import { BlobsHandlers } from './handlers/blobs'
 import { DevicesHandlers } from './handlers/devices'
 import { InvitesHandlers } from './handlers/invites'
 import { TreesHandlers } from './handlers/trees'
+import { HelperInvitesHandlers, SocialRecoveryHandlers } from './handlers/trusted'
 import { VaultHandlers } from './handlers/vault'
 import { RecoveryHandlers, SessionsHandlers } from './handlers/sessions'
 import { StubHandlers } from './handlers/stubs'
@@ -151,6 +152,8 @@ export const makeApp = (env: Env, options: AppOptions = {}) => {
       SessionsHandlers,
       DevicesHandlers,
       RecoveryHandlers,
+      SocialRecoveryHandlers,
+      HelperInvitesHandlers,
       SupportHandlers,
     ]),
     Layer.provide([

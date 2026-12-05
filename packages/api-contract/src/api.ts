@@ -469,16 +469,22 @@ export class SocialRecoveryApi extends HttpApiGroup.make('socialRecovery')
       error: Forbidden,
     }).middleware(Authentication),
     HttpApiEndpoint.get('mySocial', '/social', {
-      success: Schema.NullOr(
-        Schema.Struct({
-          setId: SetId,
-          generation: Generation,
-          threshold: Threshold,
-          delaySeconds: DelaySeconds,
-          createdAt: Timestamp,
-          trustees: Schema.Array(Schema.Struct({ trusteeId: AccountId, accepted: Schema.Boolean })),
-        }),
-      ),
+      success: Schema.Struct({
+        /** The number of the newest set ever made, 0 for none. The next set takes one more. */
+        lastGeneration: Schema.Int,
+        set: Schema.NullOr(
+          Schema.Struct({
+            setId: SetId,
+            generation: Generation,
+            threshold: Threshold,
+            delaySeconds: DelaySeconds,
+            createdAt: Timestamp,
+            trustees: Schema.Array(
+              Schema.Struct({ trusteeId: AccountId, accepted: Schema.Boolean }),
+            ),
+          }),
+        ),
+      }),
     }).middleware(Authentication),
     // The shares sealed to the caller as a trustee.
     HttpApiEndpoint.get('heldShares', '/shares', {

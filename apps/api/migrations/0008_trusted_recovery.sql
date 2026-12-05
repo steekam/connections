@@ -3,6 +3,9 @@
 -- Row budget (free plan): per owner 1 set + up to 5 shares + up to 5 helper invites; per request
 -- 1 request + up to 5 responses + up to 2 cancellations, deleted 30 days after the request.
 
+-- The newest set's number never falls, even after the set is removed: trustees refuse an older one.
+ALTER TABLE accounts ADD COLUMN recovery_generation INTEGER NOT NULL DEFAULT 0;
+
 DROP TABLE recovery_responses;
 DROP TABLE recovery_requests;
 DROP TABLE recovery_shares;
@@ -37,9 +40,11 @@ CREATE TABLE recovery_requests (
   created_at       INTEGER NOT NULL,
   release_after    INTEGER NOT NULL,            -- created_at + the set's wait, or now once the owner confirmed
   owner_approval   BLOB,                        -- the owner's signed "this is me"
-  owner_approved_at INTEGER
+  owner_approved_at INTEGER,
+  collected_at     INTEGER                      -- first time the new phone took the shares; its proof works for an hour after
 );
 CREATE INDEX recovery_requests_account ON recovery_requests(account_id, created_at);
+CREATE INDEX recovery_requests_created ON recovery_requests(created_at);
 
 CREATE TABLE recovery_responses (
   request_id       TEXT NOT NULL REFERENCES recovery_requests(id) ON DELETE CASCADE,
@@ -61,7 +66,7 @@ CREATE TABLE helper_invites (                   -- the link that asks someone to
   id               TEXT PRIMARY KEY,
   account_id       TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
   proof_hash       BLOB NOT NULL,
-  sealed_note      BLOB NOT NULL,               -- who is asking, under the link key
+  sealed_payload      BLOB NOT NULL,               -- who is asking, under the link key
   expires_at       INTEGER NOT NULL,
   revoked_at       INTEGER,
   failed_count     INTEGER NOT NULL DEFAULT 0,
