@@ -3,6 +3,9 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { expect, test } from './fixtures'
 
+// The dev server colours its output.
+const ansi = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g')
+
 const logFile = new URL(
   `../.logs/http${process.env.E2E_PORT ? `-${process.env.E2E_PORT}` : ''}.log`,
   import.meta.url,
@@ -28,7 +31,7 @@ test('the trace id on a request is on the server log line for it', async ({ page
   // The dev server prints each log object over several lines, in colour.
   const blocks = () =>
     readFileSync(logFile, 'utf8')
-      .replace(/\u001b\[[0-9;]*m/g, '')
+      .replace(ansi, '')
       .split(/^\{$/m)
       .filter((block) => block.includes(traceId))
   await expect.poll(() => blocks().length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2)
