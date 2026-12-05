@@ -334,12 +334,14 @@ from `@tawi/crypto/wire` for the Worker).
 ### Helper note (`13`)
 
 ```
-note = 13 01 | inviteId id | nonce[24] | AEAD(link key, pad(ownerAccountId id | ownerName str), ad = 13 01 | inviteId id)
+note = 13 01 | inviteId id | nonce[24]
+       | AEAD(link key, pad(ownerAccountId id | ownerName str | owner sign pk[32] | owner box pk[32]),
+              ad = 13 01 | inviteId id)
 ```
 
 Sent with a helper link (`1c.<inviteId>.<secret>`, an invite fragment with a spoken code; the
 link key is `kdf(effective secret, 1, "invlink_")` as for invites, §6). It tells the helper's phone
-who is asking. The helper's keys are bound to the link with the invite binding MAC (`0b` section),
+who is asking and gives it the owner's keys from the link (the helper still types the owner's safety code before accepting a share). The helper's keys are bound to the link with the invite binding MAC (`0b` section),
 and the owner's phone then asks for the helper's safety code before it seals anything (§8).
 
 ### Device link (`0d`)

@@ -25,6 +25,14 @@ export const screenTemplates = [
   '/me/removed',
   '/me/privacy',
   '/me/activity',
+  '/me/ways',
+  '/me/people',
+  '/me/people/add',
+  '/helping',
+  '/helping/:requestId',
+  '/h',
+  '/recover/people',
+  '/recover/people/waiting',
   '/feedback',
   '/family',
   '/family/list',
@@ -75,3 +83,36 @@ export type SyncFailureKind = (typeof syncFailureKinds)[number]
 export const feedbackKinds = ['problem', 'idea', 'question'] as const
 export const MAX_FEEDBACK_LENGTH = 4000
 export type FeedbackKind = (typeof feedbackKinds)[number]
+
+/** The ways back into an account, as the Ways back in screen lists them. */
+export const wayKinds = [
+  'recovery-page',
+  'second-phone',
+  'backup-file',
+  'locked-copy',
+  'people-i-trust',
+  'lock',
+] as const
+export type WayKind = (typeof wayKinds)[number]
+
+/** Steps of trusted-person recovery that are counted. No ids, no content. */
+export const recoverySteps = [
+  'helpers-set',
+  'helper-accepted',
+  'helper-removed',
+  'requested',
+  'approved',
+  'cancelled',
+  'completed',
+] as const
+export type RecoveryStep = (typeof recoverySteps)[number]
+
+/** The shapes a set of trusted people can have, written as words. */
+export const recoveryShapes = [
+  'two-of-three',
+  'two-of-four',
+  'three-of-four',
+  'two-of-five',
+  'three-of-five',
+] as const
+export type RecoveryShape = (typeof recoveryShapes)[number]

@@ -353,6 +353,7 @@ async function build() {
       inviteId: 'helper-1',
       ownerAccountId: 'account-1',
       ownerName: 'Wanjiru',
+      owner: identity,
     })
     const approvalFields = {
       accountId: 'account-1',
@@ -665,10 +666,9 @@ describe('committed bytes still decode', () => {
       parseInviteFragment(v.helperInvite.fragment),
       v.helperInvite.spokenCode,
     )
-    expect(openHelperNote(keys, unhex(v.helperInvite.sealedNote))).toEqual({
-      ownerAccountId: 'account-1',
-      ownerName: 'Wanjiru',
-    })
+    const note = openHelperNote(keys, unhex(v.helperInvite.sealedNote))
+    expect(note).toMatchObject({ ownerAccountId: 'account-1', ownerName: 'Wanjiru' })
+    expect(note.owner.sameKeys(identity)).toBe(true)
   })
 
   test('blob and backups', async () => {

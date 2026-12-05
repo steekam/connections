@@ -5,7 +5,7 @@ import fc from 'fast-check'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { reveal } from '../src/handles'
 import { createHelperInvite, openHelperNote } from '../src/helper-invite'
-import { generateIdentity, sealKeyBundle } from '../src/identity'
+import { type Identity, generateIdentity, sealKeyBundle } from '../src/identity'
 import {
   inviteBindingMac,
   parseInviteFragment,
@@ -604,21 +604,34 @@ describe('who the owner chose', () => {
 })
 
 describe('the link that asks someone to help', () => {
+  let ownerKeys: Identity
+  beforeAll(() => {
+    ownerKeys = generateIdentity()
+  })
+
   test('the helper reads who is asking with the link and the spoken code', async () => {
     const made = await createHelperInvite({
       inviteId: 'help-1',
       ownerAccountId: 'owner-1',
       ownerName: 'Wanjiru Kamau',
+      owner: ownerKeys,
     })
     expect(made.spokenCode).toMatch(/^[0-9]{6}$/)
     expect(made.fragment.startsWith('1c.help-1.')).toBe(true)
     const link = parseInviteFragment(made.fragment)
     expect(link.requiresSpokenCode).toBe(true)
     const keys = await unlockInvite(link, made.spokenCode)
-    expect(openHelperNote(keys, made.sealedNote)).toEqual({
-      ownerAccountId: 'owner-1',
-      ownerName: 'Wanjiru Kamau',
-    })
+    const note = openHelperNote(keys, made.sealedNote)
+    expect(note).toMatchObject({ ownerAccountId: 'owner-1', ownerName: 'Wanjiru Kamau' })
+    // The owner's keys come from the link, and still need the owner's safety code.
+    expect(note.owner.sameKeys(ownerKeys)).toBe(true)
+    expect(note.owner.source).toBe('invite')
+    expect(errorCode(() => exportConfirmedIdentity(note.owner))).toBe('unconfirmed-identity')
+    const confirmed = confirmSafetyCode(
+      note.owner,
+      safetyCode(ownerKeys.signPublicKey, ownerKeys.boxPublicKey),
+    )
+    expect(exportConfirmedIdentity(confirmed).source).toBe('safety-code')
   })
 
   test('a wrong spoken code or a damaged note opens nothing', async () => {
@@ -626,6 +639,7 @@ describe('the link that asks someone to help', () => {
       inviteId: 'help-2',
       ownerAccountId: 'owner-1',
       ownerName: 'Wanjiru',
+      owner: ownerKeys,
     })
     const wrong = made.spokenCode === '000000' ? '000001' : '000000'
     const keys = await unlockInvite(parseInviteFragment(made.fragment), wrong)
@@ -641,6 +655,7 @@ describe('the link that asks someone to help', () => {
       inviteId: 'help-3',
       ownerAccountId: 'owner-1',
       ownerName: 'Wanjiru',
+      owner: ownerKeys,
     })
     expect(errorCode(() => openHelperNote(good, other.sealedNote))).toBe('wrong-context')
   })
@@ -650,6 +665,7 @@ describe('the link that asks someone to help', () => {
       inviteId: 'help-4',
       ownerAccountId: 'owner-1',
       ownerName: 'Wanjiru',
+      owner: ownerKeys,
     })
     const helper = generateIdentity()
     const theirs = await unlockInvite(parseInviteFragment(made.fragment), made.spokenCode)
