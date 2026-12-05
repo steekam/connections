@@ -12,3 +12,4 @@ dist-manifest.json
 .dev.vars
 .DS_Store
 *.tsbuildinfo
+e2e/.logs/
