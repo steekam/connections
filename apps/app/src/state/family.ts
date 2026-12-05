@@ -17,6 +17,7 @@ import {
 import {
   createTreeDocs,
   encodeDoc,
+  carryOver,
   mergeIntoDoc,
   onLocalUpdate,
   openTreeDocs,
@@ -176,8 +177,20 @@ export const openFamily = async (
     if (opened) open(opened)
   }
   setRecord(device)
+  // A family made before it was kept on the server goes up once, before the screens open.
+  if (!device.shared && device.treeId) await uploadFirst()
   setStatus('ready')
   void import('../cross/boot').then((m) => m.bootCross())
+}
+
+const keepOnServer = async (): Promise<void> => {
+  await (await import('../sharing/auto')).keepOnServer()
+}
+
+/** Up to a few seconds: a phone with no internet opens at once and tries again next time. */
+const uploadFirst = async (): Promise<void> => {
+  if (!navigator.onLine) return
+  await Promise.race([keepOnServer(), new Promise((resolve) => setTimeout(resolve, 8000))])
 }
 
 /** The open vault, for the sync engine's own rows. */
@@ -190,7 +203,17 @@ export const saved = async (): Promise<void> => {
 
 /** Makes the sync engine's documents the open tree. */
 export const attachShared = (engine: TreeDocs, rights: { mayEdit: () => boolean }): void => {
+  const local = shared ? undefined : docs
   shared = rights
+  // The family went from this phone only to the server. What was typed since the first upload
+  // moves over in this same step (the engine sends it), and Undo carries on in the new documents.
+  if (local && session) {
+    carryOver(local, engine)
+    docs = engine
+    session.moveTo(engine)
+    publish()
+    return
+  }
   open(engine)
 }
 
@@ -274,12 +297,15 @@ export const startFamily = (title: string): void => {
   const treeId = newId('tree')
   device = { ...device, treeId }
   const next = device
+  setRecord(next)
   const created = createTreeDocs(emptyTree(title))
   unsaved = wholeTree(created)
   saveTree(treeId)
   save(() => repo.saveDevice(next))
   open(created)
   void requestPersistentStorage()
+  // The family is kept on the server from now on, locked, so a lost phone does not lose it.
+  void keepOnServer()
 }
 
 /**
@@ -298,7 +324,16 @@ export const change = (message: string, step: Step): Commit => {
 
 export const currentState = (): TreeState => session!.state
 
-export const setMe = (meId: PersonId): void => saveDevice({ meId })
+export const setMe = (meId: PersonId): void => {
+  saveDevice({ meId })
+  // Kept in the account's vault, so a phone that brings the family back knows who is who.
+  if (device.shared && device.treeId) {
+    const treeId = device.treeId
+    void import('../sharing/server-vault').then((vault) =>
+      vault.recordHead(treeId, undefined, meId),
+    )
+  }
+}
 
 export const visit = (personId: PersonId): void => {
   if (device.recent[0] === personId) return

@@ -50,6 +50,10 @@ const signUp = async (page: Page, lock: 'password' | 'passkey' = 'password') => 
   return { login, words }
 }
 
+/** The family's locked copy is on the server, so another phone can bring it back. */
+const keptOnServer = (page: Page) =>
+  expect(page.getByRole('button', { name: 'Saved everywhere' })).toBeVisible({ timeout: 30_000 })
+
 const lockAndUnlock = async (page: Page, unlock: () => Promise<void>) => {
   await go(page, '/me')
   // By keyboard: the "Added" message may still be over the bottom of the screen.
@@ -137,6 +141,7 @@ test('back up, then restore on a fresh phone signed in with the password', async
   // A headless browser has no share sheet to choose from, so take the download.
   await page.addInitScript(() => Object.assign(navigator, { canShare: undefined }))
   const { login, words } = await signUp(page)
+  await keptOnServer(page)
   await go(page, '/me/export')
   await expect(page.getByText('Your recovery page opens it.')).toBeVisible()
   const download = page.waitForEvent('download')
@@ -148,17 +153,23 @@ test('back up, then restore on a fresh phone signed in with the password', async
   await other.getByLabel('Phone number or email').fill(login)
   await other.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await other.getByRole('button', { name: 'Sign in with password' }).click()
-  await heading(other, 'Bring your family back')
+  // The family comes from the server: no backup file is needed.
+  await heading(other, 'Amina’s family')
+  // The backup is an extra copy. Restoring it over the same family adds nothing.
+  await go(other, '/me/restore')
   await other.getByLabel('Backup file').setInputFiles(file)
   await other.getByRole('button', { name: 'Restore' }).click()
   await other.getByLabel('The 24 words on your recovery page').fill(words)
   await other.getByRole('button', { name: 'Restore' }).click()
-  await heading(other, 'Amina’s family')
+  await expect(other.getByText('Everything in this backup is already in your family.')).toBeVisible(
+    { timeout: 30_000 },
+  )
   await other.context().close()
 })
 
 test('the recovery page brings the account to a fresh phone', async ({ page, browser }) => {
   const { words } = await signUp(page)
+  await keptOnServer(page)
   const other = await freshPhone(browser)
   await other.goto('/recover/page')
   await other.getByLabel('Or type the 24 words').fill(words)
@@ -169,13 +180,14 @@ test('the recovery page brings the account to a fresh phone', async ({ page, bro
   if (await instead.isVisible()) await instead.click()
   await other.getByLabel('Choose a password').fill('a different phone password')
   await other.getByRole('button', { name: 'Continue' }).click()
-  await heading(other, 'Bring your family back')
+  await heading(other, 'Amina’s family')
   await other.context().close()
 })
 
 test('add a phone: the old phone scans the new one', async ({ page, browser }) => {
   await page.addInitScript(fakeCamera)
   await signUp(page)
+  await keptOnServer(page)
 
   const other = await freshPhone(browser)
   await other.goto('/link-phone')
@@ -211,7 +223,7 @@ test('add a phone: the old phone scans the new one', async ({ page, browser }) =
   if (await instead.isVisible()) await instead.click()
   await other.getByLabel('Choose a password').fill('the second phone password')
   await other.getByRole('button', { name: 'Continue' }).click()
-  await heading(other, 'Bring your family back')
+  await heading(other, 'Amina’s family')
 
   await go(page, '/me/devices')
   await expect(page.getByText('Another phone')).toBeVisible()

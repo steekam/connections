@@ -23,16 +23,18 @@ export const heading = (page: Page, name: string | RegExp) =>
   expect(page.getByRole('heading', { level: 1, name })).toBeVisible({ timeout: 30_000 })
 
 /** From "Create your account" to the saved recovery page. Returns the 24 recovery words. */
-export const makeAccount = async (page: Page, name: string): Promise<string> => {
+export const makeAccount = async (
+  page: Page,
+  name: string,
+  login = `${randomBytes(6).toString('hex')}@example.org`,
+): Promise<string> => {
   await page.getByLabel('Your first name').fill(name)
   await page.getByRole('button', { name: 'Continue' }).click()
   await heading(page, 'Lock your family')
   const instead = page.getByRole('button', { name: 'Use a password instead' })
   await expect(instead.or(page.getByLabel('Choose a password'))).toBeVisible()
   if (await instead.isVisible()) await instead.click()
-  await page
-    .getByLabel('Phone number or email')
-    .fill(`${randomBytes(6).toString('hex')}@example.org`)
+  await page.getByLabel('Phone number or email').fill(login)
   await page.getByLabel('Choose a password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Continue' }).click()
   await heading(page, 'Your recovery page')
@@ -59,9 +61,9 @@ export const sees = async (page: Page, name: string) => {
 }
 
 /** A new account with a family and a first person, ready to be shared. */
-export const startFamily = async (page: Page, name: string, relative: string) => {
+export const startFamily = async (page: Page, name: string, relative: string, login?: string) => {
   await page.goto('/sign-up')
-  const words = await makeAccount(page, name)
+  const words = await makeAccount(page, name, login)
   await heading(page, 'Let’s start with you')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await heading(page, new RegExp(name))

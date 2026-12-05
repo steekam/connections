@@ -16,6 +16,8 @@ type Page = { kit: RecoveryKit; words: string[]; qrText: string }
 const asText = (words: string[]) =>
   [
     'TAWI RECOVERY PAGE',
+    'If you lose your phone, sign in on a new one and your family comes back.',
+    'If you also lose your passkey, your password and this page, nobody can open it. Not even us.',
     'Keep this like the spare key to your house. Anyone who has it can open your family.',
     'To use it: open Tawi, "I already have an account", "I cannot get in", "Use my recovery page".',
     '',
@@ -70,8 +72,8 @@ const RecoveryPage = () => {
       }
     >
       <p>
-        We cannot open your family, so we cannot reset it. If you lose this phone, this page is the
-        way back in.
+        If you lose your phone, sign in on a new one and your family comes back. If you also lose
+        your passkey, your password and this page, nobody can open it. Not even us.
       </p>
       <Show when={replacing}>
         <p class="warning-text">A new page stops your old page from working.</p>

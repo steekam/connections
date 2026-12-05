@@ -14,7 +14,7 @@ web
 
 **Others:** a relative invited to see or add to a shared record; two people who want to check, privately, whether they are related before a marriage.
 
-First use is a small pilot with a few real families, including large and polygamous ones. The product is a utility for a problem the owners face themselves, not a commercial venture.
+First use is with a few real families, including large and polygamous ones. The product is a utility for a problem the owners face themselves, not a commercial venture.
 
 ## Product Purpose
 
@@ -30,15 +30,15 @@ A private family record, built for real households: only the people you share it
 
 - Used on phones, installed to the home screen from the browser (a PWA); also opened on a laptop. Must work offline and sync later.
 - Invitations and links travel by WhatsApp and SMS; a keeper may sit with an elder and type while they talk.
-- The recovery page is printed or saved as a file and kept somewhere safe; losing every way back in means the record cannot be recovered by anyone, including the Tawi team.
+- The recovery page is printed or saved as a file and kept somewhere safe; losing every way back in (the passkey, the password and this page) means the record cannot be opened by anyone, including the Tawi team.
 - Families gather for funerals, weddings and reunions; a printed family book is a wanted outcome but is not built.
-- Data is the family's, kept encrypted on their devices; the server relays only encrypted data.
+- Data is the family's. Every family is kept on the server from the day it is made, locked so that only the person and the relatives they share with can open it. The server holds ciphertext it cannot read, so a lost phone does not lose the family.
 
 ## Capabilities and Constraints
 
-**Works today:** account with a passkey or password; recovery page; adding a second phone by QR code; encrypted backups saved and restored; building a family with several wives and their children, adopted and step relations, approximate dates and several name forms; tree view (one column per house) and a simple list; search tolerant of spelling and transliteration variants; "How are we related?" listing every path including in-law and double relations; a couple check (verdict first, then the relatedness percentage, then a separate "same clan" line); sharing by invite link with a spoken code and owner approval; sync between phones; feedback form; Help guides.
+**Works today:** account with a passkey (the default where the phone supports it) or a password; recovery page; every family kept on the server as ciphertext, so signing in on a new phone brings it back with no backup file, shared families included; adding a second phone by QR code; encrypted backup files as an extra copy; building a family with several wives and their children, adopted and step relations, approximate dates and several name forms; tree view (one column per house) and a simple list; search tolerant of spelling and transliteration variants; "How are we related?" listing every path including in-law and double relations; a couple check (verdict first, then the relatedness percentage, then a separate "same clan" line); sharing by invite link with a spoken code and owner approval; sync between phones; feedback form; Help guides.
 
-**Not built (never claim it):** printing and flipbooks; matching people across separate trees, groups and "shared with me"; photos; voice entry; reading text aloud (built, then removed by decision); recovery through trusted relatives; editor invites. Known limits: a phone that signs in with a password, passkey or recovery page (not linked from an old phone) does not open shared trees; a backup restored over a shared family only adds the people it holds that the family lacks; only the inviting phone approves a newcomer.
+**Not built (never claim it):** printing and flipbooks; matching people across separate trees, groups and "shared with me"; photos; voice entry; reading text aloud (built, then removed by decision); recovery through trusted relatives; editor invites. Known limits: a phone holds one family at a time, so a person with several families opens one and the others stay on the server; a backup restored over a shared family only adds the people it holds that the family lacks; only the inviting phone approves a newcomer.
 
 **Constraints:** end-to-end encryption of all family content; private by default, no public trees; a shared tree needs two owners; the couple check is a family-record result, never a DNA test or medical advice; free to run on Cloudflare's free plan; TypeScript, SolidJS, Effect; MIT licence, public repository; no third-party scripts in the app.
 

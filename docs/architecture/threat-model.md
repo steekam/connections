@@ -19,7 +19,7 @@ The pilot ships two owners per tree, editors and viewers, owner-only join invite
 - A **device kept from seeing a rotation** still accepts the removed editor's new envelopes, because its log says they are an editor. It finds out when the rotation arrives (`conflicts`).
 - A **malicious server** can leave a member's stream out of a rotation. New devices then refuse that work and warn; only devices that already had it keep it.
 - **Replacing keys after a theft is not automatic.** Each tree keeps the old keys until another owner removes and re-invites the member; whoever copied them keeps access to that tree until then. A tree with one owner cannot replace that owner's keys at all: two owners are required, not just advised.
-- **A person who loses every phone and the kit** cannot recover the account (no trusted-relative recovery). The other owner keeps the tree and invites them again.
+- **A person who loses every way in** (the passkey, the password and the recovery page) cannot open the account or the families kept on the server, and nobody else can, including the Tawi team. A shared family survives with its other owner, who invites them again. A private family is lost. Losing only the phone loses nothing: every family is on the server as ciphertext.
 - An owner who is talked into admitting a stranger, or an invite sent to the wrong person.
 - Everything in §5.
 
@@ -71,7 +71,9 @@ The pilot ships two owners per tree, editors and viewers, owner-only join invite
 - **Cannot:** read content; forge updates; add members silently; swap keys during an invite (binding MAC) or after a QR check; hand a newcomer a tree of its own making (pinned inviter); reorder or alter the membership log.
 - **Can**, undetected by that one client: show a member nothing new at all (freeze their view of the tree and the log).
 - **Can, with a removed co-owner's keys:** fork a tree's log from before their removal. It fools anyone who has not seen the removal, including a newcomer holding that co-owner's invite (the co-owner's pending invites are revoked, but the server is the one that revokes them).
-- **Can:** give a new or recovered device old log heads, because it takes them from the vault the server holds. It then accepts an older state until it hears of a newer one.
+- **Can:** hand back an older sealed account vault, because it stores the record. A phone that has seen a higher vault version refuses the older one; a brand-new phone cannot tell. The older vault only holds older heads, and any log it accepts is still one signed by the tree's owners. It cannot forge a vault: it is sealed with `K_vault` and bound to the account and version. A log that forks the head the vault holds is refused (crypto-design §6.1.1).
+- **Can:** delete or withhold a private family's ciphertext (denial of service). It cannot read it. The manual backup file stays as an extra copy for this case.
+- **Can see**, for every family from the day it is made: that it exists, its padded size and growth, when it changes, and who the one member is. This is what it already sees for a shared family.
 - **Can:** see the membership graph, trustee graph, activity timing and padded sizes; deny service; withhold recent updates (partly detectable); run an offline guessing attack against password accounts using `auth_verifier` or `wrapped_umk` (each guess costs one Argon2id at 64 MiB; passkey-only accounts have neither). **A weak password undoes the encryption**: new passwords must pass a strength rule, a passphrase is offered, and passkey-only stays the default. The same applies to a password-protected backup, which sits in a third party's cloud.
 - **Cannot** sign in with a leaked database alone: it holds `SHA-256(authKey)`, never `authKey`.
 - **Can, and this is the hardest gap:** serve modified JavaScript to one user and steal their keys. Mitigations in `crypto-design.md` §12 reduce but do not remove this. Every browser-based E2EE product shares it.
@@ -101,7 +103,7 @@ The pilot ships two owners per tree, editors and viewers, owner-only join invite
 | Leak | Exposure | Mitigation |
 |---|---|---|
 | Membership graph | Server knows accounts A and B share tree T: a kinship hint | None practical without anonymous credentials or PIR; disclosed in the privacy notice |
-| Tree size and growth | Padded update counts and sizes | Bucket padding; snapshots hide the number of edits |
+| Tree size and growth | Padded update counts and sizes. Every family is now on the server, so the server also knows how many families exist and how big each is | Bucket padding; snapshots hide the number of edits |
 | Activity timing | When a tree is edited, by which device | Not hidden |
 | Same-person links | That two trees share a person | Hidden: proposals are ordinary inbox items with random delays (crypto §8); residual timing hint accepted |
 | Trustee graph | Who trusts whom for recovery | Disclosed; optional feature |

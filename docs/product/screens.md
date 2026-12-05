@@ -65,21 +65,21 @@ Format: **Purpose** · **Key elements** · **Primary action** · **Empty / error
 
 ### 1. Welcome / onboarding
 - **Purpose:** Explain the app in three sentences and the privacy promise in one.
-- **Key elements:** Illustration of a family; "Keep your family's story. Only the people you choose can see it, not even us."; "Install on this phone" hint (PWA install prompt, platform-specific instructions for iOS Share → Add to Home Screen).
+- **Key elements:** Illustration of a family; "Keep your family's story. Only the people you choose can see it, not even us." The family is kept safely on our servers, locked, so a lost phone does not lose it; "Install on this phone" hint (PWA install prompt, platform-specific instructions for iOS Share → Add to Home Screen).
 - **Primary:** "Start my family". Secondary: "I already have an account".
 - **Empty/error:** Unsupported browser → "This phone's browser is too old. Try Chrome or Safari." with a link that copies the URL.
 - **Elder:** Question on second screen: "Are you setting this up for yourself, or helping someone?" Helping → offers Simple mode and larger text for the person helped.
 
 ### 2. Sign up
 - **Purpose:** Create an account and the encryption keys.
-- **Key elements:** Name; phone number or email (for invites and recovery contact only); "Use this phone's fingerprint or face" (passkey) as default; "Use a password instead" link.
+- **Key elements:** Name; phone number or email (for invites and recovery contact only); "Use this phone's fingerprint or face" (passkey, derived with the PRF extension) as default where the platform supports it; "Use a password instead" link. Copy: "Your family is kept safely on our servers, locked so only you and the relatives you share with can open it. Not even the Tawi team can."
 - **Primary:** "Create my account".
 - **Empty/error:** Passkey not supported → falls back to password with a strength meter in words ("Strong enough"). Offline → "You need internet for this one step."
 - **Elder:** Passkey first because it removes the password. No password rules shown until they fail.
 
 ### 3. Recovery kit
 - **Purpose:** Make sure the account can be recovered without the server holding keys.
-- **Key elements:** Plain explanation: "Your family is locked with a key only you have. If you lose this phone and forget your password, this kit is the only way back in." Three options, at least one required: Print or save PDF kit (QR + 24 words); Choose 2–3 trusted relatives (social recovery, later phase); Add another device. Checkbox "I've put it somewhere safe".
+- **Key elements:** Plain explanation: "If you lose your phone, sign in on a new one and your family comes back. If you also lose your passkey, your password and this page, nobody can open it. Not even us." Three options, at least one required: Print or save PDF kit (QR + 24 words); Choose 2–3 trusted relatives (social recovery, later phase); Add another device. Checkbox "I've put it somewhere safe".
 - **Primary:** "Save my recovery kit".
 - **Empty/error:** "Remind me later" is allowed once; Home shows a persistent yellow card until done. Print fails → "Save as PDF" and "Show words on screen".
 - **Elder:** Kit PDF prints large, with a box "Keep with your important papers (title deed, ID)". Helper can print it for the elder.
@@ -205,7 +205,7 @@ Deferred by brief decision 11. When it comes, it is one screen with one large re
 
 ### 21. Account recovery
 - **Purpose:** Get back in on a new phone.
-- **Key elements:** Choices in order of ease: "Use my other phone" (scan QR shown there); "Use my recovery kit" (scan QR or type 24 words, with word autocomplete); "Ask my trusted relatives" (later). Clear statement: "We cannot reset this for you, because we never have your key."
+- **Key elements:** Choices in order of ease: "Use my other phone" (scan QR shown there); "Use my recovery kit" (scan QR or type 24 words, with word autocomplete); "Use my password" or "Use my passkey". Every way brings back the account, then downloads and opens every family from the server, shared families included, with no backup file; "Ask my trusted relatives" (later). Clear statement: "We cannot reset this for you, because we never have your key."
 - **Primary:** depends on choice.
 - **Error:** Wrong words → which word looks wrong. No method available → honest dead end with a way forward: "Start a new account. Relatives who shared trees with you can share them again." This is the only accepted dead end and the copy says so kindly.
 

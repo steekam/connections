@@ -6,6 +6,7 @@ import {
   createDeviceLinkRequest,
   createPasswordUnlock,
   derivePasskeyUnlock,
+  deriveVaultKey,
   derivePasswordUnlock,
   deviceLinkProof,
   deviceLinkProofHash,
@@ -42,6 +43,7 @@ import {
   type RecoveryKit,
   type UnlockKey,
   type UserMasterKey,
+  type VaultKey,
 } from '@tawi/crypto'
 import type { AccountId, DeviceId, FreshProof } from '@tawi/api-contract'
 import { newId } from '@tawi/domain'
@@ -230,6 +232,12 @@ export const signer = () => {
 export const myIdentity = (): Identity => {
   const { row, umk } = current()
   return openKeyBundle(umk, row.keyBundle, row.accountId).identity
+}
+
+/** The key that locks the account's vault on the server. Dispose it when done. */
+export const vaultKey = (): VaultKey => {
+  const { row, umk } = current()
+  return deriveVaultKey(umk, row.accountId)
 }
 
 /** The unlock key for one of this phone's own methods. */

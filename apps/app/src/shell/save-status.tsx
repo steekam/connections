@@ -7,20 +7,21 @@ import { CloudCheckIcon, PhoneSavedIcon } from '../ui/icons'
 const words = {
   phone: {
     title: 'Saved on this phone',
-    detail: 'Everything you have done is kept on this phone. It stays here even without internet.',
+    detail:
+      'Everything you have done is kept on this phone. The locked copy goes online when you have internet.',
   },
   everywhere: {
     title: 'Saved everywhere',
-    detail: 'A locked copy is also kept online, so your other phones and your relatives get it.',
+    detail:
+      'A locked copy is also kept online, so a lost phone does not lose your family, and your other phones and relatives get it.',
   },
   sending: {
     title: 'Sending your changes',
-    detail: 'Everything is kept on this phone. A locked copy is on its way to your relatives.',
+    detail: 'Everything is kept on this phone. The locked copy is on its way online.',
   },
   offline: {
     title: 'Waiting for internet',
-    detail:
-      'Everything is kept on this phone. Your changes go to your relatives when you are online.',
+    detail: 'Everything is kept on this phone. The locked copy goes online when you have internet.',
   },
   removed: {
     title: 'No longer shared with you',

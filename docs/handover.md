@@ -3,6 +3,18 @@
 Where Tawi stands after the live proof run, and what is left. Start with `docs/brief.md` for the
 decisions; this page is the short version.
 
+## Update, 2026-12-05 (every family on the server)
+
+Branch `everything-on-server`, not deployed. Needs migration `0006_account_vaults.sql`.
+
+- **Every family is on the server from creation**, as a one-owner tree with its keys wrapped to the person's own identity key, through the ordinary sync path (`apps/app/src/sharing/auto.ts`, `publishFamily`). A family made earlier uploads once at the next unlock (up to 8 s, skipped offline). What was typed meanwhile moves into the engine's documents (`carryOver` in `packages/sync/src/doc.ts`), and Undo keeps working across the switch (`session.moveTo`).
+- **Account vault** (`packages/crypto/src/account-vault.ts`, `apps/api/src/handlers/vault.ts`, `apps/app/src/sharing/server-vault.ts`): one sealed record per account with each tree's newest verified log head, which person is "me", and the open tree. Compare-and-set on a version number. A recovered phone replays the server log against it and refuses forks and older versions. Design in `docs/architecture/crypto-design.md` §6.1.1.
+- **Recovery** by recovery page, password or passkey restores the account, then `bringFamilyBack` (`apps/app/src/sharing/restore.ts`) downloads and opens the family, shared or not. With no family on the server it falls back to the backup file.
+- **Passkey is the default** on sign-up where the platform has PRF (`canUsePasskey`).
+- **Copy and docs** say the family is kept on the server, locked. Free-plan arithmetic is in `docs/delivery/deployment.md`.
+
+Known limits: a phone opens one family at a time (the vault names which); a vault rollback or fork is refused and logged to the console but the screen does not yet explain it; a brand-new phone cannot tell an old vault from a current one; the e2e suite now registers a real account per test, so each test uses a random `cf-connecting-ip` (`e2e/tests/fixtures.ts`). Tests: `packages/crypto/test/account-vault.test.ts`, `apps/api/test/worker/vault.test.ts`, `apps/app/test/server-vault.test.ts`, e2e `server-copy` and `account`.
+
 ## Update, 2026-12-05 (shared-family limits)
 
 Three known limits of package B are closed (branch `fix/shared-trees-limits`, not deployed):
@@ -10,7 +22,7 @@ Three known limits of package B are closed (branch `fix/shared-trees-limits`, no
 1. **Second phone gets shared families.** The QR link now carries the shared tree's id, the newest
    verified log head and who the holder is; the new phone fetches the log and keys from the server,
    checks the log holds that head and opens the family without a backup. Phones that sign in by
-   password, passkey or recovery page (no old phone) still do not open shared trees.
+   password, passkey or recovery page now open them too, through the account vault (see the entry above).
 2. **Restore over a shared family.** Same family: the backup's missing records are added as one
    ordinary, undoable edit; another family: refused. Rules in `docs/architecture/crypto-design.md` §11.
 3. **Duplicate conflict warning (P3).** Root cause was in the engine: a phone refused its own first

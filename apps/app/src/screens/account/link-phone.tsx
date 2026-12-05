@@ -97,6 +97,15 @@ const LinkPhone = () => {
         return
       }
     }
+    if (!opened) {
+      // The old phone held no family to hand over: the server may still keep one for the account.
+      try {
+        const { bringFamilyBack } = await import('../../sharing/restore')
+        opened = (await bringFamilyBack()).opened
+      } catch (error) {
+        console.warn(error)
+      }
+    }
     navigate(opened ? '/' : '/me/restore?arrived=1', { replace: true })
   }
 

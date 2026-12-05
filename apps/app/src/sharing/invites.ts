@@ -46,10 +46,10 @@ const accountWraps = (
 ) => wraps.map((wrap) => ({ recipientKind: 'account' as const, recipientId, ...wrap }))
 
 /**
- * The first share: the tree gets its keys and its membership log on the server, and what is
- * already in it waits to be sent. Safe to repeat after a failure.
+ * The first upload: the tree gets its keys and its membership log on the server, with the account
+ * as its only member, and what is already in it waits to be sent. Safe to repeat after a failure.
  */
-const publish = async (): Promise<void> => {
+export const publishFamily = async (): Promise<void> => {
   const device = deviceRecord()!
   if (device.shared) return
   await init()
@@ -116,7 +116,7 @@ export const invite = async (input: {
   role: Role
   withSpokenCode: boolean
 }): Promise<PendingInvite> => {
-  await publish()
+  await publishFamily()
   await ensureSession()
   const { membership } = await engine()
   const me = signer()

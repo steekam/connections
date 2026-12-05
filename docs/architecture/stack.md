@@ -14,7 +14,7 @@ React. `../delivery/decisions-log.md` records those reversals.
 | App | SolidJS with `@solidjs/router`, built by Vite | Signals suit a tree that re-renders from CRDT updates many times a second; no virtual DOM between the data and the SVG |
 | App shell | `vite-plugin-pwa` in `injectManifest` mode, Workbox inside | We write the service worker, because it checks the signed asset manifest before activating an update |
 | UI primitives | `@ui-sdk/solid` (beta, pinned exactly) plus the Kanga design system | Focus, dismissal, popups and ARIA behaviour without adopting a component library's look |
-| On-device data | Dexie over IndexedDB, encrypted by the vault on unlock | A family tree is the most private document a household holds; a shared phone must not expose it |
+| On-device data | Dexie over IndexedDB, encrypted by the vault on unlock | A family tree is the most private document a household holds; a shared phone must not expose it. This is the working copy: the server also holds every family as ciphertext, so a lost phone loses nothing |
 | Domain types | Effect Schema in `@tawi/domain` | One definition validates decrypted documents and API payloads |
 | Sync | Yjs, one document per tree, behind `@tawi/sync` | CRDT merge without a protocol of our own; updates are encrypted and signed in batches before they leave the device |
 | Server | Cloudflare Workers: one Worker serves the app and the API, with Durable Objects per tree, D1 for metadata, R2 for ciphertext blobs | One origin removes CORS and gives one CSP and one deploy unit; the Durable Object orders and stores ciphertext without reading it |

@@ -4,7 +4,7 @@ summary: Keep a locked copy of your family in your own storage, and bring it bac
 order: 8
 ---
 
-A backup is a file that ends in ".tawi". It is locked. You can keep it in Google Drive, iCloud, an email or anywhere else, and nobody can read it there. Your recovery page opens it, so keep the page safe too.
+Your family is already kept on our servers, locked, so a lost phone does not lose it. A backup is an extra copy for you to hold yourself. It is a file that ends in ".tawi". It is locked. You can keep it in Google Drive, iCloud, an email or anywhere else, and nobody can read it there. Your recovery page opens it, so keep the page safe too.
 
 ## Steps
 

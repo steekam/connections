@@ -20,8 +20,9 @@ import { api, refusal } from '../account/api'
 import { createMembershipSource, type StoredMembership } from '../data/membership'
 import { createSyncStore } from '../data/sync-store'
 import { attachShared, db, deviceRecord, familyVault, reloadShared, saved } from '../state/family'
-import { setSaveStatus, setWriting } from '../state/save-status'
+import { setMemberCount, setSaveStatus, setWriting } from '../state/save-status'
 import { reportSyncFailure } from '../support/telemetry'
+import { recordHead } from './server-vault'
 import { webSocketTransport } from './transport'
 
 export type Member = {
@@ -140,6 +141,7 @@ const listMembers = (membership: MembershipSource, accountId: string): void => {
   if (signature === listed) return
   listed = signature
   setMembers(next)
+  setMemberCount(next.length)
 }
 
 const run = async (): Promise<void> => {
@@ -157,6 +159,7 @@ const run = async (): Promise<void> => {
     treeId,
     me: { accountId: me.accountId, identities: [identity] },
     fetch: serverFetch(apiTreeId),
+    onHead: (head) => recordHead(treeId, head, deviceRecord()?.meId),
   })
   const replica = await openReplica({
     treeId,

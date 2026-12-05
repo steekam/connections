@@ -5,6 +5,7 @@ import { expect, test } from 'vitest'
 const expectedTables = [
   'account_emails',
   'account_identities',
+  'account_vaults',
   'accounts',
   'auth_failures',
   'blobs',

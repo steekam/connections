@@ -10,6 +10,31 @@ export type DocName = 'main' | 'details'
 /** The whole document as one update, ready to store. */
 export const encodeDoc = (doc: TreeDoc): Uint8Array => Y.encodeStateAsUpdate(doc)
 
+/**
+ * Gives `to` what `from` holds and `to` lacks, as a change this device made, so a sync engine
+ * that listens to `to` sends it. For a family that went from this phone only to the server while
+ * the person kept typing: what was typed after the first upload is not lost.
+ * Returns whether anything was missing.
+ */
+export const carryOver = (from: TreeDocs, to: TreeDocs): boolean => {
+  let carried = false
+  for (const name of ['main', 'details'] as const) {
+    const source = from[name]
+    const target = to[name]
+    if (!source || !target) continue
+    const missing = Y.encodeStateAsUpdate(source, Y.encodeStateVector(target))
+    // An update with no structs and no deletions is two bytes.
+    if (missing.length <= 2) continue
+    // Applying an update marks the transaction as remote; it is this device's own change.
+    target.transact((transaction) => {
+      Y.applyUpdate(target, missing)
+      transaction.local = true
+    })
+    carried = true
+  }
+  return carried
+}
+
 /** Merges a stored or received update. Applying the same one twice changes nothing. */
 export const mergeIntoDoc = (doc: TreeDoc, update: Uint8Array): void => {
   Y.applyUpdate(doc, update)

@@ -15,7 +15,15 @@ const Privacy = () => (
       </Button>
     }
   >
-    <p>Your family is locked on your phone. Not even we can read it.</p>
+    <p>
+      Your family is kept safely on our servers, locked so only you and the relatives you share with
+      can open it. Not even the Tawi team can.
+    </p>
+    <p>
+      We can see that your account exists, how many families it holds, how big they are, when they
+      change and which accounts a family is shared with. We cannot see a name, a date, a place or a
+      photo.
+    </p>
     <SettingSwitch
       label="Send reports"
       hint={CONSENT_SENTENCE}

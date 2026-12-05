@@ -19,6 +19,7 @@ import {
   type DeviceKey,
   type Identity,
   type LogAnchor,
+  type LogHead,
   type MembershipView,
   type TreeKeyring,
 } from '@tawi/crypto'
@@ -148,8 +149,10 @@ export const createMembershipSource = async (options: {
     certificates: readonly Uint8Array[]
     keys?: TreeKeys
   }>
+  /** Told each newest head this phone has verified, to keep it in the account's vault. */
+  onHead?: (head: LogHead) => void
 }): Promise<MembershipSource> => {
-  const { db, vault, treeId, me, fetch } = options
+  const { db, vault, treeId, me, fetch, onHead } = options
   let stored = await loadMembership(db, vault, treeId)
   if (!stored) throw new Error('no membership for this tree')
   let current: Membership | undefined
@@ -177,6 +180,7 @@ export const createMembershipSource = async (options: {
   }
 
   current = await replay(stored)
+  onHead?.(current.view.head)
 
   return {
     current: () => current!,
@@ -206,6 +210,7 @@ export const createMembershipSource = async (options: {
             : { type: 'known', head: current.view.head },
       }
       await saveMembership(db, vault, treeId, stored)
+      onHead?.(current.view.head)
       return current
     },
   }
