@@ -22,8 +22,8 @@ export const phone = async (browser: Browser) => {
 export const heading = (page: Page, name: string | RegExp) =>
   expect(page.getByRole('heading', { level: 1, name })).toBeVisible({ timeout: 30_000 })
 
-/** From "Create your account" to the saved recovery page. */
-export const makeAccount = async (page: Page, name: string) => {
+/** From "Create your account" to the saved recovery page. Returns the 24 recovery words. */
+export const makeAccount = async (page: Page, name: string): Promise<string> => {
   await page.getByLabel('Your first name').fill(name)
   await page.getByRole('button', { name: 'Continue' }).click()
   await heading(page, 'Lock your family')
@@ -36,8 +36,10 @@ export const makeAccount = async (page: Page, name: string) => {
   await page.getByLabel('Choose a password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Continue' }).click()
   await heading(page, 'Your recovery page')
+  const words = (await page.locator('.recovery-words li').allTextContents()).join(' ')
   await page.getByRole('switch', { name: 'I have printed or saved this page' }).click()
   await page.getByRole('button', { name: 'Done' }).click()
+  return words
 }
 
 export const addPerson = async (page: Page, name: string) => {
@@ -59,11 +61,33 @@ export const sees = async (page: Page, name: string) => {
 /** A new account with a family and a first person, ready to be shared. */
 export const startFamily = async (page: Page, name: string, relative: string) => {
   await page.goto('/sign-up')
-  await makeAccount(page, name)
+  const words = await makeAccount(page, name)
   await heading(page, 'Let’s start with you')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await heading(page, new RegExp(name))
   await addPerson(page, relative)
+  return words
+}
+
+/** The phone has no share sheet to choose from, so the backup is taken as a download. */
+export const noShareSheet = () => Object.assign(navigator, { canShare: undefined })
+
+/** Saves a backup with the recovery page and returns the path of the file. */
+export const saveBackup = async (page: Page): Promise<string> => {
+  await go(page, '/me/export')
+  await expect(page.getByText('Your recovery page opens it.')).toBeVisible()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save a backup' }).click()
+  return (await (await download).path())!
+}
+
+/** Chooses a backup file on the restore screen and gives the recovery words when asked. */
+export const restoreFrom = async (page: Page, file: string, words: string) => {
+  await go(page, '/me/restore')
+  await page.getByLabel('Backup file').setInputFiles(file)
+  await page.getByRole('button', { name: 'Restore' }).click()
+  await page.getByLabel('The 24 words on your recovery page').fill(words)
+  await page.getByRole('button', { name: 'Restore' }).click()
 }
 
 /** The owner invites a second keeper, who joins and is let in. Returns the new keeper's phone. */

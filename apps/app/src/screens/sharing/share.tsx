@@ -1,5 +1,5 @@
 /** Who sees this family, inviting a relative, saying yes to them, and taking someone out. */
-import { warningText, type Warning } from '@tawi/sync/engine'
+import { warningText } from '@tawi/sync/engine'
 import { createSignal, For, onSettled, Show } from 'solid-js'
 import { Screen } from '../../shell/screen'
 import { deviceRecord } from '../../state/family'

@@ -81,11 +81,15 @@ export const backupKind = async (file: File) => {
   return inspectBackup(new Uint8Array(await file.arrayBuffer()))
 }
 
-export const restoreBackup = async (secret: BackupSecret, file: File): Promise<void> => {
+/** Resolves with how many people were added when the family is shared, otherwise nothing. */
+export const restoreBackup = async (
+  secret: BackupSecret,
+  file: File,
+): Promise<number | undefined> => {
   await init()
   const { data } = await decryptBackup(secret, new Uint8Array(await file.arrayBuffer()))
   const backup = JSON.parse(new TextDecoder().decode(data)) as BackupData
-  await importTree(
+  return importTree(
     { treeId: backup.treeId, main: decode(backup.main), details: decode(backup.details) },
     {
       meId: backup.meId as never,

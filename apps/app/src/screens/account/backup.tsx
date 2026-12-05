@@ -11,9 +11,10 @@ import { backupKind, handOver, makeBackup, restoreBackup, storedSecret } from '.
 import { Screen } from '../../shell/screen'
 import { family, status } from '../../state/family'
 import { Button } from '../../ui/button'
+import { showToast } from '../../ui/toast'
 import { TextArea } from '../../ui/text-area'
 import { PasswordField, Problem, Working } from './parts'
-import { useTask } from './task'
+import { explainFailure, useTask } from './task'
 
 export const SaveBackup = () => {
   const [kit, setKit] = createSignal<BackupSecret>()
@@ -80,6 +81,17 @@ export const SaveBackup = () => {
   )
 }
 
+const restoreProblem = (error: unknown): string => {
+  const message = (error as Error)?.message
+  if (message === 'other-family') {
+    return 'This backup is of another family. This phone holds a family that is shared, and a shared family cannot take a second one.'
+  }
+  if (message === 'view-only') {
+    return 'You can look at this family but not change it, so a backup cannot be added to it.'
+  }
+  return explainFailure(error)
+}
+
 export const RestoreBackup = () => {
   const navigate = useNavigate()
   const location = useLocation()
@@ -88,14 +100,21 @@ export const RestoreBackup = () => {
   const [info, setInfo] = createSignal<BackupInfo>()
   const [needsWords, setNeedsWords] = createSignal(false)
   const [secretText, setSecretText] = createSignal('')
-  const task = useTask()
+  const task = useTask(restoreProblem)
 
   onSettled(() => {
     if (status() === 'new') navigate('/welcome', { replace: true })
   })
 
   const restore = async (secret: BackupSecret) => {
-    await restoreBackup(secret, file()!)
+    const added = await restoreBackup(secret, file()!)
+    if (added !== undefined) {
+      showToast(
+        added === 0
+          ? 'Everything in this backup is already in your family.'
+          : `Added ${added} ${added === 1 ? 'person' : 'people'} from the backup.`,
+      )
+    }
     navigate('/', { replace: true })
   }
 
