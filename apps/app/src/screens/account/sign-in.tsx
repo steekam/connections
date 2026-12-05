@@ -44,7 +44,7 @@ export const AlreadyHere = () => (
  * A phone that arrived with the account: the families the server keeps for it come back at once.
  * Only when there are none (or this phone cannot reach them) does it ask for a backup file.
  */
-const useArrived = () => {
+export const useArrived = () => {
   const navigate = useNavigate()
   return async () => {
     try {
@@ -119,6 +119,7 @@ export const Recover = () => (
     <p>We cannot reset this for you, because we never have your key. Choose a way back.</p>
     <List label="Ways back">
       <ListRow href="/recover/page" title="Use my recovery page" />
+      <ListRow href="/recover/people" title="Ask my trusted people" />
       <ListRow href="/link-phone" title="Use my other phone" />
     </List>
   </Screen>

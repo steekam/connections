@@ -377,6 +377,7 @@ export const SocialRecoveryHandlers = HttpApiBuilder.group(Api, 'socialRecovery'
                 id: row.id as RecoveryRequestId,
                 accountId: row.account_id as AccountId,
                 setId: row.set_id,
+                requestPk: bytes(row.request_pk),
                 status: progress.state,
                 createdAt: row.created_at,
                 releaseAfter: row.release_after,

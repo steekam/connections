@@ -25,6 +25,9 @@ import {
   createSocialRecovery,
   observeRecoveryRequest,
   recoveryIdentityCheck,
+  recoveryRequestFromSecret,
+  recoveryRequestProof,
+  recoveryRequestSecret,
   recoveryRequestWords,
   resealShareForRequest,
   signOwnerApproval,
@@ -700,5 +703,26 @@ describe('the link that asks someone to help', () => {
         }),
       ),
     ).toBe('unconfirmed-identity')
+  })
+})
+
+describe('a request kept across a reload', () => {
+  test('the saved key makes the same words and the same proof', () => {
+    const request = createRecoveryRequest()
+    const again = recoveryRequestFromSecret(recoveryRequestSecret(request))
+    expect(again.publicKey).toEqual(request.publicKey)
+    expect(recoveryRequestProof(again)).toEqual(recoveryRequestProof(request))
+    expect(recoveryRequestWords(again.publicKey)).toEqual(recoveryRequestWords(request.publicKey))
+  })
+
+  test('the copy is not the handle: changing it changes nothing', () => {
+    const request = createRecoveryRequest()
+    const secret = recoveryRequestSecret(request)
+    secret.fill(0)
+    expect(recoveryRequestSecret(request).some((byte) => byte !== 0)).toBe(true)
+  })
+
+  test('a key of the wrong length is refused', () => {
+    expect(errorCode(() => recoveryRequestFromSecret(new Uint8Array(31)))).toBe('invalid-argument')
   })
 })

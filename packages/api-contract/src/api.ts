@@ -371,6 +371,8 @@ const OwnerRequest = Schema.Struct({
   id: RecoveryRequestId,
   accountId: AccountId,
   setId: SetId,
+  /** What the owner's phone signs to say "this is me" (`signOwnerApproval`). */
+  requestPk: PublicKey,
   status: RecoveryStatus,
   createdAt: Timestamp,
   releaseAfter: Timestamp,

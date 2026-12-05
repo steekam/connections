@@ -30,6 +30,58 @@ export type DeviceRecord = {
   join?: PendingJoin
   /** Other families this phone can read, besides the open one (cross-family links). */
   others?: HeldFamily[]
+  /** Trusted-person recovery: who this phone trusts, and whom it helps (trusted-recovery.md). */
+  trusted?: TrustedLocal
+}
+
+/** Public keys and names only. Nothing here opens the family. */
+export type TrustedLocal = {
+  /** People the keeper confirmed by their safety numbers, newest last. */
+  people?: TrustedPerson[]
+  /** Links made for people who have not been confirmed yet. */
+  helperInvites?: HelperInviteLocal[]
+  /** Families this phone holds a share for. */
+  held?: HeldShareLocal[]
+  /** Owners whose keys this phone confirmed, by account id. */
+  owners?: Record<string, { name: string; record: ConfirmedRecord }>
+  /** A link opened here: the person asked, and the numbers still to be typed. */
+  helping?: { fragment: string; spokenCode?: string; ownerName: string; ownerAccountId: string }
+  /** The first time this phone saw each request, on this phone's own clock. */
+  sightings?: Record<string, { requestHash: string; firstSeenAt: number }>
+  /** The Home prompt stays away until this time. */
+  promptHiddenUntil?: number
+  /** This phone just came back through trusted people: its old set is gone, so choose again. */
+  justRecovered?: boolean
+}
+
+export type ConfirmedRecord = {
+  accountId: string
+  signPublicKey: string
+  boxPublicKey: string
+  source: 'qr' | 'safety-code'
+}
+
+export type TrustedPerson = { name: string; record: ConfirmedRecord; confirmedAt: number }
+
+export type HelperInviteLocal = {
+  id: string
+  fragment: string
+  spokenCode: string
+  name: string
+  expiresAt: number
+}
+
+export type HeldShareLocal = {
+  ownerName: string
+  share: {
+    accountId: string
+    setId: string
+    generation: number
+    threshold: number
+    shareCount: number
+    delaySeconds: number
+    ownerFingerprint: string
+  }
 }
 
 /** A family this phone held before another one was opened: read-only, as last seen. */

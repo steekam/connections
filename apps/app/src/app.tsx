@@ -37,6 +37,10 @@ const signIn = () => import('./screens/account/sign-in')
 const backup = () => import('./screens/account/backup')
 const share = lazyScreen(() => import('./screens/sharing/share'))
 const Unlock = lazyScreen(() => import('./screens/account/unlock'))
+const RecoveryNotice = lazyScreen(() => import('./screens/account/recovery-notice'))
+const people = () => import('./screens/account/people')
+const helping = () => import('./screens/account/helping')
+const recoverPeople = () => import('./screens/account/recover-people')
 
 const routes: RouteDefinition[] = [
   { path: '/', component: Home },
@@ -47,10 +51,30 @@ const routes: RouteDefinition[] = [
     path: '/recover/page',
     component: lazyScreen(() => signIn().then((m) => ({ default: m.RecoverWithPage }))),
   },
+  {
+    path: '/recover/people',
+    component: lazyScreen(() => recoverPeople().then((m) => ({ default: m.AskTrusted }))),
+  },
+  {
+    path: '/recover/people/waiting',
+    component: lazyScreen(() => recoverPeople().then((m) => ({ default: m.WaitForTrusted }))),
+  },
   { path: '/link-phone', component: lazyScreen(() => import('./screens/account/link-phone')) },
   { path: '/recovery-kit', component: lazyScreen(() => import('./screens/account/recovery-page')) },
   { path: '/me', component: Me },
   { path: '/me/security', component: Me },
+  { path: '/me/ways', component: lazyScreen(() => import('./screens/account/ways')) },
+  { path: '/me/people', component: lazyScreen(() => people()) },
+  {
+    path: '/me/people/add',
+    component: lazyScreen(() => people().then((m) => ({ default: m.AddPerson }))),
+  },
+  { path: '/h', component: lazyScreen(() => import('./screens/account/helper-link')) },
+  { path: '/helping', component: lazyScreen(() => helping()) },
+  {
+    path: '/helping/:requestId',
+    component: lazyScreen(() => helping().then((m) => ({ default: m.HelpRequest }))),
+  },
   { path: '/me/add-phone', component: lazyScreen(() => import('./screens/account/add-phone')) },
   { path: '/me/devices', component: lazyScreen(() => import('./screens/account/phones')) },
   {
@@ -168,6 +192,13 @@ const Root = (props: ParentProps) => {
           <Errored fallback={() => <CannotLoad />}>
             <Loading>
               <Show when={status() !== 'locked'} fallback={<Unlock />}>
+                <Show when={status() === 'ready'}>
+                  <Errored fallback={() => null}>
+                    <Loading>
+                      <RecoveryNotice />
+                    </Loading>
+                  </Errored>
+                </Show>
                 {props.children}
               </Show>
             </Loading>

@@ -459,6 +459,18 @@ export function createRecoveryRequest(): RecoveryRequest {
   return new RecoveryRequest(INTERNAL, boxPublicKey(secretKey), secretKey)
 }
 
+// The new phone waits up to a day, so the request key has to survive a reload. The caller keeps
+// the bytes in storage only this phone can read and removes them when the request ends. The key
+// opens nothing without enough trustees' answers and the identity checks (trusted-recovery.md).
+export function recoveryRequestSecret(request: RecoveryRequest): Uint8Array {
+  return reveal(request).slice()
+}
+
+export function recoveryRequestFromSecret(secretKey: Uint8Array): RecoveryRequest {
+  assertBytes(secretKey, KEY_BYTES, 'secretKey')
+  return new RecoveryRequest(INTERNAL, boxPublicKey(secretKey), secretKey.slice())
+}
+
 // What the requester sends to collect the responses. Only the holder of the request's secret key can
 // derive it, and the server stores SHA-256(proof), so knowing a request id gets nothing.
 export function recoveryRequestProof(request: RecoveryRequest): Uint8Array {
