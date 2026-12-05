@@ -11,9 +11,13 @@ const bytes = (buffer: ArrayBuffer | ArrayBufferView): Uint8Array =>
 /** Some browsers never answer, so after a moment the answer is no. */
 export const canUsePasskey = (): Promise<boolean> =>
   Promise.race([
-    (async () =>
-      'PublicKeyCredential' in window &&
-      (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()))(),
+    (async () => {
+      if (!('PublicKeyCredential' in window)) return false
+      if (!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())) return false
+      // A passkey that cannot derive a key (no PRF) cannot open the family, so it is not offered.
+      const capabilities = await PublicKeyCredential.getClientCapabilities?.()
+      return capabilities?.['extension:prf'] !== false
+    })(),
     new Promise<boolean>((resolve) => setTimeout(resolve, 1500, false)),
   ]).catch(() => false)
 

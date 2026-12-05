@@ -9,6 +9,7 @@ import {
   vaultAnchor,
   withOpenTree,
   withTreeHead,
+  withTreeMe,
 } from '../src/account-vault'
 import { init } from '../src/sodium'
 import { deriveVaultKey, generateUserMasterKey } from '../src/umk'
@@ -23,12 +24,16 @@ describe('account vault', () => {
   const key = () => deriveVaultKey(generateUserMasterKey(), 'wanjiru')
 
   test('seals and opens, bound to the account, and a flipped bit anywhere (the version too) is refused', () => {
-    const vault = withOpenTree(withTreeHead(emptyAccountVault(), 'tree-1', head(3, 7)), 'tree-1')
+    const vault = withOpenTree(
+      withTreeMe(withTreeHead(emptyAccountVault(), 'tree-1', head(3, 7)), 'tree-1', 'person-9'),
+      'tree-1',
+    )
     const k = key()
     const sealed = sealAccountVault(k, 5, vault)
     const opened = openAccountVault(k, sealed)
     expect(opened.version).toBe(5)
     expect(sameAccountVault(opened.vault, vault)).toBe(true)
+    expect(opened.vault.trees[0]!.me).toBe('person-9')
     // Another account's key, even for the same master key, opens nothing.
     expect(errorCode(() => openAccountVault(key(), sealed))).toBe('decrypt-failed')
   })

@@ -11,3 +11,6 @@ export const [saveStatus, setSaveStatus] = createSignal<SaveStatus>('phone')
 
 /** True while a change is still being written to the phone. */
 export const [writing, setWriting] = createSignal(false)
+
+/** How many people can open the family: 1 until someone is let in. */
+export const [memberCount, setMemberCount] = createSignal(1)

@@ -36,6 +36,10 @@ export const createUndoStack = ({ notify, limit = 50 }: UndoStackOptions) => {
       await run(last)
       return true
     },
+    /** Forgets every entry and takes its button down: what it would undo is no longer open. */
+    clear(): void {
+      for (const { hide } of entries.splice(0)) hide()
+    },
     get size(): number {
       return entries.length
     },

@@ -62,6 +62,7 @@ export {
   vaultAnchor,
   withOpenTree,
   withTreeHead,
+  withTreeMe,
 } from './account-vault'
 
 export { type MasterKeyRotation, type RotationReason, rotateMasterKey } from './rotate'

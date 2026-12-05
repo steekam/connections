@@ -44,7 +44,10 @@ const SignUp = () => {
           when={named()}
           fallback={
             <form class="task-form" novalidate onSubmit={next}>
-              <p>Only the people you choose can see your family. Not even us.</p>
+              <p>
+                Your family is kept safely on our servers, locked so only you and the relatives you
+                share with can open it. Not even the Tawi team can.
+              </p>
               <TextField
                 label="Your first name"
                 value={name()}

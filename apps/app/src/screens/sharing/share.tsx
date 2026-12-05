@@ -253,8 +253,8 @@ const Warnings = () => (
 const Sharing = () => {
   const [waiting, setWaiting] = createSignal<Newcomer[]>([])
   const myRole = () => members().find((member) => member.me)?.role
-  const shared = () => deviceRecord()?.shared === true
-  const mayInvite = () => !shared() || myRole() === 'owner'
+  // Until the member list has loaded the server decides, and answers a viewer with a refusal.
+  const mayInvite = () => myRole() === undefined || myRole() === 'owner'
   const needsSecondKeeper = () => members().filter((m) => m.role === 'owner').length < 2
   const invites = () => (deviceRecord()?.invites ?? []).filter((i) => i.expiresAt > Date.now())
 

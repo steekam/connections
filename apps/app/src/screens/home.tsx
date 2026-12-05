@@ -6,6 +6,7 @@ import { openIssues } from '../data/relatives'
 import { nameOf } from '../data/words'
 import { Screen } from '../shell/screen'
 import { deviceRecord, type Family } from '../state/family'
+import { memberCount } from '../state/save-status'
 import { settings } from '../state/settings'
 import { Button } from '../ui/button'
 import { SearchField } from '../ui/search-field'
@@ -41,7 +42,7 @@ const Dashboard = (props: { family: Family }) => {
       summary={
         <p class="summary">
           {people().length === 1 ? '1 person' : `${people().length} people`} ·{' '}
-          {props.family.device.shared ? 'shared' : 'not shared yet'}
+          {memberCount() > 1 ? 'shared' : 'only you so far'}
         </p>
       }
     >

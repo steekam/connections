@@ -381,13 +381,14 @@ hasKit u8 [ kitId bytes ‖ authKey bytes ‖ wrappedUmk bytes ]
 ```
 vault  = 11 01 | account id (u16 length, UTF-8) | version u32 | nonce[24] ‖ ct
 ct     = AEAD(vault key, bucket-padded body, ad = every byte before the nonce)
-body   = tree count u16 | { tree id (u16 length, UTF-8) | head seq u32 | head hash[32] }…
+body   = tree count u16 | { tree id (u16 length, UTF-8) | head seq u32 | head hash[32]
+                           | me flag u8 (0, or 1 then a person id) }…
          | open flag u8 (0, or 1 then a tree id)
 ```
 
 Trees are sorted by id. `version` is the number the server holds after the write and is bound to
 the ciphertext. The record holds the newest membership log head the account has verified for each
-tree, and the tree the person last had open. Heads only move forward; two different hashes at one
+tree, which person of the tree is the account's holder, and the tree the person last had open. Heads only move forward; two different hashes at one
 position are a `fork`. Padded to the §5 buckets, so a family of any size up to about 10 trees seals
 to the same length.
 

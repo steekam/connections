@@ -40,10 +40,24 @@ export const AlreadyHere = () => (
   </Screen>
 )
 
-/** On a phone that arrived without a tree. */
+/**
+ * A phone that arrived with the account: the families the server keeps for it come back at once.
+ * Only when there are none (or this phone cannot reach them) does it ask for a backup file.
+ */
 const useArrived = () => {
   const navigate = useNavigate()
-  return () => navigate('/me/restore?arrived=1', { replace: true })
+  return async () => {
+    try {
+      const { bringFamilyBack } = await import('../../sharing/restore')
+      const brought = await bringFamilyBack()
+      if (brought.opened) return navigate('/', { replace: true })
+      const why = brought.refused > 0 ? 'refused' : brought.unchecked > 0 ? 'unchecked' : 'none'
+      navigate(`/me/restore?arrived=1&why=${why}`, { replace: true })
+    } catch (error) {
+      console.warn(error)
+      navigate('/me/restore?arrived=1&why=offline', { replace: true })
+    }
+  }
 }
 
 const SignIn = () => {
@@ -57,7 +71,7 @@ const SignIn = () => {
     event.preventDefault()
     void task.run(async () => {
       await signInWithPassword(login().trim(), password())
-      arrived()
+      await arrived()
     })
   }
 
@@ -71,7 +85,7 @@ const SignIn = () => {
           onClick={() =>
             task.run(async () => {
               await signInWithPasskey()
-              arrived()
+              await arrived()
             })
           }
         >
@@ -153,7 +167,7 @@ export const RecoverWithPage = () => {
 
   const finish = async (lock: { passkey: true } | { password: string }) => {
     await finishArrival(arrival()!, lock)
-    arrived()
+    await arrived()
   }
 
   return (

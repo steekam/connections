@@ -96,6 +96,7 @@ export const RestoreBackup = () => {
   const navigate = useNavigate()
   const location = useLocation()
   const arrived = () => new URLSearchParams(location.search).has('arrived')
+  const why = () => new URLSearchParams(location.search).get('why')
   const [file, setFile] = createSignal<File>()
   const [info, setInfo] = createSignal<BackupInfo>()
   const [needsWords, setNeedsWords] = createSignal(false)
@@ -161,6 +162,17 @@ export const RestoreBackup = () => {
         </Show>
       }
     >
+      <Show when={arrived() && why()}>
+        <p role="status">
+          {why() === 'refused'
+            ? 'The server showed a family that does not match what your account last saw, so Tawi did not open it. Do not type anything into it. Use a backup file, or your other phone.'
+            : why() === 'offline'
+              ? 'Tawi could not reach your family on our servers. Check your internet and sign in again, or use a backup file.'
+              : why() === 'unchecked'
+                ? 'Your account has a family that was shared with you, and this phone cannot check it without your other phone. Use your other phone, or a backup file.'
+                : 'There is no family on our servers for this account yet. If you have a backup file, choose it.'}
+        </p>
+      </Show>
       <p>Choose your backup file. It ends in “.tawi”.</p>
       <label class="file-field">
         <span>Backup file</span>

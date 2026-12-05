@@ -25,6 +25,10 @@ export const undoStack = {
     stack.push(entry)
     setUndoable(stack.size)
   },
+  clear: (): void => {
+    stack.clear()
+    setUndoable(0)
+  },
   undoLast: async (): Promise<void> => {
     if (await stack.undoLast()) showToast('Undone.')
   },

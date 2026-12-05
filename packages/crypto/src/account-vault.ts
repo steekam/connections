@@ -17,7 +17,7 @@ export const MAX_VAULT_TREES = 64
 
 export interface AccountVault {
   // Sorted by tree id, so one vault always seals to the same plaintext.
-  trees: { treeId: string; head: LogHead }[]
+  trees: { treeId: string; head: LogHead; me?: string }[]
   // The tree the person had open, so a phone that brings back several opens the same one.
   open?: string
 }
@@ -45,11 +45,21 @@ export function withTreeHead(vault: AccountVault, treeId: string, head: LogHead)
   assertTreeId(treeId)
   const others = vault.trees.filter((tree) => tree.treeId !== treeId)
   const kept = vault.trees.find((tree) => tree.treeId === treeId)?.head
-  const trees = [...others, { treeId, head: newest(kept, head) }].sort((a, b) =>
-    a.treeId < b.treeId ? -1 : 1,
+  const me = vault.trees.find((tree) => tree.treeId === treeId)?.me
+  const trees = [...others, { treeId, head: newest(kept, head), ...(me ? { me } : {}) }].sort(
+    (a, b) => (a.treeId < b.treeId ? -1 : 1),
   )
   if (trees.length > MAX_VAULT_TREES) fail('invalid-argument', 'too many trees')
   return { ...vault, trees }
+}
+
+// Which person of the tree is the one holding the account, so a phone that brings the tree back
+// can show "you" again. Only for a tree the vault already holds.
+export function withTreeMe(vault: AccountVault, treeId: string, personId: string): AccountVault {
+  return {
+    ...vault,
+    trees: vault.trees.map((tree) => (tree.treeId === treeId ? { ...tree, me: personId } : tree)),
+  }
 }
 
 export function withOpenTree(vault: AccountVault, treeId: string | undefined): AccountVault {
@@ -60,7 +70,10 @@ export function withOpenTree(vault: AccountVault, treeId: string | undefined): A
 // What one phone and another know, joined. `preferred` wins where it names a tree to open.
 export function mergeAccountVaults(preferred: AccountVault, other: AccountVault): AccountVault {
   let merged = other
-  for (const { treeId, head } of preferred.trees) merged = withTreeHead(merged, treeId, head)
+  for (const { treeId, head, me } of preferred.trees) {
+    merged = withTreeHead(merged, treeId, head)
+    if (me) merged = withTreeMe(merged, treeId, me)
+  }
   return withOpenTree(merged, preferred.open ?? other.open)
 }
 
@@ -71,6 +84,7 @@ export function sameAccountVault(a: AccountVault, b: AccountVault): boolean {
     a.trees.every(
       (tree, i) =>
         tree.treeId === b.trees[i]!.treeId &&
+        tree.me === b.trees[i]!.me &&
         tree.head.seq === b.trees[i]!.head.seq &&
         equalBytes(tree.head.hash, b.trees[i]!.head.hash),
     )
@@ -101,8 +115,10 @@ function header(accountId: string, version: number): Uint8Array {
 
 function encode(vault: AccountVault): Uint8Array {
   const writer = new Writer().u16(vault.trees.length)
-  for (const { treeId, head } of vault.trees) {
+  for (const { treeId, head, me } of vault.trees) {
     writer.id(treeId, 'tree id').u32(head.seq).fixed(head.hash, HEAD_HASH_BYTES)
+    if (me === undefined) writer.u8(0)
+    else writer.u8(1).id(me, 'person id')
   }
   if (vault.open === undefined) writer.u8(0)
   else writer.u8(1).id(vault.open, 'tree id')
@@ -117,7 +133,10 @@ function decode(bytes: Uint8Array): AccountVault {
   for (let i = 0; i < count; i++) {
     const treeId = reader.id()
     const seq = reader.u32()
-    trees.push({ treeId, head: { seq, hash: reader.fixed(HEAD_HASH_BYTES) } })
+    const hash = reader.fixed(HEAD_HASH_BYTES)
+    const hasMe = reader.u8()
+    if (hasMe > 1) fail('malformed', 'bad flag')
+    trees.push({ treeId, head: { seq, hash }, ...(hasMe === 1 ? { me: reader.id() } : {}) })
   }
   const flag = reader.u8()
   const open = flag === 1 ? reader.id() : undefined

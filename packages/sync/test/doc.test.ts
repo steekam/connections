@@ -3,6 +3,7 @@ import { FIXTURE_ACCOUNT, FIXTURE_INSTANT } from '@tawi/domain/fixtures'
 import { Result } from 'effect'
 import { expect, test } from 'vitest'
 import {
+  carryOver,
   createTreeDocs,
   encodeDoc,
   mergeIntoDoc,
@@ -47,4 +48,26 @@ test('the stored state plus the local updates reopens the tree', () => {
   // The person's birth is unknown, so nothing restricted was written.
   expect([stored.main.length, stored.details.length]).toEqual([2, 1])
   expect(readTree(openTreeDocs(stored)).state).toEqual(next)
+})
+
+test('what was typed after a first upload is carried into the documents the engine opened', () => {
+  const phone = createTreeDocs(emptyTree('Family'))
+  // The engine opens from what was uploaded, which is the phone's state at that moment.
+  const engine = openTreeDocs({
+    main: [encodeDoc(phone.main)],
+    details: [encodeDoc(phone.details!)],
+  })
+  const before = readTree(phone).state
+  writeTreeChange(phone, before, Result.getOrThrow(addPerson(before, named('Akoth'))))
+
+  const sent: string[] = []
+  const stop = onLocalUpdate(engine, (name) => sent.push(name))
+  expect(carryOver(phone, engine)).toBe(true)
+  stop()
+
+  expect(Object.keys(readTree(engine).state.persons)).toHaveLength(1)
+  // It counts as this device's own change, so the engine sends it.
+  expect(sent).toContain('main')
+  // Nothing is left to carry.
+  expect(carryOver(phone, engine)).toBe(false)
 })
