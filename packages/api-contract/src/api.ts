@@ -612,6 +612,31 @@ export class TreesApi extends HttpApiGroup.make('trees')
   .middleware(Authentication)
   .prefix('/api/trees') {}
 
+// ---------------------------------------------------------------- vault
+/**
+ * The account's vault: one sealed record under the vault key, with the newest membership log head
+ * the account has verified for each tree. The server cannot read it and holds one version number;
+ * a write names the version it replaces, and the new version is that number plus one (the record
+ * itself carries the new number, so the server cannot show one record under another).
+ */
+const VaultVersion = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 0xffffffff }))
+export const VaultRecord = Schema.Struct({ version: VaultVersion, sealed: Ciphertext })
+
+export class VaultApi extends HttpApiGroup.make('vault')
+  .add(
+    HttpApiEndpoint.get('get', '/', { success: VaultRecord, error: NotFound }),
+    HttpApiEndpoint.put('put', '/', {
+      payload: Schema.Struct({
+        expectedVersion: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 0xfffffffe })),
+        sealed: Ciphertext,
+      }),
+      success: Schema.Struct({ version: VaultVersion }),
+      error: Conflict,
+    }),
+  )
+  .middleware(Authentication)
+  .prefix('/api/vault') {}
+
 // ---------------------------------------------------------------- invites (WP-14)
 /** `view` joins this list after the pilot. */
 const InviteMode = Schema.Literals(['join'])
@@ -763,6 +788,7 @@ export class Api extends HttpApi.make('tawi')
   .add(DevicesApi)
   .add(RecoveryApi)
   .add(TreesApi)
+  .add(VaultApi)
   .add(InvitesApi)
   .add(GroupsApi)
   .add(BlobsApi)

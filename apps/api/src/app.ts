@@ -25,6 +25,7 @@ import { BlobsHandlers } from './handlers/blobs'
 import { DevicesHandlers } from './handlers/devices'
 import { InvitesHandlers } from './handlers/invites'
 import { TreesHandlers } from './handlers/trees'
+import { VaultHandlers } from './handlers/vault'
 import { RecoveryHandlers, SessionsHandlers } from './handlers/sessions'
 import { StubHandlers } from './handlers/stubs'
 import { SupportHandlers } from './handlers/telemetry'
@@ -105,6 +106,7 @@ export const makeApp = (env: Env, options: AppOptions = {}) => {
       StubHandlers,
       BlobsHandlers,
       TreesHandlers,
+      VaultHandlers,
       InvitesHandlers,
       AccountsHandlers,
       SessionsHandlers,

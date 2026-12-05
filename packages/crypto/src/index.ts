@@ -52,6 +52,18 @@ export {
   passwordWeakness,
 } from './password'
 
+export {
+  type AccountVault,
+  emptyAccountVault,
+  mergeAccountVaults,
+  openAccountVault,
+  sameAccountVault,
+  sealAccountVault,
+  vaultAnchor,
+  withOpenTree,
+  withTreeHead,
+} from './account-vault'
+
 export { type MasterKeyRotation, type RotationReason, rotateMasterKey } from './rotate'
 
 export {
