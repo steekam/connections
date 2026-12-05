@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Runs the verify gate for what this branch changed. Install with `mise run hooks:install`;
+# skip once with `git push --no-verify`.
+exec mise run verify -- --fast --affected

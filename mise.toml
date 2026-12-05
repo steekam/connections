@@ -104,14 +104,18 @@ run = "pnpm --filter e2e exec playwright test -c flashwright.config.ts --project
 description = "Format, lint, typecheck, unit and e2e on free ports; one VERIFY PASS/FAIL line. Flags: --fast --affected --project chromium,webkit"
 run = "node scripts/verify.mjs"
 
+[tasks."hooks:install"]
+description = "Install the git hooks in .githooks (a pre-push that runs verify --fast --affected)"
+run = "git config core.hooksPath .githooks && echo 'hooks installed: pre-push runs mise run verify --fast --affected'"
+
 [tasks.integrate]
 description = "Merge every unmerged feat/fix/design/lab branch into a scratch worktree and verify it. Flags: --only a,b plus verify flags"
 run = "bash scripts/integrate.sh"
 
 [tasks.check]
-description = "Quick local gate: format, lint, typecheck and tests of packages changed since main"
+description = "Quick local gate: format, lint, typecheck and tests of packages changed since main (origin/main when on main)"
 depends = ["format:check", "lint"]
-run = ['pnpm --filter "...[main]" typecheck', 'pnpm --filter "...[main]" test']
+run = "bash scripts/check.sh"
 
 [tasks.ci]
 description = "The fast gate that CI runs first: format, lint, typecheck and unit tests"
