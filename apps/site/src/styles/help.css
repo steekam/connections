@@ -1,0 +1,184 @@
+/* Help pages. Built on the landing page's tokens and fonts. No inline styles: the CSP forbids them. */
+
+.help {
+  padding-block: var(--space-6) var(--space-8);
+}
+
+.help > * + * {
+  margin-top: var(--space-5);
+}
+
+.help .lead {
+  margin-block: var(--space-4) 0;
+}
+
+.help .note {
+  padding: var(--space-4);
+  border-left: 6px solid var(--color-frame);
+  background: var(--color-surface-sunk);
+  font-size: var(--text-md);
+}
+
+.guide-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.guide-list a,
+.limits,
+.next .button {
+  text-decoration: none;
+}
+
+.guide-list a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--tap-min);
+  padding: var(--space-4);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.guide-list a:hover {
+  border-color: var(--color-frame);
+}
+
+.guide-list strong {
+  display: block;
+  font-family: var(--font-display);
+  font-stretch: var(--stretch-display);
+  font-size: var(--text-lg);
+  line-height: var(--leading-snug);
+}
+
+.num {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-pill);
+  background: var(--color-frame);
+  color: var(--color-on-frame);
+  font-family: var(--font-display);
+  font-weight: var(--weight-strong);
+  font-size: var(--text-md);
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.how {
+  display: grid;
+  gap: var(--space-7);
+  margin-top: var(--space-7);
+}
+
+.how-step {
+  display: grid;
+  gap: var(--space-5);
+  padding-top: var(--space-6);
+  border-top: 1.5px solid var(--color-border);
+}
+
+.how-step h2 {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  font-family: var(--font-body);
+  font-stretch: 100%;
+  font-size: var(--text-lg);
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: var(--leading-snug);
+  text-wrap: pretty;
+}
+
+.how-step h2 > span:last-child {
+  padding-top: 8px;
+}
+
+.see {
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  border-left: 6px solid var(--color-success);
+  background: var(--color-success-soft);
+  color: var(--color-text);
+}
+
+.how-step figure {
+  max-width: 320px;
+}
+
+.how-step img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+}
+
+.how-step figcaption {
+  margin-top: var(--space-2);
+}
+
+.limits {
+  padding: var(--space-5);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-sunk);
+}
+
+.limits ul {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-left: 1.2em;
+  list-style: disc;
+}
+
+.next {
+  margin-top: var(--space-7);
+}
+
+.next .button {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-5);
+  border-color: var(--color-frame);
+  background: var(--color-frame);
+  color: var(--color-on-frame);
+}
+
+.next .meta {
+  color: inherit;
+}
+
+@media (min-width: 900px) {
+  .help {
+    max-width: 1000px;
+  }
+
+  .how-step.has-image {
+    grid-template-columns: 1fr 320px;
+    column-gap: var(--space-7);
+    align-items: start;
+  }
+}
+
+.how-step h2 strong {
+  font-weight: var(--weight-strong);
+  text-decoration: underline;
+  text-decoration-color: var(--color-frame);
+  text-underline-offset: 0.2em;
+}

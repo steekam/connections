@@ -1,0 +1,86 @@
+---
+import { join } from 'node:path'
+import Help from '../../layouts/Help.astro'
+import { inlineHtml, loadGuides } from '../../lib/guides'
+
+export function getStaticPaths() {
+  const guides = loadGuides(join(process.cwd(), 'src/guides'))
+  return guides.map((guide, i) => ({
+    params: { slug: guide.slug },
+    props: { guide, number: i + 1, next: guides[i + 1] },
+  }))
+}
+
+const { guide, number, next } = Astro.props
+---
+
+<Help title={`${guide.title}: Tawi Help`} description={guide.summary}>
+  <article class="wrap help">
+    <p class="meta"><a href="/help/">Help</a> · Guide {number}</p>
+    <h1>{guide.title}</h1>
+    <p class="lead">{guide.summary}</p>
+    {guide.intro.map((paragraph) => <p set:html={inlineHtml(paragraph)} />)}
+
+    <ol class="how">
+      {
+        guide.steps.map((step, i) => (
+          <li class:list={['how-step', step.image && 'has-image']}>
+            <div class="how-text">
+              <h2>
+                <span class="num" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <span class="sr">Step {i + 1}: </span>
+                <span set:html={inlineHtml(step.action)} />
+              </h2>
+              <p class="see">
+                <strong>You should see:</strong> <span set:html={inlineHtml(step.see)} />
+              </p>
+            </div>
+            {step.image && (
+              <figure>
+                <img
+                  src={`/help/${step.image.file}`}
+                  alt={step.image.alt}
+                  width="390"
+                  height="844"
+                 
+                />
+                <figcaption class="meta">Example with an invented family.</figcaption>
+              </figure>
+            )}
+          </li>
+        ))
+      }
+    </ol>
+
+    {
+      guide.limits.length > 0 && (
+        <section class="limits" aria-labelledby="limits-title">
+          <h2 id="limits-title">Not built yet</h2>
+          <ul>
+            {guide.limits.map((limit) => (
+              <li set:html={inlineHtml(limit)} />
+            ))}
+          </ul>
+        </section>
+      )
+    }
+
+    <nav class="next" aria-label="Next guide">
+      {
+        next ? (
+          <a class="button fill" href={`/help/${next.slug}/`}>
+            <span class="meta">Next guide</span>
+            <strong>{next.title}</strong>
+          </a>
+        ) : (
+          <a class="button fill" href="/help/">
+            <span class="meta">That was the last guide</span>
+            <strong>Back to all guides</strong>
+          </a>
+        )
+      }
+    </nav>
+  </article>
+</Help>

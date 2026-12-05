@@ -44,7 +44,10 @@ const houses = [
           </svg>
           <span>tawi</span>
         </a>
-        <a class="open" href={appUrl}>Open Tawi</a>
+        <nav class="links" aria-label="Main">
+          <a href="/help/">Help</a>
+          <a class="open" href={appUrl}>Open Tawi</a>
+        </nav>
       </header>
 
       <section class="wrap hero" aria-labelledby="tagline">
@@ -234,7 +237,10 @@ const houses = [
       <div class="band" aria-hidden="true"></div>
       <div class="wrap foot">
         <p class="say">Know your people.</p>
-        <a class="button fill" href={appUrl}>Start your family</a>
+        <div class="row">
+          <a class="button fill" href={appUrl}>Start your family</a>
+          <a class="button" href="/help/">Help and guides</a>
+        </div>
         <p class="meta">Tawi means branch. A private family record.</p>
       </div>
     </footer>

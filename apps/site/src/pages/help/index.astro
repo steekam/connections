@@ -1,0 +1,41 @@
+---
+import { join } from 'node:path'
+import Help from '../../layouts/Help.astro'
+import { loadGuides } from '../../lib/guides'
+
+const guides = loadGuides(join(process.cwd(), 'src/guides'))
+---
+
+<Help
+  title="Help: Tawi guides"
+  description="Plain, step by step guides for using Tawi: install it, add your family, share it and keep it safe."
+>
+  <div class="wrap help">
+    <h1>Help</h1>
+    <p class="lead">
+      Step by step guides for Tawi, with a picture where it helps. Start at the top, or choose what
+      you need.
+    </p>
+    <p class="note">
+      Tawi is being tried with a few families. Where something does not work yet, the guide says
+      so.
+    </p>
+    <ol class="guide-list">
+      {
+        guides.map((guide, i) => (
+          <li>
+            <a href={`/help/${guide.slug}/`}>
+              <span class="num" aria-hidden="true">
+                {i + 1}
+              </span>
+              <span>
+                <strong>{guide.title}</strong>
+                <span class="meta">{guide.summary}</span>
+              </span>
+            </a>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</Help>
