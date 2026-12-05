@@ -2,6 +2,11 @@ import { describe, expect, test } from 'vitest'
 import {
   answerSide,
   cancelSide,
+  keepPrivately,
+  markNotSame,
+  putProposal,
+  proposalFor,
+  removeProposal,
   confirmSameAs,
   emptyVault,
   pairKey,
@@ -155,5 +160,26 @@ describe('SameAsProposal (brief 9)', () => {
       remote: sealed,
       remoteSummary: p.disclosure.toA,
     })
+  })
+})
+
+describe('vault records', () => {
+  test('a declined link is used only when the proposer keeps it', () => {
+    const p = unwrap(confirm())
+    const posted = unwrap(postSide(p, 'A', ids.next('suggestion')))
+    const declined = unwrap(answerSide(posted, 'A', 'rejected', by, at))
+    expect(usableForProposer(declined, emptyVault())).toBe(false)
+    expect(usableForProposer(keepPrivately(declined), emptyVault())).toBe(true)
+  })
+
+  test('not the same removes the proposal and a new proposal clears it', () => {
+    const p = unwrap(confirm())
+    const vault = putProposal(emptyVault(), p)
+    expect(proposalFor(vault, refB, refA)?.id).toBe(p.id)
+    const no = markNotSame(vault, refA, refB, at)
+    expect(Object.keys(no.proposals)).toHaveLength(0)
+    expect(pairKey(refA, refB) in no.notSame).toBe(true)
+    expect(Object.keys(putProposal(no, p).notSame)).toHaveLength(0)
+    expect(Object.keys(removeProposal(vault, p.id).proposals)).toHaveLength(0)
   })
 })
