@@ -3,7 +3,7 @@ import { useNavigate } from '@solidjs/router'
 import { createSignal, Show } from 'solid-js'
 import { createAccount } from '../../account/account'
 import { CONSENT_SENTENCE, offeredAtSignUp, setSharing } from '../../support/consent'
-import { track } from '../../support/telemetry'
+import { timing, trackSignUp } from '../../support/telemetry'
 import { Screen } from '../../shell/screen'
 import { status } from '../../state/family'
 import { Button } from '../../ui/button'
@@ -23,9 +23,8 @@ const SignUp = () => {
   const make = async (account: Parameters<typeof createAccount>[0]) => {
     const started = Date.now()
     await createAccount(account)
-    track({ event: 'signup_done', lock: 'passkey' in account ? 'passkey' : 'password' })
-    const ms = Math.min(Math.round((Date.now() - started) / 100) * 100, 600_000)
-    track({ event: 'timing', name: 'signup', ms })
+    trackSignUp('passkey' in account ? 'passkey' : 'password')
+    timing('signup', Date.now() - started)
     navigate('/recovery-kit', { replace: true })
   }
 

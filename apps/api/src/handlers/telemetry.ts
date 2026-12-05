@@ -1,44 +1,50 @@
 // Telemetry, error reports and feedback (brief 39). Neither stores a client address or any id.
 import { Api, RateLimited, type Feedback, type TelemetryEvent } from '@tawi/api-contract'
+import type { Telemetry as Core, TraceContext } from '@tawi/telemetry'
 import { Effect, Layer } from 'effect'
 import { HttpServerRequest } from 'effect/http'
 import { HttpApiBuilder } from 'effect/http-api'
 import { WorkerEnv, type Env } from '../env'
 import { logEvent } from '../log'
+import { Telemetry, traceOf } from '../telemetry'
 
 export const SUPPORT_SENDER = 'support@tawi.steekam.me'
 
 /**
- * Fixed columns, so queries can name them: blob1 event, blob2 app version, blob3 screen,
- * blob4 kind, type, code, lock or timing name, blob5 code locations; double1 milliseconds.
+ * A phone's event, written through the same core as the server's own, so both land in one dataset
+ * with the same columns (`@tawi/telemetry/sinks/analytics-engine`). The phone's release and the
+ * trace of its `traceparent` header go on the record. Durations arrive as bucket bounds already.
  */
-export const dataPoint = (e: TelemetryEvent): AnalyticsEngineDataPoint => {
-  const detail =
-    e.event === 'signup_done'
-      ? e.lock
-      : e.event === 'sync_failure'
-        ? e.kind
-        : e.event === 'error'
-          ? e.type
-          : e.event === 'error_code'
-            ? e.code
-            : e.event === 'timing'
-              ? e.name
-              : ''
-  return {
-    indexes: [e.event],
-    blobs: [
-      e.event,
-      e.appVersion,
-      'screen' in e ? e.screen : '',
-      detail,
-      e.event === 'error' ? e.frames.join(' ') : '',
-    ],
-    doubles: [e.event === 'timing' ? e.ms : 0],
+export const record = (core: Core, e: TelemetryEvent, trace: TraceContext | undefined): void => {
+  const t = (trace ? core.forTrace(trace) : core).withRelease(
+    'release' in e && e.release !== undefined ? e.release : core.release,
+  )
+  switch (e.event) {
+    case 'screen':
+      return t.event('screen', { screen: e.screen, origin: 'phone' })
+    case 'signup_done':
+      return t.event('signup_done', { lock: e.lock, origin: 'phone' })
+    case 'sync_failure':
+      return t.event('sync_failure', { kind: e.kind, origin: 'phone' })
+    case 'error_code':
+      return t.event('error_code', { code: e.code, origin: 'phone' })
+    case 'timing':
+      return t.bucketedTiming(e.name, e.ms, {
+        origin: 'phone',
+        ...(e.outcome ? { outcome: e.outcome } : {}),
+      })
+    case 'error':
+      return t.report({
+        errorType: e.type,
+        frames: e.frames,
+        ...(e.fingerprint ? { fingerprint: e.fingerprint } : {}),
+        ...(e.breadcrumbs ? { breadcrumbs: e.breadcrumbs } : {}),
+        attrs: { screen: e.screen, origin: 'phone' },
+      })
   }
 }
 
-const emailText = (id: number, { kind, rating, message, context }: Feedback): string =>
+const emailText = (id: number, { kind, rating, message, context, activity }: Feedback): string =>
   [
     message,
     '',
@@ -48,12 +54,34 @@ const emailText = (id: number, { kind, rating, message, context }: Feedback): st
     ...Object.entries(context).map(
       ([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : String(value)}`,
     ),
+    ...(activity === undefined
+      ? []
+      : [
+          '',
+          `Recent activity (${activity.length} events, trace ids included):`,
+          ...activity.map(activityLine),
+        ]),
   ].join('\n')
+
+/** One line per entry: minute, kind, name, bucket, outcome and trace id. All allow-listed. */
+const activityLine = (entry: NonNullable<Feedback['activity']>[number]): string =>
+  [
+    new Date(entry.at).toISOString().slice(11, 16),
+    entry.kind,
+    entry.name,
+    ...Object.entries(entry.attrs).map(([key, value]) => `${key}=${String(value)}`),
+    entry.duration ?? '',
+    entry.outcome ?? '',
+    entry.fingerprint ?? '',
+    entry.trace ? `trace=${entry.trace}` : '',
+  ]
+    .filter((part) => part !== '')
+    .join(' ')
 
 /** Stores first. Returns false when the copy by email could not be sent. */
 const deliver = async (env: Env, feedback: Feedback): Promise<boolean> => {
   const row = await env.DB.prepare(
-    'INSERT INTO feedback (created_at, kind, rating, message, context) VALUES (?, ?, ?, ?, ?) RETURNING id',
+    'INSERT INTO feedback (created_at, kind, rating, message, context, activity) VALUES (?, ?, ?, ?, ?, ?) RETURNING id',
   )
     .bind(
       Date.now(),
@@ -61,6 +89,7 @@ const deliver = async (env: Env, feedback: Feedback): Promise<boolean> => {
       feedback.rating ?? null,
       feedback.message,
       JSON.stringify(feedback.context),
+      feedback.activity === undefined ? null : JSON.stringify(feedback.activity),
     )
     .first<{ id: number }>()
   if (!env.SUPPORT_MAIL || !env.SUPPORT_EMAIL) return false
@@ -85,8 +114,16 @@ export const TelemetryHandlers = HttpApiBuilder.group(
   'telemetry',
   Effect.fnUntraced(function* (handlers) {
     const env = yield* WorkerEnv
+    const { core } = yield* Telemetry
     return handlers.handle('report', ({ payload }) =>
-      Effect.sync(() => env.EVENTS.writeDataPoint(dataPoint(payload))),
+      Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest
+        // The address only keys the limit. It is never stored or logged.
+        const key = request.headers['cf-connecting-ip'] ?? 'unknown'
+        const { success } = yield* Effect.promise(() => env.TELEMETRY_LIMIT.limit({ key }))
+        if (!success) return yield* new RateLimited()
+        record(core, payload, traceOf(request.headers))
+      }),
     )
   }),
 )

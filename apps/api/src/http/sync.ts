@@ -14,6 +14,8 @@ import {
   HttpServerRespondable,
 } from 'effect/http'
 import { WorkerEnv } from '../env'
+import { formatTraceparent } from '@tawi/telemetry/trace'
+import { currentTrace } from '../telemetry'
 import { TreeAccess } from '../tree-access'
 import { accountHeader, deviceHeader } from '../tree-sync'
 
@@ -59,6 +61,10 @@ const makeSyncRoute = Effect.gen(function* () {
     const forwarded = new Request(web)
     forwarded.headers.set(accountHeader, session.accountId)
     forwarded.headers.set(deviceHeader, session.deviceId)
+    // The socket's trace: every message on it is traced as this connection (a WebSocket cannot
+    // carry a header per message, so the Durable Object keeps this one with the socket).
+    const trace = yield* currentTrace
+    if (trace) forwarded.headers.set('traceparent', formatTraceparent(trace))
     const response = yield* Effect.promise(() => stub.fetch(forwarded))
     return HttpServerResponse.raw(response)
   }).pipe(

@@ -218,6 +218,9 @@ importers:
       '@tawi/sync':
         specifier: workspace:*
         version: link:../../packages/sync
+      '@tawi/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
       effect:
         specifier: 4.1.7
         version: 4.1.7
@@ -270,6 +273,9 @@ importers:
       '@tawi/sync':
         specifier: workspace:*
         version: link:../../packages/sync
+      '@tawi/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
       '@ui-sdk/core':
         specifier: 0.1.0-beta.17
         version: 0.1.0-beta.17
@@ -358,6 +364,9 @@ importers:
 
   packages/api-contract:
     dependencies:
+      '@tawi/telemetry':
+        specifier: workspace:*
+        version: link:../telemetry
       effect:
         specifier: 4.1.7
         version: 4.1.7
@@ -452,6 +461,8 @@ importers:
       fast-check:
         specifier: 4.11.0
         version: 4.11.0
+
+  packages/telemetry: {}
 
 packages:
 

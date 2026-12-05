@@ -8,7 +8,7 @@ import {
   type EnrolmentAuthentication,
   maxJsonBodyBytes,
 } from '@tawi/api-contract'
-import { ByteSize, Effect, Exit, Layer } from 'effect'
+import { ByteSize, Effect, Exit, Layer, Tracer } from 'effect'
 import {
   HttpIncomingMessage,
   HttpRouter,
@@ -32,33 +32,70 @@ import { SupportHandlers } from './handlers/telemetry'
 import { withSecurityHeaders } from './http/security-headers'
 import { SyncGate, SyncRoutes } from './http/sync'
 import { logEvent, LoggerLive } from './log'
+import { makeServerTelemetry, requestTrace, Telemetry, TelemetryLive, traceOf } from './telemetry'
 import { ApiRateLimitLive, AuthRateLimitLive, RequestValidationLive } from './middleware'
 import { TreeAccess } from './tree-access'
 
-/** Logs one line per request: the route template, never the URL. */
-const RequestLog = HttpRouter.middleware((httpEffect) =>
+const errorCodeOf = (status: number, defect: boolean): string | undefined =>
+  defect ? 'defect' : status >= 500 ? 'server' : status === 429 ? 'RateLimited' : undefined
+
+/**
+ * One log line and one `api` span per request: the route template, never the URL. The request
+ * runs inside the phone's trace (its `traceparent`), so every log line and span it writes carries
+ * the same trace id. A 5xx or refused request also records its status and error code.
+ */
+const RequestLog = HttpRouter.middleware(
   Effect.gen(function* () {
-    const started = Date.now()
-    const { route } = yield* HttpRouter.RouteContext
-    const request = yield* HttpServerRequest.HttpServerRequest
-    return yield* httpEffect.pipe(
-      Effect.onExit((exit) =>
-        Effect.gen(function* () {
-          // A failed exit still renders as a response (413 for an oversized body, 500 for a defect).
-          const response = Exit.isSuccess(exit)
-            ? exit.value
-            : (yield* HttpServerError.causeResponse(exit.cause))[0]
-          yield* logEvent({
-            event: 'request',
-            route: route.path,
-            method: request.method,
-            status: response.status,
-            durationMs: Date.now() - started,
-            ...(Exit.isFailure(exit) && response.status >= 500 ? { errorCode: 'defect' } : {}),
-          })
-        }),
-      ),
-    )
+    const { core } = yield* Telemetry
+    return (httpEffect) =>
+      Effect.gen(function* () {
+        const started = Date.now()
+        const { route } = yield* HttpRouter.RouteContext
+        const request = yield* HttpServerRequest.HttpServerRequest
+        const incoming = traceOf(request.headers, request.url)
+        const trace = requestTrace(incoming)
+        return yield* httpEffect.pipe(
+          Effect.provideService(
+            Tracer.ParentSpan,
+            Tracer.externalSpan({ traceId: trace.traceId, spanId: trace.spanId, sampled: true }),
+          ),
+          Effect.onExit((exit) =>
+            Effect.gen(function* () {
+              // A failed exit still renders as a response (413 for an oversized body, 500 for a defect).
+              const response = Exit.isSuccess(exit)
+                ? exit.value
+                : (yield* HttpServerError.causeResponse(exit.cause))[0]
+              const defect = Exit.isFailure(exit) && response.status >= 500
+              const code = errorCodeOf(response.status, defect)
+              const durationMs = Date.now() - started
+              yield* logEvent({
+                event: 'request',
+                route: route.path,
+                method: request.method,
+                status: response.status,
+                durationMs,
+                traceId: trace.traceId,
+                ...(code && defect ? { errorCode: code } : {}),
+              })
+              core.finishSpan({
+                name: 'api',
+                attrs: {
+                  route: route.path,
+                  method: request.method,
+                  status: response.status,
+                  origin: 'api',
+                  ...(code ? { code } : {}),
+                },
+                trace,
+                ...(incoming ? { parentSpanId: incoming.spanId } : {}),
+                startedAt: started,
+                endedAt: started + durationMs,
+                outcome: response.status >= 500 ? 'error' : 'ok',
+              })
+            }),
+          ),
+        )
+      })
   }),
 ).layer
 
@@ -93,9 +130,11 @@ const refused = (): Response => {
 }
 
 export const makeApp = (env: Env, options: AppOptions = {}) => {
+  const telemetry = makeServerTelemetry(env, 'tawi-api')
   const Platform = Layer.mergeAll(
     Layer.succeed(WorkerEnv, env),
-    LoggerLive,
+    LoggerLive(env.RELEASE ?? 'unknown'),
+    TelemetryLive(telemetry),
     HttpServer.layerServices,
     Layer.succeed(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(maxJsonBodyBytes)),
   )
@@ -131,7 +170,10 @@ export const makeApp = (env: Env, options: AppOptions = {}) => {
 
   const { handler, dispose } = HttpRouter.toWebHandler(Routes, { disableLogger: true })
 
-  const fetch = async (request: Request): Promise<Response> => {
+  const fetch = async (
+    request: Request,
+    ctx?: { waitUntil(promise: Promise<unknown>): void },
+  ): Promise<Response> => {
     const { pathname } = new URL(request.url)
     const isWorkerRoute = pathname.startsWith('/api/') || pathname.startsWith('/sync/')
     const response = !isWorkerRoute
@@ -139,6 +181,8 @@ export const makeApp = (env: Env, options: AppOptions = {}) => {
       : pathname.startsWith('/api/') && crossSite(request)
         ? refused()
         : await handler(request)
+    // Sinks that batch (OTLP) send after the response, not before it.
+    ctx?.waitUntil(telemetry.flush())
     return withSecurityHeaders(response, { api: isWorkerRoute })
   }
 

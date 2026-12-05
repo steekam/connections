@@ -76,7 +76,7 @@ description = "Build, apply D1 migrations to tawi-prod, deploy the tawi Worker a
 depends = ["build", "build:site"]
 run = [
   "pnpm --filter @tawi/api exec wrangler d1 migrations apply tawi-prod --env production --remote",
-  "pnpm --filter @tawi/api exec wrangler deploy --env production",
+  "pnpm --filter @tawi/api exec wrangler deploy --env production --var RELEASE:$(git rev-parse --short=8 HEAD)",
   "pnpm --filter @tawi/api exec wrangler deploy -c ../site/wrangler.jsonc",
 ]
 

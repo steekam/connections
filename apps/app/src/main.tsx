@@ -10,15 +10,13 @@ import { watchInstallPrompt } from './pwa/install'
 import { registerServiceWorker } from './pwa/register'
 import { initFamily } from './state/family'
 import { watchErrors } from './support/errors'
-import { track } from './support/telemetry'
+import { timing } from './support/telemetry'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root element')
 
 watchErrors()
 watchInstallPrompt()
-void initFamily().then(() =>
-  track({ event: 'timing', name: 'boot', ms: Math.round(performance.now() / 100) * 100 }),
-)
+void initFamily().then(() => timing('start_to_interactive', performance.now()))
 render(() => <App />, root)
 void registerServiceWorker()

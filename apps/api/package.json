@@ -16,6 +16,7 @@
     "@tawi/api-contract": "workspace:*",
     "@tawi/crypto": "workspace:*",
     "@tawi/sync": "workspace:*",
+    "@tawi/telemetry": "workspace:*",
     "effect": "4.1.7"
   },
   "devDependencies": {

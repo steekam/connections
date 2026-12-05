@@ -14,7 +14,17 @@ export interface Env {
   readonly AUTH_LIMIT: RateLimit
   readonly API_LIMIT: RateLimit
   readonly FEEDBACK_LIMIT: RateLimit
+  /** Its own limit, so a flood of reports cannot use up the 300 a minute (or the daily AE writes). */
+  readonly TELEMETRY_LIMIT: RateLimit
   readonly EVENTS: AnalyticsEngineDataset
+  /** Git SHA of the build. Set at deploy with `--var RELEASE:<sha>`. */
+  readonly RELEASE?: string
+  /** Comma list of telemetry sinks: `console`, `analytics-engine`, `otlp-http`, `noop`. Default `analytics-engine`. */
+  readonly TELEMETRY_SINKS?: string
+  /** Base URL of an OTLP/HTTP collector. Only read when `otlp-http` is listed. */
+  readonly OTLP_ENDPOINT?: string
+  /** Collector headers as `name=value,name=value`. A secret. */
+  readonly OTLP_HEADERS?: string
   /** Absent until Email Routing is set up (docs/delivery/deployment.md). Feedback is then only stored. */
   readonly SUPPORT_MAIL?: SendEmail
   readonly SUPPORT_EMAIL?: string

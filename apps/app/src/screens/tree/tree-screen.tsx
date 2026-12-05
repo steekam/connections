@@ -15,6 +15,7 @@ import { Screen } from '../../shell/screen'
 import { ViewSwitch } from '../../shell/view-switch'
 import type { Family } from '../../state/family'
 import { settings, type TextSize } from '../../state/settings'
+import { timing } from '../../support/telemetry'
 import { ChoiceGroup } from '../../ui/choice-group'
 import { Sheet, SheetClose } from '../../ui/dialog'
 import { IconButton } from '../../ui/icon-button'
@@ -51,6 +52,8 @@ const still = () =>
 
 const Tree = (props: { focusId: PersonId; family: Family }) => {
   const navigate = useNavigate()
+  const treeRequested = performance.now()
+  let opened = false
   const saved = memory.get(props.focusId)
   const [expanded, setExpanded] = createSignal<PersonId[]>(saved?.expanded ?? [])
   /** Where the person has put the chart. Until they move it, the opening view applies. */
@@ -115,6 +118,10 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
         // Read by the tests and the performance report.
         document.documentElement.dataset['chartMs'] = ms.toFixed(1)
         setDrawn({ model, scene })
+        if (!opened) {
+          opened = true
+          timing('open_tree', performance.now() - treeRequested)
+        }
       })
       return () => {
         stale = true

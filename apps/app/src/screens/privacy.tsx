@@ -24,6 +24,16 @@ const Privacy = () => (
       change and which accounts a family is shared with. We cannot see a name, a date, a place or a
       photo.
     </p>
+    <p>
+      The server counts each request it handles: which part of Tawi it was, whether it worked and
+      roughly how long it took. It keeps no name, no address and nothing from your family, and the
+      counts are not tied to you.
+    </p>
+    <p>
+      This phone also keeps a short list of recent activity for 24 hours, which stays here. Open{' '}
+      <a href="/me/activity">Recent activity</a> to read or clear it. It is only sent if you tick
+      the box when you send feedback.
+    </p>
     <SettingSwitch
       label="Send reports"
       hint={CONSENT_SENTENCE}

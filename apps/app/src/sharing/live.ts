@@ -4,6 +4,7 @@
  */
 import type { TreeId as ApiTreeId } from '@tawi/api-contract'
 import type { MemberRole } from '@tawi/crypto/wire'
+import { formatTraceparent, type TraceContext } from '@tawi/telemetry/trace'
 import { settleDetails } from '@tawi/sync'
 import {
   createSyncClient,
@@ -21,7 +22,7 @@ import { createMembershipSource, type StoredMembership } from '../data/membershi
 import { createSyncStore } from '../data/sync-store'
 import { attachShared, db, deviceRecord, familyVault, reloadShared, saved } from '../state/family'
 import { setMemberCount, setSaveStatus, setWriting } from '../state/save-status'
-import { reportSyncFailure } from '../support/telemetry'
+import { makeTrace, reportSyncFailure, timing, within } from '../support/telemetry'
 import { recordHead } from './server-vault'
 import { webSocketTransport } from './transport'
 
@@ -38,6 +39,9 @@ const [warnings, setWarnings] = createSignal<Warning[]>([])
 /** Another tab holds the tree, so this one only shows what is stored. */
 const [otherTab, setOtherTab] = createSignal(false)
 export { members, otherTab, warnings }
+
+/** Warnings that mean two phones wrote against different histories. */
+const conflictWarnings = new Set(['history-conflict', 'work-left-out', 'different-members'])
 
 type Live = {
   replica: Replica
@@ -90,16 +94,17 @@ export const fetchMembership = async (treeId: ApiTreeId, after: number) => {
   }
 }
 
-const serverFetch = (treeId: ApiTreeId) => async (stored: StoredMembership) => {
-  await ensureSession()
-  try {
-    return await fetchMembership(treeId, stored.entries.length - 1)
-  } catch (error) {
-    // Taken out of the tree: the log that says so came over the socket, and no new keys come.
-    if (refusal(error) === 'NotFound') return { entries: [], certificates: [] }
-    throw error
-  }
-}
+const serverFetch = (treeId: ApiTreeId, trace: TraceContext) => (stored: StoredMembership) =>
+  within(trace, async () => {
+    await ensureSession()
+    try {
+      return await fetchMembership(treeId, stored.entries.length - 1)
+    } catch (error) {
+      // Taken out of the tree: the log that says so came over the socket, and no new keys come.
+      if (refusal(error) === 'NotFound') return { entries: [], certificates: [] }
+      throw error
+    }
+  })
 
 /** Told when another tab turns out to hold the tree. */
 let busy: (() => void) | undefined
@@ -149,6 +154,8 @@ const run = async (): Promise<void> => {
   const apiTreeId = treeId as unknown as ApiTreeId
   const vault = familyVault()
   const me = signer()
+  // One trace for this connection: its requests and its socket all carry it.
+  const trace = makeTrace('sync')
   await saved()
   await acquire(`tawi.sync.${treeId}`)
 
@@ -158,7 +165,7 @@ const run = async (): Promise<void> => {
     vault,
     treeId,
     me: { accountId: me.accountId, identities: [identity] },
-    fetch: serverFetch(apiTreeId),
+    fetch: serverFetch(apiTreeId, trace),
     onHead: (head) => recordHead(treeId, head, deviceRecord()?.meId),
   })
   const replica = await openReplica({
@@ -169,6 +176,8 @@ const run = async (): Promise<void> => {
   })
 
   let status: SyncStatus = 'connecting'
+  /** When a change started waiting to reach the server, for the "Saved everywhere" timing. */
+  let sendingSince: number | undefined
   let removed = false
   let settled = false
   let stopped = false
@@ -179,15 +188,18 @@ const run = async (): Promise<void> => {
     listMembers(membership, me.accountId)
     setWarnings(replica.warnings())
     setWriting(false)
-    setSaveStatus(
-      removed
-        ? 'removed'
-        : status === 'offline'
-          ? 'offline'
-          : status === 'live' && replica.rotationInputs().complete
-            ? 'everywhere'
-            : 'sending',
-    )
+    const next = removed
+      ? 'removed'
+      : status === 'offline'
+        ? 'offline'
+        : status === 'live' && replica.rotationInputs().complete
+          ? 'everywhere'
+          : 'sending'
+    if (next === 'everywhere' && sendingSince !== undefined) {
+      timing('saved_everywhere', performance.now() - sendingSince)
+      sendingSince = undefined
+    }
+    setSaveStatus(next)
     // Once: stopping reports a status, which comes back here.
     if (removed && !stopped) {
       stopped = true
@@ -198,7 +210,8 @@ const run = async (): Promise<void> => {
   const client = createSyncClient({
     replica,
     transport: webSocketTransport(treeId, {
-      ensureSession,
+      ensureSession: () => within(trace, ensureSession),
+      traceparent: () => formatTraceparent(trace),
       refused: () => {
         void api((c) => c.trees.list()).then(
           (trees) => {
@@ -213,6 +226,10 @@ const run = async (): Promise<void> => {
     }),
     flushWindow: '500 millis',
     onStatus: (next) => {
+      // The socket dropped or would not open while the browser thinks it is online.
+      if (next === 'offline' && status !== 'offline' && navigator.onLine) {
+        reportSyncFailure('network')
+      }
       status = next
       if (next === 'live') {
         if (!settled) {
@@ -248,8 +265,13 @@ const run = async (): Promise<void> => {
     if (event.type === 'warning' && event.warning.code === 'cannot-send' && !removed) {
       reportSyncFailure('refused')
     }
-    if (event.type === 'local') setSaveStatus(status === 'offline' ? 'offline' : 'sending')
-    else queueMicrotask(update)
+    if (event.type === 'warning' && conflictWarnings.has(event.warning.code)) {
+      reportSyncFailure('conflict')
+    }
+    if (event.type === 'local') {
+      sendingSince ??= performance.now()
+      setSaveStatus(status === 'offline' ? 'offline' : 'sending')
+    } else queueMicrotask(update)
   })
   client.start()
   timer = setInterval(update, 1000)

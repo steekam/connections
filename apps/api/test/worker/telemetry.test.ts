@@ -17,8 +17,17 @@ const app = (overrides: Partial<Env> = {}) =>
     ...overrides,
   })
 
-const post = (path: string, body: unknown, overrides?: Partial<Env>, ip = '198.51.100.1') =>
-  app(overrides).fetch(new Request(url(path), json(body, { 'cf-connecting-ip': ip })))
+const post = (
+  path: string,
+  body: unknown,
+  overrides?: Partial<Env>,
+  ip = '198.51.100.1',
+  headers: Record<string, string> = {},
+) =>
+  app(overrides).fetch(new Request(url(path), json(body, { 'cf-connecting-ip': ip, ...headers })))
+
+/** The points a phone's events wrote (the server's own `api` points are checked in tracing.test.ts). */
+const phonePoints = () => points.filter((p) => p.blobs?.[11] === 'phone')
 
 const screen = { event: 'screen', appVersion: '0.1.0', screen: '/family/person/:personId' }
 const error = {
@@ -32,9 +41,22 @@ const error = {
 test('an allow-listed event is written without anything about the sender', async () => {
   expect((await post('/api/telemetry', screen)).status).toBe(204)
   expect((await post('/api/telemetry', error)).status).toBe(204)
-  expect(points.map((p) => p.blobs)).toEqual([
-    ['screen', '0.1.0', '/family/person/:personId', '', ''],
-    ['error', '0.1.0', '/', 'TypeError', 'assets/index-Ab12.js:1:2034'],
+  expect(phonePoints().map((p) => p.blobs)).toEqual([
+    ['screen', 'dev', '/family/person/:personId', '', '', 'event', '', '', '', '', '', 'phone'],
+    [
+      'error',
+      'dev',
+      '/',
+      'TypeError',
+      '',
+      'error',
+      '',
+      '',
+      '',
+      expect.any(String),
+      'assets/index-Ab12.js:1:2034',
+      'phone',
+    ],
   ])
   expect(JSON.stringify(points)).not.toContain('198.51.100.1')
 })
@@ -47,9 +69,118 @@ test.each([
   ['an unknown error type', { ...error, type: 'AminaError' }],
   ['a frame outside the bundle', { ...error, frames: ['https://example.org/Amina.js:1:1'] }],
   ['a field of another event', { ...screen, ms: 12 }],
+  ['an exact duration', { event: 'timing', appVersion: '1', name: 'unlock', ms: 1234 }],
+  ['an unknown timing name', { event: 'timing', appVersion: '1', name: 'amina', ms: 100 }],
+  [
+    'a breadcrumb holding an id',
+    {
+      ...error,
+      breadcrumbs: [{ kind: 'screen', name: '/family/person/01J000000000000000000000AB' }],
+    },
+  ],
+  [
+    'a breadcrumb that is a sentence',
+    { ...error, breadcrumbs: [{ kind: 'action', name: 'Amina moved' }] },
+  ],
+  [
+    'eleven breadcrumbs',
+    {
+      ...error,
+      breadcrumbs: Array.from({ length: 11 }, () => ({ kind: 'action', name: 'upload' })),
+    },
+  ],
 ])('refuses %s', async (_, body) => {
   expect((await post('/api/telemetry', body)).status).toBe(400)
-  expect(points).toEqual([])
+  expect(phonePoints()).toEqual([])
+})
+
+test("a timing, a fingerprint, breadcrumbs and the phone's release and trace are kept", async () => {
+  const trace = '4bf92f3577b34da6a3ce929d0e0e4736'
+  const traceparent = `00-${trace}-00f067aa0ba902b7-01`
+  const timing = {
+    event: 'timing',
+    appVersion: '0.1.0',
+    release: 'abc12345',
+    name: 'unlock',
+    ms: 2500,
+  }
+  expect((await post('/api/telemetry', timing, {}, '198.51.100.1', { traceparent })).status).toBe(
+    204,
+  )
+  const withCrumbs = {
+    ...error,
+    release: 'abc12345',
+    fingerprint: '4b7832d5',
+    breadcrumbs: [
+      { kind: 'screen', name: '/me' },
+      { kind: 'action', name: 'unlock' },
+    ],
+  }
+  expect(
+    (await post('/api/telemetry', withCrumbs, {}, '198.51.100.1', { traceparent })).status,
+  ).toBe(204)
+  const [t, e] = phonePoints()
+  expect(t!.blobs!.slice(0, 7)).toEqual(['unlock', 'abc12345', '', '', 'lt2500ms', 'timing', trace])
+  expect(t!.doubles).toEqual([2500, 0])
+  expect(e!.blobs).toEqual([
+    'error',
+    'abc12345',
+    '/',
+    'TypeError',
+    '',
+    'error',
+    trace,
+    '',
+    '',
+    '4b7832d5',
+    'assets/index-Ab12.js:1:2034',
+    'phone',
+  ])
+})
+
+test('TELEMETRY_LIMIT gives reports their own limit of 30 a minute per client', async () => {
+  const send = (ip: string) =>
+    exports.default.fetch(url('/api/telemetry'), json(screen, { 'cf-connecting-ip': ip }))
+  const statuses: number[] = []
+  for (let i = 0; i < 31; i++) statuses.push((await send('198.51.100.9')).status)
+  expect(statuses.filter((status) => status === 204)).toHaveLength(30)
+  expect(statuses.at(-1)).toBe(429)
+  expect((await send('198.51.100.10')).status).toBe(204)
+})
+
+test('feedback keeps the recent activity only when it was sent, and refuses anything off the list', async () => {
+  const activity = [
+    {
+      at: 1_700_000_040_000,
+      kind: 'timing',
+      name: 'unlock',
+      attrs: {},
+      duration: 'lt2500ms',
+      trace: '4bf92f3577b34da6a3ce929d0e0e4736',
+    },
+    { at: 1_700_000_040_000, kind: 'event', name: 'sync_failure', attrs: { kind: 'network' } },
+  ]
+  const sent: { text: string }[] = []
+  const withMail = mail(async (message) => void sent.push(message as { text: string }))
+  expect(
+    (await post('/api/feedback', { ...feedback, activity }, withMail, '198.51.100.20')).status,
+  ).toBe(204)
+  expect((await post('/api/feedback', feedback, {}, '198.51.100.21')).status).toBe(204)
+  const stored = await rows()
+  expect(JSON.parse(String(stored[0]!.activity))).toEqual(activity)
+  expect(stored[1]!.activity).toBeNull()
+  expect(sent[0]!.text).toContain('Recent activity (2 events')
+  expect(sent[0]!.text).toContain('trace=4bf92f3577b34da6a3ce929d0e0e4736')
+  for (const bad of [
+    [{ ...activity[1], attrs: { name: 'Amina Wanjiru' } }],
+    [{ ...activity[1], attrs: { code: '01J9ZK3Q7M8N4P5R6S7T8V9W0X' } }],
+    [{ ...activity[1], note: 'free text' }],
+    Array.from({ length: 501 }, () => activity[1]),
+  ]) {
+    expect(
+      (await post('/api/feedback', { ...feedback, activity: bad }, {}, '198.51.100.22')).status,
+    ).toBe(400)
+  }
 })
 
 const context = {

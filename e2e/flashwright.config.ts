@@ -1,5 +1,8 @@
 import { defineConfig, devices } from 'flashwright/test'
 
+// The servers' output is kept here so a test can find the log line of a request it made.
+const logs = new URL('./.logs/', import.meta.url).pathname
+
 // `E2E_PORT` moves both servers when another run holds the usual ports, with their own databases.
 const port = Number(process.env.E2E_PORT ?? 8787)
 const baseURL = `http://localhost:${port}`
@@ -17,10 +20,11 @@ const multiAndQuarantined = full ? undefined : /@multi|@quarantine/
 const viewport = { width: 390, height: 844 }
 
 // Each server gets its own local database, migrated before it starts.
-const worker = (args: string, url: string, state: string) => ({
+const worker = (args: string, url: string, state: string, log: string) => ({
   command: [
+    `mkdir -p ${logs}`,
     `pnpm --filter @tawi/api exec wrangler d1 migrations apply DB --local --persist-to ${state}`,
-    `pnpm --filter @tawi/api exec wrangler dev --persist-to ${state} ${args}`,
+    `pnpm --filter @tawi/api exec wrangler dev --persist-to ${state} ${args} 2>&1 | tee ${logs}${log}.log`,
   ].join(' && '),
   url: `${url}/api/health`,
   ignoreHTTPSErrors: true,
@@ -53,11 +57,17 @@ export default defineConfig({
     },
   ],
   webServer: [
-    worker(`--port ${port} --inspector-port ${port + 442}`, baseURL, `.wrangler/e2e-http${own}`),
+    worker(
+      `--port ${port} --inspector-port ${port + 442}`,
+      baseURL,
+      `.wrangler/e2e-http${own}`,
+      `http${own}`,
+    ),
     worker(
       `--port ${port + 1} --inspector-port ${port + 443} --local-protocol https`,
       secureURL,
       `.wrangler/e2e-https${own}`,
+      `https${own}`,
     ),
   ],
 })

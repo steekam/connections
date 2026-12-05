@@ -12,12 +12,16 @@ const commit = (): string => {
   }
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __APP_BUILD__: JSON.stringify(commit()),
     // Only for the email offered when the app cannot send feedback itself. It is public.
     __SUPPORT_EMAIL__: JSON.stringify('kamauwanyee+tawi-support@gmail.com'),
+    // Which telemetry sinks this build offers. `TELEMETRY_SINKS=console,beacon vite build` changes it.
+    __TELEMETRY_SINKS__: JSON.stringify(
+      process.env['TELEMETRY_SINKS'] ?? (command === 'serve' ? 'console,beacon' : 'beacon'),
+    ),
   },
   plugins: [
     solid(),
@@ -68,6 +72,9 @@ export default defineConfig({
   // an import still loading when the page is left, so the module ships in a chunk that is
   // loaded with the app: the import() then needs no request. Other chunks still split.
   build: {
+    // Published with the site: the repository is public, so a source map reveals nothing more, and
+    // an error report's frames can be turned back into source places (docs/architecture/telemetry.md).
+    sourcemap: true,
     rolldownOptions: {
       output: { codeSplitting: { groups: [{ name: 'ui', test: /[\\/]@ui-sdk[\\/]/ }] } },
     },
@@ -80,4 +87,4 @@ export default defineConfig({
       '/api': 'http://localhost:8787',
     },
   },
-})
+}))

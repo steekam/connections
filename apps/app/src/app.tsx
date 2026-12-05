@@ -23,7 +23,7 @@ import { trackNavigation } from './shell/history'
 import { status } from './state/family'
 import { retryImport } from './support/retry-import'
 import { arriveAt } from './support/screen-name'
-import { track } from './support/telemetry'
+import { trackScreen } from './support/telemetry'
 import { Button } from './ui/button'
 import { IllustrationSlot } from './ui/illustration'
 import { Toasts } from './ui/toast'
@@ -126,6 +126,7 @@ const routes: RouteDefinition[] = [
   { path: '/me/text-size', component: WritingSettings },
   { path: '/me/removed', component: Removed },
   { path: '/me/privacy', component: lazyScreen(() => import('./screens/privacy')) },
+  { path: '/me/activity', component: lazyScreen(() => import('./screens/activity')) },
   { path: '/feedback', component: lazyScreen(() => import('./screens/feedback')) },
   { path: '/kit', component: lazyScreen(() => import('./screens/kit')) },
   { path: '*rest', component: NotFound },
@@ -157,7 +158,7 @@ const Root = (props: ParentProps) => {
     () => location.pathname,
     (pathname) => {
       const screen = arriveAt(pathname)
-      if (screen) track({ event: 'screen', screen })
+      if (screen) trackScreen(screen)
     },
   )
   return (

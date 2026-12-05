@@ -1,5 +1,24 @@
 # Telemetry audit (2026-12-05)
 
+## Status (2026-12-06)
+
+Built as swappable layers; see `telemetry.md` for the design, sinks and how to switch them.
+
+| Build list item | Status |
+|---|---|
+| 1. Trace id and release on every request, log line and report | Done: `traceparent` per action, on every API request and the sync socket |
+| 2. Server `api` points with status, code, duration bucket, trace id | Done: `api` span through the `analytics-engine` sink |
+| 3. Source-mapped, fingerprinted client errors with breadcrumbs | Done: maps published; `scripts/resolve-frames.mjs` resolves frames |
+| 4. `TreeSync` spans and refusals | Done: `treesync.*` spans and `sync_refused` events |
+| 5. Phone timing marks | Done: start, sign-up, unlock, first upload, saved everywhere, sync round trip, open tree |
+| 6. Daily digest and 5xx email | Not built |
+| 7. Free-plan budget watch | Not built |
+| 8. Small consented events (`module_load_failed`, `sw_update`, queue depth) | Not built |
+| Telemetry rate limit | Done: `TELEMETRY_LIMIT` |
+| `network` and `conflict` sync failures | Done: sent from `sharing/live.ts` |
+
+Added beyond the list: a local activity buffer on the phone (Me → Recent activity), shared with a feedback message only when the person ticks a box. The sections below are the audit as written, kept for the reasoning.
+
 ## Purpose (owner, 2026-12-05): fix errors faster and trace performance
 
 Telemetry exists to resolve errors and trace slow paths, not to count usage. That reorders the work below: rows about volume or adoption (feedback volume, sign-in by method as a share, matching) drop out, and the pieces that make one failure traceable from the phone to the server move to the top.

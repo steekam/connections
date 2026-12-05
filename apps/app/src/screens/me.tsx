@@ -26,6 +26,7 @@ export const Me = () => (
       <ListRow href="/me/text-size" title="Writing size and simple mode" />
       <ListRow href="/me/removed" title="Recently removed" />
       <ListRow href="/me/privacy" title="Privacy" />
+      <ListRow href="/me/activity" title="Recent activity" />
     </List>
     <List label="Help">
       <ListRow href="/feedback" title="Send feedback" />

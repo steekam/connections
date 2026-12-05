@@ -1,10 +1,11 @@
 /**
- * Error reports: the type of error and where in our own files it happened. The message is never
- * read, because it can quote family data.
+ * Error reports: the type of error, where in our own files it happened, a fingerprint that groups
+ * the same error, and the last ten breadcrumbs. The message is never read, because it can quote
+ * family data.
  */
 import { errorTypes, type ErrorType } from '@tawi/api-contract/names'
 import { screenTemplate } from './screen-name'
-import { rememberError, track } from './telemetry'
+import { rememberError, trackError } from './telemetry'
 
 const REPORTS_PER_PAGE_LOAD = 5
 
@@ -34,7 +35,7 @@ export const reportError = (error: unknown): void => {
   const key = `${type} ${frames[0]}`
   if (seen.size >= REPORTS_PER_PAGE_LOAD || seen.has(key)) return
   seen.add(key)
-  track({ event: 'error', type, frames, screen: screenTemplate(window.location.pathname) })
+  trackError({ errorType: type, frames, screen: screenTemplate(window.location.pathname) })
 }
 
 /** Call once, before the app renders. */

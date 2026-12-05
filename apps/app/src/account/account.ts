@@ -50,6 +50,7 @@ import { newId } from '@tawi/domain'
 import type { AccountRow } from '../data/db'
 import { loadMembership } from '../data/membership'
 import { db, deviceRecord, familyVault, openFamily, updateDevice } from '../state/family'
+import { action, timing } from '../support/telemetry'
 import { api, refusal } from './api'
 import { createLocalVault } from './local-vault'
 import { createPasskey, usePasskey } from './passkey'
@@ -156,7 +157,10 @@ const keep = async (
 
 export type SignUp = { name: string } & ({ passkey: true } | { login: string; password: string })
 
-export const createAccount = async (input: SignUp): Promise<void> => {
+export const createAccount = (input: SignUp): Promise<void> =>
+  action('sign-up', () => makeAccount(input))
+
+const makeAccount = async (input: SignUp): Promise<void> => {
   await init()
   const accountId = newId('account')
   const umk = generateUserMasterKey()
@@ -258,10 +262,16 @@ const reauthenticate = async (
 }
 
 /** Opens the phone. No password means the passkey. Works without internet. */
-export const unlock = async (password?: string): Promise<void> => {
+export const unlock = (password?: string): Promise<void> =>
+  action('unlock', () => unlockWith(password))
+
+const unlockWith = async (password?: string): Promise<void> => {
   await init()
   const row = (await accountRow())!
+  // Stretching the password is slow on purpose, so it is timed apart from the rest.
+  const stretching = performance.now()
   const { unlockKey, wrappedUmk } = await reauthenticate(row, password)
+  timing('unlock', performance.now() - stretching)
   const umk = unwrapUserMasterKey(unlockKey, wrappedUmk, row.accountId)
   const localKey = unwrapLocalKey(umk, row.wrappedLocalKey, row.deviceId)
   const deviceKey = unwrapDeviceKey(localKey, row.wrappedDeviceKey, row.deviceId)
@@ -329,7 +339,10 @@ export const finishArrival = async (
   })
 }
 
-export const signInWithPassword = async (login: string, password: string): Promise<void> => {
+export const signInWithPassword = (login: string, password: string): Promise<void> =>
+  action('sign-in', () => passwordSignIn(login, password))
+
+const passwordSignIn = async (login: string, password: string): Promise<void> => {
   await init()
   const params = await api((client) => client.sessions.passwordParams({ payload: { login } }))
   const kdf = {
@@ -348,7 +361,9 @@ export const signInWithPassword = async (login: string, password: string): Promi
   )
 }
 
-export const signInWithPasskey = async (): Promise<void> => {
+export const signInWithPasskey = (): Promise<void> => action('sign-in', passkeySignIn)
+
+const passkeySignIn = async (): Promise<void> => {
   await init()
   const { challenge } = await api((client) => client.sessions.passkeyOptions())
   const { assertion, prf } = await usePasskey({ challenge })
@@ -370,7 +385,10 @@ export const signInWithPasskey = async (): Promise<void> => {
   )
 }
 
-export const signInWithKit = async (kit: RecoveryKit): Promise<Arrival> => {
+export const signInWithKit = (kit: RecoveryKit): Promise<Arrival> =>
+  action('sign-in', () => kitSignIn(kit))
+
+const kitSignIn = async (kit: RecoveryKit): Promise<Arrival> => {
   await init()
   const { kitId, authKey, unlockKey } = recoveryKitKeys(kit)
   const session = await api((client) => client.recovery.kit({ payload: { kitId, authKey } }))

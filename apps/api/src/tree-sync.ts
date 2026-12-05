@@ -21,10 +21,12 @@ import {
   type StreamName,
 } from '@tawi/crypto/wire'
 import { decodeClientMessage, encodeServerMessage, type ServerMessage } from '@tawi/sync/protocol'
+import { countLabel, parseTraceparent, type SpanHandle, type Telemetry } from '@tawi/telemetry'
 import { DurableObject } from 'cloudflare:workers'
 import { Result } from 'effect'
 import { bytes, equal, verifyEd25519 } from './auth/hash'
 import type { Env } from './env'
+import { makeServerTelemetry } from './telemetry'
 
 type Scope = 'main' | 'details'
 
@@ -48,7 +50,10 @@ export type RotationRequest = {
 export const accountHeader = 'x-tawi-account'
 export const deviceHeader = 'x-tawi-device'
 
-type Peer = { accountId: string; deviceId: string; live: boolean }
+/** `traceparent` is the connection's trace, set by the Worker when the socket was opened. */
+type Peer = { accountId: string; deviceId: string; live: boolean; traceparent?: string }
+
+const SYNC_ROUTE = '/sync/:treeId'
 
 const BATCH_ITEMS = 100
 const BATCH_BYTES = 512 * 1024
@@ -69,9 +74,12 @@ type EnvelopeRow = { seq: number; kind: EnvelopeKind; envelope: ArrayBuffer }
  */
 export class TreeSync extends DurableObject<Env> {
   private members_: Map<string, LogMember> | undefined
+  /** Public so a test can swap the sinks. Records spans and refusals, never envelope content. */
+  telemetry: Telemetry
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
+    this.telemetry = makeServerTelemetry(env, 'tawi-treesync')
     ctx.storage.sql.exec(`
       CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS log (seq INTEGER PRIMARY KEY, entry BLOB NOT NULL);
@@ -183,7 +191,13 @@ export class TreeSync extends DurableObject<Env> {
   }
 
   /** D1 mirrors who is in the tree, for the Worker's access checks and the list of trees. */
-  private async mirror(): Promise<void> {
+  private mirror(): Promise<void> {
+    return this.telemetry.span('treesync.mirror', { store: 'd1', origin: 'treesync' }, () =>
+      this.mirrorToD1(),
+    )
+  }
+
+  private async mirrorToD1(): Promise<void> {
     const treeId = this.treeId
     const now = Date.now()
     await this.env.DB.batch([
@@ -250,6 +264,28 @@ export class TreeSync extends DurableObject<Env> {
     }
   }
 
+  /** The telemetry core bound to the trace this socket was opened with. */
+  private traced(peer: Peer): Telemetry {
+    const trace = parseTraceparent(peer.traceparent)
+    return trace ? this.telemetry.forTrace(trace) : this.telemetry
+  }
+
+  /** Records a refused message (route, reason, trace id, release) and closes the socket. */
+  private refuse(socket: WebSocket, peer: Peer, code: number, reason: string, text: string): void {
+    this.noteRefusal(peer, reason)
+    socket.close(code, text)
+  }
+
+  private noteRefusal(peer: Peer, reason: string): void {
+    this.traced(peer).event('sync_refused', {
+      route: SYNC_ROUTE,
+      outcome: 'refused',
+      code: 'SyncRefused',
+      reason,
+      origin: 'treesync',
+    })
+  }
+
   private broadcastLog(entries: readonly Uint8Array[]): void {
     const live = this.sockets().filter(({ peer }) => peer.live)
     if (live.length === 0) return
@@ -267,24 +303,48 @@ export class TreeSync extends DurableObject<Env> {
     const pair = new WebSocketPair()
     const [client, server] = [pair[0], pair[1]]
     this.ctx.acceptWebSocket(server)
-    server.serializeAttachment({ accountId, deviceId, live: false } satisfies Peer)
+    const traceparent = request.headers.get('traceparent')
+    server.serializeAttachment({
+      accountId,
+      deviceId,
+      live: false,
+      ...(traceparent ? { traceparent } : {}),
+    } satisfies Peer)
     return new Response(null, { status: 101, webSocket: client })
   }
 
   override async webSocketMessage(socket: WebSocket, data: string | ArrayBuffer): Promise<void> {
     const peer = socket.deserializeAttachment() as Peer
-    if (!this.members.has(peer.accountId)) return socket.close(REMOVED, 'not a member')
-    if (typeof data === 'string' || data.byteLength > MAX_FRAME_BYTES) {
-      return socket.close(1008, 'bad message')
-    }
     try {
-      const decoded = decodeClientMessage(new Uint8Array(data))
-      if (Result.isFailure(decoded)) return socket.close(1008, 'bad message')
-      const message = decoded.success
-      if (message.type === 'hello') this.hello(socket, peer, message.lastSeq, message.logSeq)
-      else await this.push(socket, peer, message.envelope)
-    } catch {
-      socket.close(1008, 'bad message')
+      if (!this.members.has(peer.accountId)) {
+        return this.refuse(socket, peer, REMOVED, 'not_member', 'not a member')
+      }
+      if (typeof data === 'string' || data.byteLength > MAX_FRAME_BYTES) {
+        return this.refuse(socket, peer, 1008, 'bad_message', 'bad message')
+      }
+      try {
+        const decoded = decodeClientMessage(new Uint8Array(data))
+        if (Result.isFailure(decoded)) {
+          return this.refuse(socket, peer, 1008, 'bad_message', 'bad message')
+        }
+        const message = decoded.success
+        if (message.type === 'hello') {
+          this.traced(peer).span('treesync.hello', { origin: 'treesync' }, (span) => {
+            span.set({
+              count: countLabel(this.hello(socket, peer, message.lastSeq, message.logSeq)),
+            })
+          })
+        } else {
+          await this.traced(peer).span('treesync.flush', { origin: 'treesync' }, (span) =>
+            this.push(socket, peer, message.envelope, span),
+          )
+        }
+      } catch {
+        this.refuse(socket, peer, 1008, 'bad_message', 'bad message')
+      }
+    } finally {
+      // Batching sinks (OTLP) send after the message is handled.
+      this.ctx.waitUntil(this.telemetry.flush())
     }
   }
 
@@ -293,7 +353,8 @@ export class TreeSync extends DurableObject<Env> {
     socket.close(code === 1005 || code === 1006 ? 1000 : code)
   }
 
-  private hello(socket: WebSocket, peer: Peer, lastSeq: number, logSeq: number): void {
+  /** Returns how many envelopes it sent. */
+  private hello(socket: WebSocket, peer: Peer, lastSeq: number, logSeq: number): number {
     this.send(socket, {
       type: 'log',
       entries: this.logEntries(logSeq),
@@ -302,7 +363,9 @@ export class TreeSync extends DurableObject<Env> {
     const details = this.members.get(peer.accountId)!.details
     let items: { seq: number; envelope: Uint8Array }[] = []
     let size = 0
+    let sent = 0
     const flush = (): void => {
+      sent += items.length
       if (items.length > 0) this.send(socket, { type: 'envelopes', items })
       items = []
       size = 0
@@ -320,25 +383,32 @@ export class TreeSync extends DurableObject<Env> {
     flush()
     this.send(socket, { type: 'caught-up', seq: this.lastSeq })
     socket.serializeAttachment({ ...peer, live: true } satisfies Peer)
+    return sent
   }
 
-  private async push(socket: WebSocket, peer: Peer, envelope: Uint8Array): Promise<void> {
+  private async push(
+    socket: WebSocket,
+    peer: Peer,
+    envelope: Uint8Array,
+    span: SpanHandle,
+  ): Promise<void> {
     const header = parseEnvelopeHeader(envelope)
-    if (header.kind === 'vault') return socket.close(1008, 'bad message')
+    if (header.kind === 'vault')
+      return this.refuse(socket, peer, 1008, 'bad_message', 'bad message')
     const kind = header.kind
     const device = await this.register(peer.deviceId)
-    if (!device) return socket.close(1008, 'unknown device')
+    if (!device) return this.refuse(socket, peer, 1008, 'unknown_device', 'unknown device')
     const signed = await verifyEd25519(
       device.devicePk,
       envelopeSigningMessage(envelope),
       envelopeSignature(envelope),
     )
-    if (!signed) return socket.close(1008, 'bad signature')
+    if (!signed) return this.refuse(socket, peer, 1008, 'bad_signature', 'bad signature')
     const hash = await envelopeDigest(envelope)
 
     // No `await` from here on: the check and the write cannot be split by a rotation.
     const member = this.members.get(peer.accountId)
-    if (!member) return socket.close(REMOVED, 'not a member')
+    if (!member) return this.refuse(socket, peer, REMOVED, 'not_member', 'not a member')
     const holds = this.holds()
     const certified = this.sql
       .exec(
@@ -369,6 +439,8 @@ export class TreeSync extends DurableObject<Env> {
         )
         .toArray()
         .map((row) => ({ kind: row.kind, counter: row.counter, hash: bytes(row.hash) }))
+      this.noteRefusal(peer, rejection)
+      span.set({ outcome: 'refused' })
       return this.send(socket, { type: 'rejected', hash, reason: rejection, heads })
     }
 
@@ -395,11 +467,16 @@ export class TreeSync extends DurableObject<Env> {
       )
     })
     this.send(socket, { type: 'ack', seq, hash })
-    for (const other of this.sockets()) {
-      const to = other.peer.live ? this.members.get(other.peer.accountId) : undefined
-      if (!to || (envelopeScope(kind) === 'details' && !to.details)) continue
-      this.send(other.socket, { type: 'envelopes', items: [{ seq, envelope }] })
-    }
+    span.span('treesync.fanout', { origin: 'treesync' }, (fan) => {
+      let reached = 0
+      for (const other of this.sockets()) {
+        const to = other.peer.live ? this.members.get(other.peer.accountId) : undefined
+        if (!to || (envelopeScope(kind) === 'details' && !to.details)) continue
+        this.send(other.socket, { type: 'envelopes', items: [{ seq, envelope }] })
+        reached++
+      }
+      fan.set({ count: countLabel(reached) })
+    })
   }
 
   // --- Calls from the Worker -----------------------------------------------------------------

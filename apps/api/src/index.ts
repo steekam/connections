@@ -7,5 +7,5 @@ export { TreeSync } from './tree-sync'
 const app = makeApp(env)
 
 export default {
-  fetch: (request) => app.fetch(request),
+  fetch: (request, _env, ctx) => app.fetch(request, ctx),
 } satisfies ExportedHandler<Cloudflare.Env>

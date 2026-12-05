@@ -73,7 +73,10 @@ export const BlobsHandlers = HttpApiBuilder.group(Api, 'blobs', (handlers) =>
             env.BLOBS.put(blobKey(params.treeId, params.blobId), body, {
               onlyIf: { etagDoesNotMatch: '*' },
             }),
-          ).pipe(Effect.mapError(() => lengthError))
+          ).pipe(
+            Effect.withSpan('r2.put', { attributes: { store: 'r2', origin: 'api' } }),
+            Effect.mapError(() => lengthError),
+          )
           if (stored === null) return yield* new Conflict()
 
           yield* sql`INSERT INTO blobs (id, tree_id, padded_bytes, uploaded_by, created_at)
@@ -98,7 +101,7 @@ export const BlobsHandlers = HttpApiBuilder.group(Api, 'blobs', (handlers) =>
           if (Option.isNone(row) || row.value.deleted_at !== null) return yield* new NotFound()
           const object = yield* Effect.promise(() =>
             env.BLOBS.get(blobKey(params.treeId, params.blobId)),
-          )
+          ).pipe(Effect.withSpan('r2.get', { attributes: { store: 'r2', origin: 'api' } }))
           if (object === null) return yield* new NotFound()
           return HttpServerResponse.raw(
             new Response(object.body, {
