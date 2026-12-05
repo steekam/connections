@@ -62,6 +62,10 @@ export function signAsIdentity(identity: Identity, purpose: string, payload: Uin
   return signDetached(signingMessage(purpose, payload), reveal(identity, IDENTITY_SIGN_SECRET))
 }
 
+export function identitySignSecret(identity: Identity): Uint8Array {
+  return reveal(identity, IDENTITY_SIGN_SECRET)
+}
+
 export function identityBoxSecret(identity: Identity): Uint8Array {
   return reveal(identity, IDENTITY_BOX_SECRET)
 }

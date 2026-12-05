@@ -21,6 +21,8 @@ export const Format = {
   logEntry: 0x0f,
   inviteAttestation: 0x10,
   accountVault: 0x11,
+  recoveryApproval: 0x12,
+  helperNote: 0x13,
 } as const
 
 export type FormatId = (typeof Format)[keyof typeof Format]
@@ -79,6 +81,9 @@ export const ReservedSignPurpose = {
   membership: 'membership',
   // Signed with the identity key.
   masterKeyRotation: 'master-key-rotation',
+  // Signed with the trustee's identity key, and with the owner's.
+  recoveryApproval: 'recovery-approval',
+  recoveryOwnerApproval: 'recovery-owner-ok',
 } as const
 
 // Labels for BLAKE2b and MAC inputs, same shape as signing messages.

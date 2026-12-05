@@ -29,6 +29,7 @@ import {
   identityBoxSecret,
   identityFingerprint,
   openKeyBundle,
+  identitySignSecret,
   signAsIdentity,
 } from './identity'
 import {
@@ -42,10 +43,12 @@ import {
   openSealed,
   seal,
   sha256,
+  signDetached,
   verifyDetached,
   zero,
 } from './primitives'
 import { randomBytes } from './random'
+import { recoveryApprovalMessage } from './recovery-approval'
 import { checkRecoveryWords } from './recovery-kit'
 import { type UnlockKey, type UserMasterKey, unlockKeyFromBytes, unwrapUserMasterKey } from './umk'
 import {
@@ -57,11 +60,16 @@ import {
 } from './verified-identity'
 import { WORDLIST } from './wordlist'
 
-// Fixed here, so that neither the server nor the shares can lower it.
-export const MIN_THRESHOLD = 3
-export const DEFAULT_THRESHOLD = 3
+// Fixed here, so that neither the server nor the shares can lower it (trusted-recovery.md).
+// Two of three is the default; the app offers up to three of five. At least three people, so that
+// one lost account does not end recovery.
+export const MIN_THRESHOLD = 2
+export const DEFAULT_THRESHOLD = 2
+export const MIN_TRUSTEES = 3
+export const MAX_TRUSTEES = 5
+// The most the layout can hold: the share's x-coordinate is one byte.
 export const MAX_SHARES = 255
-export const DEFAULT_RECOVERY_DELAY_SECONDS = 72 * 60 * 60
+export const DEFAULT_RECOVERY_DELAY_SECONDS = 24 * 60 * 60
 export const REQUEST_WORD_COUNT = 6
 export const MIN_IDENTITY_CHECKS = 2
 const SET_ID_BYTES = 16
@@ -128,11 +136,23 @@ function decodeSignedShare(signed: Uint8Array): ShareRecord {
   const message = signingMessage(ReservedSignPurpose.recoveryShare, body)
   if (!verifyDetached(signature, message, record.ownerSignPublicKey)) fail('bad-signature')
   const { generation, threshold, shareCount, share } = record
-  const badCount = threshold < MIN_THRESHOLD || threshold > shareCount
+  const badCount = !allowedSetShape(threshold, shareCount)
   if (generation === 0 || badCount || share[KEY_BYTES] === 0) {
     fail('malformed', 'bad share parameters')
   }
   return record
+}
+
+// Whether `threshold` of `count` people is a set this app makes and accepts.
+export function allowedSetShape(threshold: number, count: number): boolean {
+  return (
+    Number.isInteger(threshold) &&
+    Number.isInteger(count) &&
+    count >= MIN_TRUSTEES &&
+    count <= MAX_TRUSTEES &&
+    threshold >= MIN_THRESHOLD &&
+    threshold <= count
+  )
 }
 
 function socialUnlockKey(secret: Uint8Array): UnlockKey {
@@ -156,10 +176,7 @@ export async function createSocialRecovery(options: {
   if (!Number.isInteger(generation) || generation < 1 || generation > 0xffffffff) {
     fail('invalid-argument', 'generation')
   }
-  if (!Number.isInteger(threshold) || threshold < MIN_THRESHOLD || threshold > trustees.length) {
-    fail('invalid-argument', 'threshold')
-  }
-  if (trustees.length > MAX_SHARES) fail('invalid-argument', 'too many trustees')
+  if (!allowedSetShape(threshold, trustees.length)) fail('invalid-argument', 'threshold')
   if (!Number.isInteger(delaySeconds) || delaySeconds < 0 || delaySeconds > 0xffffffff) {
     fail('invalid-argument', 'delaySeconds')
   }
@@ -322,9 +339,11 @@ export function resealShareForRequest(
     heardWords: string | readonly string[]
     sighting: RecoverySighting
     now: number
+    // The owner's "this is me" for this request, from `signOwnerApproval`. It replaces the wait.
+    ownerApproval?: Uint8Array
   },
 ): Uint8Array {
-  const { share, sealedShare, requestPublicKey, sighting, now } = options
+  const { share, sealedShare, requestPublicKey, sighting, now, ownerApproval } = options
   if (sighting.requestHash !== requestHash(requestPublicKey)) {
     fail('wrong-context', 'sighting of another request')
   }
@@ -333,11 +352,24 @@ export function resealShareForRequest(
   if (heard.length !== expected.length || heard.some((word, i) => word !== expected[i])) {
     fail('mismatch', 'request words')
   }
-  const waited = now - sighting.firstSeenAt
-  if (!(waited >= share.delaySeconds * 1000)) fail('too-early')
   const { signed, record } = openTrusteeShare(trustee, sealedShare)
   try {
     const opened = held(record)
+    // The owner's own device said yes, signed by the key the share records: no need to wait.
+    const confirmed =
+      ownerApproval !== undefined &&
+      verifyDetached(
+        ownerApproval,
+        recoveryApprovalMessage('owner', {
+          accountId: record.accountId,
+          signerAccountId: record.accountId,
+          setId: toBase64Url(record.setId),
+          requestPublicKey,
+        }),
+        record.ownerSignPublicKey,
+      )
+    const waited = now - sighting.firstSeenAt
+    if (!confirmed && !(waited >= share.delaySeconds * 1000)) fail('too-early')
     if (
       opened.accountId !== share.accountId ||
       opened.setId !== share.setId ||
@@ -350,6 +382,61 @@ export function resealShareForRequest(
   } finally {
     zero(signed)
   }
+}
+
+// The owner's phone, still signed in, says this request is the owner's own. Trustee apps then skip
+// the wait; the server may release as soon as enough of them answer.
+export function signOwnerApproval(
+  owner: Identity,
+  options: { accountId: string; setId: string; requestPublicKey: Uint8Array },
+): Uint8Array {
+  const { accountId, setId, requestPublicKey } = options
+  const message = recoveryApprovalMessage('owner', {
+    accountId,
+    signerAccountId: accountId,
+    setId,
+    requestPublicKey,
+  })
+  return signDetached(message, identitySignSecret(owner))
+}
+
+export function verifyOwnerApproval(
+  approval: Uint8Array,
+  ownerSignPublicKey: Uint8Array,
+  options: { accountId: string; setId: string; requestPublicKey: Uint8Array },
+): boolean {
+  const { accountId, setId, requestPublicKey } = options
+  return verifyDetached(
+    approval,
+    recoveryApprovalMessage('owner', {
+      accountId,
+      signerAccountId: accountId,
+      setId,
+      requestPublicKey,
+    }),
+    ownerSignPublicKey,
+  )
+}
+
+// Trustee side, in one step: the sealed share for the requester and the trustee's signed approval
+// of this request. The server checks the signature with the trustee's account key; a signature for
+// another request, set or trustee does not verify.
+export function approveRecoveryRequest(
+  trustee: Identity,
+  trusteeAccountId: string,
+  options: Parameters<typeof resealShareForRequest>[1],
+): { resealedShare: Uint8Array; approval: Uint8Array } {
+  const resealedShare = resealShareForRequest(trustee, options)
+  const approval = signDetached(
+    recoveryApprovalMessage('trustee', {
+      accountId: options.share.accountId,
+      signerAccountId: trusteeAccountId,
+      setId: options.share.setId,
+      requestPublicKey: options.requestPublicKey,
+    }),
+    identitySignSecret(trustee),
+  )
+  return { resealedShare, approval }
 }
 
 // --- The person recovering ----------------------------------------------------------------------

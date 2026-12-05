@@ -42,11 +42,15 @@ formats carried in a sealed box (`02`, `0c`, `0d`), the prefix is inside the box
 | `07` | key wrap | `0e` | backup |
 | | | `0f` | membership log entry |
 | | | `10` | invite attestation |
+| | | `11` | account vault |
+| | | `12` | recovery approval |
+| | | `13` | helper note |
 
 **Labels and signatures.** `label(name)` is the bytes `tawi:<name>:v1` then `0x00`. A signature
 always covers `label(purpose) ‖ payload`, so a signature for one purpose never verifies for
 another. `sign()` accepts purposes matching `[a-z0-9-]{1,32}` except the reserved `envelope`,
-`device-cert`, `membership`, `recovery-share` and `master-key-rotation`.
+`device-cert`, `membership`, `recovery-share`, `recovery-approval`, `recovery-owner-ok` and
+`master-key-rotation`.
 
 In the layouts below, `header` means every byte before the nonce unless stated otherwise, and
 `nonce ‖ ct` is the AEAD nonce then ciphertext and tag.
@@ -292,8 +296,10 @@ sealed(signed, request pk)          after the trustee's checks
 ```
 
 `share` is 32 bytes of y-values then the x-coordinate (1–255), as produced by
-`shamir-secret-sharing` over GF(2^8) with the AES polynomial. `threshold` is 3 to `shareCount`;
-readers refuse anything lower. `createSocialRecovery` returns `setId` as base64url. `generation`
+`shamir-secret-sharing` over GF(2^8) with the AES polynomial. `threshold` is 2 to `shareCount`, and
+`shareCount` is 3 to 5 (`allowedSetShape`); readers refuse anything else. *Revised before release
+(docs/architecture/trusted-recovery.md): the bytes are unchanged, the minimum threshold fell from 3
+to 2 and the count is capped at 5. Nothing was ever stored in this format.* `createSocialRecovery` returns `setId` as base64url. `generation`
 rises with every set the owner makes; a trustee refuses to replace the set they hold with an older
 one, or with another of the same generation (`stale`).
 
@@ -308,6 +314,33 @@ already know, their own fingerprint, the typed request words, and the delay sinc
 Requester checks: signature, owner fingerprint equal to every identity check, same account, at least
 `max(3, threshold)` distinct x-coordinates of one set, and the opened key bundle's public keys equal
 to those in the record and matching the check.
+
+### Recovery approval (`12`)
+
+```
+body = 12 01 | accountId id | signerAccountId id | setId[16] | request public key[32]
+sig  = sig_identity(label(purpose) ‖ body)
+purpose = "recovery-approval"   signer = a trustee (signerAccountId ≠ accountId)
+purpose = "recovery-owner-ok"   signer = the owner (signerAccountId = accountId)
+```
+
+A trustee signs one after checking the typed words; the server checks it with the trustee's account
+key before it keeps the response. The owner signs one from a still-working phone; a trustee app that
+finds it valid for the request and the set recorded in its share skips the owner's wait. The
+purposes differ, so neither kind passes as the other, and the request key and set id tie each to one
+request. Not stored by the app; rebuilt from the fields (`recoveryApprovalMessage`, also exported
+from `@tawi/crypto/wire` for the Worker).
+
+### Helper note (`13`)
+
+```
+note = 13 01 | inviteId id | nonce[24] | AEAD(link key, pad(ownerAccountId id | ownerName str), ad = 13 01 | inviteId id)
+```
+
+Sent with a helper link (`1c.<inviteId>.<secret>`, an invite fragment with a spoken code; the
+link key is `kdf(effective secret, 1, "invlink_")` as for invites, §6). It tells the helper's phone
+who is asking. The helper's keys are bound to the link with the invite binding MAC (`0b` section),
+and the owner's phone then asks for the helper's safety code before it seals anything (§8).
 
 ### Device link (`0d`)
 
@@ -487,3 +520,5 @@ from the server; there is no public key directory. Its sources:
 | `own` | the account's new identity while it records it | inside the package only |
 
 Trusted-relative recovery (choosing trustees, accepting a share) takes only `qr` or `safety-code`.
+A phone may keep such an identity between sessions (`exportConfirmedIdentity`, sealed by the phone's
+local key) and restore it (`importConfirmedIdentity`); both refuse any other source.
