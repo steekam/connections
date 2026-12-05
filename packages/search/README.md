@@ -161,3 +161,23 @@ the plain synthetic tree and one with diverse names. Expect a mid-range phone to
 | Saved size (gzipped) | 0.69 MB (0.18–0.21 MB) | 6.4–6.5 MB (1.7–2.0 MB) |
 | Heap | 9–13 MB | 76–103 MB |
 | `loadSearchIndex` | 85–155 ms | 1.1–1.6 s |
+
+## Same-person matching across trees
+
+`findMatches({ trees, now, notSame, links })` returns people who may be the same person in two
+different trees (docs/architecture/search-and-matching.md §3.1). It never merges anything.
+
+1. Blocking: any given-name key with a family-name key, the father's given-name key, or a birth
+   decade. Two loose keys (consonants, Metaphone) are never combined, and a block that would
+   compare more than 20,000 pairs is skipped.
+2. Hard rejections: both sexes known and different, one born more than a year after the other
+   died, the pair was marked "not the same", or linking would make someone their own ancestor or
+   put two people of one tree in one class (`createLinkClasses` in `@tawi/domain`).
+3. Score: the log₂ weights of the table in §3.1. Missing data scores 0.
+4. Bands: 12 or more "likely", 7 or more "could"; 9 or more when either person may be living.
+5. Each candidate carries `explanation` (best four agreeing features) and `cautions`, in plain words.
+
+Placeholders ("Unknown father") are never candidates. `links` lists pairs already in effect: they
+are not suggested again, and a parent, partner or child already linked adds 4 to its neighbours.
+`compareTwo` scores two chosen people for the compare card. `bench/matching.perf.ts` times 20,000
+people.
