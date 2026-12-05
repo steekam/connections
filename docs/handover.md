@@ -13,9 +13,13 @@ decisions; this page is the short version.
 - **Re-verified, not trusted:** after the interrupted run, format, lint, typecheck, unit tests and
   build were re-run clean, and the e2e suite five times (4 of 5 fully green; the one failure was the
   undo test below). The live bundle hash equals the tested build.
-- **Still flaky:** WebKit `family.spec.ts` "the last changes can be undone one after another from the
-  menu" fails about 1 run in 5 (undo tapped, count unchanged after 5 s). A worker is diagnosing it.
-- Guides (above) are being written; see `docs/guides/` and the site's Help pages once merged.
+- **Undo flake: fixed by removing read-aloud** (2026-12-05, brief item 42). That WebKit test failed 4 of
+  40 repeats before the removal and 0 of 40 after, run on identical code otherwise. In WebKit the
+  read-aloud item was the first entry of the header menu and changed the menu while the test
+  navigated it. The feature, its menu item and its list-screen button are gone.
+- **Guides are written and live:** ten guides at `/help/` on the landing site (sources in
+  `apps/site/src/guides/`), with tester copies in `docs/guides/` (`mise run guides`). The recovery
+  page and pairing QR images are blurred, including the copies under `docs/delivery/proof/`.
 
 ## Live now
 
