@@ -223,10 +223,14 @@ const put = async (
   }, data)
 }
 
-/** Waits until every change is stored on the phone: the save button is not busy. */
-export const written = (page: Page) =>
-  expect(
-    page.getByRole('button', {
-      name: /^(Saved on this phone|Saved everywhere|Sending your changes|Waiting for internet)$/,
-    }),
-  ).not.toHaveAttribute('data-busy')
+/**
+ * Waits until every change is stored: the save button has settled, and is not busy. "Sending your
+ * changes" does not count, because reloading then can lose what was just done.
+ */
+export const written = async (page: Page) => {
+  const button = page.getByRole('button', {
+    name: /^(Saved on this phone|Saved everywhere|Waiting for internet)$/,
+  })
+  await expect(button).toBeVisible()
+  await expect(button).not.toHaveAttribute('data-busy')
+}

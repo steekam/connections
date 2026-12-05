@@ -70,6 +70,8 @@ const keeper = async (page: Page, first: string) => {
 /** The keeper invites a second keeper and lets them in; returns the newcomer's page. */
 const letIn = async (owner: Page, guest: Page, name: string, fresh: boolean) => {
   await go(owner, '/family/share')
+  // A toast under the pointer stays open and would cover the button.
+  await owner.mouse.move(0, 0)
   await owner.getByLabel('Their name').fill(name)
   await owner.getByRole('button', { name: 'Make an invite' }).click()
   const link = (await owner.getByTestId('invite-link').textContent({ timeout: 30_000 }))!.trim()
@@ -133,6 +135,7 @@ const proposeBaraka = async (wanjiru: Page) => {
     .or(wanjiru.getByRole('button', { name: 'Update' }))
     .first()
     .click()
+  await expect(wanjiru.getByText('Up to date.')).toBeVisible()
   await go(wanjiru, '/connections/matches')
   await wanjiru
     .getByRole('link', { name: /Baraka Otieno may be Baraka Otieno/ })
