@@ -397,9 +397,7 @@ new secret or binding.
     editor with a modified app could rename someone.
 11. **A shared tree syncs in one tab.** A second tab shows the stored copy read-only.
 12. **One family per phone:** joining is refused on a phone that already has people in a tree.
-13. **Not built:** a second phone of the same account does not receive shared trees (it needs the
-    log anchor carried over by the QR link); a backup cannot be restored over a shared tree;
-    changing someone's role in the app; the warning about hiding a person (no screen hides one);
+13. **Not built:** changing someone's role in the app; the warning about hiding a person (no screen hides one);
     a list of an owner's invites made on another phone.
 14. **First publish sends each document as one envelope**, and the server accepts 1.9 MB. A tree
     of a few thousand people would not fit. Split the first publish before such a tree is shared.
@@ -425,3 +423,11 @@ These run inside the Durable Object, whose CPU limit is far above the Worker's 1
 | Log append onto 9 entries | 0.7 ms |
 | Log append onto 49 entries | 1.8 ms |
 | Log append onto 199 entries | 6.6 ms |
+
+## 2026-12-05: shared-family limits
+
+1. **The QR link carries the log head of the shared family**, so a second phone of the account opens
+   it. No keys travel (the server holds them wrapped to the account key). See crypto-design §3.4.
+2. **A backup restored over a shared family adds what is missing, as one ordinary edit; a backup of
+   another family is refused.** See crypto-design §11.
+3. **A device claims the client ids in its own envelopes** (crypto-design §6.4).

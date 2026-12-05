@@ -113,3 +113,37 @@ test('an owner’s membership is kept sealed and replays after reopening', async
   const again = await createMembershipSource({ db, vault, treeId, me })
   expect(again.current().view.epoch).toBe(1)
 })
+
+test('a second phone of the account opens the tree from the head the first phone handed over', async () => {
+  const treeId = newId('tree')
+  const accountId = newId('account')
+  const identity = generateIdentity()
+  const phone = () => {
+    const deviceKey = generateDeviceKey()
+    const certificate = issueDeviceCertificate(identity, {
+      accountId,
+      deviceId: newId('device'),
+      devicePublicKey: deviceKey.publicKey,
+      createdAt: Date.now(),
+    })
+    return { deviceKey, certificate }
+  }
+  const first = await createOwnMembership({ treeId, accountId, identity, ...phone() })
+  const me = { accountId, identities: [identity] }
+  // What the old phone puts in the link, and what the server holds for the new one.
+  const head = first.anchor.head!
+
+  const db = new TawiDb('second-phone')
+  const vault = createLocalVault(generateLocalKey())
+  await saveMembership(db, vault, treeId, { ...first, anchor: { type: 'known', head } })
+  const source = await createMembershipSource({ db, vault, treeId, me })
+  expect(source.current().view.member(accountId)?.role).toBe('owner')
+  expect(source.current().keys.current.epoch).toBe(1)
+  expect(source.current().detailsKeys).toBeDefined()
+
+  // A log the server made up for the same tree id does not hold the handed-over head.
+  const forged = await createOwnMembership({ treeId, accountId, identity, ...phone() })
+  const other = new TawiDb('second-phone-forged')
+  await saveMembership(other, vault, treeId, { ...forged, anchor: { type: 'known', head } })
+  await expect(createMembershipSource({ db: other, vault, treeId, me })).rejects.toThrow()
+})

@@ -20,12 +20,14 @@ import {
   mergeIntoDoc,
   onLocalUpdate,
   openTreeDocs,
+  readTree,
   type DocName,
   type TreeDocs,
 } from '@tawi/sync'
 import { Result } from 'effect'
 import { createSignal } from 'solid-js'
 import { TawiDb } from '../data/db'
+import { addMissing, missingPeople } from '../data/restore-merge'
 import { createTreeRepo, type DeviceRecord, type DocUpdate, type TreeRepo } from '../data/tree-repo'
 import { createTreeSession, type Commit, type TreeSession } from '../data/tree-session'
 import type { Vault } from '../data/vault'
@@ -218,14 +220,38 @@ export const exportTree = ():
       }
     : undefined
 
-/** Merges a backed-up tree into what is here, and makes it the open one. */
+/**
+ * A backup of the family this phone shares: what the tree lacks is added as ordinary changes by
+ * this phone, signed and sent like any other. The membership log and the keys are never touched,
+ * and nothing the tree already holds is replaced. Returns how many people were added.
+ */
+const restoreIntoShared = async (
+  tree: { treeId: TreeId; main: Uint8Array; details: Uint8Array },
+  record: Pick<DeviceRecord, 'meId'>,
+): Promise<number> => {
+  // Another family would mix two families into one record the other members never agreed to.
+  if (tree.treeId !== device.treeId) throw new Error('other-family')
+  const backup = readTree(openTreeDocs({ main: [tree.main], details: [tree.details] })).state
+  const added = missingPeople(currentState(), backup)
+  const result = change(
+    added === 0 ? 'Restored the backup' : `Added ${added} people from the backup`,
+    (state) => Result.succeed(addMissing(state, backup)),
+  )
+  if (Result.isFailure(result)) throw new Error('view-only')
+  if (!device.meId && record.meId) saveDevice({ meId: record.meId })
+  return added
+}
+
+/**
+ * Merges a backed-up tree into what is here, and makes it the open one. For a shared family it
+ * adds what is missing instead, and returns how many people that was.
+ */
 export const importTree = async (
   tree: { treeId: TreeId; main: Uint8Array; details: Uint8Array },
   record: Pick<DeviceRecord, 'meId' | 'recent' | 'hidden'>,
-): Promise<void> => {
+): Promise<number | undefined> => {
   await saving
-  // A shared tree comes back from the server; merging a backup into it is not built.
-  if (device.shared) throw new Error('shared-tree')
+  if (device.shared) return restoreIntoShared(tree, record)
   await repo.saveUpdates(tree.treeId, [
     { name: 'main', update: tree.main },
     { name: 'details', update: tree.details },

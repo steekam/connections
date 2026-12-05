@@ -19,6 +19,7 @@ const LinkPhone = () => {
   const [pending, setPending] = createSignal<Pending>()
   const [arrival, setArrival] = createSignal<Arrival>()
   const [problem, setProblem] = createSignal('')
+  const [openFailed, setOpenFailed] = createSignal(false)
   const hadAccount = status() !== 'new'
   let stopped = false
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -69,6 +70,7 @@ const LinkPhone = () => {
       umk: account.userMasterKey,
       keyBundle: link.keyBundle,
       name: link.accountName,
+      trees: account.trees,
     })
     setPending(undefined)
   }
@@ -79,8 +81,23 @@ const LinkPhone = () => {
   }
 
   const finish = async (lock: { passkey: true } | { password: string }) => {
+    const { trees = [] } = arrival()!
     await finishArrival(arrival()!, lock)
-    navigate('/me/restore?arrived=1', { replace: true })
+    let opened = false
+    if (trees.length > 0) {
+      try {
+        const { openLinkedTree } = await import('../../sharing/invites')
+        opened = await openLinkedTree(trees[0]!)
+      } catch (error) {
+        console.error(error)
+        setProblem(
+          'This phone is locked and has your account, but could not open the shared family. You can bring it back from a backup.',
+        )
+        setOpenFailed(true)
+        return
+      }
+    }
+    navigate(opened ? '/' : '/me/restore?arrived=1', { replace: true })
   }
 
   return (
@@ -119,7 +136,12 @@ const LinkPhone = () => {
             </>
           )}
         </Show>
-        <Show when={arrival()}>
+        <Show when={openFailed()}>
+          <Button block href="/me/restore?arrived=1">
+            Bring my family back from a backup
+          </Button>
+        </Show>
+        <Show when={arrival() && !openFailed()}>
           <ChooseLock
             askLogin={false}
             onPasskey={() => finish({ passkey: true })}

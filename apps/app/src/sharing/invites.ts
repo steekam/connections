@@ -12,6 +12,7 @@ import {
   unlockInvite,
   verifyInviteBinding,
   wrapTreeKey,
+  type LinkedTree,
   type VerifiedIdentity,
 } from '@tawi/crypto'
 import type { StreamName } from '@tawi/crypto/wire'
@@ -423,4 +424,46 @@ export const askToJoin = async (join: PendingJoin): Promise<'pending' | 'decline
   await new Promise((resolve) => setTimeout(resolve, 0))
   await startSync()
   return 'joined'
+}
+
+/**
+ * A second phone of an account that holds a shared family: opens the family the old phone handed
+ * over. The tree keys come from the server, wrapped to the account's key; the old phone's log head
+ * decides which membership log is believed. Returns false when the account is no longer in it.
+ */
+export const openLinkedTree = async (linked: LinkedTree): Promise<boolean> => {
+  await init()
+  await ensureSession()
+  const vault = familyVault()
+  const { treeId } = linked
+  const me = signer()
+  const identity = myIdentity()
+  let fetched: Awaited<ReturnType<typeof fetchMembership>>
+  try {
+    fetched = await fetchMembership(apiTree(treeId), -1)
+  } catch (error) {
+    if (refusal(error) === 'NotFound') return false
+    throw error
+  }
+  await saveMembership(db, vault, treeId, {
+    ...fetched,
+    entries: [...fetched.entries],
+    anchor: { type: 'known', head: linked.head },
+  })
+  // Refuses a log that does not hold the old phone's head, before anything is shown.
+  await createMembershipSource({
+    db,
+    vault,
+    treeId,
+    me: { accountId: me.accountId, identities: [identity] },
+  })
+  updateDevice({
+    treeId: treeId as never,
+    shared: true,
+    ...(linked.meId ? { meId: linked.meId as never } : {}),
+  })
+  await saved()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  await startSync()
+  return true
 }

@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import type { Browser, Page } from 'flashwright/test'
 import { go } from './family-data'
 import { expect, test } from './fixtures'
+import { fakeCamera } from './shared-family'
 
 const PASSWORD = 'mango tree by the river'
 
@@ -171,29 +172,6 @@ test('the recovery page brings the account to a fresh phone', async ({ page, bro
   await heading(other, 'Bring your family back')
   await other.context().close()
 })
-
-/** Stands in for the camera: a video of whatever picture the test shows it. */
-const fakeCamera = () => {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 600
-  const context = canvas.getContext('2d')!
-  let picture: HTMLImageElement | undefined
-  setInterval(() => {
-    context.fillStyle = '#fff'
-    context.fillRect(0, 0, 600, 600)
-    if (picture) context.drawImage(picture, 20, 20, 560, 560)
-  }, 100)
-  Object.assign(window, {
-    showToCamera: async (source: string) => {
-      const image = new Image()
-      image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(source)}`
-      await image.decode()
-      picture = image
-    },
-  })
-  // On the prototype: WebKit does not keep a replacement set on the object itself.
-  MediaDevices.prototype.getUserMedia = async () => canvas.captureStream(10)
-}
 
 test('add a phone: the old phone scans the new one', async ({ page, browser }) => {
   await page.addInitScript(fakeCamera)

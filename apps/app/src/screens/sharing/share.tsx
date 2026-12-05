@@ -1,5 +1,5 @@
 /** Who sees this family, inviting a relative, saying yes to them, and taking someone out. */
-import { warningText, type Warning } from '@tawi/sync/engine'
+import { warningText } from '@tawi/sync/engine'
 import { createSignal, For, onSettled, Show } from 'solid-js'
 import { Screen } from '../../shell/screen'
 import { deviceRecord } from '../../state/family'
@@ -230,41 +230,25 @@ const InviteForm = (props: { needsSecondKeeper: boolean }) => {
   )
 }
 
-const Warnings = () => {
-  // Two stale client ids can say the same words: tell the person once and dismiss them together.
-  const groups = () => {
-    const all = new Map<string, { warning: Warning; keys: string[] }>()
-    for (const warning of warnings()) {
-      const text = warningText(
-        warning,
-        warning.accountId ? memberName(warning.accountId) : undefined,
-      )
-      const group = all.get(text)
-      if (group) group.keys.push(warning.key)
-      else all.set(text, { warning, keys: [warning.key] })
-    }
-    return [...all.values()]
-  }
-  return (
-    <For each={groups()}>
-      {({ warning, keys }) => (
-        <section class="notice" role="status">
-          <p class="warning-text">
-            {warningText(warning, warning.accountId ? memberName(warning.accountId) : undefined)}
-          </p>
-          <Show when={warning.code === 'work-left-out' || warning.code === 'history-conflict'}>
-            <Button variant="secondary" onClick={fetchAgain}>
-              Fetch everything again
-            </Button>
-          </Show>
-          <Button variant="quiet" onClick={() => void dismissWarnings(keys)}>
-            I have read this
+const Warnings = () => (
+  <For each={warnings()}>
+    {(warning) => (
+      <section class="notice" role="status">
+        <p class="warning-text">
+          {warningText(warning, warning.accountId ? memberName(warning.accountId) : undefined)}
+        </p>
+        <Show when={warning.code === 'work-left-out' || warning.code === 'history-conflict'}>
+          <Button variant="secondary" onClick={fetchAgain}>
+            Fetch everything again
           </Button>
-        </section>
-      )}
-    </For>
-  )
-}
+        </Show>
+        <Button variant="quiet" onClick={() => void dismissWarnings([warning.key])}>
+          I have read this
+        </Button>
+      </section>
+    )}
+  </For>
+)
 
 const Sharing = () => {
   const [waiting, setWaiting] = createSignal<Newcomer[]>([])

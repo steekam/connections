@@ -535,7 +535,13 @@ export const openReplica = async (options: ReplicaOptions) => {
     }
     // Every struct must be under a client id the envelope listed and this device owns.
     const sender = ownerName(devicePublicKey)
+    const mine = sameBytes(devicePublicKey, ownKey)
     for (const [client, clock] of clients) {
+      // Our own envelope, signed with our key, so its ids are ours. Older ids were never claimed
+      // here: the first upload of a tree is the whole document, written before the engine ran.
+      if (mine && opened.clientIds.includes(client) && registry.owner(name, client) === undefined) {
+        registry.claim(name, ownKey, [client], [client])
+      }
       const owner = registry.owner(name, client)
       if (opened.clientIds.includes(client) && owner === sender) continue
       const where = `${header.deviceId}:${kind}`
