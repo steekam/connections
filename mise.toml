@@ -99,3 +99,5 @@ depends = ["ci", "test:e2e"]
 
 [env]
 WRANGLER_SEND_METRICS = "false"
+# Tasks call oxfmt and oxlint directly; CI has no node_modules/.bin on PATH unless it is set here.
+_.path = ["{{config_root}}/node_modules/.bin"]
