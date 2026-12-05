@@ -126,6 +126,7 @@ const routes: RouteDefinition[] = [
   { path: '/me/text-size', component: WritingSettings },
   { path: '/me/removed', component: Removed },
   { path: '/me/privacy', component: lazyScreen(() => import('./screens/privacy')) },
+  { path: '/me/activity', component: lazyScreen(() => import('./screens/activity')) },
   { path: '/feedback', component: lazyScreen(() => import('./screens/feedback')) },
   { path: '/kit', component: lazyScreen(() => import('./screens/kit')) },
   { path: '*rest', component: NotFound },

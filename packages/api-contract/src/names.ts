@@ -24,6 +24,7 @@ export const screenTemplates = [
   '/me/text-size',
   '/me/removed',
   '/me/privacy',
+  '/me/activity',
   '/feedback',
   '/family',
   '/family/list',

@@ -11,7 +11,10 @@ import { api, refusal } from '../account/api'
 import { FORM_ID, TaskForm } from '../forms/task-form'
 import { Screen } from '../shell/screen'
 import { supportEmail } from '../support/build'
+import { describe, forFeedback, readActivity, summary } from '../support/activity'
 import { collectContext, contextLines } from '../support/context'
+import type { ActivityEntry } from '@tawi/telemetry/buffer'
+import { Disclosure } from '../ui/disclosure'
 import { Button } from '../ui/button'
 import { ChoiceGroup } from '../ui/choice-group'
 import { TextArea } from '../ui/text-area'
@@ -37,9 +40,14 @@ const Feedback = () => {
   const [missing, setMissing] = createSignal('')
   const [unsent, setUnsent] = createSignal<Submission>()
   const [sent, setSent] = createSignal(false)
+  const [activity, setActivity] = createSignal<ActivityEntry[]>([])
+  const [withActivity, setWithActivity] = createSignal(false)
   let sending = false
 
-  onSettled(() => void collectContext().then(setContext))
+  onSettled(() => {
+    void collectContext().then(setContext)
+    void readActivity().then(setActivity)
+  })
 
   const send = async () => {
     const words = message().trim()
@@ -56,6 +64,8 @@ const Feedback = () => {
       ...(rating() === '0' ? {} : { rating: Number(rating()) }),
       message: words,
       context: details,
+      // Only when the box is ticked: the buffer never goes with a message otherwise.
+      ...(withActivity() && activity().length > 0 ? { activity: forFeedback(activity()) } : {}),
     }
     try {
       await api((client) => client.feedback.send({ payload }))
@@ -146,6 +156,24 @@ const Feedback = () => {
               { value: '5', label: '5, very good' },
             ]}
           />
+          <section>
+            <label class="check-row">
+              <input
+                type="checkbox"
+                checked={withActivity()}
+                onChange={(event) => setWithActivity(event.currentTarget.checked)}
+              />
+              <span>Include my recent activity (last 24 hours, {summary(activity())})</span>
+            </label>
+            <Show when={withActivity()}>
+              <Disclosure label="See what will be sent" open>
+                <ol class="activity-list" aria-label="Activity that will be sent">
+                  <For each={activity().toReversed()}>{(entry) => <li>{describe(entry)}</li>}</For>
+                </ol>
+                <pre class="activity-raw">{JSON.stringify(forFeedback(activity()), null, 1)}</pre>
+              </Disclosure>
+            </Show>
+          </section>
           <section>
             <h2>This will be sent with your message</h2>
             <Show when={context()}>

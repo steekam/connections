@@ -1,6 +1,13 @@
 import { Feedback, TelemetryEvent } from '@tawi/api-contract'
 import { Schema } from 'effect'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import {
+  clearActivity,
+  describe,
+  forFeedback,
+  readActivity,
+  summary,
+} from '../src/support/activity'
 import { setSharing } from '../src/support/consent'
 import { collectContext, contextLines } from '../src/support/context'
 import { errorType, ownFrames, reportError } from '../src/support/errors'
@@ -156,4 +163,28 @@ test('timings are sent as buckets and kept in the local activity buffer without 
   expect(() =>
     Schema.decodeUnknownSync(TelemetryEvent)(JSON.parse(sent.at(-1)!), strictly),
   ).not.toThrow()
+})
+
+test('recent activity reads in plain words and fits the feedback endpoint', async () => {
+  setSharing(false)
+  await loadTelemetry()
+  crumb('screen', '/family')
+  timing('unlock', 1337)
+  await action('upload', async () => {})
+  const entries = await readActivity()
+  expect(entries.length).toBeGreaterThan(0)
+  const lines = entries.map(describe)
+  expect(lines.some((line) => /Unlocking took under 2.5 seconds/.test(line))).toBe(true)
+  expect(lines.some((line) => /Sending the family to the server/.test(line))).toBe(true)
+  const context = await collectContext()
+  expect(summary(entries)).toMatch(/^\d+ events?$/)
+  expect(() =>
+    Schema.decodeUnknownSync(Feedback)(
+      { kind: 'idea', message: 'x', context, activity: forFeedback(entries) },
+      strictly,
+    ),
+  ).not.toThrow()
+  expect(JSON.stringify(entries)).not.toContain(ID)
+  await clearActivity()
+  expect(await readActivity()).toEqual([])
 })
