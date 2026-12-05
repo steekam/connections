@@ -379,11 +379,6 @@ ol {
   margin-top: var(--space-4);
 }
 
-.coming {
-  color: var(--color-accent);
-  font-weight: var(--weight-strong);
-}
-
 .faq dt {
   padding-top: var(--space-4);
   border-top: 1px solid var(--rule);

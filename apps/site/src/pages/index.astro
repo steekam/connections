@@ -55,11 +55,11 @@ const houses = [
           <h1 id="tagline">Know your people, while those who know can still tell you.</h1>
           <p class="lead">
             A private family record for lineage, households and those who have gone before. Free,
-            and being tried now with a few families.
+            on any phone.
           </p>
           <div class="row">
             <a class="button fill" href={appUrl}>Start your family</a>
-            <a class="button" href="#pilot">What works today</a>
+            <a class="button" href="#faq">Questions</a>
           </div>
         </div>
         <figure class="answer">
@@ -132,7 +132,6 @@ const houses = [
             <div class="art" set:html={art(privateArt)} />
           </div>
           <div>
-            <h3>Today</h3>
             <ul class="facts">
               <li>Your record is locked on your phone. Only you can open it.</li>
               <li>We cannot open it, so we cannot reset it. You keep a printed recovery page.</li>
@@ -141,10 +140,7 @@ const houses = [
                 You choose which relatives read it, whether they may add and change or only look,
                 and you can take that away again.
               </li>
-            </ul>
-            <h3>Coming after the pilot</h3>
-            <ul class="facts">
-              <li>Finding how you are related across families that have shared with you.</li>
+              <li>Find how you are related across families that have shared with you.</li>
             </ul>
             <div class="art" set:html={art(recoveryArt)} />
           </div>
@@ -193,7 +189,6 @@ const houses = [
       <section class="wrap section book" aria-labelledby="book-title">
         <div>
           <h2 id="book-title">The family book, on paper</h2>
-          <p class="coming">Coming after the pilot.</p>
           <p>
             One household on each page, to print for a gathering or a memorial and to hand to those
             who do not use a phone.
@@ -202,14 +197,13 @@ const houses = [
         <div class="art" set:html={art(bookArt)} />
       </section>
 
-      <section class="clay" id="pilot" aria-labelledby="pilot-title">
+      <section class="clay" id="faq" aria-labelledby="faq-title">
         <div class="wrap split">
           <div>
-            <h2 id="pilot-title">A pilot with a few families</h2>
-            <p>Things may still change, and rough edges are expected.</p>
+            <h2 id="faq-title">Your family, kept simple</h2>
             <p>
-              Today you can record your family, search it, see it as a list or a tree, ask how two
-              people are related, run the couple check, and invite a relative to share it.
+              Record your family, search it, see it as a list or a tree, ask how two people are
+              related, run the couple check, and invite relatives to share it.
             </p>
           </div>
           <dl class="faq">
