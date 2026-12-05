@@ -66,27 +66,10 @@ Full pass/fail detail and screenshots: `docs/delivery/proof/2026-11-29/REPORT.md
    warning twice, once for each stale client id. The screen now groups identical warnings, so the
    person sees one; the duplicate still comes from the engine.
 
-## Owed deliverable: the guides (brief item 40, part 2)
+## Guides (done)
 
-Nothing is written yet: `docs/guides/` does not exist and the site has no Help pages. The
-screenshots are ready in `docs/delivery/proof/2026-11-29/`. The intended shape, from the brief:
-
-- one source of steps feeds both a Help page set on the landing site (plain words, one screenshot
-  per step, large type) and a test script in `docs/guides/` with an expected result and a pass/fail
-  box per step;
-- ten guides: install on iPhone and Android; create an account and save the recovery page; add
-  your family including several wives; find a relative; how you are related and the couple check;
-  invite and approve a relative (second keeper first); add a second phone; save and restore a
-  backup; get back in with the recovery page; send feedback.
-
-Useful screenshots: `00-welcome*`, `01-sign-up`, `02-lock`, `03-recovery-page` (blur the words
-before publishing), `04-first-person`, `05-second-wife`, `08-family-tree-zoomed`, `09-search`,
-`10-related`, `11-couple-check`, `12-feedback`, `13-feedback-sent`, `14-invite`, `15-join-waiting`,
-`16-approve`, `17-shared-tree`, `19-backup`, `21-restore-words`, `22-new-phone`,
-`23-recovery-page-entry`, `24-add-phone-old`.
-
-Astro builds the site from `apps/site/src/pages`; a Help section needs a new page or two and links
-from the landing page. Deploy with `mise run deploy:prod`.
+Ten guides live in `apps/site/src/guides/*.md`. `mise run guides` builds them into the Help pages
+on the landing site and into the tester copies in `docs/guides/`. Edit the sources, never the copies.
 
 ## Bigger gaps, in order of what the product promised
 
