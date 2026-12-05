@@ -2,7 +2,7 @@
 
 Lost or changed your phone and cannot open Tawi? The recovery page opens your family again.
 
-If you have lost your phone, or forgot your password, your recovery page is the way back in. We cannot reset your password, because we never see your family. If you have a second phone, the guide "Add a second phone" is easier. This guide is for when you have only the page.
+If you lose your phone, sign in on a new one and your family comes back. If you also forgot your password, your recovery page is the way back in. We cannot reset your password, because we never see your family. If you have a second phone, the guide "Add a second phone" is easier. This guide is for when you have only the page.
 
 ## Steps
 
@@ -39,25 +39,17 @@ Either tap **Scan the square on the page** and point the camera at the square, o
 
 Choose how this phone is locked, such as a new password, and finish.
 
-**Expected result:** A page called **Bring your family back**. Your account is back on this phone, but the family record itself comes from your backup file or your second phone.
-
-- [ ] Pass
-- [ ] Fail. What I saw instead:
-
-### Step 5
-
-Choose your backup file as in the guide "Save and restore a backup".
-
-**Expected result:** Your family opens as it was on the day of the backup.
+**Expected result:** Tawi brings your account back, then downloads and opens your family from our servers. Families shared with you open too. No backup file is needed.
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
 
 ## Not built yet
 
-- Your recovery page brings back your account. The family record itself comes back only from a backup file or a second phone, so save a backup now and then.
+- Your recovery page brings back your account and your family. If our servers hold no family for your account yet, Tawi asks for a backup file, as in the guide "Save and restore a backup".
+- If you have several families, this phone opens one of them. The others stay safe on our servers.
 - We have not yet completed a recovery on a real phone. This guide describes the screens we have seen. Tell us if something is different.
-- Without the page, a second phone or a backup, nobody can recover your family. That is the price of keeping it private.
+- If you lose your passkey, your password and this page, nobody can open your family. Not even us. That is the price of keeping it private.
 
 Next: [Send us feedback](10-send-feedback.md)
 

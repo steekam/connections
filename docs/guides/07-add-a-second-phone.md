@@ -49,7 +49,7 @@ Both phones show a set of numbers. If they are the same, confirm on the new phon
 ## Not built yet
 
 - We have not yet scanned a square on a real pair of phones. Please tell us how it went.
-- A second phone does not yet receive families that were shared with you by others. It gets your own family.
+- You can also skip the old phone: sign in on the new one with your passkey, your password or your recovery page, and your family comes back from our servers.
 
 Next: [Save and restore a backup](08-save-and-restore-a-backup.md)
 

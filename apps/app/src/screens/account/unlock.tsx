@@ -59,7 +59,7 @@ const Unlock = () => {
         open={forgot()}
         onOpenChange={setForgot}
         title="Start again on this phone?"
-        description="This deletes the family kept on this phone. Do it only if you have your recovery page or another phone, and a backup of your family."
+        description="This deletes the copy of your family on this phone. Once the header says “Saved everywhere”, your family is also on our servers, locked, and comes back when you sign in again. Do it only if you have your passkey, your password or your recovery page."
       >
         <Button variant="danger" onClick={startAgain}>
           Delete and sign in again

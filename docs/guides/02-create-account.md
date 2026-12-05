@@ -2,7 +2,7 @@
 
 Lock your family record with a password, then keep the recovery page that is the way back in.
 
-Tawi locks your family record on your phone. Only you can open it. We never see it, so we cannot reset your password or open your record for you. The recovery page is the way back in if you lose your phone, so please do this guide to the end and keep the page somewhere safe.
+Your family is kept safely on our servers, locked so only you and the relatives you share with can open it. Not even the Tawi team can. We cannot reset your password or open your record for you. If you lose your phone, you sign in on a new one and your family comes back. The recovery page is the way back in if you also forget your password, so please do this guide to the end and keep the page somewhere safe.
 
 ## Steps
 
@@ -59,7 +59,8 @@ Turn on the switch that says you have saved it, then tap **Done**.
 
 ## Not built yet
 
-- Tawi cannot reset a lost password. Without the recovery page, a second phone or a backup, nobody can open your family record again.
+- Tawi cannot reset a lost password. If you lose your passkey, your password and the recovery page, nobody can open your family again. Not even us.
+- On a phone that supports it, Tawi suggests a passkey (your fingerprint or face) instead of a password. The password stays as the other choice.
 
 Next: [Add your family, with every wife and child](03-add-your-family.md)
 

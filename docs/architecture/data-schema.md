@@ -301,6 +301,8 @@ A one-field edit is a 26 to 101 byte update, sealed into a 720 byte envelope (51
 
 ### 2.8 Local storage (IndexedDB)
 
+Every tree is also on the server from creation as a one-member tree, so this is a working copy, not the only copy. A family made on the phone before it was uploaded keeps writing here, and the engine takes over at the first upload: whatever was typed meanwhile is carried into the engine's documents and sent as ordinary updates.
+
 | Store | Content | Encryption |
 |---|---|---|
 | `docs` | Yjs state per tree and the vault | `K_local` (crypto §2) |
@@ -448,6 +450,13 @@ CREATE TABLE account_identities (               -- every identity the account ha
   created_at       INTEGER NOT NULL,
   retired_at       INTEGER,
   PRIMARY KEY (account_id, sign_pk)
+);
+
+CREATE TABLE account_vaults (                   -- one sealed record per account (migration 0006)
+  account_id       TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  version          INTEGER NOT NULL,            -- the number bound into the ciphertext; writes are compare-and-set on it
+  sealed           BLOB NOT NULL,               -- format 11: each tree's newest verified log head, sealed with K_vault (crypto-design 6.1.1)
+  updated_at       INTEGER NOT NULL
 );
 
 CREATE TABLE sessions (

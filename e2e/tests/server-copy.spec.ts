@@ -6,7 +6,6 @@ import { expect, test } from './fixtures'
 import {
   PASSWORD,
   addPerson,
-  fakeCamera,
   heading,
   makeAccount,
   sees,

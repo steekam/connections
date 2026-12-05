@@ -11,6 +11,8 @@ Status: proposal from the architecture worker. All primitives come from libsodiu
 5. **Invite links default to "join" mode**: the link carries a secret in the URL fragment that authenticates both sides but no tree key; an owner approves the newcomer. A "view" mode that carries the key (Excalidraw-style) exists for short-lived read-only sharing.
 6. **No public key directory.** You learn a relative's key only through an invite link, a QR scan, a compared safety code, or a shared tree's signed membership log. This removes the classic "server swaps the key" attack on a directory. The code enforces it: functions that seal a secret to someone else accept only a `VerifiedIdentity`, which only those sources can create, and one from a tree's log counts for that tree only. The API contract has no endpoint that returns another account's public keys.
 7. Same-person proposals (BRIEF 9) travel as ordinary encrypted inbox items, with no identifier the server can link across the two trees (§8).
+8. **Every tree is kept on the server, always.** A tree starts as a one-owner tree (`tree created` entry, both keys wrapped to the creator's own `IK_box`) and goes through the ordinary sync path, so a private family and a shared family are the same object to the server. Any one of the passkey, the password or the recovery page restores the account, and the account then fetches every tree. The server holds only what it already holds for a shared tree (§14).
+9. **An account vault holds each tree's newest verified log head**, sealed with `K_vault`, so a phone recovered without an old phone can open shared trees and still refuses a forked or rolled-back log (§6.1.1).
 
 ---
 
@@ -144,6 +146,8 @@ The server is not trusted here either. It knows the request's public key and a s
 
 What remains: two false checks that agree (two lying helpers, or an attacker who fakes both conversations) plus the server can still forge a recovery. And `t` trustees acting together can take over the account whenever they like, with or without the app, if they also hold the server's ciphertext. An old set stays usable with a copy of its old wrap and old bundle until the identity keys are replaced.
 
+A recovered account also gets its trees back. Every tree, shared or not, is on the server as ciphertext, so the recovery page, the password or a synced passkey each restores the account and then every family, with no backup file (§6.1.1). The manual backup file stays as an extra copy.
+
 **Recommendation.** Passkey as the everyday unlock; printed kit mandatory before a user becomes owner of a shared tree; trusted-relative recovery offered to elders (3 of 5, 72-hour delay); device linking always available; the app nags every tree until it has two owners.
 
 ## 6. Roles, signing and the membership log
@@ -185,6 +189,16 @@ An identity learned from a log is as trustworthy as that tree's owners: they dec
 - It carries the tree id, and `wrapTreeKey` and the log entries of another tree refuse it. Taking someone from one family into another needs their QR code, their safety code typed in, or an invite.
 - Every replay is told who is reading (`me`: the account and every identity it has had). A log that **now** records other keys for the reader fails with `mismatch`, and a `created-by-me` log whose entry 0 holds other keys fails with `fork`. An earlier wrong entry that was put right does not lock the reader out (review 3, M2): `view.foreignKeyRecords()` names who recorded it, `view.isNotMine` and the verdict's `notMine` mark what was written under the reader's account with someone else's key. **The app warns loudly and never shows that writing as the reader's own.**
 - `view.identityChanges(since)` lists every change of anyone's keys, including by removal and re-adding. **The app tells every member and asks them to compare safety codes with that person again.** Nothing in the log proves that an owner scanned a QR code.
+
+### 6.1.1 The account vault
+
+The server keeps one sealed record per account (`account_vaults`: version and ciphertext). `K_vault = kdf(UMK, "vault___")` seals it with XChaCha20-Poly1305; the associated data is the format byte, the account id and the version, so the server cannot present a record under another account or another number. The plaintext is padded to a bucket and holds, per tree, the newest log head this account has verified (sequence and hash), which person is the account's own (`me`), and which tree the person had open. Code: `packages/crypto/src/account-vault.ts`, format `11` in `FORMATS.md`.
+
+- **Updates.** A phone writes with compare-and-set: the server accepts `expectedVersion = n` only while it holds version `n`, and answers `Conflict` otherwise. The phone then reads, merges (heads only move forward) and writes again, at most five times. It writes after the first upload, after every newer head it verifies (debounced 1.5 s), and when `me` changes.
+- **Reading.** A phone that signed in by password, passkey or recovery page opens the vault, takes each tree's head as the anchor `known` (or `created-by-me` for a tree the account created, so entry 0 must still be its own) and replays the server's log against it. A log that lacks the head fails with `fork`; two heads at one position with different hashes also fail with `fork` (`withTreeHead`).
+- **Rollback.** The server can hand back an older sealed record. The phone keeps the highest version it has seen (`vaultVersion` in the device record) and refuses a lower one. A phone with no memory of an earlier version (a brand-new phone) cannot tell an old record from a current one; it is then only as safe as an invite-less newcomer who trusts the server once. An older vault only weakens the anchor to an older head, which a later write repairs. It never lets the server forge a log, because the head still has to be in a log signed by the tree's owners.
+- **Not in the vault.** Keys. Each tree's keys come from the `tree_key_wraps` sealed to `IK_box`, which the account recovers from its key bundle.
+- **One tree open per phone.** The app opens one family at a time (`device.treeId`); the vault names the one the person last had open, and the others stay on the server until a later screen lets the person switch.
 
 ### 6.2 What a client applies
 
@@ -349,3 +363,7 @@ The biggest practical risk to any browser E2EE app is the server sending modifie
 ## Objections
 
 - BRIEF 8 names "libsodium". The standard `libsodium-wrappers` build lacks `crypto_pwhash`; we need `libsodium-wrappers-sumo` (lazy-loaded) or a separate Argon2 WASM. Not a conflict, a packaging note.
+
+## 14. What the server can see
+
+For every tree, private or shared: that it exists, its id, its creation and last-write times, its size (padded to buckets), the number of envelopes, which accounts are members and with which role, each member's device and identity public keys, the membership log (signed, no names), the sealed key wraps, and IP addresses at connection time (not stored or logged). For every account: its public keys, its wrapped key bundle, its login handle and email (kept apart from the account row), its devices, the size and version of its sealed vault, and when it last signed in. It sees nothing of names, dates, places, relationships, notes or the vault's contents: they are sealed with keys it never holds. A private family differs from a shared one only in that it has a single member.
