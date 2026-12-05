@@ -28,6 +28,10 @@
     "ENVIRONMENT": "dev",
     "LOG_HASH_KEY": "dev-only-not-a-secret",
     "AUTH_PEPPER": "dev-only-not-a-secret",
+    // Build id for telemetry. A deploy overrides it: `wrangler deploy --var RELEASE:<git sha>`.
+    "RELEASE": "dev",
+    // Comma list of telemetry sinks: console, analytics-engine, otlp-http, noop (docs/architecture/telemetry.md).
+    "TELEMETRY_SINKS": "console,analytics-engine",
   },
   "d1_databases": [
     {
@@ -43,6 +47,7 @@
     { "name": "AUTH_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
     { "name": "API_LIMIT", "namespace_id": "1002", "simple": { "limit": 300, "period": 60 } },
     { "name": "FEEDBACK_LIMIT", "namespace_id": "1003", "simple": { "limit": 5, "period": 60 } },
+    { "name": "TELEMETRY_LIMIT", "namespace_id": "1004", "simple": { "limit": 30, "period": 60 } },
   ],
 
   // Telemetry events (brief 39). Without a `send_email` binding, feedback is only stored in D1.
@@ -53,7 +58,7 @@
     // `wrangler secret put <NAME> --env <name>`. Changing AUTH_PEPPER breaks every password login.
     "preview": {
       "routes": [{ "pattern": "preview.app.example.invalid", "custom_domain": true }],
-      "vars": { "ENVIRONMENT": "preview" },
+      "vars": { "ENVIRONMENT": "preview", "TELEMETRY_SINKS": "analytics-engine" },
       "analytics_engine_datasets": [{ "binding": "EVENTS", "dataset": "tawi_events_preview" }],
       "d1_databases": [
         {
@@ -73,6 +78,11 @@
           "namespace_id": "2003",
           "simple": { "limit": 5, "period": 60 },
         },
+        {
+          "name": "TELEMETRY_LIMIT",
+          "namespace_id": "2004",
+          "simple": { "limit": 30, "period": 60 },
+        },
       ],
     },
     // The app and API live on app.tawi.steekam.me (the landing page is tawi.steekam.me).
@@ -84,6 +94,8 @@
       "vars": {
         "ENVIRONMENT": "production",
         "SUPPORT_EMAIL": "kamauwanyee+tawi-support@gmail.com",
+        // `otlp-http` also needs OTLP_ENDPOINT, and OTLP_HEADERS as a secret.
+        "TELEMETRY_SINKS": "analytics-engine",
       },
       "analytics_engine_datasets": [{ "binding": "EVENTS", "dataset": "tawi_events" }],
       // Email Routing is on for the tawi.steekam.me subdomain only; @steekam.me mail is untouched.
@@ -107,6 +119,11 @@
           "name": "FEEDBACK_LIMIT",
           "namespace_id": "3003",
           "simple": { "limit": 5, "period": 60 },
+        },
+        {
+          "name": "TELEMETRY_LIMIT",
+          "namespace_id": "3004",
+          "simple": { "limit": 30, "period": 60 },
         },
       ],
     },

@@ -38,10 +38,14 @@ export interface Telemetry {
   startTrace(): TraceContext
   /** The same API with every call attached to `trace`, and its spans nested under it. */
   forTrace(trace: TraceContext): Telemetry
+  /** The same API stamping another release, for records that come from a phone running that build. */
+  withRelease(release: string): Telemetry
   /** Runs `fn` and records its duration. Works for sync and async `fn`; errors are rethrown. */
   span<T>(name: string, attrs: object, fn: (span: SpanHandle) => T): T
   event(name: string, attrs?: object): void
   timing(name: string, ms: number, attrs?: object): void
+  /** A timing whose value is already a bucket's upper bound, as a phone sends it. */
+  bucketedTiming(name: string, bucketMs: number, attrs?: object): void
   /** Reports a caught error: type, fingerprint, own frames and the last ten breadcrumbs. */
   error(error: unknown, context?: object): void
   /** An error report that was already built, for example one that arrived from a phone. */
@@ -65,7 +69,7 @@ const isPromiseLike = (value: unknown): value is PromiseLike<unknown> =>
 
 export const createTelemetry = (options: TelemetryOptions): Telemetry => {
   const now = options.now ?? Date.now
-  const release = validRelease(options.release) ? options.release : 'unknown'
+  const defaultRelease = validRelease(options.release) ? options.release : 'unknown'
   const breadcrumbs: Breadcrumbs = createBreadcrumbs()
   const drop = options.onDrop ?? (() => {})
 
@@ -87,7 +91,7 @@ export const createTelemetry = (options: TelemetryOptions): Telemetry => {
     return kept
   }
 
-  const make = (ambient: TraceContext | undefined): Telemetry => {
+  const make = (ambient: TraceContext | undefined, release: string): Telemetry => {
     const run = <T>(
       name: string,
       attrs: object,
@@ -148,7 +152,8 @@ export const createTelemetry = (options: TelemetryOptions): Telemetry => {
     const api: Telemetry = {
       release,
       startTrace: newTrace,
-      forTrace: (trace) => make(trace),
+      forTrace: (trace) => make(trace, release),
+      withRelease: (other) => make(ambient, validRelease(other) ? other : release),
       span: (name, attrs, fn) => run(name, attrs, fn, ambient),
       event(name, attrs) {
         try {
@@ -165,6 +170,7 @@ export const createTelemetry = (options: TelemetryOptions): Telemetry => {
           // Dropped.
         }
       },
+      bucketedTiming: (name, bucketMs, attrs) => api.timing(name, Math.max(0, bucketMs - 1), attrs),
       timing(name, ms, attrs) {
         try {
           if (!validName(name) || !Number.isFinite(ms)) return drop('name', 'timing')
@@ -252,5 +258,5 @@ export const createTelemetry = (options: TelemetryOptions): Telemetry => {
     return api
   }
 
-  return make(undefined)
+  return make(undefined, defaultRelease)
 }

@@ -39,7 +39,12 @@ test.each([
   ])
   expect(env.r2_buckets?.map((b) => b.binding)).toEqual(['BLOBS'])
   expect(env.durable_objects?.bindings).toEqual([{ name: 'TREE_SYNC', class_name: 'TreeSync' }])
-  expect(env.ratelimits?.map((r) => r.name)).toEqual(['AUTH_LIMIT', 'API_LIMIT', 'FEEDBACK_LIMIT'])
+  expect(env.ratelimits?.map((r) => r.name)).toEqual([
+    'AUTH_LIMIT',
+    'API_LIMIT',
+    'FEEDBACK_LIMIT',
+    'TELEMETRY_LIMIT',
+  ])
   expect(env.analytics_engine_datasets?.map((d) => d.binding)).toEqual(['EVENTS'])
 })
 
@@ -76,3 +81,12 @@ test('wrangler applies every migration to an empty local D1', () => {
     rmSync(state, { recursive: true, force: true })
   }
 }, 60_000)
+
+test('every environment names its telemetry sinks, and none lists the third-party Sentry sink', () => {
+  for (const env of [config, config.env.preview, config.env.production]) {
+    const sinks = (env.vars?.TELEMETRY_SINKS ?? '').split(',')
+    expect(sinks.length).toBeGreaterThan(0)
+    expect(sinks).not.toContain('sentry')
+    expect(sinks).not.toContain('beacon')
+  }
+})

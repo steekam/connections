@@ -34,6 +34,8 @@ export const attributeRules = {
   outcome: oneOf(...outcomes),
   lock: oneOf('passkey', 'password'),
   store: oneOf('d1', 'r2', 'do'),
+  /** Which part of the system produced the record. */
+  origin: oneOf('phone', 'api', 'treesync'),
   attempt: { kind: 'int', min: 0, max: 99 },
   duration: oneOf(...durationLabelValues),
   size: oneOf(...sizeLabels),

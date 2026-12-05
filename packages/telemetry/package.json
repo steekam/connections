@@ -15,7 +15,9 @@
     "./sinks/analytics-engine": "./src/sinks/analytics-engine.ts",
     "./sinks/beacon": "./src/sinks/beacon.ts",
     "./sinks/otlp-http": "./src/sinks/otlp-http.ts",
-    "./sinks/sentry": "./src/sinks/sentry.ts"
+    "./sinks/sentry": "./src/sinks/sentry.ts",
+    "./redact": "./src/redact.ts",
+    "./bucket": "./src/bucket.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

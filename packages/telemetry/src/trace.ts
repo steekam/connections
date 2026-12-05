@@ -4,6 +4,10 @@
  * never derive from an account, device or tree.
  */
 
+// Every runtime that runs this code has Web Crypto; the declaration keeps packages that do not
+// load the DOM types (the API contract) compiling.
+declare const crypto: { getRandomValues<T extends Uint8Array>(array: T): T }
+
 export interface TraceContext {
   /** 32 lowercase hex characters, not all zero. */
   readonly traceId: string

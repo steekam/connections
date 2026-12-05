@@ -2,6 +2,9 @@
  * Telemetry, error reports and feedback (brief 39). Everything here is an allow-list: a field,
  * value or event that is not named is refused. Nothing identifies an account, device or tree.
  */
+import { durationBucketValues, durationLabelValues } from '@tawi/telemetry/bucket'
+import { breadcrumbKinds } from '@tawi/telemetry/names'
+import { looksLikeId, redactAttrs } from '@tawi/telemetry/redact'
 import { Schema } from 'effect'
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from 'effect/http-api'
 import { RateLimited } from './errors'
@@ -12,21 +15,40 @@ import {
   MAX_FEEDBACK_LENGTH,
   screenTemplates,
   syncFailureKinds,
+  timingNames,
 } from './names'
 
 export const ErrorCode = Schema.Literals([...errorTypes, ...apiErrorCodes])
 export type ErrorCode = typeof ErrorCode.Type
 
 const AppVersion = Schema.String.check(Schema.isPattern(/^[0-9A-Za-z.+-]{1,32}$/))
+/** The git SHA the code was built from. Older phones do not send it. */
+const Release = Schema.String.check(Schema.isPattern(/^([0-9a-f]{7,40}|dev)$/))
 const Screen = Schema.Literals(screenTemplates)
-const Milliseconds = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 600_000 }))
+/** A duration is only ever sent as a bucket's upper bound. */
+const Milliseconds = Schema.Literals(durationBucketValues)
 /** A place in one of the app's own bundle files. */
 const Frame = Schema.String.check(
   Schema.isPattern(/^(assets\/)?[A-Za-z0-9_.-]{1,80}\.js:\d{1,7}:\d{1,7}$/),
 )
+const Fingerprint = Schema.String.check(Schema.isPattern(/^[0-9a-f]{8}$/))
+/** Screen and action names only, never values. */
+const Breadcrumb = Schema.Struct({
+  kind: Schema.Literals(breadcrumbKinds),
+  name: Schema.String.check(
+    Schema.isPattern(/^(\/[\w/:*.-]{0,127}|other|[A-Za-z][\w.-]{0,63})$/),
+    Schema.makeFilter((name: string) => !looksLikeId(name), { message: 'not an id' }),
+  ),
+})
+const Breadcrumbs = Schema.Array(Breadcrumb).check(Schema.isMaxLength(10))
 
 const event = <const N extends string, F extends Schema.Struct.Fields>(name: N, fields: F) =>
-  Schema.Struct({ event: Schema.Literal(name), appVersion: AppVersion, ...fields })
+  Schema.Struct({
+    event: Schema.Literal(name),
+    appVersion: AppVersion,
+    release: Schema.optionalKey(Release),
+    ...fields,
+  })
 
 export const TelemetryEvent = Schema.Union([
   event('screen', { screen: Screen }),
@@ -36,9 +58,15 @@ export const TelemetryEvent = Schema.Union([
     type: Schema.Literals(errorTypes),
     frames: Schema.Array(Frame).check(Schema.isMaxLength(5)),
     screen: Screen,
+    fingerprint: Schema.optionalKey(Fingerprint),
+    breadcrumbs: Schema.optionalKey(Breadcrumbs),
   }),
   event('error_code', { code: ErrorCode }),
-  event('timing', { name: Schema.Literals(['boot', 'signup']), ms: Milliseconds }),
+  event('timing', {
+    name: Schema.Literals(timingNames),
+    ms: Milliseconds,
+    outcome: Schema.optionalKey(Schema.Literals(['ok', 'fail'])),
+  }),
 ])
 export type TelemetryEvent = typeof TelemetryEvent.Type
 
@@ -47,6 +75,7 @@ export class TelemetryApi extends HttpApiGroup.make('telemetry')
     HttpApiEndpoint.post('report', '/', {
       payload: TelemetryEvent,
       success: HttpApiSchema.NoContent,
+      error: RateLimited,
     }),
   )
   .prefix('/api/telemetry')
@@ -80,11 +109,45 @@ export const FeedbackContext = Schema.Struct({
 })
 export type FeedbackContext = typeof FeedbackContext.Type
 
+/**
+ * One line of the phone's recent activity, sent only when the person ticks the box. It is the
+ * redacted summary the local buffer holds: allow-listed attributes, bucket labels and trace ids.
+ */
+export const ActivityEntry = Schema.Struct({
+  at: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 4_102_444_800_000 })),
+  kind: Schema.Literals(['event', 'span', 'timing', 'error']),
+  name: Schema.String.check(
+    Schema.isPattern(/^[A-Za-z][\w.-]{0,63}$/),
+    Schema.makeFilter((name: string) => !looksLikeId(name), { message: 'not an id' }),
+  ),
+  attrs: Schema.Record(
+    Schema.String,
+    Schema.Union([Schema.String, Schema.Number, Schema.Boolean]),
+  ).check(
+    Schema.makeFilter((attrs: object) => redactAttrs(attrs).dropped.length === 0, {
+      message: 'only allow-listed attributes',
+    }),
+  ),
+  trace: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[0-9a-f]{32}$/))),
+  duration: Schema.optionalKey(Schema.Literals(durationLabelValues)),
+  outcome: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[a-z][a-z_]{0,15}$/))),
+  fingerprint: Schema.optionalKey(Fingerprint),
+  frames: Schema.optionalKey(Schema.Array(Frame).check(Schema.isMaxLength(5))),
+  breadcrumbs: Schema.optionalKey(Breadcrumbs),
+})
+export type ActivityEntry = typeof ActivityEntry.Type
+
+export const MAX_ACTIVITY_ENTRIES = 500
+
 export const Feedback = Schema.Struct({
   kind: Schema.Literals(feedbackKinds),
   rating: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 5 }))),
   message: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(MAX_FEEDBACK_LENGTH)),
   context: FeedbackContext,
+  /** The phone's recent activity, when the person chose to include it. */
+  activity: Schema.optionalKey(
+    Schema.Array(ActivityEntry).check(Schema.isMaxLength(MAX_ACTIVITY_ENTRIES)),
+  ),
 })
 export type Feedback = typeof Feedback.Type
 

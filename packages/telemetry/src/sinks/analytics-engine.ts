@@ -17,6 +17,7 @@
  * | blob9   | HTTP status as text                                                    |
  * | blob10  | error fingerprint                                                      |
  * | blob11  | error frames, space separated                                          |
+ * | blob12  | origin: phone, api or treesync                                         |
  * | double1 | duration bucket upper bound in ms                                      |
  * | double2 | HTTP status as a number                                                |
  */
@@ -55,6 +56,7 @@ export const toDataPoint = (record: TelemetryRecord) => {
       text(a['status']),
       record.kind === 'error' ? record.fingerprint : '',
       record.kind === 'error' ? record.frames.join(' ') : '',
+      text(a['origin']),
     ],
     doubles: [
       record.kind === 'span' || record.kind === 'timing' ? record.durationMs : 0,

@@ -1,4 +1,5 @@
-// Plain names with no imports: the app's first load takes them from here without the schemas.
+// Plain names: the app's first load takes them from here without the schemas. The only import is
+// another names-only module.
 
 /** State-changing requests must carry this header (brief 28). */
 export const requestHeader = 'x-tawi-request'
@@ -52,29 +53,7 @@ export const screenTemplates = [
 ] as const
 export type ScreenTemplate = (typeof screenTemplates)[number]
 
-export const errorTypes = [
-  'Error',
-  'TypeError',
-  'RangeError',
-  'ReferenceError',
-  'SyntaxError',
-  'AbortError',
-  'ConstraintError',
-  'DataError',
-  'InvalidStateError',
-  'NetworkError',
-  'NotAllowedError',
-  'NotFoundError',
-  'NotSupportedError',
-  'OperationError',
-  'QuotaExceededError',
-  'SecurityError',
-  'TransactionInactiveError',
-  'UnknownError',
-  'VersionError',
-  'Other',
-] as const
-export type ErrorType = (typeof errorTypes)[number]
+export { errorTypes, timingNames, type ErrorType, type TimingName } from '@tawi/telemetry/names'
 
 /** What a refused or failed call to the server is recorded as. */
 export const apiErrorCodes = [
