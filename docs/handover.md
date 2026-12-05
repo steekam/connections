@@ -17,6 +17,14 @@ decisions; this page is the short version.
   40 repeats before the removal and 0 of 40 after, run on identical code otherwise. In WebKit the
   read-aloud item was the first entry of the header menu and changed the menu while the test
   navigated it. The feature, its menu item and its list-screen button are gone.
+- **CI, first real run on GitHub (2026-12-05):** the format and lint job failed because `oxfmt` and
+  `oxlint` were bare commands and CI has no `node_modules/.bin` on PATH; fixed in `mise.toml`
+  (`_.path`). All jobs then passed except one WebKit run of `sharing.spec.ts` "invite, approve, sync
+  both ways, then remove", which timed out filling the search box ("element was detached from the
+  DOM, retrying" for 3 minutes). The failure snapshot shows the page on "Share this family" with the
+  "claimed to come from another phone" warning, so the screen changed under the test. It passed on
+  re-run, so it is a timing flake on the slow runner, but it may hide a real loop between the sync
+  warning and navigation. If it recurs, capture a trace (`--trace on`) before touching the test.
 - **Guides are written and live:** ten guides at `/help/` on the landing site (sources in
   `apps/site/src/guides/`), with tester copies in `docs/guides/` (`mise run guides`). The recovery
   page and pairing QR images are blurred, including the copies under `docs/delivery/proof/`.
