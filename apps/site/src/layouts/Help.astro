@@ -1,0 +1,55 @@
+---
+import '../styles/site.css'
+import '../styles/help.css'
+
+interface Props {
+  title: string
+  description: string
+}
+
+const { title, description } = Astro.props
+const appUrl = 'https://tawi.steekam.workers.dev'
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#172f2c" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <div class="night">
+      <header class="wrap bar">
+        <a class="brand" href="/">
+          <svg class="mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+            <path class="stroke" d="M8 8h84v84H8zM50 84V58M50 58L28 26M50 58L72 26" />
+            <path class="diamond" d="M50 46L60 59L50 72L40 59Z" />
+          </svg>
+          <span>tawi</span>
+        </a>
+        <nav class="links" aria-label="Main">
+          <a href="/help/" aria-current="page">Help</a>
+          <a href={appUrl}>Open Tawi</a>
+        </nav>
+      </header>
+    </div>
+    <main>
+      <slot />
+    </main>
+    <footer class="night">
+      <div class="band" aria-hidden="true"></div>
+      <div class="wrap foot">
+        <p class="say">Know your people.</p>
+        <nav class="row" aria-label="Footer">
+          <a class="button" href="/help/">All guides</a>
+          <a class="button fill" href={appUrl}>Open Tawi</a>
+        </nav>
+        <p class="meta">Tawi means branch. A private family record.</p>
+      </div>
+    </footer>
+  </body>
+</html>

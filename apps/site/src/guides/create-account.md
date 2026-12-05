@@ -1,0 +1,27 @@
+---
+title: Create your account and save the recovery page
+summary: Lock your family record with a password, then keep the recovery page that is the way back in.
+order: 2
+---
+
+Tawi locks your family record on your phone. Only you can open it. We never see it, so we cannot reset your password or open your record for you. The recovery page is the way back in if you lose your phone, so please do this guide to the end and keep the page somewhere safe.
+
+## Steps
+
+1. On the welcome page, tap **Start my family**.
+   - See: A page called **Create your account**.
+   - Image: 01-sign-up.png | The Create your account page, with a box for your first name, a switch called Send reports, and a Continue button.
+2. Type your first name. Leave **Send reports** as you like: it never sends names or family details. Tap **Continue**.
+   - See: A page called **Lock your family**.
+3. Type your phone number or email, then choose a password of at least 10 letters. A few words you can remember is best. Tap **Show the password** to check what you typed, then tap **Continue**.
+   - See: A page called **Your recovery page**.
+   - Image: 02-lock.png | The Lock your family page, with boxes for a phone number or email and a password, and a Continue button.
+4. Tap **Print the page**, or **Save it as a file**. Keep it somewhere safe and private, like a drawer or a locked folder. Never post it or send it to anyone.
+   - See: Your phone offers to print the page or to save a file. The page shows a square code and 24 words.
+   - Image: 03-recovery-page.png | The recovery page with its square code hidden. It has the buttons Print the page and Save it as a file, and a Done button.
+5. Turn on the switch that says you have saved it, then tap **Done**.
+   - See: Tawi asks you to start your family with your own name. The **Done** button is dimmed until you turn the switch on.
+
+## Not built yet
+
+- Tawi cannot reset a lost password. Without the recovery page, a second phone or a backup, nobody can open your family record again.

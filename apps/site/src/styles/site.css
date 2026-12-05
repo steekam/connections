@@ -162,6 +162,22 @@ ol {
   min-height: var(--tap-min);
 }
 
+.links {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+}
+
+.links a[aria-current='page'] {
+  text-decoration-thickness: 3px;
+}
+
 .hero {
   display: grid;
   gap: var(--space-7);

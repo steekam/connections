@@ -1,0 +1,66 @@
+# 2. Create your account and save the recovery page
+
+Lock your family record with a password, then keep the recovery page that is the way back in.
+
+Tawi locks your family record on your phone. Only you can open it. We never see it, so we cannot reset your password or open your record for you. The recovery page is the way back in if you lose your phone, so please do this guide to the end and keep the page somewhere safe.
+
+## Steps
+
+### Step 1
+
+On the welcome page, tap **Start my family**.
+
+**Expected result:** A page called **Create your account**.
+
+![The Create your account page, with a box for your first name, a switch called Send reports, and a Continue button.](../../apps/site/public/help/01-sign-up.png)
+
+- [ ] Pass
+- [ ] Fail. What I saw instead:
+
+### Step 2
+
+Type your first name. Leave **Send reports** as you like: it never sends names or family details. Tap **Continue**.
+
+**Expected result:** A page called **Lock your family**.
+
+- [ ] Pass
+- [ ] Fail. What I saw instead:
+
+### Step 3
+
+Type your phone number or email, then choose a password of at least 10 letters. A few words you can remember is best. Tap **Show the password** to check what you typed, then tap **Continue**.
+
+**Expected result:** A page called **Your recovery page**.
+
+![The Lock your family page, with boxes for a phone number or email and a password, and a Continue button.](../../apps/site/public/help/02-lock.png)
+
+- [ ] Pass
+- [ ] Fail. What I saw instead:
+
+### Step 4
+
+Tap **Print the page**, or **Save it as a file**. Keep it somewhere safe and private, like a drawer or a locked folder. Never post it or send it to anyone.
+
+**Expected result:** Your phone offers to print the page or to save a file. The page shows a square code and 24 words.
+
+![The recovery page with its square code hidden. It has the buttons Print the page and Save it as a file, and a Done button.](../../apps/site/public/help/03-recovery-page.png)
+
+- [ ] Pass
+- [ ] Fail. What I saw instead:
+
+### Step 5
+
+Turn on the switch that says you have saved it, then tap **Done**.
+
+**Expected result:** Tawi asks you to start your family with your own name. The **Done** button is dimmed until you turn the switch on.
+
+- [ ] Pass
+- [ ] Fail. What I saw instead:
+
+## Not built yet
+
+- Tawi cannot reset a lost password. Without the recovery page, a second phone or a backup, nobody can open your family record again.
+
+Next: [Add your family, with every wife and child](03-add-your-family.md)
+
+Back to [the index](README.md)

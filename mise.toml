@@ -51,6 +51,10 @@ run = "pnpm --filter e2e exec playwright test -c flashwright.config.ts"
 description = "Apps and API bundle, asset manifest and bundle-size check. The landing site builds with build:site"
 run = "pnpm -r --filter '!@tawi/site' build && node scripts/build-manifest.mjs && node scripts/check-bundle.mjs"
 
+[tasks.guides]
+description = "Write the tester guides in docs/guides from the Help sources in apps/site/src/guides"
+run = "node scripts/build-guides.mjs"
+
 [tasks."build:site"]
 run = "pnpm --filter @tawi/site build"
 
