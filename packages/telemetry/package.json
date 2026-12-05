@@ -1,0 +1,24 @@
+{
+  "name": "@tawi/telemetry",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "description": "Error and performance telemetry as swappable layers: core API, redaction, trace context and sinks. No runtime dependency on Effect or Solid",
+  "exports": {
+    ".": "./src/index.ts",
+    "./trace": "./src/trace.ts",
+    "./names": "./src/names.ts",
+    "./buffer": "./src/buffer.ts",
+    "./sourcemap": "./src/sourcemap.ts",
+    "./sinks/analytics-engine": "./src/sinks/analytics-engine.ts",
+    "./sinks/beacon": "./src/sinks/beacon.ts",
+    "./sinks/otlp-http": "./src/sinks/otlp-http.ts",
+    "./sinks/sentry": "./src/sinks/sentry.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  }
+}
