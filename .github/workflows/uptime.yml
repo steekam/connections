@@ -17,9 +17,9 @@ jobs:
         run: |
           failed=0
           for url in \
-            https://tawi.steekam.workers.dev/api/health \
-            https://tawi.steekam.workers.dev/ \
-            https://tawi-site.steekam.workers.dev; do
+            https://app.tawi.steekam.me/api/health \
+            https://app.tawi.steekam.me/ \
+            https://tawi.steekam.me; do
             status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 --retry 2 --retry-all-errors "$url" || true)
             echo "$status $url"
             [ "$status" = 200 ] || failed=1

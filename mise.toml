@@ -72,7 +72,7 @@ run = "pnpm --filter @tawi/api exec wrangler d1 migrations apply DB --env previe
 run = "pnpm --filter @tawi/api exec wrangler d1 migrations apply DB --env production --remote"
 
 [tasks."deploy:prod"]
-description = "Build, apply D1 migrations to tawi-prod, deploy the tawi Worker and the tawi-site landing page to workers.dev"
+description = "Build, apply D1 migrations to tawi-prod, deploy the tawi Worker and the tawi-site landing page"
 depends = ["build", "build:site"]
 run = [
   "pnpm --filter @tawi/api exec wrangler d1 migrations apply tawi-prod --env production --remote",

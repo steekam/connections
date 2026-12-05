@@ -75,10 +75,11 @@
         },
       ],
     },
-    // Pilot: served from workers.dev until a domain is chosen (no custom domain yet).
+    // The app and API live on app.tawi.steekam.me (the landing page is tawi.steekam.me).
     "production": {
       "name": "tawi",
-      "workers_dev": true,
+      "routes": [{ "pattern": "app.tawi.steekam.me", "custom_domain": true }],
+      "workers_dev": false,
       "preview_urls": false,
       "vars": {
         "ENVIRONMENT": "production",

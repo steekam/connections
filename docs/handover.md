@@ -31,8 +31,8 @@ decisions; this page is the short version.
 
 ## Live now
 
-- App: https://tawi.steekam.workers.dev
-- Landing page: https://tawi-site.steekam.workers.dev
+- App: https://app.tawi.steekam.me
+- Landing page: https://tawi.steekam.me
 - Code: `main` at `18f22ab`, deployed 2026-12-05. No new migrations since the proof run, so the
   production data below is untouched.
 

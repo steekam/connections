@@ -13,7 +13,7 @@
 |---|---|---|---|---|
 | dev | `localhost:5173`, proxied to `wrangler dev` on `:8787` | Local Miniflare D1, R2 and DO stored in `.wrangler/state` | Developers and agents | Agents running overnight |
 | preview | `preview.app.<domain>`, plus per-PR preview URLs | Separate D1 and R2, synthetic seed data only | Not created yet (WP-18) | Human checkpoints |
-| prod | `tawi.steekam.workers.dev` until a domain is bought | Real ciphertext | `mise run deploy:prod`, run from this Mac (pilot) | Families |
+| prod | `app.tawi.steekam.me` | Real ciphertext | `mise run deploy:prod`, run from this Mac (pilot) | Families |
 
 `prod` never receives seed data, and `preview` never receives real data.
 
@@ -225,12 +225,12 @@ Created on 2026-11-29 in the Cloudflare account "Radical Base", with wrangler ru
 |---|---|---|
 | D1 database | `tawi-prod` (region WEUR) | `b5861eba-4220-46b2-878c-37f9d9631bc1` |
 | R2 bucket | `tawi-blobs-prod` | n/a |
-| Worker (app, API, `TreeSync` DO) | `tawi` | https://tawi.steekam.workers.dev |
-| Worker (landing page, static assets only) | `tawi-site` | https://tawi-site.steekam.workers.dev |
+| Worker (app, API, `TreeSync` DO) | `tawi` | https://app.tawi.steekam.me |
+| Worker (landing page, static assets only) | `tawi-site` | https://tawi.steekam.me |
 | Secret | `LOG_HASH_KEY` on `tawi`, set with `wrangler secret put --env production` | value not recorded |
 | Secret | `AUTH_PEPPER` on `tawi`, **not yet set**: run `wrangler secret put AUTH_PEPPER --env production` before the next deploy | not set |
 
-- **Routing:** no custom domain yet, so both Workers run on workers.dev and `preview_urls` is off. The landing page is its own Worker, not `/welcome` on the app Worker, because the app's single-page fallback would otherwise have to share one assets folder with the site.
+- **Routing:** both Workers use Cloudflare custom domains (set 2026-12-05); workers.dev is off and `preview_urls` is off. The landing page is its own Worker, not `/welcome` on the app Worker, because the app's single-page fallback would otherwise have to share one assets folder with the site.
 - **Config:** `apps/api/wrangler.jsonc` `env.production` names the Worker `tawi` and points at the resources above. The dev and preview sections keep their placeholders.
 - **Deploy:** `mise run deploy:prod` builds, applies D1 migrations to `tawi-prod`, then deploys `tawi` and `tawi-site`.
 - **Smoke check (2026-11-29):** `/api/health` returns 200 with `{"ok":true}`. `/` returns the app HTML with a 200. The landing page returns 200, and its stylesheet and fonts load. Both Workers send CSP, HSTS, Referrer-Policy and nosniff headers.

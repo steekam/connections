@@ -52,7 +52,7 @@ Name: **Tawi**, Swahili for "branch". Tagline: **"Know your people."** The mark 
 
 - `docs/BRIEF.md` (decision log), `docs/research/` (22-product benchmark and gaps), `docs/product/` (use cases, screens, workflows), `docs/guides/` and the live Help pages, `docs/delivery/proof/` (a proof run on the live site with an invented family).
 - All sample families, names and screenshots are invented. There are no real family data, real photographs, testimonials, customers or measured usage; none may be fabricated.
-- Live: https://tawi.steekam.workers.dev (app) and https://tawi-site.steekam.workers.dev (landing page and Help).
+- Live: https://app.tawi.steekam.me (app) and https://tawi.steekam.me (landing page and Help).
 
 ## Product Principles
 
