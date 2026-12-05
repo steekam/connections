@@ -4,11 +4,11 @@ summary: Tell us what is wrong, ask a question or share an idea, from inside Taw
 order: 10
 ---
 
-Tawi is being tried with a few families, and things may go wrong. Telling us helps. We attach no photos, screenshots or family details to your message.
+Telling us what went wrong, or what would help, makes Tawi better. We attach no photos, screenshots or family details to your message.
 
 ## Steps
 
-1. Tap **Me**, then **Something's wrong?**.
+1. Tap **Me**, then **Send feedback**.
    - See: A page where you choose what kind of message it is: **A problem**, **A question** or **An idea**.
 2. Under **Tell us in your own words**, write what happened. Choose how hard Tawi was to use, from **1, very hard** to **5, very good**, or **No answer**.
    - See: A box with the app version and details sent with your message, which never include names or family details.

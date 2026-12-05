@@ -1,4 +1,4 @@
-/** "Something's wrong?": a problem, an idea or a question, sent to the Tawi team (brief 39). */
+/** "Send feedback": a problem, an idea or a question, sent to the Tawi team (brief 39). */
 import {
   MAX_FEEDBACK_LENGTH,
   type Feedback as Submission,
@@ -73,7 +73,7 @@ const Feedback = () => {
 
   return (
     <Screen
-      title="Something’s wrong?"
+      title="Send feedback"
       crumbs={['Me']}
       parent="/me"
       tab="me"

@@ -1,4 +1,4 @@
-/** "Something's wrong?": sending feedback from the header menu. */
+/** "Send feedback": sending feedback from the header menu. */
 import { randomBytes } from 'node:crypto'
 import { expect, test } from './fixtures'
 
@@ -7,8 +7,8 @@ test('a message is sent with the details shown to the person', async ({ page, co
   await context.setExtraHTTPHeaders({ 'cf-connecting-ip': randomBytes(8).toString('hex') })
   await page.goto('/me')
   await page.getByRole('button', { name: 'Menu' }).click()
-  await page.getByRole('menuitem', { name: 'Something’s wrong?' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Something’s wrong?' })).toBeVisible()
+  await page.getByRole('menuitem', { name: 'Send feedback' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Send feedback' })).toBeVisible()
   await expect(
     page.getByRole('heading', { name: 'This will be sent with your message' }),
   ).toBeVisible()

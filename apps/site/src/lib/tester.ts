@@ -9,7 +9,7 @@ const intro = `# Testing Tawi on your own phone
 
 These pages are the same guides families will read on the Tawi Help pages, with a box to tick for each step.
 Follow a guide step by step. For each step, check that you **see** what is written, then tick **Pass** or **Fail**.
-When a step fails, write down what you saw instead, and send it with **Something's wrong?** in Tawi.
+When a step fails, write down what you saw instead, and send it with **Send feedback** in Tawi.
 
 ## Before you start
 

@@ -23,4 +23,4 @@ Tawi opens in your phone's browser. Adding it to your home screen gives it an ic
 
 ## Not built yet
 
-- Tawi has not yet been tested on a real iPhone or a real Android phone. If a step looks different on your phone, please tell us using **Something's wrong?** in Tawi.
+- Tawi has not yet been tested on a real iPhone or a real Android phone. If a step looks different on your phone, please tell us using **Send feedback** in Tawi.

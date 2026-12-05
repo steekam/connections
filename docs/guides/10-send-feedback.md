@@ -2,13 +2,13 @@
 
 Tell us what is wrong, ask a question or share an idea, from inside Tawi.
 
-Tawi is being tried with a few families, and things may go wrong. Telling us helps. We attach no photos, screenshots or family details to your message.
+Telling us what went wrong, or what would help, makes Tawi better. We attach no photos, screenshots or family details to your message.
 
 ## Steps
 
 ### Step 1
 
-Tap **Me**, then **Something's wrong?**.
+Tap **Me**, then **Send feedback**.
 
 **Expected result:** A page where you choose what kind of message it is: **A problem**, **A question** or **An idea**.
 

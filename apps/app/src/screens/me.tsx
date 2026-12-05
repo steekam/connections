@@ -28,8 +28,7 @@ export const Me = () => (
       <ListRow href="/me/privacy" title="Privacy" />
     </List>
     <List label="Help">
-      <ListRow href="/feedback" title="Something’s wrong?" />
-      <ListRow href="/feedback?kind=idea" title="Give feedback" />
+      <ListRow href="/feedback" title="Send feedback" />
     </List>
     <Show when={status() === 'ready'}>
       <Button variant="secondary" onClick={lockFamily}>
