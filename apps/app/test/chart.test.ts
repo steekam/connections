@@ -71,6 +71,37 @@ describe('a man with three wives', () => {
     expect(collisions(scene.households)).toEqual([])
   })
 
+  test('every household is one column, eldest first, under a house label', () => {
+    expect(scene.households.map((h) => `${h.label} ${h.mother}`)).toEqual([
+      'First house Akoth',
+      'Second house Anyango',
+      'Third house Awino',
+    ])
+    for (const [mother, eldest] of [
+      ['Akoth', 'Otieno'],
+      ['Anyango', 'Omondi'],
+      ['Awino', 'Ouma'],
+    ]) {
+      expect(card(eldest!).x).toBe(card(mother!).x + 28)
+    }
+    expect(card('Atieno').x).toBe(card('Otieno').x)
+    expect(card('Atieno').y).toBeGreaterThan(card('Brian').y)
+  })
+
+  test('a family name shows only when it is not the household’s', () => {
+    const rest = (name: string) => model.people.find((p) => p.given === name)!.rest
+    expect(rest('Otieno')).toBe('')
+    expect(rest('Brian')).toBe('Otieno')
+    expect(rest('Awino')).toBe('baptised Mary')
+  })
+
+  test('generations are named for the person in focus', () => {
+    const view = draw(poly.state, id('otieno'), { meId: id('otieno') })
+    expect(
+      view.scene.labels.filter((l) => l.kind === 'generation').map((l) => l.lines.join(' ')),
+    ).toEqual(expect.arrayContaining(['Your parents’', 'Your generation', 'Your children’s']))
+  })
+
   test('brothers and sisters are in birth order', () => {
     const ys = ['Omondi', 'Achieng', 'Owino', 'Akinyi'].map((name) => card(name).y)
     expect(ys).toEqual([...ys].sort((a, b) => a - b))
@@ -106,6 +137,7 @@ describe('a man with three wives', () => {
     expect(go('Achieng', 'up', 'up')).toBe('Anyango')
     expect(go('Otieno', 'down')).toBe('Brian')
     expect(go('Brian', 'up')).toBe('Otieno')
+    expect(go('Brian', 'down')).toBe('Atieno')
   })
 
   test('the focus card is wholly on screen at first, at every writing size', () => {

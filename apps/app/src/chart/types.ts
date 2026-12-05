@@ -13,6 +13,8 @@ export type ChartPerson = {
   /** The rest of the name, or ''. */
   rest: string
   years: string
+  /** True when a death is recorded. */
+  deceased: boolean
   /** Everything a screen reader should hear about this card. */
   spoken: string
   /** Generations below the person in focus; ancestors are negative. */
@@ -35,6 +37,10 @@ export type ChartFamily = {
   hub?: string
   /** The other parent's place among them: "Second wife". */
   title?: string
+  /** The household's label: "Second house". */
+  house?: string
+  /** True when some children have no birth date, so their order is only the order they were added. */
+  guessed: boolean
   /** False when no partnership is recorded between the two parents. */
   married: boolean
   /** In birth order. */
@@ -54,6 +60,8 @@ export type ChartModel = {
 export type Metrics = {
   /** The writing size: 1, 1.2 or 1.4. */
   scale: number
+  /** Wide screens keep generation labels in a margin; narrow ones write them above the row. */
+  wide?: boolean
 }
 
 export type Box = { x: number; y: number; width: number; height: number }
@@ -65,6 +73,8 @@ export type SceneCard = Box & {
   ghost?: 'parent' | 'partner' | 'child'
   /** The family whose household this card heads or hangs in. */
   household?: string
+  /** True for the mother who heads a household. */
+  head?: boolean
   /** Where the "more relatives" button goes. */
   moreBox?: Box
 }
@@ -72,10 +82,25 @@ export type SceneCard = Box & {
 export type SceneHousehold = Box & {
   familyId: string
   title: string
-  /** The height of the band that carries the title. */
+  /** "First house". */
+  label: string
+  /** The mother's name, written after the label. */
+  mother: string
+  /** Said after the name when the children's order is only a guess. */
+  note: string
+  /** The height of the band that carries the label. */
   band: number
-  /** The title stands over the partner's card, however wide the panel. */
-  titleX: number
+}
+
+/** Small text in the chart that is not a card: a generation, or "no marriage recorded". */
+export type SceneLabel = {
+  kind: 'generation' | 'marriage'
+  x: number
+  y: number
+  /** One entry per line. */
+  lines: string[]
+  /** 'start' hangs the text from x, 'middle' centres it on x. */
+  anchor: 'start' | 'middle'
 }
 
 export type SceneLine = {
@@ -91,4 +116,5 @@ export type Scene = {
   cards: SceneCard[]
   households: SceneHousehold[]
   lines: SceneLine[]
+  labels: SceneLabel[]
 }

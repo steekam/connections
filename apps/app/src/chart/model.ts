@@ -8,7 +8,7 @@ import {
   type TreeState,
 } from '@tawi/domain'
 import { lifeYears } from '../data/format'
-import { nameOf, partnerTitle, shortName } from '../data/words'
+import { nameOf, ordinal, partnerTitle, shortName } from '../data/words'
 import {
   neighbourhood,
   tieOf,
@@ -33,6 +33,8 @@ const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text
 const andList = (names: string[]): string =>
   names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 
+const FAMILY_PARTS = new Set(['family', 'clan', 'patronymic', 'matronymic'])
+
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
 export const chartModel = (
@@ -42,6 +44,11 @@ export const chartModel = (
 ): ChartModel => {
   const { people, families, capped } = neighbourhood(state, index, options)
   const name = (id: PersonId) => shortName(state, id)
+  const familyNames = (id: PersonId): string[] => {
+    const person = state.persons[id]
+    const primary = person?.primaryNameId ? person.names[person.primaryNameId] : undefined
+    return (primary?.parts ?? []).filter((p) => p.type === 'family').map((p) => p.value)
+  }
 
   const husbandFirst = (parents: PersonId[]) =>
     [...parents].sort(
@@ -54,6 +61,12 @@ export const chartModel = (
       (a, b) => index.unionsOf(b).length - index.unionsOf(a).length,
     )
     return hub && index.unionsOf(hub).length > 1 ? hub : undefined
+  }
+
+  const houseOf = (family: FamilyGroup, hub: PersonId | undefined): string | undefined => {
+    if (!hub || !family.union) return undefined
+    const at = unionsInOrder(state, index, hub).findIndex((u) => u.id === family.union!.id)
+    return at === -1 ? undefined : `${capitalise(ordinal(at + 1))} house`
   }
 
   const placeAmong = (family: FamilyGroup, hub: PersonId | undefined): number => {
@@ -70,9 +83,14 @@ export const chartModel = (
         : family.parents.length === 2
           ? 'Children together'
           : 'Other children'
+      const house = houseOf(family, hub)
       return {
         id: family.id,
         parents: husbandFirst(family.parents),
+        guessed:
+          family.children.length > 1 &&
+          family.children.some(({ id }) => personDetails(state, id).birth.date === undefined),
+        ...(house ? { house } : {}),
         married: family.union !== undefined || family.parents.length === 1,
         ...(hub ? { hub } : {}),
         ...(title ? { title } : {}),
@@ -138,18 +156,47 @@ export const chartModel = (
     ].filter(Boolean)
   }
 
+  /** The family name most people on the chart carry: the household's own. */
+  const common = (() => {
+    const tally = new Map<string, number>()
+    for (const id of people.keys()) {
+      for (const value of familyNames(id)) tally.set(value, (tally.get(value) ?? 0) + 1)
+    }
+    return [...tally].sort((a, b) => b[1] - a[1])[0]?.[0]
+  })()
+
+  /**
+   * What is written between the name and the years. A family name only when it is not the
+   * household's; a maiden or baptismal name is labelled as such.
+   */
+  const extras = (id: PersonId): string => {
+    const person = state.persons[id]
+    const primary = person?.primaryNameId ? person.names[person.primaryNameId] : undefined
+    const parts = primary?.parts ?? []
+    const words: string[] = []
+    for (const part of parts) {
+      if (part.type === 'maiden') words.push(`née ${part.value}`)
+      else if (FAMILY_PARTS.has(part.type) && part.value !== common) words.push(part.value)
+      else if (part.type === 'baptismal') words.push(`baptised ${part.value}`)
+      else if (part.type === 'nickname') words.push(`“${part.value}”`)
+    }
+    return words.join(' · ')
+  }
+
   const person = (id: PersonId, gen: number): ChartPerson => {
     const given = name(id)
     const full = nameOf(state, id)
-    const years = lifeYears(personDetails(state, id))
+    const details = personDetails(state, id)
+    const years = lifeYears(details)
     const me = id === options.meId
     const tag = tagOf(id)
     const more = moreOf(id)
     return {
       id,
       given,
-      rest: full === given ? '' : full.replace(given, '').replace(/\s+/g, ' ').trim(),
+      rest: extras(id),
       years,
+      deceased: details.death.date !== undefined || details.death.place !== undefined,
       spoken: `${[full, me ? 'You' : '', years, ...ties(id), tag].filter(Boolean).join('. ')}.`,
       gen,
       me,

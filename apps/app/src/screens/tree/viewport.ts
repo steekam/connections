@@ -1,5 +1,5 @@
 /** Where the chart sits in its window: screen = chart * k + (x, y). */
-import type { Box, ChartModel, Scene } from '../../chart/types'
+import type { Box, ChartModel, Scene, SceneHousehold } from '../../chart/types'
 
 export type View = { x: number; y: number; k: number }
 export type Size = { width: number; height: number }
@@ -81,13 +81,17 @@ export const openingView = (
   size: Size,
   { own, focus, above }: Surroundings,
 ): View => {
-  const k = clamp(fitZoom(scene, size), OPENING_ZOOM, 1)
+  // A person and partner wider than the window open smaller, so that both are in sight.
+  const core = above ? hull([focus, above]) : focus
+  const k = Math.min(
+    clamp(fitZoom(scene, size), OPENING_ZOOM, 1),
+    Math.max(0.6, size.width / (core.width + 2 * EDGE)),
+  )
   const along = (length: number, room: number, centre: number, share: number) =>
     length * k <= room
       ? (room - length * k) / 2
       : clamp(room * share - centre * k, room - length * k, 0)
-  const core = above ? hull([focus, above]) : focus
-  const middle = core.width * k <= size.width + 24 ? core : focus
+  const middle = core.width * k <= size.width - 2 * EDGE ? core : focus
   // Never at the cost of cutting the person in focus.
   const x = clamp(
     along(scene.width, size.width, middle.x + middle.width / 2, 0.5),
@@ -127,4 +131,11 @@ export const reveal = (view: View, box: Box, size: Size, margin = 16): View => {
     x: along(view.x, box.x, box.width, size.width),
     y: along(view.y, box.y, box.height, size.height),
   }
+}
+
+/** One household filling the width of the window, from its label down. */
+export const houseView = (house: SceneHousehold, size: Size): View => {
+  const k = clamp((size.width - 2 * EDGE) / house.width, MIN_ZOOM, 1)
+  const x = house.width * k <= size.width ? (size.width - house.width * k) / 2 : EDGE
+  return { k, x: x - house.x * k, y: EDGE - (house.y - 12) * k }
 }

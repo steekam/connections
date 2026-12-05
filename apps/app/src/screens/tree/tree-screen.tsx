@@ -26,7 +26,15 @@ import { PersonFinder } from '../person-picker'
 import { familyMenu } from '../family-menu'
 import { Canvas } from './canvas'
 import { layout } from './layout-client'
-import { fitZoom, openingView, surroundings, zoomAt, type Size, type View } from './viewport'
+import {
+  fitZoom,
+  houseView,
+  openingView,
+  surroundings,
+  zoomAt,
+  type Size,
+  type View,
+} from './viewport'
 import './tree.css'
 
 const SCALE: Record<TextSize, number> = { base: 1, bigger: 1.2, biggest: 1.4 }
@@ -51,8 +59,11 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
   const [drawn, setDrawn] = createSignal<{ model: ChartModel; scene: Scene } | undefined>()
   const [finding, setFinding] = createSignal(false)
   const [choosingDepth, setChoosingDepth] = createSignal(false)
+  const [keying, setKeying] = createSignal(false)
 
   const scale = () => SCALE[settings().textSize]
+  /** Wide windows keep generation labels in a margin; narrow ones write them over the row. */
+  const wide = createMemo(() => (size()?.width ?? window.innerWidth) >= 720)
   const meId = () => props.family.device.meId
   const home = () => startingPerson(props.family)
 
@@ -85,10 +96,10 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
   const cardOf = (scene: Scene, id: string) => scene.cards.find((card) => card.id === id)
 
   createEffect(
-    () => ({ model: model(), scale: scale() }),
-    ({ model, scale }) => {
+    () => ({ model: model(), scale: scale(), wide: wide() }),
+    ({ model, scale, wide }) => {
       let stale = false
-      void layout(model, { scale }).then(({ scene, ms }) => {
+      void layout(model, { scale, wide }).then(({ scene, ms }) => {
         if (stale) return
         const shown = drawn()?.scene
         const before = shown && cardOf(shown, anchor)
@@ -174,6 +185,27 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
     })
   }
 
+  /** Brings one household, or all of the family, into the window. */
+  const jump = (familyId?: string) => {
+    const chart = drawn()
+    const window = size()
+    if (!chart || !window) return
+    const house = chart.scene.households.find((h) => h.familyId === familyId)
+    if (house) glide(houseView(house, window))
+    else showAll()
+  }
+  const houses = () => drawn()?.scene.households ?? []
+  /** The household in the middle of the window, or none while the whole family is in sight. */
+  const inSight = (): string | undefined => {
+    const now = view()
+    const window = size()
+    const chart = drawn()
+    if (!now || !window || !chart) return undefined
+    if (now.k <= Math.min(1, fitZoom(chart.scene, window)) * 1.05) return ''
+    const middle = (window.width / 2 - now.x) / now.k
+    return chart.scene.households.find((h) => h.x <= middle && middle <= h.x + h.width)?.familyId
+  }
+
   onSettled(() => () => {
     cancelAnimationFrame(frame)
     memory.set(props.focusId, { expanded: expanded(), view: moved() })
@@ -182,16 +214,6 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
   const around = () => {
     const tie = tieToMe(props.family, props.focusId)
     return [`Around ${nameOf(props.family.state, props.focusId)}`, tie].filter(Boolean).join(' · ')
-  }
-  const ties = () => {
-    const chart = drawn()
-    if (!chart) return { other: false, unknown: false, unmarried: false }
-    const children = chart.model.families.flatMap((family) => family.children)
-    return {
-      other: children.some((child) => child.tie === 'dashed'),
-      unknown: children.some((child) => child.tie === 'dotted'),
-      unmarried: chart.model.families.some((family) => !family.married),
-    }
   }
   const generations = () => (depth() === '1' ? '1 generation' : `${depth()} generations`)
 
@@ -213,6 +235,7 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
         { label: 'Add someone', href: '/family/add' },
         { label: 'Show the whole tree', onSelect: showAll },
         { label: 'Generations shown', onSelect: () => setChoosingDepth(true) },
+        { label: 'What the lines mean', onSelect: () => setKeying(true) },
         ...familyMenu,
       ]}
       actions={
@@ -244,13 +267,54 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
         </div>
       }
     >
+      <Show when={houses().length > 1 && !wide()}>
+        <div class="tree-houses" role="group" aria-label="Jump to a house">
+          <For each={houses()} keyed={(h) => h.familyId}>
+            {(house) => (
+              <button
+                type="button"
+                class="tree-chip"
+                aria-pressed={inSight() === house().familyId ? 'true' : 'false'}
+                onClick={() => jump(house().familyId)}
+              >
+                {house().label}
+              </button>
+            )}
+          </For>
+          <button
+            type="button"
+            class="tree-chip"
+            aria-pressed={inSight() === '' ? 'true' : 'false'}
+            onClick={() => jump()}
+          >
+            Whole family
+          </button>
+          <button
+            type="button"
+            class="tree-chip tree-chip-help"
+            aria-label="What the lines mean"
+            onClick={() => setKeying(true)}
+          >
+            ?
+          </button>
+        </div>
+      </Show>
       <div class="tree-stage">
         <Show when={!drawn()}>
           <p class="tree-waiting">Drawing your family…</p>
         </Show>
         <Canvas
           model={drawn()?.model ?? model()}
-          scene={drawn()?.scene ?? { width: 1, height: 1, cards: [], households: [], lines: [] }}
+          scene={
+            drawn()?.scene ?? {
+              width: 1,
+              height: 1,
+              cards: [],
+              households: [],
+              lines: [],
+              labels: [],
+            }
+          }
           scale={scale()}
           view={view() ?? { x: 0, y: 0, k: 1 }}
           size={size() ?? { width: 0, height: 0 }}
@@ -268,28 +332,6 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
           onHome={backToMe}
         />
       </div>
-      <Show when={ties().other || ties().unknown || ties().unmarried}>
-        <ul class="tree-key" aria-label="Line key">
-          <li>
-            <span class="tree-key-line" /> born to
-          </li>
-          <Show when={ties().other}>
-            <li>
-              <span class="tree-key-line tree-key-dashed" /> adopted, step or foster
-            </li>
-          </Show>
-          <Show when={ties().unknown}>
-            <li>
-              <span class="tree-key-line tree-key-dotted" /> not sure
-            </li>
-          </Show>
-          <Show when={ties().unmarried}>
-            <li>
-              <span class="tree-key-line tree-key-unmarried" /> no marriage recorded
-            </li>
-          </Show>
-        </ul>
-      </Show>
       <Show when={drawn()?.model.capped}>
         <p class="note tree-note">
           Showing the closest {DEFAULT_LIMIT} relatives. Find a person to see around them.
@@ -317,6 +359,23 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
             )}
           </PersonFinder>
         </Show>
+      </Sheet>
+      <Sheet open={keying()} onOpenChange={setKeying} title="What the lines mean">
+        <ul class="tree-key" aria-label="Line key">
+          <li>
+            <span class="tree-key-line" /> born to
+          </li>
+          <li>
+            <span class="tree-key-line tree-key-dashed" /> adopted, step or foster
+          </li>
+          <li>
+            <span class="tree-key-line tree-key-dotted" /> not sure who the parent is
+          </li>
+          <li>
+            <span class="tree-key-line tree-key-unmarried" /> no marriage recorded
+          </li>
+        </ul>
+        <SheetClose>Close</SheetClose>
       </Sheet>
       <Sheet open={choosingDepth()} onOpenChange={setChoosingDepth} title="Generations shown">
         <ChoiceGroup

@@ -1,8 +1,13 @@
 /*
- * The chart is drawn like a family register: each household is a clay column headed in one dyed
- * colour, partners are joined by a thin double rule, and children hang from fine lines whose
- * pattern says how they came into the family.
+ * The chart is drawn like a family register: each household is headed by a small label over a thin
+ * rule, in one colour for every house, partners are joined by a thin double rule, and children
+ * hang from one rail on short ticks whose pattern says how they came into the family.
  */
+
+.tree-stage {
+  --chart-tint: color-mix(in srgb, var(--color-accent) 6%, var(--color-bg));
+  --chart-head: color-mix(in srgb, var(--color-accent) 9%, var(--color-surface));
+}
 
 .tree-stage {
   position: relative;
@@ -71,6 +76,12 @@
   stroke-width: 2.5;
 }
 
+.chart-card[data-head] .chart-card-box {
+  fill: var(--chart-head);
+  stroke: var(--color-accent);
+  stroke-width: 1.5;
+}
+
 .chart-card[data-me] .chart-card-box {
   stroke: var(--color-accent);
   stroke-width: 3;
@@ -88,6 +99,10 @@
 .chart-more text,
 .chart-ghost text {
   fill: var(--color-text);
+}
+
+.chart-card[data-dead] .chart-name {
+  fill: color-mix(in srgb, var(--color-text) 78%, var(--color-surface));
 }
 
 .chart-card[data-me] .chart-rest {
@@ -126,8 +141,7 @@
 
 .chart-more text,
 .chart-ghost text,
-.chart-unknown text,
-.chart-band-text {
+.chart-unknown text {
   dominant-baseline: central;
   font-weight: var(--weight-strong);
 }
@@ -151,15 +165,39 @@
 }
 
 .chart-household {
-  fill: var(--color-surface-sunk);
+  fill: var(--chart-tint);
 }
 
-.chart-band {
-  fill: var(--color-house);
+.chart-rule {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 1.5;
 }
 
-.chart-band-text {
-  fill: var(--color-on-house);
+.chart-house {
+  text-anchor: start;
+  dominant-baseline: central;
+}
+
+.chart-house-label {
+  fill: var(--color-accent);
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.08em;
+}
+
+.chart-house-mother {
+  fill: var(--color-text);
+}
+
+.chart-house-note,
+.chart-marriage {
+  fill: var(--color-text-muted);
+  font-style: italic;
+}
+
+.chart-gen {
+  fill: var(--color-text-muted);
+  letter-spacing: 0.02em;
 }
 
 .chart-line,
@@ -202,20 +240,53 @@
 }
 
 .tree-key {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0 var(--space-4);
-  padding: var(--space-1) var(--gutter);
-  border-top: 1px solid var(--color-border);
-  font-size: min(var(--text-sm), 20px);
-  line-height: 1.5;
+  display: grid;
+  gap: var(--space-3);
 }
 
 .tree-key li {
   display: flex;
   align-items: center;
+  gap: var(--space-3);
+}
+
+.tree-houses {
+  display: flex;
+  flex: none;
   gap: var(--space-2);
+  padding: var(--space-1) var(--gutter);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--color-border);
+  scrollbar-width: none;
+}
+
+.tree-chip {
+  flex: none;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-4);
+  border: 1.5px solid var(--color-control-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+
+.tree-chip[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--chart-head);
+}
+
+.tree-chip:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.tree-chip-help {
+  min-width: var(--tap-min);
+  padding: 0;
+  border-radius: 50%;
 }
 
 .tree-key-line {

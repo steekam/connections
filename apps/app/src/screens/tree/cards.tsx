@@ -1,6 +1,12 @@
 /** The SVG pieces of the chart. Each root is an SVG-only tag, so Solid builds it as SVG. */
 import { createMemo, For, Show } from 'solid-js'
-import type { ChartPerson, SceneCard, SceneHousehold, SceneLine } from '../../chart/types'
+import type {
+  ChartPerson,
+  SceneCard,
+  SceneHousehold,
+  SceneLabel,
+  SceneLine,
+} from '../../chart/types'
 
 const pen = document.createElement('canvas').getContext('2d')!
 
@@ -15,56 +21,65 @@ const fit = (text: string, width: number, weight: number, size: number): string 
 
 export const Household = (props: {
   household: SceneHousehold
-  /** The partner who heads it. */
-  partner: string
   scale: number
   /** The part of the chart on screen, left and right. */
   seen: { left: number; right: number }
 }) => {
   const h = () => props.household
-  /** The house header: one colour for every house, so colour never ranks them. */
-  const band = () => {
-    const { x, y, width, band: height } = h()
-    const r = 2
-    return `M ${x} ${y + height} V ${y + r} Q ${x} ${y} ${x + r} ${y} H ${x + width - r} Q ${x + width} ${y} ${x + width} ${y + r} V ${y + height} Z`
-  }
   /**
-   * Over the partner's card while that is on screen. In a very wide household the title slides
-   * along the band to stay in view, and then says whose household this is.
+   * The house label starts at the left of the household. In a household wider than the screen it
+   * slides along to stay in view, with the mother's name after it, so it always says whose it is.
    */
-  const title = () => {
-    const { titleX, x, width } = h()
-    const half = 100 * props.scale
-    const slid = Math.min(Math.max(titleX, props.seen.left + half), props.seen.right - half)
-    const at = Math.min(Math.max(slid, x + half), x + width - half)
-    const moved = width > 3 * half && Math.abs(at - titleX) > half && props.partner
-    return {
-      x: width > 2 * half ? at : titleX,
-      text: moved ? `${h().title} · ${props.partner}` : h().title,
-    }
+  const labelX = () => {
+    const { x, width } = h()
+    const room = 230 * props.scale
+    return Math.max(x + 10, Math.min(props.seen.left + 12, x + width - room))
   }
   return (
     <g aria-hidden="true">
-      <rect
-        class="chart-household"
-        x={h().x}
-        y={h().y}
-        width={h().width}
-        height={h().height}
-        rx="2"
-      />
-      <path class="chart-band" d={band()} />
+      <rect class="chart-household" x={h().x} y={h().y} width={h().width} height={h().height} />
+      <path class="chart-rule" d={`M ${h().x} ${h().y + h().band} H ${h().x + h().width}`} />
       <text
-        class="chart-band-text"
-        x={title().x}
-        y={h().y + h().band / 2}
-        font-size={`${19 * props.scale}px`}
+        class="chart-house"
+        x={labelX()}
+        y={h().y + h().band * 0.55}
+        font-size={`${15 * props.scale}px`}
       >
-        {title().text}
+        <tspan class="chart-house-label">{h().label.toUpperCase()}</tspan>
+        <Show when={h().mother}>
+          <tspan class="chart-house-mother" dx={`${10 * props.scale}px`}>
+            {h().mother}
+          </tspan>
+        </Show>
+        <Show when={h().note}>
+          <tspan class="chart-house-note" dx={`${10 * props.scale}px`}>
+            {h().note}
+          </tspan>
+        </Show>
       </text>
     </g>
   )
 }
+
+/** Small words on the chart: a generation, or "no marriage recorded". */
+export const Note = (props: { label: SceneLabel; scale: number }) => (
+  <text
+    class={`chart-${props.label.kind === 'generation' ? 'gen' : 'marriage'}`}
+    x={props.label.x}
+    y={props.label.y}
+    font-size={`${(props.label.kind === 'generation' ? 15 : 14.5) * props.scale}px`}
+    text-anchor={props.label.anchor}
+    aria-hidden="true"
+  >
+    <For each={props.label.lines}>
+      {(text, at) => (
+        <tspan x={props.label.x} dy={at() === 0 ? 0 : `${16 * props.scale}px`}>
+          {text}
+        </tspan>
+      )}
+    </For>
+  </text>
+)
 
 export const Line = (props: { line: SceneLine }) => (
   <g aria-hidden="true">
@@ -122,6 +137,8 @@ export const PersonCard = (props: PersonCardProps) => {
         data-person={props.card.id}
         data-me={props.person.me ? '' : undefined}
         data-focus={props.person.focus ? '' : undefined}
+        data-head={props.card.head ? '' : undefined}
+        data-dead={props.person.deceased ? '' : undefined}
         href={`/family/person/${props.card.id}`}
         tabindex={props.active ? 0 : -1}
         aria-label={`${props.person.spoken} Open their page.`}

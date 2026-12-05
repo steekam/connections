@@ -63,5 +63,24 @@ export const neighbour = (
     const child = family.children.find((c) => cards.has(c.id))
     if (child) return child.id
   }
-  return column(1)
+  const next = column(1)
+  if (next) return next
+  // Past the last of a person's own family: on to the next of their brothers and sisters, or of
+  // their parent's.
+  let at = fromId
+  for (;;) {
+    const family = model.families.find((f) => f.children.some((c) => c.id === at))
+    if (!family) return undefined
+    const left = cards.get(at)!
+    const below = family.children
+      .map((child) => cards.get(child.id)!)
+      .filter((card) => card && card.x === left.x && card.y > left.y)
+      .sort((p, q) => p.y - q.y)[0]
+    if (below) return below.id
+    const [parent] = family.parents
+      .filter((id) => cards.has(id))
+      .sort((p, q) => cards.get(p)!.x - cards.get(q)!.x)
+    if (!parent || parent === at) return undefined
+    at = parent
+  }
 }

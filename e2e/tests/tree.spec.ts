@@ -38,10 +38,11 @@ test('the family tab opens the tree around the phone owner, with large names', a
 test("every co-wife's household is drawn and named, side by side", async ({ page }) => {
   await open(page, `/family/tree/${id('ochieng')}`)
   const chart = page.getByRole('group', { name: 'Family chart' })
-  for (const title of ['First wife', 'Second wife', 'Third wife']) {
+  for (const title of ['First house', 'Second house', 'Third house']) {
     await expect(chart.getByText(title)).toBeAttached()
   }
-  await zoomOut(page, 4)
+  // The houses are as wide as their grandchildren need: the chip shows them all at once.
+  await page.getByRole('button', { name: 'Whole family' }).click()
   for (const wife of ['akoth', 'anyango', 'awino']) {
     await expect(card(page, wife)).toBeInViewport({ ratio: 1 })
   }

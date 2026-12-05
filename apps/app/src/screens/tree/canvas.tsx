@@ -5,7 +5,7 @@
 import { createSignal, createUniqueId, For, onSettled, Show } from 'solid-js'
 import { neighbour, type Direction } from '../../chart/keys'
 import type { ChartModel, Scene, SceneCard } from '../../chart/types'
-import { GhostCard, Household, Line, PersonCard, UnknownCard } from './cards'
+import { GhostCard, Household, Line, Note, PersonCard, UnknownCard } from './cards'
 import { reveal, zoomAt, type Size, type View } from './viewport'
 
 export type CanvasProps = {
@@ -148,12 +148,6 @@ export const Canvas = (props: CanvasProps) => {
     }
   })
 
-  const partnerOf = (familyId: string): string => {
-    const family = props.model.families.find((f) => f.id === familyId)
-    const partner = family?.parents.find((id) => id !== family.hub)
-    return (partner && people().get(partner)?.given) || ''
-  }
-
   const cardKey = (card: SceneCard) => card.id || card.ghost || `unknown:${card.household}`
 
   return (
@@ -189,7 +183,6 @@ export const Canvas = (props: CanvasProps) => {
             {(household) => (
               <Household
                 household={household()}
-                partner={partnerOf(household().familyId)}
                 scale={props.scale}
                 seen={{
                   left: -props.view.x / props.view.k,
@@ -199,6 +192,9 @@ export const Canvas = (props: CanvasProps) => {
             )}
           </For>
           <For each={props.scene.lines}>{(line) => <Line line={line} />}</For>
+          <For each={props.scene.labels}>
+            {(label) => <Note label={label} scale={props.scale} />}
+          </For>
           <For each={props.scene.cards} keyed={cardKey}>
             {(card) => (
               <Show
