@@ -85,18 +85,22 @@ export const openingView = (
   const core = above ? hull([focus, above]) : focus
   const k = Math.min(
     clamp(fitZoom(scene, size), OPENING_ZOOM, 1),
-    Math.max(0.6, size.width / (core.width + 2 * EDGE)),
+    Math.max(0.6, (size.width - 2 * EDGE) / core.width),
   )
   const along = (length: number, room: number, centre: number, share: number) =>
     length * k <= room
       ? (room - length * k) / 2
       : clamp(room * share - centre * k, room - length * k, 0)
-  const middle = core.width * k <= size.width - 2 * EDGE ? core : focus
-  // Never at the cost of cutting the person in focus.
+  const fits = core.width * k <= size.width - 2 * EDGE + 0.001
+  const middle = fits ? core : focus
+  // Never at the cost of cutting the person in focus, nor the mother who heads the house when she
+  // fits beside them.
+  const left = fits ? Math.min(own.x, core.x) : own.x
+  const right = fits ? Math.max(own.x + own.width, core.x + core.width) : own.x + own.width
   const x = clamp(
     along(scene.width, size.width, middle.x + middle.width / 2, 0.5),
-    EDGE - own.x * k,
-    size.width - EDGE - (own.x + own.width) * k,
+    EDGE - left * k,
+    size.width - EDGE - right * k,
   )
 
   const vertical = (): number => {

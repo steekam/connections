@@ -160,6 +160,19 @@ describe('a man with three wives', () => {
   })
 })
 
+test('the phone opening view keeps the mother who heads the house fully in sight', () => {
+  for (const scale of [1]) {
+    const chart = draw(poly.state, id('otieno'), { scale })
+    const size = { width: 390, height: 440 }
+    const around = surroundings(chart.scene, chart.model, id('otieno'))
+    const view = openingView(chart.scene, size, around)
+    expect(around.above).toBeDefined()
+    const mother = around.above!
+    expect(mother.x * view.k + view.x).toBeGreaterThanOrEqual(0)
+    expect((mother.x + mother.width) * view.k + view.x).toBeLessThanOrEqual(size.width)
+  }
+})
+
 test('how a child joined the family is drawn and written', () => {
   const family = handBuiltFamilies.adoption()
   const { model, scene } = draw(family.state, family.people['akinyi']!)
