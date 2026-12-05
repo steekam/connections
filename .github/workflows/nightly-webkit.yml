@@ -1,0 +1,31 @@
+name: Nightly WebKit
+
+# The PR gate skips @multi tests on WebKit and tests tagged @quarantine. This run keeps both honest:
+# every test, on WebKit, once a night (docs/delivery/playbooks.md, "Test tiers").
+on:
+  schedule:
+    - cron: '43 2 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: nightly-webkit
+  cancel-in-progress: false
+
+jobs:
+  webkit-full:
+    name: webkit, all tests including @multi and @quarantine
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: mise run build
+      - run: pnpm --filter e2e exec playwright install --with-deps webkit
+      - run: pnpm --filter e2e exec playwright test -c flashwright.config.ts --project=webkit
+        env:
+          E2E_FULL: '1'
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report-webkit-nightly
+          path: e2e/test-results/

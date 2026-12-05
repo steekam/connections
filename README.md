@@ -46,6 +46,8 @@ mise run typecheck
 mise run test         # unit tests in every package
 mise run build        # builds every app and writes dist-manifest.json
 mise run test:e2e     # builds, starts wrangler dev, runs Flashwright
+mise run verify       # the full gate on free ports; --fast, --affected (docs/delivery/playbooks.md)
+mise run hooks:install # pre-push runs verify --fast --affected
 mise run ci           # all of the above
 ```
 
