@@ -80,6 +80,18 @@ run = [
   "pnpm --filter @tawi/api exec wrangler deploy -c ../site/wrangler.jsonc",
 ]
 
+[tasks."deploy:app"]
+description = "Rebuild if the sources changed, migrate D1 and deploy the tawi Worker; skipped when it is already deployed. --force to override"
+run = "node scripts/deploy.mjs app"
+
+[tasks."deploy:site"]
+description = "Rebuild if the sources changed and deploy the landing page; skipped when it is already deployed. --force to override"
+run = "node scripts/deploy.mjs site"
+
+[tasks.release]
+description = "Needs clean pushed main with green CI: deploy app and site, then smoke. --dry-run stops before the CI wait"
+run = "bash scripts/release.sh"
+
 [tasks."video:walkthroughs"]
 depends = ["build"]
 run = "pnpm --filter e2e exec playwright test -c flashwright.config.ts --project=walkthrough"
