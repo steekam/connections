@@ -25,3 +25,4 @@ When a step fails, write down what you saw instead, and send it with **Send feed
 8. [Save and restore a backup](08-save-and-restore-a-backup.md): Keep a locked copy of your family in your own storage, and bring it back if you need to.
 9. [Get back in with your recovery page](09-get-back-in.md): Lost or changed your phone and cannot open Tawi? The recovery page opens your family again.
 10. [Send us feedback](10-send-feedback.md): Tell us what is wrong, ask a question or share an idea, from inside Tawi.
+11. [Link the same person across families](11-link-the-same-person-across-families.md): When a person is in two families you can read, say so. Both families must agree before the link counts for everyone.

@@ -38,9 +38,13 @@ const Join = () => {
       window.history.replaceState(window.history.state, '', '/j')
     })
 
-  /** Whether this phone already holds another family, which joining would hide. */
+  /**
+   * Whether this phone holds a family only it has, which joining would hide. A shared family is
+   * kept by the others, and stays readable here beside the one joined.
+   */
   const taken = () =>
     Object.keys(family()?.state.persons ?? {}).length > 0 &&
+    deviceRecord()?.shared !== true &&
     (deviceRecord()?.treeId as string | undefined) !== join()?.treeId
 
   const ask = async () => {
@@ -129,8 +133,8 @@ const Join = () => {
                 when={!taken()}
                 fallback={
                   <p class="warning-text">
-                    This phone already holds a family. Joining a second one is not possible yet.
-                    Open the link on a phone without a family.
+                    This phone holds a family that is not shared yet. Share it first, or open the
+                    link on a phone without a family.
                   </p>
                 }
               >

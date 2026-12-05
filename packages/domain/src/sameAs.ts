@@ -66,6 +66,8 @@ export const SameAsProposal = Schema.Struct({
   /** What each side's reviewer sees about the other person; the proposer may trim it. */
   disclosure: Schema.Struct({ toA: PersonSummary, toB: PersonSummary }),
   sides: Schema.Struct({ A: SideState, B: SideState }),
+  /** The proposer kept the link for themselves after a family declined it. */
+  keepPrivately: Schema.optionalKey(Schema.Boolean),
 })
 export type SameAsProposal = typeof SameAsProposal.Type
 
@@ -90,7 +92,7 @@ export type SameAsError =
   | { code: 'wrong-state'; side: Side; status: SideStatus }
   | { code: 'not-allowed' }
 
-const refKey = (ref: PersonRef): string => `${ref.treeId}/${ref.personId}`
+export const refKey = (ref: PersonRef): string => `${ref.treeId}/${ref.personId}`
 
 /** Order-independent key for a pair of people. */
 export const pairKey = (a: PersonRef, b: PersonRef): string => {
@@ -254,7 +256,8 @@ export const proposalStatus = (proposal: SameAsProposal): ProposalStatus => {
  */
 export const usableForProposer = (proposal: SameAsProposal, vault: PersonalVault): boolean =>
   !(pairKey(proposal.refA, proposal.refB) in vault.notSame) &&
-  proposalStatus(proposal) !== 'cancelled'
+  proposalStatus(proposal) !== 'cancelled' &&
+  (proposalStatus(proposal) !== 'rejected' || proposal.keepPrivately === true)
 
 /**
  * The record written into the tree on approval. `sealedRemote` is the other side's PersonRef
@@ -280,3 +283,41 @@ export const sameAsLinkFor = (
 })
 
 export const emptyVault = (): PersonalVault => ({ proposals: {}, notSame: {}, savedQueries: [] })
+
+/** After a family declined: the proposer keeps the link for themselves anyway. */
+export const keepPrivately = (proposal: SameAsProposal): SameAsProposal => ({
+  ...proposal,
+  keepPrivately: true,
+})
+
+/** Stores or replaces a proposal in the vault. A new proposal for a pair also clears "not the same". */
+export const putProposal = (vault: PersonalVault, proposal: SameAsProposal): PersonalVault => {
+  const { [pairKey(proposal.refA, proposal.refB)]: _cleared, ...notSame } = vault.notSame
+  return { ...vault, proposals: { ...vault.proposals, [proposal.id]: proposal }, notSame }
+}
+
+export const removeProposal = (vault: PersonalVault, id: SameAsProposalId): PersonalVault => {
+  const { [id]: _gone, ...proposals } = vault.proposals
+  return { ...vault, proposals }
+}
+
+/** "Not the same person": remembered in the vault so the pair is not suggested again. */
+export const markNotSame = (
+  vault: PersonalVault,
+  a: PersonRef,
+  b: PersonRef,
+  at: IsoInstant,
+): PersonalVault => {
+  const proposals = Object.fromEntries(
+    Object.entries(vault.proposals).filter(([, p]) => pairKey(p.refA, p.refB) !== pairKey(a, b)),
+  )
+  return { ...vault, proposals, notSame: { ...vault.notSame, [pairKey(a, b)]: { a, b, at } } }
+}
+
+/** The proposal for a pair, if the vault holds one. */
+export const proposalFor = (
+  vault: PersonalVault,
+  a: PersonRef,
+  b: PersonRef,
+): SameAsProposal | undefined =>
+  Object.values(vault.proposals).find((p) => pairKey(p.refA, p.refB) === pairKey(a, b))

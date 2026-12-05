@@ -93,6 +93,36 @@ const routes: RouteDefinition[] = [
     path: '/connections/couple',
     component: lazyScreen(() => import('./screens/relations/couple')),
   },
+  {
+    path: '/connections/families',
+    component: lazyScreen(() =>
+      import('./screens/cross/families').then((m) => ({ default: m.OtherFamilies })),
+    ),
+  },
+  {
+    path: '/connections/matches',
+    component: lazyScreen(() =>
+      import('./screens/cross/matches').then((m) => ({ default: m.PossibleMatches })),
+    ),
+  },
+  {
+    path: '/connections/matches/compare',
+    component: lazyScreen(() =>
+      import('./screens/cross/compare').then((m) => ({ default: m.ComparePeople })),
+    ),
+  },
+  {
+    path: '/connections/approvals',
+    component: lazyScreen(() =>
+      import('./screens/cross/approvals').then((m) => ({ default: m.Approvals })),
+    ),
+  },
+  {
+    path: '/connections/links',
+    component: lazyScreen(() =>
+      import('./screens/cross/links').then((m) => ({ default: m.LinkStatus })),
+    ),
+  },
   { path: '/me/text-size', component: WritingSettings },
   { path: '/me/removed', component: Removed },
   { path: '/me/privacy', component: lazyScreen(() => import('./screens/privacy')) },

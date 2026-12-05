@@ -23,5 +23,5 @@ Tawi reads your family record and tells you how two people are related, and thro
 
 ## Not built yet
 
-- The finder works inside one family. Finding how you are related across separate families that have shared with you is not built yet.
+- When families are linked as the same person (see **Link the same person across families**), the finder follows the link and says so. A link only one family has confirmed is named under the question.
 - An answer of "not related" only means the record shows no link. It does not mean there is none.

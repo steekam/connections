@@ -1,6 +1,6 @@
 import { useNavigate } from '@solidjs/router'
 import { personDetails, removeRecord, tombstone, type PersonId } from '@tawi/domain'
-import { createMemo, For, onSettled, Show } from 'solid-js'
+import { createMemo, For, lazy, onSettled, Show } from 'solid-js'
 import { tieToMe } from '../finder/client'
 import { lifeYears, momentLine } from '../data/format'
 import { openIssues, peopleInIssue, relativeGroups } from '../data/relatives'
@@ -14,6 +14,8 @@ import type { MenuAction } from '../ui/menu'
 import { WithPerson } from './guards'
 import { PersonRow, toneOf } from './person-row'
 import { ReviewCard } from './review-card'
+
+const OtherFamilies = lazy(() => import('./cross/person-links'))
 
 const facts = (family: Family, id: PersonId): string[] => {
   const person = family.state.persons[id]!
@@ -135,6 +137,8 @@ const PersonScreen = (props: { id: PersonId; family: Family }) => {
           </section>
         )}
       </For>
+
+      <OtherFamilies id={props.id} />
 
       <section class="section" aria-label="Notes">
         <h2>Notes</h2>
