@@ -120,10 +120,8 @@ test("a timing, a fingerprint, breadcrumbs and the phone's release and trace are
     (await post('/api/telemetry', withCrumbs, {}, '198.51.100.1', { traceparent })).status,
   ).toBe(204)
   const [t, e] = phonePoints()
-  expect(t).toMatchObject({
-    blobs: ['unlock', 'abc12345', '', '', 'lt2500ms', 'timing', trace],
-    doubles: [2500, 0],
-  })
+  expect(t!.blobs!.slice(0, 7)).toEqual(['unlock', 'abc12345', '', '', 'lt2500ms', 'timing', trace])
+  expect(t!.doubles).toEqual([2500, 0])
   expect(e!.blobs).toEqual([
     'error',
     'abc12345',

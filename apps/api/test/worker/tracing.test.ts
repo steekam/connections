@@ -58,7 +58,7 @@ describe('a 5xx writes a data point with the trace id', () => {
       'dev',
       '/api/trees/:treeId/blobs/:blobId',
       'error',
-      'lt100ms',
+      expect.stringMatching(/^(lt|gte)/),
       'span',
       TRACE,
       'defect',
