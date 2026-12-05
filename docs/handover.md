@@ -1,7 +1,21 @@
-# Handover, 2026-11-30
+# Handover, 2026-11-30 (updated 2026-12-05)
 
 Where Tawi stands after the live proof run, and what is left. Start with `docs/brief.md` for the
 decisions; this page is the short version.
+
+## Update, 2026-12-05
+
+- **Screen-load flake fixed at the cause and deployed** (commit `068714b`). Every lazy screen was a bare
+  `import()`: one dropped fetch left a blank page, and Safari/WebKit remembers a failed script until
+  the page reloads, which is why the WebKit sign-up test sometimes never saw its first field. Screens
+  now retry once, and if that fails the app shows "This page did not load" with **Try again** (a
+  reload). Tests: `apps/app/test/retry-import.test.ts` and `e2e/tests/screens-load.spec.ts`.
+- **Re-verified, not trusted:** after the interrupted run, format, lint, typecheck, unit tests and
+  build were re-run clean, and the e2e suite five times (4 of 5 fully green; the one failure was the
+  undo test below). The live bundle hash equals the tested build.
+- **Still flaky:** WebKit `family.spec.ts` "the last changes can be undone one after another from the
+  menu" fails about 1 run in 5 (undo tapped, count unchanged after 5 s). A worker is diagnosing it.
+- Guides (above) are being written; see `docs/guides/` and the site's Help pages once merged.
 
 ## Live now
 
