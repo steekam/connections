@@ -139,8 +139,7 @@ const open = (opened: TreeDocs): void => {
     channel.onmessage = async () => {
       if (shared) return
       await repo.mergeStored(treeId, opened)
-      session?.reload()
-      publish()
+      if (session?.reload()) publish()
     }
   }
   publish()
@@ -226,8 +225,7 @@ export const attachShared = (engine: TreeDocs, rights: { mayEdit: () => boolean 
 
 /** Reads the tree again after another device's changes arrived. */
 export const reloadShared = (): void => {
-  session?.reload()
-  publish()
+  if (session?.reload()) publish()
 }
 
 /** Reloading is the surest way to forget every key and every name. */

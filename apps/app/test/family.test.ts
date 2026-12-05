@@ -55,6 +55,27 @@ test('a refused change writes nothing', () => {
   expect(names(tree.state)).toEqual(['Akoth'])
 })
 
+test('reading the tree again says whether anything changed', () => {
+  const docs = createTreeDocs(emptyTree('Family'))
+  const tree = createTreeSession(
+    docs,
+    () => {},
+    () => ({ by: FIXTURE_ACCOUNT, at: FIXTURE_INSTANT }),
+  )
+  const state = tree.state
+  expect(tree.reload()).toBe(false)
+  expect(tree.state).toBe(state)
+  // Another device's change arrives in the documents, not through this session.
+  const elsewhere = createTreeSession(
+    docs,
+    () => {},
+    () => ({ by: FIXTURE_ACCOUNT, at: FIXTURE_INSTANT }),
+  )
+  elsewhere.commit((s) => addPerson(s, named('Akoth')))
+  expect(tree.reload()).toBe(true)
+  expect(names(tree.state)).toEqual(['Akoth'])
+})
+
 const whole = (docs: TreeDocs): DocUpdate[] => [
   { name: 'main', update: encodeDoc(docs.main) },
   { name: 'details', update: encodeDoc(docs.details!) },

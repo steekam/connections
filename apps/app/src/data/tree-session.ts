@@ -51,9 +51,15 @@ export const createTreeSession = (
     get state(): TreeState {
       return state
     },
-    /** Re-reads after another tab or device changed the document. Nothing needs saving. */
-    reload(): void {
-      state = readTree(target).state
+    /**
+     * Re-reads after another tab or device changed the document. Nothing needs saving. False when
+     * the tree reads the same, so that the screens are not drawn again for nothing.
+     */
+    reload(): boolean {
+      const next = readTree(target).state
+      if (JSON.stringify(next) === JSON.stringify(state)) return false
+      state = next
+      return true
     },
     /**
      * Carries on in other documents holding the same family, so that what was done before can
