@@ -175,6 +175,7 @@ export const openFamily = async (
   }
   setRecord(device)
   setStatus('ready')
+  void import('../cross/boot').then((m) => m.bootCross())
 }
 
 /** The open vault, for the sync engine's own rows. */

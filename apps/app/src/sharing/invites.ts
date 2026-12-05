@@ -29,7 +29,7 @@ import {
 import { createSyncStore } from '../data/sync-store'
 import type { PendingInvite, PendingJoin } from '../data/tree-repo'
 import { db, deviceRecord, family, familyVault, saved, updateDevice } from '../state/family'
-import { caughtUp, engine, fetchMembership, setMemberName, startSync } from './live'
+import { caughtUp, engine, fetchMembership, setMemberName, startSync, stopSync } from './live'
 
 export type Role = PendingInvite['role']
 
@@ -417,10 +417,19 @@ export const askToJoin = async (join: PendingJoin): Promise<'pending' | 'decline
     treeId,
     me: { accountId: me.accountId, identities: [identity] },
   })
-  updateDevice({ treeId: treeId as never, shared: true, join: undefined })
+  const others = await (await import('../cross/actions')).holdOpenFamily(treeId)
+  updateDevice({
+    treeId: treeId as never,
+    shared: true,
+    join: undefined,
+    ...(others ? { others } : {}),
+  })
   await saved()
   // The record's signal settles before the engine reads it.
   await new Promise((resolve) => setTimeout(resolve, 0))
+  // A family that was already syncing steps aside for the one just joined.
+  if (others?.length) await stopSync()
   await startSync()
+  void import('../cross/boot').then((m) => m.bootCross())
   return 'joined'
 }

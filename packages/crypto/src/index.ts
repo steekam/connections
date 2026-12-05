@@ -247,3 +247,10 @@ export {
   encryptBackup,
   inspectBackup,
 } from './backup'
+export {
+  refKeysOf,
+  sealRemoteRef,
+  openRemoteRef,
+  type RefKeys,
+  type RemoteRef,
+} from './same-as-ref'

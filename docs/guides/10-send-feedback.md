@@ -50,4 +50,6 @@ Tap **Done**.
 
 - If Tawi cannot send your message, it shows an address to send it to yourself. We have not confirmed that every message reaches us by email, so a second note to the person who gave you Tawi is welcome.
 
+Next: [Link the same person across families](11-link-the-same-person-across-families.md)
+
 Back to [the index](README.md)

@@ -26,7 +26,12 @@ export type DeviceRecord = {
   invites?: PendingInvite[]
   /** An invite being joined: waiting for an owner to say yes. */
   join?: PendingJoin
+  /** Other families this phone can read, besides the open one (cross-family links). */
+  others?: HeldFamily[]
 }
+
+/** A family this phone held before another one was opened: read-only, as last seen. */
+export type HeldFamily = { treeId: TreeId; title: string; shared: boolean }
 
 /** What the invite said, kept because the link works only once. */
 export type PendingJoin = {

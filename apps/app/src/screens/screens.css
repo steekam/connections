@@ -739,3 +739,61 @@
 .sent-details dd {
   margin: 0;
 }
+
+/* ---------- Other families: matches, compare card, link status ---------- */
+.row-with-action {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 72px;
+  padding: var(--space-3) var(--space-4);
+}
+
+.match-pair {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.match-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.match-card h2 {
+  font-size: var(--text-lg);
+}
+
+.match-family {
+  color: var(--color-text-muted);
+}
+
+.match-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-left: var(--space-5);
+}
+
+.standing {
+  font-weight: var(--weight-strong);
+}
+
+.standing-confirmed {
+  color: var(--color-success);
+}
+
+.standing-declined,
+.standing-disputed {
+  color: var(--color-danger);
+}
+
+@media (min-width: 700px) {
+  .match-pair {
+    grid-template-columns: 1fr 1fr;
+  }
+}

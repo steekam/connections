@@ -1,6 +1,8 @@
 /** "How are we related?" (screens.md 17). */
 import type { PersonId, Relationship, RelationshipReport } from '@tawi/domain'
 import { For, Show } from 'solid-js'
+import { merged, mergedFamily } from '../../cross/state'
+import { refName } from '../../cross/words'
 import { nameOf } from '../../data/words'
 import { useAnswer } from '../../finder/client'
 import { ancestorLines, howFarBack, pairNames, verdictSentence } from '../../finder/sentences'
@@ -8,6 +10,7 @@ import { Screen } from '../../shell/screen'
 import type { Family } from '../../state/family'
 import { Button } from '../../ui/button'
 import { Disclosure } from '../../ui/disclosure'
+import { STANDING_WORDS } from '../../cross/words'
 import { Chain } from './chain'
 import { NeedsFamily } from './needs-family'
 import { Notices } from './notices'
@@ -128,6 +131,26 @@ const Result = (props: {
   )
 }
 
+/** Said when the answer crosses into another family through a link not both families confirmed. */
+const LinkNotes = () => {
+  const unsure = () => (merged()?.used ?? []).filter((link) => link.standing !== 'confirmed')
+  return (
+    <Show when={unsure().length > 0}>
+      <section class="section" aria-labelledby="link-notes-title">
+        <h2 id="link-notes-title">Links not confirmed by both families</h2>
+        <For each={unsure()}>
+          {(link) => (
+            <p class="note">
+              {refName(link.a)} and {refName(link.b)} are treated as the same person.{' '}
+              {STANDING_WORDS[link.standing]}.
+            </p>
+          )}
+        </For>
+      </section>
+    </Show>
+  )
+}
+
 const Body = (props: { family: Family }) => {
   const pair = usePair(() => props.family)
   const question = () => {
@@ -158,6 +181,9 @@ const Body = (props: { family: Family }) => {
       <Show when={pair().a && pair().a === pair().b}>
         <p role="status">Choose two different people.</p>
       </Show>
+      <Show when={merged()}>
+        <LinkNotes />
+      </Show>
       <Show when={current()} keyed>
         {(answered) => (
           <Result
@@ -174,7 +200,7 @@ const Body = (props: { family: Family }) => {
 
 const Finder = () => (
   <NeedsFamily title="How are we related?" parent="/connections" tab="connections">
-    {(family) => <Body family={family()} />}
+    {(family) => <Body family={mergedFamily() ?? family()} />}
   </NeedsFamily>
 )
 

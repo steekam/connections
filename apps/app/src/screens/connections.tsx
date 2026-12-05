@@ -1,13 +1,12 @@
-/**
- * The Connections tab: the two checks that work inside one family. Cross-family matching, groups
- * and shared trees are not built, so they are not offered here.
- */
+/** The Connections tab: the two checks, and the families shared with this one. */
+import { Show } from 'solid-js'
+import { hasOtherFamilies, matchList } from '../cross/state'
 import { Screen } from '../shell/screen'
 import { List, ListRow } from '../ui/list'
 
 export const Connections = () => (
   <Screen title="Connections" parent="/" tab="connections">
-    <p>Choose what you want to know. Both checks use only the people recorded in this family.</p>
+    <p>Choose what you want to know.</p>
     <List>
       <ListRow
         href="/connections/finder"
@@ -19,6 +18,17 @@ export const Connections = () => (
         title="Couple check"
         detail="Before a marriage: are we related?"
       />
+      <Show when={hasOtherFamilies()}>
+        <ListRow
+          href="/connections/families"
+          title="Other families"
+          detail={
+            matchList().length > 0
+              ? `${matchList().length} possible matches to look at`
+              : 'Families shared with you, and people in both'
+          }
+        />
+      </Show>
     </List>
   </Screen>
 )
