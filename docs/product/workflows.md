@@ -30,7 +30,7 @@ Target: a new user has 8–12 people (self, parents, grandparents, partner, chil
 
 Rules: every step has Skip; "I don't know" creates an Unknown placeholder only if the user continues upward from it; a helper can fill it in while the elder talks.
 
-**E2EE friction:** none visible; everything is local until sync. Encryption runs in a worker so typing never lags.
+**E2EE friction:** none visible. Typing is saved on the phone first; the first change also sends the family to the server as a one-member tree, locked with the person's own keys, and later changes follow as sealed updates. Encryption runs in a worker so typing never lags.
 
 ## 3. Add a person by voice (later, not in MVP)
 
@@ -118,10 +118,10 @@ Deferred by brief decision 11. The future flow is: record → process (on device
    - **Other device:** old device shows "Approve new phone?" with a code; new device scans QR. Keys transfer encrypted device to device.
    - **Recovery kit:** scan QR on the printed kit, or type the 24 words with autocomplete.
    - **Trusted relatives:** ask 3 of the 5 relatives chosen earlier to help; each releases a share of the key after a waiting time. See "Trusted-relative recovery" below.
-3. Trees download and decrypt. "Welcome back."
+3. Every family the account owns downloads from the server and decrypts, shared families included, with no backup file. The account's vault holds the newest membership-log head of each tree, so the phone refuses a server log that forks or rolls back. "Welcome back."
 4. Prompt: "Your old phone is gone? Remove it" (revokes that device's access).
 
-**E2EE friction:** this is the worst one. A lost phone plus a lost kit means lost data. Softening: (a) push "Add another device" early, (b) social recovery as the elder default because families are the natural safety net, (c) for shared trees, the data is not truly lost: relatives can re-share to a new account; say so on the dead-end screen.
+**E2EE friction:** a lost phone is no longer a lost family: the server holds every family as ciphertext, so any one of the passkey, the password or the recovery page brings everything back. Only losing all three loses the family, and nobody, including the Tawi team, can open it then. The backup file stays as an extra copy. Softening: (a) push "Add another device" early, (b) social recovery as the elder default because families are the natural safety net, (c) for shared trees, the data is not truly lost: relatives can re-share to a new account; say so on the dead-end screen.
 
 ### Trusted-relative recovery
 

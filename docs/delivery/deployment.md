@@ -78,11 +78,12 @@ If groups or presence need more DO classes later, add them with new `migrations`
 
 ### D1, which stores metadata only
 
-`apps/api/migrations/` is the authority for table shapes. The tables fall into four groups:
+`apps/api/migrations/` is the authority for table shapes. The tables fall into five groups:
 
 - **Accounts:** `accounts`, `password_logins`, `passkeys`, `devices`, `device_certificates`, `device_pairings`, `account_identities`, `sessions`. Public keys and wrapped key bundles are ciphertext; the plaintext email lives in `account_emails`, apart from the account row, so deleting it does not break the account.
 - **Recovery:** `recovery_kits`, `recovery_shares`, `recovery_requests`, `recovery_responses`. Recovery routes answer 404 in the pilot.
 - **Trees:** `trees`, `tree_members`, `tree_key_wraps`, `tree_keyrings`, `tree_group_grants`, `membership_log`, `groups`, `group_members`, `group_key_wraps`. `membership_log` is the signed hash chain the readers and `checkLogAppend` check.
+- **Account vault:** `account_vaults`, one sealed record and a version per account (migration 0006). It holds each tree's newest verified membership-log head, sealed under the account's vault key. The server writes it only when the caller's expected version matches (compare-and-set), cannot read it, and can at worst hand back an older one, which the phone detects.
 - **Other:** `invites`, `invite_redemptions`, `blobs`, `auth_failures`, `webauthn_challenges`, `feedback`.
 
 Migrations are plain SQL files in `apps/api/migrations/NNNN_name.sql` and are applied with `wrangler d1 migrations apply`. The rules:
@@ -195,6 +196,38 @@ The device of each member also holds a full encrypted copy of the tree, which is
 - **Metrics:** Workers Analytics Engine with small, low-cardinality labels: sign-ups per day, sync errors by code, p95 sync latency, and the storage per tree as a histogram.
 - **Client errors:** the app posts error reports to `/api/telemetry`, a first-party endpoint, holding only the error code, app version and stack with file and line numbers. Messages are stripped because they could include user text. The user can turn this off in Settings. No Sentry SDK is used, because it would be a third-party script.
 - **Alerts:** Cloudflare notifications on Worker error rate and spend thresholds. Set a Workers spending limit as a backstop.
+
+## Free-plan budget for a few hundred families
+
+Every family is now kept on the server from the day it is made, so the free plan has to carry all of them, not only the shared ones. The limits below are Cloudflare's published Workers Free limits (checked 2026-12-05 against the Workers, D1 and Durable Objects pricing pages). Daily limits reset at 00:00 UTC, and past a limit that kind of operation fails until then.
+
+| Resource | Free limit | Where Tawi uses it |
+|---|---|---|
+| Worker requests | 100,000 a day | Each API call. Static assets and the service worker's cache do not count. |
+| Durable Object requests | 100,000 a day | One for each socket opened, plus incoming socket messages at 20 to 1. |
+| D1 rows written | 100,000 a day | Sessions, devices, `trees`, `tree_members` (rewritten by `mirror()` whenever the membership log changes), `account_vaults`. |
+| D1 rows read | 5 million a day | Access checks and the tree list. |
+| DO SQLite rows written | 100,000 a day, shared by all `TreeSync` objects | `log`, `envelopes`, `streams`, `wraps`. Each index counts as an extra row. |
+| DO SQLite storage | 5 GB in all | The sealed envelopes of every tree. |
+| D1 storage | 5 GB in all | Metadata only. |
+| R2 | 10 GB, 1 million writes and 10 million reads a month | Blobs only; no photos are built yet, so near zero. |
+
+**Assumptions.** 300 families, 1.5 phones each, every family active every day (a deliberately high rate). A family holds 500 people, about 2 MB of sealed envelopes once padded. A day of use is one unlock per phone and about 20 sealed updates, because the engine batches edits for 500 ms (`flushWindow`).
+
+**Arithmetic, per day.**
+
+- Worker requests: 450 unlocks × about 15 calls (sign in, vault read and write, tree list, key wraps, log fetch, socket upgrade) = 6,750, about 7% of the limit.
+- DO requests: 450 sockets + 300 families × 20 updates ÷ 20 = 750, under 1%.
+- D1 rows written: 450 unlocks × 4 rows (session, device, vault, sign-in bookkeeping) = 1,800. The vault is written once per verified head change, not once per edit.
+- DO rows written: 300 families × 20 updates × 3 rows (envelope plus its indexes) = 18,000, 18% of the limit. This is the figure to watch. Three times the usual editing still fits at 54,000.
+- DO storage: 300 × 2 MB = 600 MB, 12% of 5 GB. D1 storage is a few MB.
+- DO duration: sockets hibernate, so only the milliseconds spent handling a message count.
+
+**The first upload.** A family made before this change goes up once, at the next unlock: one `trees.create` (1 `trees` row, 1 `tree_members` row, 3 rows from `mirror()`, a handful in the DO) plus its history cut into sealed 64 KB pieces, about 30 envelopes for 2 MB, so about 100 DO rows. 300 families uploading on one day add 30,000 DO rows written and about 2,400 D1 rows. Together with a normal day that stays under 100,000.
+
+**What `mirror()` costs.** It rewrites the member list in D1 (one update, one delete, one insert per member) only when the membership log changes, never on an ordinary edit. A one-member family pays 3 rows once.
+
+**When to move.** Past about 600 families, or when the Workers dashboard shows DO rows written above 60,000 on an ordinary day, move to the $5 Paid plan. The cost table above already assumes it.
 
 ## Cost estimate
 
