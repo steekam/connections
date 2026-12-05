@@ -92,6 +92,10 @@ run = "node scripts/deploy.mjs site"
 description = "Needs clean pushed main with green CI: deploy app and site, then smoke. --dry-run stops before the CI wait"
 run = "bash scripts/release.sh"
 
+[tasks.smoke]
+description = "Checks the live app after a deploy (SMOKE_URL, default app.tawi.steekam.me). Leaves one smoke- test account; SMOKE_SIGNUP=0 skips it"
+run = "pnpm --filter e2e exec playwright test -c smoke.config.ts"
+
 [tasks."video:walkthroughs"]
 depends = ["build"]
 run = "pnpm --filter e2e exec playwright test -c flashwright.config.ts --project=walkthrough"
