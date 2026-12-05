@@ -1,15 +1,6 @@
 import { useNavigate } from '@solidjs/router'
-import {
-  personDetails,
-  removeRecord,
-  standingOf,
-  tombstone,
-  type PersonId,
-  type PersonRef,
-} from '@tawi/domain'
-import { createMemo, For, onSettled, Show } from 'solid-js'
-import { allLinks, openTreeId } from '../cross/state'
-import { familyTitle, refName, STANDING_WORDS } from '../cross/words'
+import { personDetails, removeRecord, tombstone, type PersonId } from '@tawi/domain'
+import { createMemo, For, lazy, onSettled, Show } from 'solid-js'
 import { tieToMe } from '../finder/client'
 import { lifeYears, momentLine } from '../data/format'
 import { openIssues, peopleInIssue, relativeGroups } from '../data/relatives'
@@ -23,6 +14,8 @@ import type { MenuAction } from '../ui/menu'
 import { WithPerson } from './guards'
 import { PersonRow, toneOf } from './person-row'
 import { ReviewCard } from './review-card'
+
+const OtherFamilies = lazy(() => import('./cross/person-links'))
 
 const facts = (family: Family, id: PersonId): string[] => {
   const person = family.state.persons[id]!
@@ -70,16 +63,6 @@ const PersonScreen = (props: { id: PersonId; family: Family }) => {
       removeRecord(s, 'person', props.id, tombstone(createdBy, createdAt)),
     )
   }
-
-  const otherFamilies = () =>
-    allLinks().flatMap((link) => {
-      const standing = standingOf(link.sides)
-      if (standing === 'cancelled') return []
-      const here = (ref: PersonRef) => ref.treeId === openTreeId() && ref.personId === props.id
-      if (here(link.a)) return [{ other: link.b, standing }]
-      if (here(link.b)) return [{ other: link.a, standing }]
-      return []
-    })
 
   const menu = (): MenuAction[] => [
     { label: 'Change family links', href: `${base()}/links` },
@@ -155,22 +138,7 @@ const PersonScreen = (props: { id: PersonId; family: Family }) => {
         )}
       </For>
 
-      <Show when={otherFamilies().length > 0}>
-        <section class="section" aria-labelledby="other-families-title">
-          <h2 id="other-families-title">Also in other families</h2>
-          <List>
-            <For each={otherFamilies()}>
-              {(link) => (
-                <ListRow
-                  href="/connections/links"
-                  title={refName(link.other)}
-                  detail={`${familyTitle(link.other.treeId)} · ${STANDING_WORDS[link.standing]}`}
-                />
-              )}
-            </For>
-          </List>
-        </section>
-      </Show>
+      <OtherFamilies id={props.id} />
 
       <section class="section" aria-label="Notes">
         <h2>Notes</h2>

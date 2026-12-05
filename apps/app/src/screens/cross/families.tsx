@@ -1,7 +1,7 @@
 /** "Other families": the families this phone can read besides the open one, and what to do next. */
 import { For, Show } from 'solid-js'
 import { refreshFamily } from '../../cross/actions'
-import { allLinks, hasOtherFamilies, matchList, readableTrees } from '../../cross/state'
+import { hasOtherFamilies, matchList, readableTrees, vaultDoc } from '../../cross/state'
 import { Screen } from '../../shell/screen'
 import { deviceRecord } from '../../state/family'
 import { Button } from '../../ui/button'
@@ -9,6 +9,8 @@ import { EmptyState } from '../../ui/empty-state'
 import { List, ListRow } from '../../ui/list'
 import { showToast } from '../../ui/toast'
 import { WithFamily } from '../guards'
+
+const vaultLinks = () => Object.values(vaultDoc().proposals)
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 
@@ -68,7 +70,9 @@ export const OtherFamilies = () => (
                 )}
               </For>
             </List>
-            <List label="What you can do">
+          </Show>
+          <List label="What you can do">
+            <Show when={hasOtherFamilies()}>
               <ListRow
                 href="/connections/matches"
                 title="Possible matches"
@@ -78,18 +82,18 @@ export const OtherFamilies = () => (
                     : `${matchList().length} ${plural(matchList().length, 'person', 'people')} may be in both families`
                 }
               />
-              <ListRow
-                href="/connections/approvals"
-                title="Waiting for your answer"
-                detail="Same-person links another family asks you to confirm"
-              />
-              <ListRow
-                href="/connections/links"
-                title="Links you proposed"
-                detail={`${allLinks().length} ${plural(allLinks().length, 'link', 'links')}`}
-              />
-            </List>
-          </Show>
+            </Show>
+            <ListRow
+              href="/connections/approvals"
+              title="Waiting for your answer"
+              detail="Same-person links another family asks you to confirm"
+            />
+            <ListRow
+              href="/connections/links"
+              title="Links you proposed"
+              detail={`${vaultLinks().length} ${plural(vaultLinks().length, 'link', 'links')}`}
+            />
+          </List>
         </Screen>
       )
     }}

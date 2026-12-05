@@ -1,8 +1,9 @@
 /** The Connections tab: the two checks, and the families shared with this one. */
-import { Show } from 'solid-js'
-import { hasOtherFamilies, matchList } from '../cross/state'
+import { lazy } from 'solid-js'
 import { Screen } from '../shell/screen'
 import { List, ListRow } from '../ui/list'
+
+const OtherFamiliesRow = lazy(() => import('./cross/connections-row'))
 
 export const Connections = () => (
   <Screen title="Connections" parent="/" tab="connections">
@@ -18,17 +19,7 @@ export const Connections = () => (
         title="Couple check"
         detail="Before a marriage: are we related?"
       />
-      <Show when={hasOtherFamilies()}>
-        <ListRow
-          href="/connections/families"
-          title="Other families"
-          detail={
-            matchList().length > 0
-              ? `${matchList().length} possible matches to look at`
-              : 'Families shared with you, and people in both'
-          }
-        />
-      </Show>
+      <OtherFamiliesRow />
     </List>
   </Screen>
 )

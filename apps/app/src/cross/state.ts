@@ -2,10 +2,8 @@
  * The families this phone can read besides the open one, the user's private same-person records,
  * and the merged graph and possible matches built from them. All of it is computed on this phone.
  */
-import { openRemoteRef, type RefKeys } from '@tawi/crypto'
+import type { RefKeys } from '@tawi/crypto'
 import {
-  buildMergedGraph,
-  collectLinks,
   emptyVault,
   indexTree,
   pairKey,
@@ -16,7 +14,7 @@ import {
   type SameAsLink,
   type TreeId,
 } from '@tawi/domain'
-import { findMatches, type MatchCandidate } from '@tawi/search'
+import type { MatchCandidate } from '@tawi/search'
 import { createMemo, createSignal } from 'solid-js'
 import { deviceRecord, family, familyVault, db, updateDevice } from '../state/family'
 import { createCrossStorage, type FamilySnapshot } from './storage'
@@ -31,6 +29,11 @@ export { ready, snapshots, vaultDoc, extraLinks }
 
 let loading: Promise<void> | undefined
 
+/** The crypto and matching code is large, so it loads only once another family exists. */
+type Heavy = typeof import('./heavy')
+const [linking, setLinking] = createSignal<Heavy | undefined>()
+const heavy = () => import('./heavy')
+
 const storage = () => createCrossStorage(db, familyVault())
 
 /** Loads the vault document and the other families' snapshots, once per unlock. */
@@ -44,8 +47,13 @@ export const startCross = (): Promise<void> =>
       if (snapshot) found[held.treeId] = snapshot
     }
     setSnapshots(found)
+    if (found && Object.keys(found).length > 0) await loadHeavy()
     setReady(true)
   })())
+
+const loadHeavy = async (): Promise<void> => {
+  setLinking(await heavy())
+}
 
 export const changeVault = async (next: (vault: PersonalVault) => PersonalVault): Promise<void> => {
   const updated = next(vaultDoc())
@@ -100,6 +108,8 @@ const keysOf = (treeId: string): RefKeys | undefined => {
 
 /** The person a link points to, when this phone can read the other tree. */
 const unseal = (link: SameAsLink, treeId: TreeId): PersonRef | undefined => {
+  const openRemoteRef = linking()?.openRemoteRef
+  if (!openRemoteRef) return undefined
   for (const other of readableTrees()) {
     if (other.treeId === treeId) continue
     const keys = keysOf(other.treeId)
@@ -112,13 +122,14 @@ const unseal = (link: SameAsLink, treeId: TreeId): PersonRef | undefined => {
   return undefined
 }
 
-export const allLinks = createMemo((): LinkRecord[] =>
-  collectLinks({
-    vault: vaultDoc(),
-    trees: readableTrees(),
-    unseal,
-    extra: extraLinks(),
-  }),
+export const allLinks = createMemo(
+  (): LinkRecord[] =>
+    linking()?.collectLinks({
+      vault: vaultDoc(),
+      trees: readableTrees(),
+      unseal,
+      extra: extraLinks(),
+    }) ?? [],
 )
 
 export const setLinkEvidence = setExtraLinks
@@ -127,7 +138,7 @@ export const hasOtherFamilies = (): boolean => readableTrees().length > 1
 
 /** All readable families as one graph, or undefined when the phone holds only one. */
 export const merged = createMemo((): MergedGraph | undefined =>
-  hasOtherFamilies() ? buildMergedGraph(readableTrees(), allLinks()) : undefined,
+  hasOtherFamilies() ? linking()?.buildMergedGraph(readableTrees(), allLinks()) : undefined,
 )
 
 /** The merged graph in the shape the finder expects of a family. */
@@ -145,10 +156,12 @@ let matchTimer: ReturnType<typeof setTimeout> | undefined
 /** Looks for possible matches between the open family and the others, away from the click. */
 export const searchMatches = (): void => {
   clearTimeout(matchTimer)
-  matchTimer = setTimeout(() => {
+  matchTimer = setTimeout(async () => {
     const trees = readableTrees()
     const open = openTreeId()
     if (trees.length < 2 || !open) return setMatchList([])
+    if (!linking()) await loadHeavy()
+    const findMatches = linking()!.findMatches
     const vault = vaultDoc()
     const links = allLinks().map((l) => [l.a, l.b] as const)
     const found = findMatches({
