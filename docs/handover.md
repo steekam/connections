@@ -3,6 +3,25 @@
 Where Tawi stands after the live proof run, and what is left. Start with `docs/brief.md` for the
 decisions; this page is the short version.
 
+## Update, 2026-12-05 (shared-family limits)
+
+Three known limits of package B are closed (branch `fix/shared-trees-limits`, not deployed):
+
+1. **Second phone gets shared families.** The QR link now carries the shared tree's id, the newest
+   verified log head and who the holder is; the new phone fetches the log and keys from the server,
+   checks the log holds that head and opens the family without a backup. Phones that sign in by
+   password, passkey or recovery page (no old phone) still do not open shared trees.
+2. **Restore over a shared family.** Same family: the backup's missing records are added as one
+   ordinary, undoable edit; another family: refused. Rules in `docs/architecture/crypto-design.md` §11.
+3. **Duplicate conflict warning (P3).** Root cause was in the engine: a phone refused its own first
+   upload (written under pre-engine client ids) once per document. Fixed in `replica.ts`; the screen
+   no longer groups warnings.
+
+Tests: `packages/sync/test/engine.test.ts` ("client ids"), `packages/crypto/test/recovery.test.ts`
+(trees in the link), `apps/app/test/vault.test.ts`, `apps/app/test/restore-merge.test.ts`, and e2e
+`shared-warnings`, `shared-second-phone`, `shared-restore`. Still open: a backup of a shared family
+restored on a phone with no family creates an unshared local copy (it should open the shared tree).
+
 ## Update, 2026-12-05
 
 - **Screen-load flake fixed at the cause and deployed** (commit `068714b`). Every lazy screen was a bare
@@ -62,9 +81,7 @@ Full pass/fail detail and screenshots: `docs/delivery/proof/2026-11-29/REPORT.md
    placeholder screens are gone, with their menu entries. Live since 2026-12-05.
 2. **The tree opens clipped (P2).** Names stay large on open, so a wide family is panned; the tree
    menu now offers **Show the whole tree**. Live since 2026-12-05.
-3. **Two "I have read this" buttons (P3).** Still open: the share screen can show the same conflict
-   warning twice, once for each stale client id. The screen now groups identical warnings, so the
-   person sees one; the duplicate still comes from the engine.
+3. **Two "I have read this" buttons (P3).** Fixed in the engine, see the update above.
 
 ## Guides (done)
 
@@ -81,9 +98,9 @@ on the landing site and into the tester copies in `docs/guides/`. Edit the sourc
    tested across two trees on one account.
 3. **Second phone linking needs a real-phone test.** A headless browser cannot scan the QR. The
    same applies to a completed recovery and to install on a real iPhone and Android.
-4. **Known package B limits:** a second phone of the same account does not get shared trees; a
-   backup cannot be restored over a shared tree; only the inviting phone can approve; a very large
-   first publish may not fit.
+4. **Known package B limits:** only the inviting phone can approve; a very large first publish may
+   not fit; a phone that signs in without an old phone (password, passkey, recovery page) does not
+   open shared trees.
 
 ## Housekeeping
 
