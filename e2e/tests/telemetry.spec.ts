@@ -11,7 +11,12 @@ const logFile = new URL(
   import.meta.url,
 )
 
-test('the trace id on a request is on the server log line for it', async ({ page }) => {
+test('the trace id on a request is on the server log line for it', async ({
+  page,
+  browserName,
+}) => {
+  // WebKit talks to the https server, whose log is another file; chromium covers this.
+  test.skip(browserName !== 'chromium', 'read from the http server log')
   // A server that was already running when the tests began has no log for us to read.
   test.skip(!existsSync(logFile), 'the dev server was not started by this run')
   const headers: string[] = []
