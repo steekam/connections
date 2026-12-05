@@ -12,7 +12,7 @@ import {
   startFamily,
 } from './shared-family'
 
-test('a second phone linked by QR opens the shared family and syncs both ways', async ({
+test('a second phone linked by QR opens the shared family and syncs both ways @multi', async ({
   page,
   browser,
 }) => {

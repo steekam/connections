@@ -31,7 +31,9 @@ test('the family tab opens the tree around the phone owner, with large names', a
   await expect(page.getByRole('heading', { level: 1, name: 'Ochieng family' })).toBeVisible()
   await expect(card(page, 'otieno')).toBeInViewport({ ratio: 1 })
   await expect(card(page, 'otieno')).toHaveAccessibleName(/^Otieno Ochieng\. You\. born 1949/)
-  const name = await card(page, 'otieno').locator('.chart-name').boundingBox()
+  const nameLine = card(page, 'otieno').locator('.chart-name')
+  await expect(nameLine).toBeVisible()
+  const name = await nameLine.boundingBox()
   expect(name!.height).toBeGreaterThanOrEqual(18)
 })
 

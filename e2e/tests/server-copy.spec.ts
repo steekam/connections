@@ -68,7 +68,7 @@ test('a private family comes back from the recovery page, with no backup file', 
   await sees(page, 'Chege')
 })
 
-test('a shared family comes back with the password, and still syncs with the others', async ({
+test('a shared family comes back with the password, and still syncs with the others @multi', async ({
   page,
   browser,
 }) => {

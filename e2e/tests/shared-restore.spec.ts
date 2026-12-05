@@ -16,7 +16,7 @@ import {
   startFamily,
 } from './shared-family'
 
-test('a backup with someone the shared family lacks adds them once, and nobody else', async ({
+test('a backup with someone the shared family lacks adds them once, and nobody else @multi', async ({
   page,
   browser,
   problems,
@@ -69,7 +69,7 @@ test('a backup with someone the shared family lacks adds them once, and nobody e
   ).toBeVisible({ timeout: 30_000 })
 })
 
-test('a backup of another family is refused, and the shared family stays as it was', async ({
+test('a backup of another family is refused, and the shared family stays as it was @multi', async ({
   page,
   browser,
 }) => {

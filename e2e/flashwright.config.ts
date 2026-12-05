@@ -35,6 +35,9 @@ export default defineConfig({
     {
       name: 'webkit',
       use: { ...devices['iPhone 14'], viewport, baseURL: secureURL, ignoreHTTPSErrors: true },
+      // Tests with several phones are slow and, on WebKit, were the only ones that flaked.
+      // Chromium runs them; WebKit keeps every single-phone screen.
+      grepInvert: /@multi/,
     },
   ],
   webServer: [

@@ -185,7 +185,9 @@ export const openFamily = async (
   // A family made before it was kept on the server goes up once, before the screens open.
   if (!device.shared && device.treeId) await uploadFirst()
   setStatus('ready')
-  void import('../cross/boot').then((m) => m.bootCross())
+  void import('../cross/boot')
+    .then((m) => m.bootCross())
+    .catch((error: unknown) => console.warn(error))
 }
 
 const keepOnServer = async (): Promise<void> => {
@@ -334,9 +336,9 @@ export const setMe = (meId: PersonId): void => {
   // Kept in the account's vault, so a phone that brings the family back knows who is who.
   if (device.shared && device.treeId) {
     const treeId = device.treeId
-    void import('../sharing/server-vault').then((vault) =>
-      vault.recordHead(treeId, undefined, meId),
-    )
+    void import('../sharing/server-vault')
+      .then((vault) => vault.recordHead(treeId, undefined, meId))
+      .catch((error: unknown) => console.warn(error))
   }
 }
 

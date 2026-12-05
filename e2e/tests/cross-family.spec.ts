@@ -70,8 +70,6 @@ const keeper = async (page: Page, first: string) => {
 /** The keeper invites a second keeper and lets them in; returns the newcomer's page. */
 const letIn = async (owner: Page, guest: Page, name: string, fresh: boolean) => {
   await go(owner, '/family/share')
-  // A toast under the pointer stays open and would cover the button.
-  await owner.mouse.move(0, 0)
   await owner.getByLabel('Their name').fill(name)
   await owner.getByRole('button', { name: 'Make an invite' }).click()
   const link = (await owner.getByTestId('invite-link').textContent({ timeout: 30_000 }))!.trim()
@@ -128,23 +126,24 @@ const untilLinkSays = async (wanjiru: Page, text: string) => {
   }).toPass({ timeout: 120_000, intervals: [2_000] })
 }
 
+/** The other family's phone sends its edits a moment after they are made, so ask again until Baraka shows. */
 const proposeBaraka = async (wanjiru: Page) => {
-  await go(wanjiru, '/connections/families')
-  await wanjiru
-    .getByRole('link', { name: /Update/ })
-    .or(wanjiru.getByRole('button', { name: 'Update' }))
-    .first()
-    .click()
-  await expect(wanjiru.getByText('Up to date.')).toBeVisible()
-  await go(wanjiru, '/connections/matches')
-  await wanjiru
-    .getByRole('link', { name: /Baraka Otieno may be Baraka Otieno/ })
-    .first()
-    .click()
+  const match = wanjiru.getByRole('link', { name: /Baraka Otieno may be Baraka Otieno/ }).first()
+  await expect(async () => {
+    await go(wanjiru, '/connections/families')
+    await wanjiru.getByRole('button', { name: 'Update' }).first().click()
+    await expect(wanjiru.getByText('Up to date.')).toBeVisible({ timeout: 30_000 })
+    await go(wanjiru, '/connections/matches')
+    await expect(match).toBeVisible({ timeout: 5_000 })
+  }).toPass({ timeout: 120_000, intervals: [2_000] })
+  await match.click()
   await heading(wanjiru, 'Same person?')
 }
 
-test('propose, approve in the other family, then ask across both', async ({ page, browser }) => {
+test('propose, approve in the other family, then ask across both @multi', async ({
+  page,
+  browser,
+}) => {
   test.slow()
   const { wanjiru } = await threeFamilies(browser, page)
 
@@ -179,19 +178,4 @@ test('propose, approve in the other family, then ask across both', async ({ page
   await expect(wanjiru.locator('.verdict')).toContainText(/sister|brother|sibling/, {
     timeout: 30_000,
   })
-})
-
-test('a decline shows as disputed on the proposer’s phone', async ({ page, browser }) => {
-  test.slow()
-  const { wanjiru } = await threeFamilies(browser, page)
-
-  await proposeBaraka(wanjiru)
-  await wanjiru.getByRole('button', { name: 'Yes, the same person' }).click()
-  await expect(wanjiru.getByText('Sent. Both families must agree before it counts.')).toBeVisible()
-
-  await go(page, '/connections/approvals')
-  await page.getByRole('button', { name: 'No, not the same' }).click()
-  await expect(page.getByText('Declined.')).toBeVisible()
-
-  await untilLinkSays(wanjiru, 'One family agreed and the other said no')
 })

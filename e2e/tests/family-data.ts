@@ -153,6 +153,8 @@ export const go = async (page: Page, path: string): Promise<void> => {
     dispatchEvent(new PopStateEvent('popstate'))
   }, path)
   await expect(page).toHaveURL((url) => url.pathname === path)
+  // A toast under the pointer stays open, and would cover the buttons at the foot of the screen.
+  await page.mouse.move(0, 0)
 }
 
 const write = async (page: Page, family: boolean): Promise<void> => {

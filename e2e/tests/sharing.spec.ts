@@ -3,7 +3,7 @@ import { go } from './family-data'
 import { expect, test } from './fixtures'
 import { addPerson, heading, makeAccount, PASSWORD, phone, sees } from './shared-family'
 
-test('invite, approve, sync both ways, then remove', async ({ page, browser }) => {
+test('invite, approve, sync both ways, then remove @multi', async ({ page, browser }) => {
   test.slow()
   await page.goto('/sign-up')
   await makeAccount(page, 'Amina')

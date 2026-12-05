@@ -17,9 +17,16 @@ export const test = base.extend<{ problems: string[]; address: void }>({
   problems: [
     async ({ page, baseURL }, use) => {
       const problems: string[] = []
-      page.on('pageerror', (error) => problems.push(String(error)))
+      // The app asks whether its session is still open (a 401 is the answer), and sends the locked
+      // copy of the family in the background. WebKit reports a refused or cut-off fetch of either
+      // as an error message or as a page error.
+      const expected = (text: string) =>
+        /\/api\/(accounts\/me|trees\b).*access control checks/.test(text)
+      page.on('pageerror', (error) => {
+        if (!expected(String(error))) problems.push(String(error))
+      })
       page.on('console', (message) => {
-        if (message.type() === 'error') problems.push(message.text())
+        if (message.type() === 'error' && !expected(message.text())) problems.push(message.text())
       })
       page.on('request', (request) => {
         const url = request.url()

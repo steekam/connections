@@ -439,7 +439,9 @@ export const askToJoin = async (join: PendingJoin): Promise<'pending' | 'decline
   // A family that was already syncing steps aside for the one just joined.
   if (others?.length) await stopSync()
   await startSync()
-  void import('../cross/boot').then((m) => m.bootCross())
+  void import('../cross/boot')
+    .then((m) => m.bootCross())
+    .catch((error: unknown) => console.warn(error))
   return 'joined'
 }
 
