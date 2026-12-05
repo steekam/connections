@@ -102,13 +102,6 @@ export const PersonIcon = () => (
   </Icon>
 )
 
-export const SpeakerIcon = () => (
-  <Icon>
-    <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z" />
-    <path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />
-  </Icon>
-)
-
 export const WarningIcon = () => (
   <Icon>
     <path d="M10.3 4.4 2.8 17.5a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.4a2 2 0 0 0-3.4 0Z" />

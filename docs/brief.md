@@ -118,6 +118,8 @@ People sign up, build their family tree (by tapping or by talking), share it pri
 
 42. **Proof run done 2026-11-30; guides still owed.** The light proof run (item 40, part 1) was driven on the live site at phone width with agent-browser: sign-up, recovery page, a two-wife family, tree, search, finder, couple check, feedback, invite and approval, shared tree, edit sync, backup, restore up to the 24 words, the new-phone QR, and the recovery entry. Most passed; the report is `docs/delivery/proof/2026-11-29/REPORT.md`. Three fixes: "Start my family" opens the `/welcome/who` placeholder; the tree opens clipped at 390 px until "Smaller" is tapped; two duplicate `client-id` warnings appear after re-unlocking with a second phone in the family. Printing, cross-tree links and groups remain placeholders. The dual-purpose guides (item 40, part 2) are not written. Handover: `docs/handover.md`.
 
+42. **Read-aloud removed (user, 2026-12-05).** The "Read this to me" / "Read this page to me" feature (browser speech synthesis) is removed from the app: no menu item, no button, no `state/read-aloud.ts`. It had no tests of its own. The axe accessibility and 56px tap-target tests stay, since they check contrast, labels and target size rather than voice. Guides and the landing page must not mention read aloud. The spoken invite code (a code read over the phone) is a different thing and stays.
+
 ## Open decisions
 
 None right now. New questions go here.

@@ -10,7 +10,7 @@ These come from the brief's elder-friendly requirement and from Nielsen's heuris
 4. **Undo everywhere.** Every add, edit, delete and link shows a 10-second "Undone? Undo" bar. Deletes go to "Recently removed" for 30 days.
 5. **No dead ends.** Every empty state and error says what happened and offers one next step. Back always works; the header always shows where you are ("Kamau's family › Njoroge").
 6. **Offline is normal.** No screen blocks on network except sign-up, accepting an invite and joining a group. A small cloud icon in the header shows "Saved on this phone" or "Saved everywhere"; tapping it explains in one sentence.
-7. **Read aloud.** Every screen has a "Read this to me" option in the header menu (browser speech synthesis, on device).
+7. **No read aloud.** A "Read this to me" option was built and then removed on 2026-12-05 (user decision); the header menu holds writing size, feedback and undo only.
 
 ## Navigation map
 
@@ -32,7 +32,7 @@ These come from the brief's elder-friendly requirement and from Nielsen's heuris
    ▼              ▼             ▼                  ▼
 Tree view ◄──► Simple list   Search results   Settings
    │                            │             ├ Security & recovery kit
-   ▼                            ▼             ├ Text size, read aloud
+   ▼                            ▼             ├ Text size
 Person page ◄───────────────────┘             ├ Devices
    ├ Edit person                              ├ Recently removed
    ├ Add relative ──► Add person / Link existing
@@ -111,7 +111,7 @@ Format: **Purpose** · **Key elements** · **Primary action** · **Empty / error
 - **Key elements:** Photo, full name, other names (nickname, maiden, clan name); born/died with approximate dates ("about 1931", "1950s"); place; "How this person is related to you"; relatives grouped as in list view; notes; "Private details" section (e.g. birth parent of an adoptee), visible only to editors; "Same person as…" links; header menu: Edit, Remove, "Is this the same person as someone else?".
 - **Primary:** "Add a relative" (opens chooser: parent, partner, child, brother/sister).
 - **Empty:** Few details → "Add a photo", "Add when they were born" prompts, each skippable.
-- **Elder:** "Read this to me" reads the whole page, so an elder can check what a helper entered.
+- **Elder:** large text and one task per screen; a helper reads entries back aloud.
 
 ### 8. Add / edit person
 - **Purpose:** Create or change one person with the minimum required.
@@ -132,7 +132,7 @@ Format: **Purpose** · **Key elements** · **Primary action** · **Empty / error
 - **Key elements:** Header "Brian suggested 2 changes"; one card per change: "Add Zawadi as Brian's daughter", "Change Otieno's birth year from 1960 to about 1958"; each card shows who suggested it and when, the current value beside the proposed one, and "Yes, add" / "Change" / "Not right"; cards that match an existing person say "This looks like Mwangi already in your family" and default to linking, not creating.
 - **Primary:** "Add the ones I said yes to".
 - **Empty:** "Nothing to review."
-- **Elder:** Cards one at a time in Simple mode ("1 of 9"), read aloud.
+- **Elder:** Cards one at a time in Simple mode ("1 of 9").
 
 ### 11. Voice capture (later, not in MVP)
 Deferred by brief decision 11. When it comes, it is one screen with one large record button, a "Who is talking?" picker and a privacy line that matches the chosen processing mode. Its output is a set of suggestions that open in screen 10, so voice adds no new review UI.
@@ -142,7 +142,7 @@ Deferred by brief decision 11. When it comes, it is one screen with one large re
 - **Key elements:** One large box; fuzzy match on all names, tolerant of diacritics (Wanjikũ / Wanjiku), apostrophes (Ochieng' / Ochieng) and small spelling differences; results show name, years, parents' names and which tree; filter by tree.
 - **Primary:** Tap result → Person page.
 - **Empty:** "No one called 'Akoth' in the trees you can see. Add Akoth?"
-- **Elder:** Results read aloud; one result per row with photo.
+- **Elder:** One result per row with photo.
 
 ### 13. Share / invite
 - **Purpose:** Give a chosen relative access to a tree.
@@ -174,7 +174,7 @@ Deferred by brief decision 11. When it comes, it is one screen with one large re
 - **Key elements:** Two person pickers ("You" prefilled); result in one sentence ("Wanjiru is your second cousin once removed"); path drawn as a short vertical chain through the common ancestor(s); half-relations stated ("half second cousins: you share one great-grandparent, Njoroge, through different wives"); multiple paths listed if more than one; "unconfirmed" badge on any step that relies on a match nobody has confirmed, and "waiting for approval" on one that only the user has confirmed; limits line ("Your tree goes back 4 generations, Kevin's 3").
 - **Primary:** "Check".
 - **Empty/none:** "No connection found in the trees you can see. That doesn't mean you aren't related; it means these trees don't show it." Suggest: "Ask an elder about [person]" and "Ask Kevin to share more of his family".
-- **Elder:** Result read aloud; Swahili kinship terms option (later: "binamu").
+- **Elder:** Swahili kinship terms option (later: "binamu").
 
 ### 18. Same-person review
 - **Purpose:** Decide whether two records in different trees are one person.
@@ -190,7 +190,7 @@ Deferred by brief decision 11. When it comes, it is one screen with one large re
 - **Primary:** "Yes, same person". Secondary: "Not the same" and "Ask me later".
 - **After "Not the same":** optional reason ("different village", "different parents", free text) sent back to the proposer; the suggestion never returns for this pair.
 - **Error:** The person was removed or edited since the proposal → "Wanjiku's details changed since Mercy asked. Check again." with the updated comparison. The proposer lost access to the tree → proposal closes with "Mercy can no longer see your family."
-- **Elder:** Elders who are editors see the same card read aloud; "Ask me later" is prominent so nobody approves under pressure.
+- **Elder:** Elders who are editors see the same card; "Ask me later" is prominent so nobody approves under pressure.
 - **Status the proposer sees:** on their person page and in Connections: "Waiting for Esther's family", "Approved by both", or "Esther's family said not the same: different parents".
 
 ### 19. Print templates and preview
@@ -201,7 +201,7 @@ Deferred by brief decision 11. When it comes, it is one screen with one large re
 - **Note:** Optional "Send to a print shop" is a separate, explicit export with a warning that the PDF leaves the app unencrypted.
 
 ### 20. Settings
-- Sections: Profile; Text size and Simple mode; Read aloud; Security (recovery kit status, devices, passkeys, change password); Recently removed; Export my data (encrypted backup and GEDCOM, later); Delete account.
+- Sections: Profile; Text size and Simple mode; Security (recovery kit status, devices, passkeys, change password); Recently removed; Export my data (encrypted backup and GEDCOM, later); Delete account.
 
 ### 21. Account recovery
 - **Purpose:** Get back in on a new phone.
@@ -288,7 +288,6 @@ Phone width, roughly 360 px. `[ ]` is a button, `( )` a choice, `▢` a photo.
 │  ▢  Gachanja    your half-brother│
 ├──────────────────────────────────┤
 │ [ ＋ Add a child of Njoroge ]     │
-│ [ 🔊 Read this page to me ]       │
 └──────────────────────────────────┘
 ```
 

@@ -27,7 +27,7 @@ Kamau remembers five generations but reads only large print and has never typed 
 **Scenarios (MVP: no voice features)**
 
 - **Talking while a helper types.** Kamau says: "My father Njoroge had two wives. The first, Wambui, gave birth to me, Kamau, and my sister Nyokabi. The second, Wairimu, had Mwangi and Gachanja." Wanjiru enters it on the "Add a child of Njoroge" screen. Each child screen asks "Who is the other parent?", so she picks Wambui or Wairimu with one tap.
-- **Checking it back.** Wanjiru turns on "Read this to me" on Njoroge's page. The phone reads out "Njoroge. Wives: Wambui, Wairimu. Children with Wambui: Kamau, Nyokabi…" and Kamau corrects her: "no, Gachanja was Wambui's". She changes Gachanja's other parent in two taps; undo is there if he changes his mind.
+- **Checking it back.** Wanjiru reads Njoroge's page out loud to Kamau: "Njoroge. Wives: Wambui, Wairimu. Children with Wambui: Kamau, Nyokabi…" and Kamau corrects her: "no, Gachanja was Wambui's". She changes Gachanja's other parent in two taps; undo is there if he changes his mind.
 - **Browsing alone.** Kamau opens the app on his own and sees the simple list: his name at the top, then "Your children (6)", "Your grandchildren (21)", each a big row with a photo. He never has to pinch or pan.
 - **Later (voice, deferred by the brief):** Kamau dictates directly; the app turns the recording into suggestion cards that go through the same review step as a relative's suggested changes. Nothing enters the tree without a human tap.
 
@@ -88,7 +88,7 @@ They plan to marry. Njeri's mother is from Kevin's father's home area and both f
 | Placeholder people ("Unknown father") | Unknown parent |
 | Partial and approximate dates ("about 1952", "1950s") | All elders' memories |
 | One review step for any suggested change (relatives now, voice later) | Elder, relative |
-| Read aloud of a person's page so an elder can check entries | Elder |
+| ~~Read aloud of a person's page~~ (removed 2026-12-05) | Elder |
 | Same-person links approved by an editor of each tree | Church group, couple |
 | A list view that needs no pan/zoom | Elder |
 | "Suggest" permission between view and edit | Relative |

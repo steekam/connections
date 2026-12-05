@@ -92,7 +92,7 @@ export const Screen = (props: ScreenProps) => {
                 <HeaderMenu extra={props.menu} />
               </div>
             </div>
-            <div class="appbar-title" data-read>
+            <div class="appbar-title">
               <Show when={props.crumbs?.length}>
                 <p class="crumbs">
                   <For each={props.crumbs}>{(crumb) => <span>{crumb}</span>}</For>
@@ -110,9 +110,7 @@ export const Screen = (props: ScreenProps) => {
         </Show>
       </header>
 
-      <main class="screen-body" data-read>
-        {props.children}
-      </main>
+      <main class="screen-body">{props.children}</main>
 
       <footer class="screen-footer" ref={(el) => (footer = el)}>
         <Show when={props.actions}>

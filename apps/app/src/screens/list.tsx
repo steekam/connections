@@ -11,11 +11,10 @@ import { openIssues, relativeGroups } from '../data/relatives'
 import { nameOf, shortName } from '../data/words'
 import { Screen } from '../shell/screen'
 import { ViewSwitch } from '../shell/view-switch'
-import { canReadAloud, reading, readScreen, stopReading } from '../state/read-aloud'
 import { family as currentFamily, visit, type Family } from '../state/family'
 import { settings } from '../state/settings'
 import { Button } from '../ui/button'
-import { PlusIcon, SpeakerIcon, WarningIcon } from '../ui/icons'
+import { PlusIcon, WarningIcon } from '../ui/icons'
 import { List, ListRow } from '../ui/list'
 import { WithFamily } from './guards'
 import { PersonRow } from './person-row'
@@ -126,17 +125,6 @@ export const ListScreen = (props: { id: PersonId; family: Family; home?: boolean
             />
           </List>
         </section>
-      </Show>
-
-      <Show when={canReadAloud()}>
-        <Button
-          variant="secondary"
-          block
-          icon={<SpeakerIcon />}
-          onClick={() => (reading() ? stopReading() : readScreen())}
-        >
-          {reading() ? 'Stop reading' : 'Read this page to me'}
-        </Button>
       </Show>
     </Screen>
   )

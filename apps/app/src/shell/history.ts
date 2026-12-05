@@ -1,6 +1,5 @@
 import { useLocation, useNavigate } from '@solidjs/router'
 import { createEffect } from 'solid-js'
-import { stopReading } from '../state/read-aloud'
 
 let moves = 0
 /** The path at each depth of the browser's history, as the router numbers it. */
@@ -12,7 +11,7 @@ export const isLeaving = (): boolean => leaving
 
 const depth = (): number | undefined => (window.history.state as { _depth?: number } | null)?._depth
 
-/** Call once, inside the router: counts in-app navigations and stops reading aloud. */
+/** Call once, inside the router: counts in-app navigations. */
 export const trackNavigation = (): void => {
   const location = useLocation()
   let first = true
@@ -23,7 +22,6 @@ export const trackNavigation = (): void => {
       if (at !== undefined) paths.set(at, pathname)
       if (!first) {
         moves += 1
-        stopReading()
       }
       first = false
       leaving = false

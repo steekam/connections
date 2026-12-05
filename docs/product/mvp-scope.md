@@ -29,7 +29,7 @@ Cross-tree discovery, groups and print are the differentiators, and they are Sta
 | Search (fuzzy names) across visible trees | Elders and relatives find people by name |
 | Offline editing and sync | PWA promise; families edit in places with poor data |
 | Undo and "Recently removed" | Elder requirement and safety net |
-| Larger text, Simple mode, read aloud | Elder requirement; mostly CSS and the browser speech API |
+| Larger text, Simple mode (read aloud was built, then removed 2026-12-05) | Elder requirement; mostly CSS |
 
 ### Should have (next cycle)
 
