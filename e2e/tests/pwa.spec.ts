@@ -1,3 +1,4 @@
+import type { Page } from 'flashwright/test'
 import { expect, test } from './fixtures'
 
 test('the manifest makes Tawi installable', async ({ page, request }) => {
@@ -31,10 +32,70 @@ test('the manifest makes Tawi installable', async ({ page, request }) => {
   }
 })
 
+const controlled = (page: Page) =>
+  page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 20_000 })
+
+/** Resolves once the service worker stores this page's own scripts and styles. */
+const stored = (page: Page) =>
+  page.waitForFunction(
+    async () => {
+      const scripts = [...document.querySelectorAll<HTMLScriptElement>('script[src]')].map(
+        (script) => script.src,
+      )
+      const links = [
+        ...document.querySelectorAll<HTMLLinkElement>(
+          'link[rel="modulepreload"], link[rel="stylesheet"]',
+        ),
+      ].map((link) => link.href)
+      const urls = [...scripts, ...links].filter((url) => url.startsWith(location.origin))
+      if (!urls.length) return false
+      const name = (await caches.keys()).find((key) => key.startsWith('workbox-precache'))
+      if (!name) return false
+      const keys = (await (await caches.open(name)).keys()).map(
+        (request) => request.url.split('?')[0],
+      )
+      return urls.every((url) => keys.includes(url))
+    },
+    null,
+    { timeout: 30_000 },
+  )
+
+const forgetServiceWorker = (page: Page) =>
+  page.evaluate(async () => {
+    for (const registration of await navigator.serviceWorker.getRegistrations())
+      await registration.unregister()
+    for (const name of await caches.keys()) await caches.delete(name)
+  })
+
+/**
+ * WebKit sometimes drops the worker's first script fetch, or stalls its install, on the local
+ * HTTPS server that only exists because the policy upgrades localhost to https. Taking control
+ * and finishing the install are also separate moments. Both are retried here, with a clear
+ * failure when the app itself cannot store its scripts.
+ */
+const startOffline = async (page: Page): Promise<void> => {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    await page.goto('/')
+    if (
+      await controlled(page)
+        .then(() => true)
+        .catch(() => false)
+    ) {
+      if (
+        await stored(page)
+          .then(() => true)
+          .catch(() => false)
+      )
+        return
+    }
+    await forgetServiceWorker(page)
+  }
+  throw new Error('the service worker did not store the app')
+}
+
 test('the app opens without internet after the first visit', async ({ page, context }) => {
-  await page.goto('/')
-  await page.evaluate(() => navigator.serviceWorker.ready)
-  await page.waitForFunction(() => navigator.serviceWorker.controller)
+  test.slow()
+  await startOffline(page)
   await context.setOffline(true)
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'Your family' })).toBeVisible()

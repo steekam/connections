@@ -1,5 +1,5 @@
 import { createRouter, useLocation, type RouteDefinition } from '@solidjs/router'
-import { createEffect, lazy, Loading, Show, type ParentProps } from 'solid-js'
+import { createEffect, Errored, lazy, Loading, Show, type ParentProps } from 'solid-js'
 import { AddRelative, AddRelativeChooser } from './screens/add-relative'
 import { AddUnlinked, FirstPerson } from './screens/add-person'
 import { AddSomeone } from './screens/add-someone'
@@ -21,42 +21,48 @@ import { Me } from './screens/me'
 import { WritingSettings } from './screens/writing-settings'
 import { trackNavigation } from './shell/history'
 import { status } from './state/family'
+import { retryImport } from './support/retry-import'
 import { arriveAt } from './support/screen-name'
 import { track } from './support/telemetry'
+import { Button } from './ui/button'
 import { IllustrationSlot } from './ui/illustration'
 import { Toasts } from './ui/toast'
+
+type LoadScreen = Parameters<typeof lazy>[0]
+
+const lazyScreen = (load: LoadScreen) => lazy(() => retryImport(load))
 
 const person = '/family/person/:personId'
 const signIn = () => import('./screens/account/sign-in')
 const backup = () => import('./screens/account/backup')
-const share = lazy(() => import('./screens/sharing/share'))
-const Unlock = lazy(() => import('./screens/account/unlock'))
+const share = lazyScreen(() => import('./screens/sharing/share'))
+const Unlock = lazyScreen(() => import('./screens/account/unlock'))
 
 const routes: RouteDefinition[] = [
   { path: '/', component: Home },
-  { path: '/sign-up', component: lazy(() => import('./screens/account/sign-up')) },
-  { path: '/sign-in', component: lazy(() => import('./screens/account/sign-in')) },
-  { path: '/recover', component: lazy(() => signIn().then((m) => ({ default: m.Recover }))) },
+  { path: '/sign-up', component: lazyScreen(() => import('./screens/account/sign-up')) },
+  { path: '/sign-in', component: lazyScreen(() => import('./screens/account/sign-in')) },
+  { path: '/recover', component: lazyScreen(() => signIn().then((m) => ({ default: m.Recover }))) },
   {
     path: '/recover/page',
-    component: lazy(() => signIn().then((m) => ({ default: m.RecoverWithPage }))),
+    component: lazyScreen(() => signIn().then((m) => ({ default: m.RecoverWithPage }))),
   },
-  { path: '/link-phone', component: lazy(() => import('./screens/account/link-phone')) },
-  { path: '/recovery-kit', component: lazy(() => import('./screens/account/recovery-page')) },
+  { path: '/link-phone', component: lazyScreen(() => import('./screens/account/link-phone')) },
+  { path: '/recovery-kit', component: lazyScreen(() => import('./screens/account/recovery-page')) },
   { path: '/me', component: Me },
   { path: '/me/security', component: Me },
-  { path: '/me/add-phone', component: lazy(() => import('./screens/account/add-phone')) },
-  { path: '/me/devices', component: lazy(() => import('./screens/account/phones')) },
+  { path: '/me/add-phone', component: lazyScreen(() => import('./screens/account/add-phone')) },
+  { path: '/me/devices', component: lazyScreen(() => import('./screens/account/phones')) },
   {
     path: '/me/export',
-    component: lazy(() => backup().then((m) => ({ default: m.SaveBackup }))),
+    component: lazyScreen(() => backup().then((m) => ({ default: m.SaveBackup }))),
   },
   {
     path: '/me/restore',
-    component: lazy(() => backup().then((m) => ({ default: m.RestoreBackup }))),
+    component: lazyScreen(() => backup().then((m) => ({ default: m.RestoreBackup }))),
   },
   { path: '/welcome', component: Welcome },
-  { path: '/j', component: lazy(() => import('./screens/sharing/join')) },
+  { path: '/j', component: lazyScreen(() => import('./screens/sharing/join')) },
   { path: '/family/share', component: share },
   { path: '/family/access', component: share },
   { path: '/first-person', component: FirstPerson },
@@ -79,13 +85,19 @@ const routes: RouteDefinition[] = [
   { path: `${person}/note/:noteId`, component: NotePage },
   { path: '/search', component: Search },
   { path: '/connections', component: Connections },
-  { path: '/connections/finder', component: lazy(() => import('./screens/relations/finder')) },
-  { path: '/connections/couple', component: lazy(() => import('./screens/relations/couple')) },
+  {
+    path: '/connections/finder',
+    component: lazyScreen(() => import('./screens/relations/finder')),
+  },
+  {
+    path: '/connections/couple',
+    component: lazyScreen(() => import('./screens/relations/couple')),
+  },
   { path: '/me/text-size', component: WritingSettings },
   { path: '/me/removed', component: Removed },
-  { path: '/me/privacy', component: lazy(() => import('./screens/privacy')) },
-  { path: '/feedback', component: lazy(() => import('./screens/feedback')) },
-  { path: '/kit', component: lazy(() => import('./screens/kit')) },
+  { path: '/me/privacy', component: lazyScreen(() => import('./screens/privacy')) },
+  { path: '/feedback', component: lazyScreen(() => import('./screens/feedback')) },
+  { path: '/kit', component: lazyScreen(() => import('./screens/kit')) },
   { path: '*rest', component: NotFound },
 ]
 
@@ -96,6 +108,15 @@ const CannotOpen = () => (
     <IllustrationSlot name="not-found" />
     <h1>Tawi cannot open your family</h1>
     <p>This browser is not letting Tawi keep anything. Close private browsing and try again.</p>
+  </main>
+)
+
+const CannotLoad = () => (
+  <main class="cannot-open">
+    <IllustrationSlot name="not-found" />
+    <h1>This page did not load</h1>
+    <p>The connection may have dropped. Your family is safe on this phone.</p>
+    <Button onClick={() => location.reload()}>Try again</Button>
   </main>
 )
 
@@ -113,11 +134,13 @@ const Root = (props: ParentProps) => {
     <>
       <Show when={status() !== 'loading'}>
         <Show when={status() !== 'failed'} fallback={<CannotOpen />}>
-          <Loading>
-            <Show when={status() !== 'locked'} fallback={<Unlock />}>
-              {props.children}
-            </Show>
-          </Loading>
+          <Errored fallback={() => <CannotLoad />}>
+            <Loading>
+              <Show when={status() !== 'locked'} fallback={<Unlock />}>
+                {props.children}
+              </Show>
+            </Loading>
+          </Errored>
         </Show>
       </Show>
       <Toasts />

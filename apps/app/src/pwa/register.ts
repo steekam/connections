@@ -16,10 +16,20 @@ const offerUpdate = (waiting: ServiceWorker): void => {
   })
 }
 
+// A dropped script fetch costs offline support until the next visit, so ask once more.
+const registerTwice = async (): Promise<ServiceWorkerRegistration> => {
+  try {
+    return await navigator.serviceWorker.register(serviceWorkerUrl())
+  } catch {
+    await new Promise<void>((resolve) => setTimeout(resolve, 1_000))
+    return navigator.serviceWorker.register(serviceWorkerUrl())
+  }
+}
+
 // Registered by hand: workbox-window passes a plain string, which Trusted Types refuses.
 export const registerServiceWorker = async (): Promise<void> => {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
-  const registration = await navigator.serviceWorker.register(serviceWorkerUrl())
+  const registration = await registerTwice()
   // With no controller this is the first install, so there is nothing to update.
   const offer = (worker: ServiceWorker | null) => {
     if (worker && navigator.serviceWorker.controller) offerUpdate(worker)
