@@ -59,6 +59,11 @@ let vault: Vault
 let docs: TreeDocs | undefined
 const [record, setRecord] = createSignal<DeviceRecord | undefined>()
 export { record as deviceRecord }
+/**
+ * The record as last written, whatever the screens have been shown. `deviceRecord` is a signal, so
+ * while a route change is still in a transition (a lazy screen loading) it reads the older record.
+ */
+export const currentDevice = (): DeviceRecord | undefined => device
 let device: DeviceRecord
 let session: TreeSession | undefined
 let saving: Promise<unknown> = Promise.resolve()

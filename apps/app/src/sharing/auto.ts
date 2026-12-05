@@ -3,7 +3,7 @@
  * account as its only member until someone is let in. The server holds ciphertext and nothing it
  * does not already hold for a shared family.
  */
-import { deviceRecord } from '../state/family'
+import { currentDevice } from '../state/family'
 
 let running: Promise<boolean> | undefined
 
@@ -11,7 +11,7 @@ let running: Promise<boolean> | undefined
 export const keepOnServer = (): Promise<boolean> =>
   (running ??= (async () => {
     try {
-      const device = deviceRecord()
+      const device = currentDevice()
       if (!device?.treeId) return false
       if (device.shared) return true
       const { publishFamily } = await import('./invites')
@@ -21,7 +21,7 @@ export const keepOnServer = (): Promise<boolean> =>
       // No internet, or a busy server: the family stays on the phone and goes up at the next unlock.
       console.warn(error)
       return false
-    } finally {
-      running = undefined
     }
-  })())
+  })().finally(() => {
+    running = undefined
+  }))

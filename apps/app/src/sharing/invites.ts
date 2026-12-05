@@ -29,7 +29,15 @@ import {
 } from '../data/membership'
 import { createSyncStore } from '../data/sync-store'
 import type { PendingInvite, PendingJoin } from '../data/tree-repo'
-import { db, deviceRecord, family, familyVault, saved, updateDevice } from '../state/family'
+import {
+  currentDevice,
+  db,
+  deviceRecord,
+  family,
+  familyVault,
+  saved,
+  updateDevice,
+} from '../state/family'
 import { caughtUp, engine, fetchMembership, setMemberName, startSync, stopSync } from './live'
 
 export type Role = PendingInvite['role']
@@ -50,7 +58,7 @@ const accountWraps = (
  * as its only member, and what is already in it waits to be sent. Safe to repeat after a failure.
  */
 export const publishFamily = async (): Promise<void> => {
-  const device = deviceRecord()!
+  const device = currentDevice()!
   if (device.shared) return
   await init()
   await ensureSession()
