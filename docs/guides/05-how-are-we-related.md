@@ -1,0 +1,65 @@
+# 5. How are we related, and the couple check
+
+Choose two people and Tawi names the relationship. The couple check is for two people thinking of marrying.
+
+Tawi reads your family record and tells you how two people are related, and through whom. **This is a family record, not a DNA test and not medical advice.** It only knows what has been written into the tree, so older links may be missing. It does not decide anything for you.
+
+## Steps
+
+### Step 1
+
+At the bottom of the screen, tap **Connections**, then tap **How are we related?**.
+
+**Expected result:** A page called **How are we related?** with a **First person** and a **Second person**. The first person is you.
+
+- [ ] Pass
+- [ ] Fail. What I saw instead:
+
+### Step 2
+
+Under **Second person**, tap **Change** and choose the person you want to compare with yourself.
+
+**Expected result:** Their name appears, with their parents.
+
+- [ ] Pass
+- [ ] Fail. What I saw instead:
+
+### Step 3
+
+Read the answer under the picture.
+
+**Expected result:** A short sentence such as "Mercy is your step-daughter." Below it, a drawing shows the people on the way between you.
+
+![The page How are we related? answering Mercy is your step-daughter, with the two people named above.](../../apps/site/public/help/10-related.png)
+
+- [ ] Pass
+- [ ] Fail. What I saw instead:
+
+### Step 4
+
+For a couple thinking of marriage, tap **Connections**, then **Check before a marriage**. Both people should be present, and both should agree to see the answer.
+
+**Expected result:** A page called **Couple check**, with a **First person** and a **Second person**.
+
+- [ ] Pass
+- [ ] Fail. What I saw instead:
+
+### Step 5
+
+Tap **Change** to choose each person, then read the answer.
+
+**Expected result:** First, whether the record connects them. For example, "Not related by blood: step-mother and step-daughter." Tawi also says how far back each side is recorded.
+
+![The Couple check page answering Not related by blood, step-mother and step-daughter.](../../apps/site/public/help/11-couple-check.png)
+
+- [ ] Pass
+- [ ] Fail. What I saw instead:
+
+## Not built yet
+
+- The finder works inside one family. Finding how you are related across separate families that have shared with you is not built yet.
+- An answer of "not related" only means the record shows no link. It does not mean there is none.
+
+Next: [Invite a relative and let them in](06-invite-a-relative.md)
+
+Back to [the index](README.md)
