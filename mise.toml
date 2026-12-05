@@ -49,14 +49,14 @@ run = "pnpm --filter e2e exec playwright test -c flashwright.config.ts"
 
 [tasks.build]
 description = "Apps and API bundle, asset manifest and bundle-size check. The landing site builds with build:site"
-run = "pnpm -r --filter '!@tawi/site' build && node scripts/build-manifest.mjs && node scripts/check-bundle.mjs"
+run = "pnpm -r --filter '!@tawi/site' build && node scripts/build-manifest.mjs && node scripts/check-bundle.mjs && node scripts/lib/stamp.mjs write app"
 
 [tasks.guides]
 description = "Write the tester guides in docs/guides from the Help sources in apps/site/src/guides"
 run = "node scripts/build-guides.mjs"
 
 [tasks."build:site"]
-run = "pnpm --filter @tawi/site build"
+run = "pnpm --filter @tawi/site build && node scripts/lib/stamp.mjs write site"
 
 [tasks."verify:build"]
 description = "Rebuild from clean and compare asset hashes with the published manifest"
@@ -83,6 +83,10 @@ run = [
 [tasks."video:walkthroughs"]
 depends = ["build"]
 run = "pnpm --filter e2e exec playwright test -c flashwright.config.ts --project=walkthrough"
+
+[tasks.verify]
+description = "Format, lint, typecheck, unit and e2e on free ports; one VERIFY PASS/FAIL line. Flags: --fast --affected --project chromium,webkit"
+run = "node scripts/verify.mjs"
 
 [tasks.check]
 description = "Quick local gate: format, lint, typecheck and tests of packages changed since main"
