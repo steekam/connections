@@ -202,6 +202,7 @@ export {
   DEVICE_LINK_TTL_MS,
   type DeviceLinkRequest,
   type LinkedAccount,
+  type LinkedTree,
   type PendingDeviceLink,
   type Reauthentication,
   type ScannedDeviceLink,

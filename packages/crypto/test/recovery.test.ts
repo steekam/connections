@@ -681,7 +681,9 @@ describe('adding a device by QR', () => {
       'confirm',
       'reject',
       'safetyCode',
+      'trees',
     ])
+    expect(pending.trees).toEqual([])
     expect(pending.safetyCode).toBe(safetyCode(identity.signPublicKey, identity.boxPublicKey))
     const linked = pending.confirm()
     expect(reveal(linked.userMasterKey)).toEqual(reveal(umk))
@@ -690,6 +692,44 @@ describe('adding a device by QR', () => {
     const refused = openDeviceLink(request, sealed, { keyBundle, now: NOW })
     refused.reject()
     expect(errorCode(() => refused.confirm())).toBe('invalid-argument')
+  })
+
+  test('shared trees travel with the link, sealed like the master key', async () => {
+    const { keyBundle, reauthenticate } = oldDevice()
+    const request = createDeviceLinkRequest(NOW)
+    const trees = [
+      { treeId: 'tree-1', head: { seq: 4, hash: new Uint8Array(32).fill(7) }, meId: 'person-1' },
+      { treeId: 'tree-2', head: { seq: 0, hash: new Uint8Array(32).fill(9) } },
+    ]
+    const sealed = await sealDeviceLink({
+      scanned: link(request),
+      accountId: 'account-1',
+      accountName: 'Wanjiru',
+      trees,
+      reauthenticate,
+      now: () => NOW,
+    })
+    const pending = openDeviceLink(request, sealed, { keyBundle, now: NOW })
+    expect(pending.trees).toEqual(trees)
+    expect(pending.confirm().trees).toEqual(trees)
+    // A phone that is not the one that showed the code reads nothing.
+    expect(() =>
+      openDeviceLink(createDeviceLinkRequest(NOW), sealed, { keyBundle, now: NOW }),
+    ).toThrow()
+    // More than the app ever sends is refused before it is sealed.
+    const many = Array.from({ length: 9 }, (_, i) => ({ ...trees[0]!, treeId: `tree-${i}` }))
+    expect(
+      await asyncErrorCode(() =>
+        sealDeviceLink({
+          scanned: link(request),
+          accountId: 'account-1',
+          accountName: 'Wanjiru',
+          trees: many,
+          reauthenticate,
+          now: () => NOW,
+        }),
+      ),
+    ).toBe('invalid-argument')
   })
 
   test('only the new phone can prove it made the request', async () => {

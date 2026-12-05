@@ -37,6 +37,7 @@ import {
   type DeviceKey,
   type Identity,
   type LocalKey,
+  type LinkedTree,
   type PendingDeviceLink,
   type RecoveryKit,
   type UnlockKey,
@@ -45,7 +46,8 @@ import {
 import type { AccountId, DeviceId, FreshProof } from '@tawi/api-contract'
 import { newId } from '@tawi/domain'
 import type { AccountRow } from '../data/db'
-import { db, deviceRecord, openFamily, updateDevice } from '../state/family'
+import { loadMembership } from '../data/membership'
+import { db, deviceRecord, familyVault, openFamily, updateDevice } from '../state/family'
 import { api, refusal } from './api'
 import { createLocalVault } from './local-vault'
 import { createPasskey, usePasskey } from './passkey'
@@ -288,6 +290,8 @@ export type Arrival = {
   keyBundle: Uint8Array
   name?: string
   kit?: string
+  /** Shared families the old phone holds, to be opened once this phone is locked. */
+  trees?: LinkedTree[]
 }
 
 /** Registers this phone and keeps the account on it. */
@@ -458,6 +462,24 @@ export const readPhoneCode = async (text: string) => {
   return parseDeviceLinkQrText(text)
 }
 
+/**
+ * The shared family this phone holds, with the newest membership log head it has verified: what
+ * the new phone needs to tell the real log from one the server made up.
+ */
+const sharedTrees = async (): Promise<LinkedTree[]> => {
+  const device = deviceRecord()
+  if (!device?.shared || !device.treeId) return []
+  const stored = await loadMembership(db, familyVault(), device.treeId)
+  if (!stored?.anchor.head) return []
+  return [
+    {
+      treeId: device.treeId,
+      head: stored.anchor.head,
+      ...(device.meId ? { meId: device.meId } : {}),
+    },
+  ]
+}
+
 /** The old phone: asks for the fingerprint or password again, then sends the account. */
 export const sendToNewPhone = async (
   scanned: ReturnType<typeof parseDeviceLinkQrText>,
@@ -469,6 +491,7 @@ export const sendToNewPhone = async (
     scanned,
     accountId: row.accountId,
     accountName: deviceRecord()?.name || 'My family',
+    trees: await sharedTrees(),
     reauthenticate: () => reauthenticate(row, password),
   })
   await api((client) =>

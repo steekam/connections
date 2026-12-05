@@ -96,3 +96,66 @@ export const lockAndOpen = async (page: Page) => {
   await page.getByLabel('Your password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Open', exact: true }).click()
 }
+
+/** Stands in for the camera: a video of whatever picture the test shows it. */
+export const fakeCamera = () => {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 600
+  const context = canvas.getContext('2d')!
+  let picture: HTMLImageElement | undefined
+  setInterval(() => {
+    context.fillStyle = '#fff'
+    context.fillRect(0, 0, 600, 600)
+    if (picture) context.drawImage(picture, 20, 20, 560, 560)
+  }, 100)
+  Object.assign(window, {
+    showToCamera: async (source: string) => {
+      const image = new Image()
+      image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(source)}`
+      await image.decode()
+      picture = image
+    },
+  })
+  // On the prototype: WebKit does not keep a replacement set on the object itself.
+  MediaDevices.prototype.getUserMedia = async () => canvas.captureStream(10)
+}
+
+/**
+ * The old phone (whose page has `fakeCamera` as an init script) scans a new phone's code and
+ * sends the account over. Returns the new phone, locked with `PASSWORD`, at its first screen.
+ */
+export const linkSecondPhone = async (page: Page, browser: Browser) => {
+  const other = await phone(browser)
+  await other.goto('/link-phone')
+  const square = other.getByRole('img', { name: 'Code for your old phone to scan' })
+  await expect(square).toBeVisible()
+  const source = await square.evaluate((svg) => {
+    const copy = svg.cloneNode(true) as SVGElement
+    copy.setAttribute('width', '560')
+    copy.setAttribute('height', '560')
+    return new XMLSerializer().serializeToString(copy)
+  })
+  await go(page, '/me/add-phone')
+  await page.getByRole('button', { name: 'Open the camera' }).click()
+  await page.evaluate(
+    (svg) =>
+      (window as unknown as { showToCamera: (s: string) => Promise<void> }).showToCamera(svg),
+    source,
+  )
+  await expect(page.getByText('This gives that phone your whole account')).toBeVisible()
+  await page.getByRole('button', { name: 'I am holding it' }).click()
+  await page.getByLabel('Your password').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Send to the new phone' }).click()
+  await expect(page.getByText('The new phone asks')).toBeVisible()
+
+  await heading(other, 'Is this you?')
+  const code = await page.locator('.safety-code').textContent()
+  await expect(other.locator('.safety-code')).toHaveText(code!)
+  await other.getByRole('button', { name: 'Yes, it is me' }).click()
+  const instead = other.getByRole('button', { name: 'Use a password instead' })
+  await expect(instead.or(other.getByLabel('Choose a password'))).toBeVisible()
+  if (await instead.isVisible()) await instead.click()
+  await other.getByLabel('Choose a password').fill(PASSWORD)
+  await other.getByRole('button', { name: 'Continue' }).click()
+  return other
+}

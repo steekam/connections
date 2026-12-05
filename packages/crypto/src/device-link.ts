@@ -28,6 +28,7 @@ import {
 import { DEVICE_LINK_QR_PREFIX, qrPayload } from './qr'
 import { randomBytes } from './random'
 import { type Identity, type PublicIdentity, openKeyBundle, safetyCode } from './identity'
+import type { LogHead } from './log-state'
 import {
   type UnlockKey,
   type UserMasterKey,
@@ -41,6 +42,20 @@ export const DEVICE_LINK_TTL_MS = 2 * 60 * 1000
 // How far apart the two phones' clocks may be.
 const CLOCK_SKEW_MS = 60 * 1000
 const MAX_NAME_BYTES = 256
+const MAX_LINKED_TREES = 8
+const HASH_BYTES = 32
+
+// A shared tree the old phone holds. The new phone cannot trust a membership log on the server's
+// word, and anything it has never seen cannot anchor one, so the old phone hands over the head it
+// trusts. The tree keys need no carrying: the server holds them wrapped to the account's key,
+// which this link already delivers.
+export interface LinkedTree {
+  treeId: string
+  // The newest log head the old phone has verified. The new phone accepts only logs that hold it.
+  head: LogHead
+  // The person in the tree who holds the phone, so the new phone opens as the same person.
+  meId?: string
+}
 
 export class DeviceLinkRequest extends SecretHandle {
   readonly kind = 'device-link-request'
@@ -138,10 +153,13 @@ export async function sealDeviceLink(options: {
   accountId: string
   // Shown on the new phone before it takes the account.
   accountName: string
+  // Shared trees the new phone should open. Left out when there are none.
+  trees?: readonly LinkedTree[]
   reauthenticate: () => Promise<Reauthentication>
   now?: () => number
 }): Promise<Uint8Array> {
-  const { scanned, accountId, accountName, reauthenticate, now = Date.now } = options
+  const { scanned, accountId, accountName, trees = [], reauthenticate, now = Date.now } = options
+  if (trees.length > MAX_LINKED_TREES) fail('invalid-argument', 'too many trees')
   assertBytes(scanned.requestId, REQUEST_ID_BYTES, 'requestId')
   assertBytes(scanned.publicKey, PUBLIC_KEY_BYTES, 'publicKey')
   assertFresh(scanned.expiresAt, now())
@@ -155,12 +173,22 @@ export async function sealDeviceLink(options: {
   try {
     // The person may have taken a while.
     assertFresh(scanned.expiresAt, now())
-    const plaintext = writePrefix(new Writer(), Format.deviceLink)
+    const writer = writePrefix(new Writer(), Format.deviceLink)
       .id(accountId, 'accountId')
       .fixed(scanned.requestId, REQUEST_ID_BYTES)
       .fixed(umkBytes(umk), KEY_BYTES)
       .str(accountName, MAX_NAME_BYTES)
-      .finish()
+    if (trees.length > 0) {
+      writer.u8(trees.length)
+      for (const tree of trees) {
+        writer
+          .id(tree.treeId, 'treeId')
+          .u32(tree.head.seq)
+          .fixed(tree.head.hash, HASH_BYTES)
+          .str(tree.meId ?? '', MAX_NAME_BYTES)
+      }
+    }
+    const plaintext = writer.finish()
     try {
       return seal(plaintext, scanned.publicKey)
     } finally {
@@ -178,6 +206,7 @@ export interface LinkedAccount {
   previous: Identity[]
   retired: PublicIdentity[]
   keyBundleVersion: number
+  trees: LinkedTree[]
 }
 
 export interface PendingDeviceLink {
@@ -185,6 +214,8 @@ export interface PendingDeviceLink {
   accountName: string
   // Must equal the one the old phone shows on its own profile.
   safetyCode: string
+  // The shared trees the old phone holds. Nothing in them is trusted until the person confirms.
+  trees: LinkedTree[]
   // Call only after the person answered "Is this you?" with yes. Once.
   confirm(): LinkedAccount
   // Wipes the keys. The app then removes this device from the account.
@@ -204,6 +235,7 @@ export function openDeviceLink(
   let accountId: string
   let accountName: string
   let userMasterKey: UserMasterKey
+  const trees: LinkedTree[] = []
   try {
     const reader = new Reader(plaintext)
     readPrefix(reader, Format.deviceLink)
@@ -211,6 +243,17 @@ export function openDeviceLink(
     if (!equalBytes(reader.fixed(REQUEST_ID_BYTES), request.requestId)) fail('wrong-context')
     const umk = reader.fixed(KEY_BYTES)
     accountName = reader.str(MAX_NAME_BYTES)
+    if (reader.remaining > 0) {
+      const count = reader.u8()
+      if (count > MAX_LINKED_TREES) fail('malformed', 'too many trees')
+      for (let i = 0; i < count; i++) {
+        const treeId = reader.id()
+        const seq = reader.u32()
+        const hash = reader.fixed(HASH_BYTES)
+        const meId = reader.str(MAX_NAME_BYTES)
+        trees.push({ treeId, head: { seq, hash }, ...(meId ? { meId } : {}) })
+      }
+    }
     reader.end()
     userMasterKey = umkFromBytes(umk)
   } finally {
@@ -230,9 +273,18 @@ export function openDeviceLink(
     accountId,
     accountName,
     safetyCode: safetyCode(identity.signPublicKey, identity.boxPublicKey),
+    trees,
     confirm() {
       settle()
-      return { accountId, userMasterKey, identity, previous, retired, keyBundleVersion: version }
+      return {
+        accountId,
+        userMasterKey,
+        identity,
+        previous,
+        retired,
+        keyBundleVersion: version,
+        trees,
+      }
     },
     reject() {
       settle()
