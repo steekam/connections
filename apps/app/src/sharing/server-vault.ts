@@ -31,13 +31,8 @@ export type ServerVault = { version: number; vault: AccountVault }
 /** Version 0 and an empty vault when the server holds none yet. */
 export const readServerVault = async (): Promise<ServerVault> => {
   await ensureSession()
-  let record: { version: number; sealed: Uint8Array }
-  try {
-    record = await api((client) => client.vault.get())
-  } catch (error) {
-    if (refusal(error) === 'NotFound') return { version: 0, vault: emptyAccountVault() }
-    throw error
-  }
+  const record = await api((client) => client.vault.get())
+  if (!record) return { version: 0, vault: emptyAccountVault() }
   const key = vaultKey()
   try {
     const opened = openAccountVault(key, record.sealed)

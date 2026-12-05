@@ -1,4 +1,4 @@
-import { Api, Conflict, CurrentSession, NotFound } from '@tawi/api-contract'
+import { Api, Conflict, CurrentSession } from '@tawi/api-contract'
 import { Effect } from 'effect'
 import { HttpApiBuilder } from 'effect/http-api'
 import { WorkerEnv } from '../env'
@@ -15,8 +15,7 @@ export const VaultHandlers = HttpApiBuilder.group(Api, 'vault', (handlers) =>
               .bind(accountId)
               .first<{ version: number; sealed: ArrayBuffer }>(),
           )
-          if (!row) return yield* new NotFound()
-          return { version: row.version, sealed: new Uint8Array(row.sealed) }
+          return row ? { version: row.version, sealed: new Uint8Array(row.sealed) } : null
         }),
       )
       .handle('put', ({ payload }) =>

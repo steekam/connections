@@ -624,7 +624,8 @@ export const VaultRecord = Schema.Struct({ version: VaultVersion, sealed: Cipher
 
 export class VaultApi extends HttpApiGroup.make('vault')
   .add(
-    HttpApiEndpoint.get('get', '/', { success: VaultRecord, error: NotFound }),
+    // `null` until the first write: an expected answer, not a failed request.
+    HttpApiEndpoint.get('get', '/', { success: Schema.NullOr(VaultRecord) }),
     HttpApiEndpoint.put('put', '/', {
       payload: Schema.Struct({
         expectedVersion: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 0xfffffffe })),

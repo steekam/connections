@@ -17,9 +17,10 @@ const versionOf = async (response: Response) =>
   ((await response.json()) as { version: number }).version
 
 describe('account vault', () => {
-  test('answers 404 until something is written, then returns what was written', async () => {
+  test('answers null until something is written, then returns what was written', async () => {
     const app = appFor(await seedAccount())
-    expect((await app.fetch(get())).status).toBe(404)
+    const empty = await app.fetch(get())
+    expect([empty.status, await empty.json()]).toEqual([200, null])
     const first = await app.fetch(put(0, 1))
     expect(first.status).toBe(200)
     expect(await first.json()).toEqual({ version: 1 })
@@ -40,7 +41,7 @@ describe('account vault', () => {
     const mine = appFor(await seedAccount())
     const other = appFor(await seedAccount())
     await mine.fetch(put(0, 1))
-    expect((await other.fetch(get())).status).toBe(404)
+    expect(await (await other.fetch(get())).json()).toBeNull()
     expect((await other.fetch(put(1, 9))).status).toBe(409)
     expect(await versionOf(await mine.fetch(get()))).toBe(1)
   })
