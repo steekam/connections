@@ -1,0 +1,96 @@
+# Telemetry
+
+Telemetry exists to resolve errors and trace slow paths (`telemetry-audit.md` has the reasons and the privacy classes). It is built as layers, so changing where data goes (Cloudflare tracing, OpenTelemetry, Sentry) never touches a call site.
+
+## Layers
+
+```
+call sites          phone: action(), timing(), crumb(), trackError()     server: Telemetry service, Effect.withSpan, logs
+                                         │                                         │
+core                @tawi/telemetry  span · event · timing · error · report · finishSpan
+                    redaction and bucketing happen here, before any sink sees data
+                                         │
+sinks               console · noop · analytics-engine · beacon · otlp-http · (sentry, disabled)
+                                         │
+selection           server: TELEMETRY_SINKS in wrangler.jsonc     phone: build-time config + consent
+```
+
+- **Core** (`packages/telemetry`): plain TypeScript, no Effect or Solid. It owns trace context (W3C `traceparent`), the `Sink` interface, the attribute allow-list, id-shape guard, duration/size/count buckets, error fingerprints and the last ten breadcrumbs. Sinks only ever receive records that already passed redaction. A sink that throws or rejects is swallowed.
+- **Server** (`apps/api/src/telemetry.ts`, `log.ts`, `app.ts`): `Config` reads `TELEMETRY_SINKS`. `TelemetryLive` provides the `Telemetry` service and a Tracer that bridges `Effect.withSpan` to the core. `RequestLog` runs each request inside the phone's trace, writes the log line with `traceId` and `release`, and records an `api` span (route, method, status, code). `TreeSync` records `treesync.hello`, `.flush`, `.fanout`, `.mirror` spans and a `sync_refused` event for every refused message.
+- **Phone** (`apps/app/src/support/telemetry.ts`): a small eager facade that queues calls until the lazy `telemetry-runtime` chunk loads, so the first-load budget (340 kB gzipped) holds. `action('upload' | 'unlock' | 'sync' | 'sign-in' | 'sign-up', fn)` starts a trace for one user action. Every API request sends `traceparent`, and the sync socket sends it as `?traceparent=`.
+
+## What is recorded
+
+| Where | What |
+|---|---|
+| Phone timings (buckets only) | `start_to_interactive`, `signup`, `unlock` (apart from other work, because password stretching is deliberate), `first_upload`, `saved_everywhere`, `sync_round_trip`, `open_tree` |
+| Phone errors | type, fingerprint, own frames (source-mapped later), last 10 breadcrumbs, release. Consent-gated |
+| Phone sync failures | `network`, `conflict` |
+| Server | `api` span per route and status; D1 and R2 spans; `TreeSync` flush and fan-out; every 5xx and refused message with route, status, code, trace id, release |
+
+Never recorded: account ids, tree ids, names, content, free text, exact durations. The trace id is random per session or action. The Worker applies its own limit to the endpoint (`TELEMETRY_LIMIT`, 30 a minute per address).
+
+### Analytics Engine columns (fixed, extended and never reordered)
+
+Defined in `packages/telemetry/src/sinks/analytics-engine.ts`: `blob1` name, `blob2` release, `blob3` route or screen, `blob4` outcome or reason, `blob5` bucket label, `blob6` record kind, `blob7` trace id, `blob8` error code, `blob9` status, `blob10` fingerprint, `blob11` frames, `blob12` origin; `double1` duration bucket upper bound, `double2` status.
+
+## Release and source maps
+
+The git SHA is injected at build (`RELEASE`; `mise run deploy:prod` passes `--var RELEASE:$(git rev-parse --short=8 HEAD)`) and stamped on every record. Vite emits source maps and they are published with the site (the repository is public, so a map reveals nothing more). The service worker does not precache them.
+
+Resolve the frames of a report:
+
+```
+node scripts/resolve-frames.mjs assets/index-Ab_1.js:3:456
+node scripts/resolve-frames.mjs --from https://tawi.example assets/index-Ab_1.js:3:456
+```
+
+## Local activity buffer
+
+The phone keeps a bounded ring buffer of already-redacted records (events, span summaries, timings, errors) in IndexedDB, with a memory fallback. Defaults: 24 hours, 500 entries, about 256 kB, oldest evicted first (all options of `createRingBuffer`). It is written whether or not the person agreed to send reports, because it never leaves the phone by itself. Times are rounded to the minute, and entries hold no names, ids, dates or text.
+
+- **Me → Recent activity** shows it in plain words, shows the exact stored JSON, and clears it.
+- **Send feedback** has an unchecked "Include my recent activity (last 24 hours, N events)" with a "See what will be sent" preview. Only when ticked does `activity` go in the request. The server stores it with the message and adds it to the email.
+
+## Choosing sinks
+
+- Server: `TELEMETRY_SINKS` in `apps/api/wrangler.jsonc` (a comma list). Dev uses `console,analytics-engine`; preview and production use `analytics-engine`.
+- Phone: `TELEMETRY_SINKS` at build time (default `console,beacon` in dev, `beacon` in production). `beacon` only sends when reports are on. `console` and `noop` need no consent because they send nothing.
+
+### Add a sink
+
+1. Write `packages/telemetry/src/sinks/<name>.ts` exporting a factory that returns `{ name, write(record), flush?() }`.
+2. Add its name to `sinkNames` (`src/names.ts`) and its factory to the registry (`src/sinks/registry.ts`). The server and phone read the same names.
+3. Add it to the sink contract test (`test/core.test.ts`), which checks every sink receives the same events.
+4. Select it with `TELEMETRY_SINKS`.
+
+### Switch to Cloudflare tracing or OTLP
+
+- **OTLP**: set `TELEMETRY_SINKS=analytics-engine,otlp-http`, `OTLP_ENDPOINT` and, if needed, `OTLP_HEADERS` (a secret). The sink posts OTLP/JSON to `/v1/traces` and `/v1/logs`. It is off by default. The data is the same redacted records, so no field reaches a third party that the first-party endpoint did not already hold.
+- **Cloudflare tracing**: `observability.traces` in `wrangler.jsonc`. It stays off, because automatic span attributes include URLs, which hold ids. Turn it on only if those attributes can be redacted. Our own spans (the `api` and `treesync.*` records) give the same route and timing view without that risk.
+
+### Enable Sentry (not enabled, and not offered anywhere)
+
+`packages/telemetry/src/sinks/sentry.ts` maps records to Sentry events but throws unless built with `acknowledgeThirdParty: true`. Enabling it would cost:
+
+- **Privacy**: error reports (type, frames, breadcrumbs, release, trace id) go to a third party. The privacy screen and the docs promise first-party only, so both must change, consent must be asked again, and the DPA and data region must be chosen.
+- **CSP** (`apps/api/src/http/security-headers.ts` and `apps/app/public/_headers`, kept identical by a test): `connect-src` gains the Sentry ingest host. The SDK is not needed, since the sink posts events itself, so `script-src` stays `'self'`.
+- **Budget**: no extra bundle, because the sink is lazy.
+
+## Which Effect pieces are used
+
+| Piece | Used? | Why |
+|---|---|---|
+| `Tracer`, `Effect.withSpan`, `Tracer.ParentSpan` | yes | `bridgeTracer` turns Effect spans into core span records; `ParentSpan` carries the phone's trace into handlers and the logger |
+| `Effect.annotateCurrentSpan`, log annotations | yes | `CurrentLogAnnotations` carries `release`; the logger adds `traceId` from the parent span |
+| Custom `Logger` | yes | the redacting logger writes `traceId`, `release`, `reason`, `fingerprint` and still drops anything not allow-listed (behaviour tests unchanged) |
+| `Config` / `Redacted` | yes | `TELEMETRY_SINKS` through `Config`; `OTLP_HEADERS` as `Redacted` |
+| `Cause` | yes | `errorCodeOf` and the 5xx path classify defects and failures |
+| `Metric` | no | Workers keep no process between requests, so in-memory counters would reset; Analytics Engine data points are the metrics |
+| Effect OTLP exporters | no | they pull a larger bundle and send unredacted span attributes; our `otlp-http` sink sends the redacted records |
+| Effect on the phone | no | the phone core stays plain TypeScript so the first load fits the budget |
+
+## Known limits
+
+- Calls from handlers to the `TreeSync` object over RPC carry no trace. Only sockets do.
+- The phone's "active trace" is module-level, so two overlapping actions can briefly share one.

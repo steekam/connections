@@ -165,6 +165,8 @@ In any web app with end-to-end encryption, whoever controls the server can serve
 
 ## Telemetry, error reports and feedback (pilot, brief 39)
 
+The layers, sinks and how to switch them are in `docs/architecture/telemetry.md`. Deployment settings: `RELEASE` (the git SHA, passed by `mise run deploy:prod`), `TELEMETRY_SINKS` (`analytics-engine` in preview and production), `OTLP_ENDPOINT` and `OTLP_HEADERS` (only with the `otlp-http` sink), and the `TELEMETRY_LIMIT` rate limit (30 a minute per address). Source maps are published with the site; resolve a report's frames with `scripts/resolve-frames.mjs`.
+
 - **Events** go to `/api/telemetry` and into Workers Analytics Engine (binding `EVENTS`, dataset `tawi_events`). `packages/api-contract/src/telemetry.ts` is the allow-list, and the Worker refuses anything else. No ids, names, content or IP addresses are written. The column order is documented at `dataPoint` in `apps/api/src/handlers/telemetry.ts`.
 - **Consent:** nothing is sent until the person continues past the switch at sign-up, or turns it on in Me → Privacy.
 - **Feedback** goes to `/api/feedback`, limited to 5 a minute per address (`FEEDBACK_LIMIT`). Each message is stored in the D1 table `feedback`, then emailed if `SUPPORT_MAIL` and `SUPPORT_EMAIL` are set. `emailed_at` is NULL when no email went out. Read the stored messages with `wrangler d1 execute tawi-prod --env production --remote --command "SELECT * FROM feedback ORDER BY id DESC LIMIT 20"`.
@@ -191,10 +193,10 @@ The device of each member also holds a full encrypted copy of the tree, which is
 
 ## Observability without logging content
 
-- **Workers Logs and Traces are on, through a redacting logger.** The logger accepts only an allow-listed set of fields: route template, status, duration, tree id hashed with a daily salt, op count, byte size and error code. Request and response bodies are never logged, and neither are the `Authorization` header, email addresses or IP addresses beyond what Cloudflare keeps by default.
+- **Workers Logs are on, through a redacting logger. Cloudflare Traces are off** (they record full URLs; see `docs/architecture/telemetry.md`). The logger accepts only an allow-listed set of fields: route template, status, duration, tree id hashed with a daily salt, op count, byte size and error code. Request and response bodies are never logged, and neither are the `Authorization` header, email addresses or IP addresses beyond what Cloudflare keeps by default.
 - **The DO logs** sequence numbers, op counts, connection counts and hibernation events, never envelopes.
 - **Metrics:** Workers Analytics Engine with small, low-cardinality labels: sign-ups per day, sync errors by code, p95 sync latency, and the storage per tree as a histogram.
-- **Client errors:** the app posts error reports to `/api/telemetry`, a first-party endpoint, holding only the error code, app version and stack with file and line numbers. Messages are stripped because they could include user text. The user can turn this off in Settings. No Sentry SDK is used, because it would be a third-party script.
+- **Client errors:** the app posts error reports to `/api/telemetry`, a first-party endpoint, holding only the error type, a fingerprint, release, own file and line numbers, and the last ten screen and action names. Messages are stripped because they could include user text. The user can turn this off in Settings. No Sentry SDK is used, because it would be a third-party script.
 - **Alerts:** Cloudflare notifications on Worker error rate and spend thresholds. Set a Workers spending limit as a backstop.
 
 ## Free-plan budget for a few hundred families
