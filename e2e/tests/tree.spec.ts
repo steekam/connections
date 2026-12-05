@@ -1,5 +1,5 @@
 import type { Page } from 'flashwright/test'
-import { sample, seedAccount, seedFamily, openApp } from './family-data'
+import { sample, seedAccount, seedFamily, openApp, written } from './family-data'
 import { expect, test } from './fixtures'
 
 // Offline use is pwa.spec's subject. Installing the service worker again for each of these tests
@@ -186,9 +186,7 @@ test('one person is offered places to add relatives', async ({ page }) => {
   await page.getByRole('radio', { name: 'Woman or girl' }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Wanjiru' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Saved on this phone' })).not.toHaveAttribute(
-    'data-busy',
-  )
+  await written(page)
   await openApp(page, '/family/tree')
   for (const name of ['Add a parent', 'Add a partner', 'Add a child']) {
     await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible()

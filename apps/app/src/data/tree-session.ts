@@ -39,10 +39,11 @@ export const createTreeSession = (
   changed: (state: TreeState) => void,
   tombstone: () => Tombstone,
 ) => {
-  let state = readTree(docs).state
+  let target = docs
+  let state = readTree(target).state
 
   const refresh = (): void => {
-    state = readTree(docs).state
+    state = readTree(target).state
     changed(state)
   }
 
@@ -52,19 +53,27 @@ export const createTreeSession = (
     },
     /** Re-reads after another tab or device changed the document. Nothing needs saving. */
     reload(): void {
-      state = readTree(docs).state
+      state = readTree(target).state
+    },
+    /**
+     * Carries on in other documents holding the same family, so that what was done before can
+     * still be undone.
+     */
+    moveTo(next: TreeDocs): void {
+      target = next
+      state = readTree(target).state
     },
     commit(change: Step): Commit {
       const before = state
       const result = change(before)
       if (Result.isFailure(result)) return Result.fail(result.failure)
       const after = result.success
-      const written = writeTreeChange(docs, before, after)
+      const written = writeTreeChange(target, before, after)
       if (Result.isFailure(written)) return Result.fail([written.failure])
       refresh()
       return Result.succeed({
         undo: () => {
-          writeTreeChange(docs, after, reverted(before, after, tombstone()))
+          writeTreeChange(target, after, reverted(before, after, tombstone()))
           refresh()
         },
       })

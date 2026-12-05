@@ -205,11 +205,13 @@ export const attachShared = (engine: TreeDocs, rights: { mayEdit: () => boolean 
   const local = shared ? undefined : docs
   shared = rights
   // The family went from this phone only to the server. What was typed since the first upload
-  // moves over in this same step (the engine sends it), and what Undo would undo is in documents
-  // that are gone.
-  if (local) {
+  // moves over in this same step (the engine sends it), and Undo carries on in the new documents.
+  if (local && session) {
     carryOver(local, engine)
-    undoStack.clear()
+    docs = engine
+    session.moveTo(engine)
+    publish()
+    return
   }
   open(engine)
 }

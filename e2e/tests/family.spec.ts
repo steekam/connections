@@ -1,5 +1,5 @@
 import type { Locator, Page } from 'flashwright/test'
-import { personPath, seedAccount, seedFamily, openApp, reloadApp } from './family-data'
+import { personPath, seedAccount, seedFamily, openApp, reloadApp, written } from './family-data'
 import { expect, test } from './fixtures'
 
 // Exact, so that a name does not match "Add Ochieng’s wife" on the form still showing.
@@ -9,10 +9,6 @@ const heading = (page: Page, name: string) =>
 const section = (page: Page, name: string): Locator => page.getByRole('region', { name })
 
 const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true }).click()
-
-/** Waits until every change is written, before the page is closed or reloaded. */
-const written = (page: Page) =>
-  expect(page.getByRole('button', { name: 'Saved on this phone' })).not.toHaveAttribute('data-busy')
 
 const typeFirstName = (page: Page, name: string) =>
   page.getByRole('textbox', { name: 'First name' }).fill(name)
@@ -61,7 +57,7 @@ test('a person is added, and is still there after closing the app', async ({ pag
   await expect(page.getByText('Added Kamau to the family.')).toBeVisible()
   await written(page)
   await openApp(page, '/')
-  await expect(page.getByText('2 people · not shared yet')).toBeVisible()
+  await expect(page.getByText('2 people · only you so far')).toBeVisible()
 })
 
 test('a second wife and her children, grouped under their mother', async ({ page }) => {
