@@ -120,6 +120,8 @@ People sign up, build their family tree (by tapping or by talking), share it pri
 
 42. **Read-aloud removed (user, 2026-12-05).** The "Read this to me" / "Read this page to me" feature (browser speech synthesis) is removed from the app: no menu item, no button, no `state/read-aloud.ts`. It had no tests of its own. The axe accessibility and 56px tap-target tests stay, since they check contrast, labels and target size rather than voice. Guides and the landing page must not mention read aloud. The spoken invite code (a code read over the phone) is a different thing and stays.
 
+43. **Client feedback and roadmap ideas (2026-12-05).** Eight ideas from the client are triaged in `docs/product/client-feedback-2026-12.md`: authoritative values when sources disagree, collection forms, per-person submit links, sub-tree viewing, text extraction, age validation, a canvas editor and entity resolution. Principle adopted: anything arriving from a form, pasted text or another family is a proposal with a source, matched against existing people first and reversible; nothing writes itself into the tree. The canvas editor is research and prototype only until its verdict.
+
 ## Open decisions
 
 None right now. New questions go here.
