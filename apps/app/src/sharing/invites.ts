@@ -28,6 +28,7 @@ import {
   saveMembership,
 } from '../data/membership'
 import { createSyncStore } from '../data/sync-store'
+import { action } from '../support/telemetry'
 import type { PendingInvite, PendingJoin } from '../data/tree-repo'
 import {
   currentDevice,
@@ -58,8 +59,12 @@ const accountWraps = (
  * as its only member, and what is already in it waits to be sent. Safe to repeat after a failure.
  */
 export const publishFamily = async (): Promise<void> => {
+  if (currentDevice()!.shared) return
+  await action('upload', upload, 'first_upload')
+}
+
+const upload = async (): Promise<void> => {
   const device = currentDevice()!
-  if (device.shared) return
   await init()
   await ensureSession()
   await saved()

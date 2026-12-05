@@ -5,6 +5,16 @@ import { setSharing } from '../src/support/consent'
 import { collectContext, contextLines } from '../src/support/context'
 import { errorType, ownFrames, reportError } from '../src/support/errors'
 import { arriveAt, screenTemplate } from '../src/support/screen-name'
+import {
+  action,
+  crumb,
+  loadTelemetry,
+  timing,
+  trackError,
+  traceparent,
+  withTelemetry,
+} from '../src/support/telemetry'
+import { parseTraceparent } from '@tawi/telemetry/trace'
 
 const ID = '01J9ZK3Q7M8N4P5R6S7T8V9W0X'
 const origin = 'https://tawi.example'
@@ -65,7 +75,7 @@ test('the feedback context holds only technical details', async () => {
   expect(everything).not.toContain('Amina')
 })
 
-test('an error report has the type and our own files, never the message', () => {
+test('an error report has the type and our own files, never the message', async () => {
   const error = new TypeError('Amina Wanjiru is undefined')
   error.stack = [
     'TypeError: Amina Wanjiru is undefined',
@@ -80,6 +90,7 @@ test('an error report has the type and our own files, never the message', () => 
   expect(errorType({ name: 'AminaError' })).toBe('Other')
 
   reportError(error)
+  await loadTelemetry()
   expect(sent).toEqual([]) // no agreement yet
   setSharing(true)
   for (let line = 1; line <= 9; line++) {
@@ -93,4 +104,56 @@ test('an error report has the type and our own files, never the message', () => 
   for (const body of sent) {
     expect(() => Schema.decodeUnknownSync(TelemetryEvent)(JSON.parse(body), strictly)).not.toThrow()
   }
+})
+
+test('an error report carries a fingerprint and the last breadcrumbs, and groups the same error', async () => {
+  setSharing(true)
+  await loadTelemetry()
+  crumb('screen', '/family')
+  crumb('action', 'upload')
+  crumb('screen', `/family/person/${ID}`) // an id is not a screen name: refused
+  // reportError stops after five a page load, and the test above used them.
+  trackError({ errorType: 'TypeError', frames: ['assets/crumbs-Ab12CdEf.js:7:7'], screen: '/' })
+  const body = JSON.parse(sent.at(-1)!) as { fingerprint: string; breadcrumbs: unknown[] }
+  expect(body.fingerprint).toMatch(/^[0-9a-f]{8}$/)
+  expect(body.breadcrumbs.slice(-2)).toEqual([
+    { kind: 'screen', name: '/family' },
+    { kind: 'action', name: 'upload' },
+  ])
+  expect(body.breadcrumbs.length).toBeLessThanOrEqual(10)
+  expect(JSON.stringify(body)).not.toContain(ID)
+})
+
+test('every API request can name its trace, and an action has its own', async () => {
+  const session = parseTraceparent(traceparent())!
+  expect(session.traceId).toMatch(/^[0-9a-f]{32}$/)
+  expect(parseTraceparent(traceparent())!.traceId).toBe(session.traceId)
+  let inside = ''
+  await action('unlock', async () => {
+    inside = traceparent()
+  })
+  expect(parseTraceparent(inside)!.traceId).not.toBe(session.traceId)
+  // After the action the session trace is back.
+  expect(parseTraceparent(traceparent())!.traceId).toBe(session.traceId)
+})
+
+test('timings are sent as buckets and kept in the local activity buffer without consent', async () => {
+  setSharing(false)
+  await loadTelemetry()
+  timing('unlock', 1337)
+  expect(sent).toEqual([])
+  const entries = await withTelemetry((rt) => rt.buffer.entries())
+  expect(
+    entries?.some((e) => e.kind === 'timing' && e.name === 'unlock' && e.duration === 'lt2500ms'),
+  ).toBe(true)
+  setSharing(true)
+  timing('first_upload', 1337)
+  expect(JSON.parse(sent.at(-1)!)).toMatchObject({
+    event: 'timing',
+    name: 'first_upload',
+    ms: 2500,
+  })
+  expect(() =>
+    Schema.decodeUnknownSync(TelemetryEvent)(JSON.parse(sent.at(-1)!), strictly),
+  ).not.toThrow()
 })

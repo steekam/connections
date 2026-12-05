@@ -1,0 +1,63 @@
+/**
+ * The phone's telemetry runtime: the core with the sinks this build offers, and the local activity
+ * buffer. Loaded on idle (`support/telemetry.ts`), so it stays out of the first load.
+ *
+ * Sinks come from the build (`telemetrySinks`), and the remote ones sit behind the consent switch.
+ * The activity buffer is always on, because it never leaves the phone by itself.
+ */
+import { requestHeader } from '@tawi/api-contract/names'
+import {
+  consentGate,
+  consoleSink,
+  createTelemetry,
+  noopSink,
+  parseSinkList,
+  selectSinks,
+  type Telemetry,
+} from '@tawi/telemetry'
+import {
+  bufferSink,
+  createRingBuffer,
+  indexedDbStorage,
+  memoryStorage,
+  type BufferStorage,
+  type RingBuffer,
+} from '@tawi/telemetry/buffer'
+import { beaconSink } from '@tawi/telemetry/sinks/beacon'
+import { appBuild, appVersion, telemetrySinks } from './build'
+import { reportsAllowed } from './consent'
+import { sessionTrace } from './telemetry'
+
+export interface Runtime {
+  readonly t: Telemetry
+  readonly buffer: RingBuffer
+}
+
+const storage = (): BufferStorage => {
+  try {
+    return typeof indexedDB === 'undefined' ? memoryStorage() : indexedDbStorage()
+  } catch {
+    return memoryStorage()
+  }
+}
+
+export const createRuntime = (): Runtime => {
+  const buffer = createRingBuffer({ storage: storage() })
+  const { sinks } = selectSinks(parseSinkList(telemetrySinks), {
+    noop: noopSink,
+    console: () => consoleSink(),
+    beacon: () =>
+      consentGate(
+        beaconSink({
+          appVersion,
+          headers: { [requestHeader]: '1' },
+          session: sessionTrace,
+          online: () => navigator.onLine,
+        }),
+        reportsAllowed,
+      ),
+  })
+  const t = createTelemetry({ release: appBuild, sinks: [bufferSink(buffer), ...sinks] })
+  // A report in flight when the page is hidden still goes out (`keepalive` on the request).
+  return { t, buffer }
+}

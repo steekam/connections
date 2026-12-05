@@ -3,13 +3,20 @@ import { Api, requestHeader } from '@tawi/api-contract'
 import { Effect } from 'effect'
 import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http'
 import { HttpApiClient } from 'effect/http-api'
-import { reportApiFailure } from '../support/telemetry'
+import { reportApiFailure, traceparent } from '../support/telemetry'
 
 type Client = HttpApiClient.ForApi<typeof Api>
 
 const client = HttpApiClient.make(Api, {
   baseUrl: window.location.origin,
-  transformClient: HttpClient.mapRequest(HttpClientRequest.setHeader(requestHeader, '1')),
+  // Every request names its trace: the current action's, or this page load's. The header is the
+  // W3C `traceparent`, so the Worker, its logs and any OpenTelemetry collector can join it.
+  transformClient: HttpClient.mapRequest((request) =>
+    request.pipe(
+      HttpClientRequest.setHeader(requestHeader, '1'),
+      HttpClientRequest.setHeader('traceparent', traceparent()),
+    ),
+  ),
 }).pipe(Effect.provide(FetchHttpClient.layer))
 
 /**
@@ -22,6 +29,8 @@ export const api = <A, E extends { readonly _tag: string }>(
   Effect.runPromise(
     Effect.flatMap(client, call).pipe(
       Effect.tapError((error) => Effect.sync(() => reportApiFailure(error._tag))),
+      // The client would add a `traceparent` of its own span; ours is the one that follows the action.
+      Effect.provideService(HttpClient.TracerPropagationEnabled, false),
     ),
   )
 

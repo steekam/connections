@@ -23,7 +23,7 @@ import { trackNavigation } from './shell/history'
 import { status } from './state/family'
 import { retryImport } from './support/retry-import'
 import { arriveAt } from './support/screen-name'
-import { track } from './support/telemetry'
+import { trackScreen } from './support/telemetry'
 import { Button } from './ui/button'
 import { IllustrationSlot } from './ui/illustration'
 import { Toasts } from './ui/toast'
@@ -157,7 +157,7 @@ const Root = (props: ParentProps) => {
     () => location.pathname,
     (pathname) => {
       const screen = arriveAt(pathname)
-      if (screen) track({ event: 'screen', screen })
+      if (screen) trackScreen(screen)
     },
   )
   return (
