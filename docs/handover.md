@@ -7,8 +7,8 @@ decisions; this page is the short version.
 
 - App: https://tawi.steekam.workers.dev
 - Landing page: https://tawi-site.steekam.workers.dev
-- Code: `main` at `96dc40d`. No code changed during the proof run; the only new files are the
-  proof screenshots and `docs/delivery/proof/2026-11-29/REPORT.md`.
+- Code: `main` at `18f22ab`, deployed 2026-12-05. No new migrations since the proof run, so the
+  production data below is untouched.
 
 Production runs packages A and B: accounts, on-phone encryption, recovery page, second phone,
 backups, sharing with invites and owner approval, sync, telemetry and feedback, fuzzy search, the
@@ -33,11 +33,12 @@ Full pass/fail detail and screenshots: `docs/delivery/proof/2026-11-29/REPORT.md
 ## Fixed since the proof run
 
 1. **"Start my family" (P1).** It now opens sign-up directly. `/welcome/who` and the other
-   placeholder screens are gone, with their menu entries.
+   placeholder screens are gone, with their menu entries. Live since 2026-12-05.
 2. **The tree opens clipped (P2).** Names stay large on open, so a wide family is panned; the tree
-   menu now offers **Show the whole tree**.
+   menu now offers **Show the whole tree**. Live since 2026-12-05.
 3. **Two "I have read this" buttons (P3).** Still open: the share screen can show the same conflict
-   warning twice, once for each stale client id.
+   warning twice, once for each stale client id. The screen now groups identical warnings, so the
+   person sees one; the duplicate still comes from the engine.
 
 ## Owed deliverable: the guides (brief item 40, part 2)
 
