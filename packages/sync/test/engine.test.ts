@@ -8,7 +8,8 @@ import {
   encodeServerMessage,
   type ServerMessage,
 } from '../src/protocol'
-import { readTree } from '../src/index'
+import { createTreeDocs, encodeDoc, readTree } from '../src/index'
+import { emptyTree } from '@tawi/domain'
 import { createDevice, person, type Device } from '../src/testing'
 import { add, born, join, names, ready, setUp, sync } from './engine-helpers'
 
@@ -155,6 +156,40 @@ describe('offline first', () => {
     expect(viewer.state()).toEqual(owner.state())
     expect(viewer.replica.quarantine()).toEqual([])
     expect(viewer.replica.warnings()).toEqual([])
+  })
+})
+
+describe('client ids', () => {
+  test('a first upload made before the tree was shared is no warning when it comes back', async () => {
+    const world = await setUp()
+    const { server, family } = world
+    // What the app stores when a family is shared: the whole tree, written under older client ids.
+    const before = createTreeDocs(emptyTree('Family'))
+    const store = memoryStore()
+    await store.write({
+      docs: [
+        { doc: 'main', update: encodeDoc(before.main) },
+        { doc: 'details', update: encodeDoc(before.details!) },
+      ],
+      addPending: (['main', 'details'] as const).map((doc, i) => ({
+        id: `first-${i}`,
+        doc,
+        update: encodeDoc(before[doc]!),
+      })),
+    })
+    const owner = await createDevice(server, family, family.owner, { store })
+    const editor = await join(world, 'editor')
+    await sync(server, owner, editor)
+    expect(owner.replica.warnings()).toEqual([])
+    expect(owner.replica.quarantine()).toEqual([])
+    expect(editor.replica.warnings()).toEqual([])
+    expect(editor.state().meta.title).toBe('Family')
+
+    // Asking for everything again brings the same envelopes back: still no warning.
+    await owner.replica.rebuild()
+    const again = await createDevice(server, family, family.owner, { phone: owner.phone, store })
+    await sync(server, again, editor)
+    expect(again.replica.warnings()).toEqual([])
   })
 })
 
