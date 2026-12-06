@@ -14,7 +14,6 @@ import {
   PasswordLogin,
   RedemptionDecision,
   RotateKey,
-  SocialRecoveryApi,
   SocialRecoveryConfig,
   TreeId,
 } from '../src/index'
