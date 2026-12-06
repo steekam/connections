@@ -1,61 +1,50 @@
-import { newAgeIssues, type ReviewIssue, type Step } from '@tawi/domain'
-import { Result } from 'effect'
-import { createSignal, For, Show } from 'solid-js'
-import { currentState } from '../state/family'
-import { Button } from '../ui/button'
-import { WarningIcon } from '../ui/icons'
+import type { PersonId, Step } from '@tawi/domain'
+import { createSignal, lazy, Loading, Show } from 'solid-js'
+import type { View } from './checks-run'
+
+const Cards = lazy(() => import('./check-cards'))
 
 /**
- * "Please check" before saving: the change is tried on a copy first. When it would add an age
- * problem (older than an ancestor, a parent under 12, a parent dead before the birth), a card says
- * so in a plain sentence. It never blocks: "Save anyway" goes ahead, and fixing the form and
- * saving again re-checks.
+ * Questions before saving, asked on a copy of the change so nothing is written yet:
+ * - "Is this the same person as …?" when a new person looks like someone already in the family;
+ * - "Please check" when the change would make someone older than an ancestor, born when a parent
+ *   was under 12, or born after a parent died.
+ * Neither blocks. "No, different person" and "Save anyway" go ahead, and fixing the form and
+ * saving again checks again. The checks load on the first save, so the first page stays light.
  */
-export const useAgeCheck = () => {
-  const [found, setFound] = createSignal<ReviewIssue[]>([])
-  const [proceed, setProceed] = createSignal<{ save: () => void }>({ save: () => undefined })
+export const useChecks = () => {
+  const [view, setView] = createSignal<View>({ issues: [] })
+  // People already said to be different: not asked about again on this form.
+  const different = new Set<PersonId>()
+  let checking = false
 
   return {
-    /** Runs `save` now, or shows the card first. A refused step goes on, so its own reason shows. */
+    /** Runs `save` now, or shows a card first. */
     guard(step: Step, save: () => void) {
-      const before = currentState()
-      const tried = step(before)
-      const issues = Result.isSuccess(tried) ? newAgeIssues(before, tried.success) : []
-      if (issues.length === 0) {
-        setFound([])
-        return save()
-      }
-      setFound(issues)
-      setProceed({ save })
+      if (checking) return
+      checking = true
+      void import('./checks-run')
+        .then(({ check }) => check(step, save, setView, different))
+        .finally(() => {
+          checking = false
+        })
     },
     /** Put this inside the form, where the person is already looking. */
     card: () => (
-      <Show when={found().length > 0}>
-        <section class="check-card" role="alert" tabindex="-1" data-testid="age-check">
-          <h2 class="row-title">Please check</h2>
-          <For each={found()}>
-            {(issue) => (
-              <p class="check-message">
-                <WarningIcon />
-                <span>{issue.message}</span>
-              </p>
-            )}
-          </For>
-          <div class="check-actions">
-            <Button variant="secondary" block onClick={() => setFound([])}>
-              I will check
-            </Button>
-            <Button
-              variant="quiet"
-              onClick={() => {
-                setFound([])
-                proceed().save()
-              }}
-            >
-              Save anyway
-            </Button>
-          </div>
-        </section>
+      <Show when={view().twin || view().issues.length > 0}>
+        <Loading>
+          <Cards
+            twin={view().twin}
+            issues={view().issues}
+            onDifferent={() => view().again?.()}
+            onCheck={() => setView({ issues: [] })}
+            onSaveAnyway={() => {
+              const { save } = view()
+              setView({ issues: [] })
+              save?.()
+            }}
+          />
+        </Loading>
       </Show>
     ),
   }

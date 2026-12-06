@@ -35,7 +35,7 @@ import {
   UNION_STATUSES,
 } from '../data/words'
 import { DateFields } from '../forms/date-fields'
-import { useAgeCheck } from '../forms/checks'
+import { useChecks } from '../forms/checks'
 import { FORM_ID, TaskForm } from '../forms/task-form'
 import { useReturn } from '../shell/history'
 import { Screen } from '../shell/screen'
@@ -108,7 +108,7 @@ const useLinkSave = (id: PersonId) => {
   const done = useReturn()
   const [problem, setProblem] = createSignal('')
   const fallback = `/family/person/${id}`
-  const ages = useAgeCheck()
+  const ages = useChecks()
 
   return {
     problem,

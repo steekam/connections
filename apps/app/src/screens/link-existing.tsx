@@ -14,7 +14,7 @@ import { Result } from 'effect'
 import { createSignal, Show } from 'solid-js'
 import { explain, LINK_TYPES, nameOf, possessive, shortName, UNION_KINDS } from '../data/words'
 import { FORM_ID, TaskForm } from '../forms/task-form'
-import { useAgeCheck } from '../forms/checks'
+import { useChecks } from '../forms/checks'
 import { useReturn } from '../shell/history'
 import { Screen } from '../shell/screen'
 import { change, currentState, type Family } from '../state/family'
@@ -35,7 +35,7 @@ const LinkScreen = (props: { id: PersonId; family: Family }) => {
   const [kind, setKind] = createSignal<UnionKind>('marriage-customary')
   const [type, setType] = createSignal<ParentLinkType>('biological')
   const [problem, setProblem] = createSignal('')
-  const ages = useAgeCheck()
+  const ages = useChecks()
 
   const save = () => {
     const chosen = other()

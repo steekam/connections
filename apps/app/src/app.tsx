@@ -61,31 +61,31 @@ const people = () => import('./screens/account/people')
 const helping = () => import('./screens/account/helping')
 const recoverPeople = () => import('./screens/account/recover-people')
 
-/** Trusted-relative recovery: not offered unless the build turns it on (config.ts). */
-const trustedRoutes: RouteDefinition[] = [
-  {
-    path: '/recover/people',
-    component: lazyScreen(() => recoverPeople().then((m) => ({ default: m.AskTrusted }))),
-  },
-  {
-    path: '/recover/people/waiting',
-    component: lazyScreen(() => recoverPeople().then((m) => ({ default: m.WaitForTrusted }))),
-  },
-  { path: '/me/people', component: lazyScreen(() => people()) },
-  {
-    path: '/me/people/add',
-    component: lazyScreen(() => people().then((m) => ({ default: m.AddPerson }))),
-  },
-  { path: '/h', component: lazyScreen(() => import('./screens/account/helper-link')) },
-  { path: '/helping', component: lazyScreen(() => helping()) },
-  {
-    path: '/helping/:requestId',
-    component: lazyScreen(() => helping().then((m) => ({ default: m.HelpRequest }))),
-  },
-]
-
 const routes: RouteDefinition[] = [
-  ...(TRUSTED_RECOVERY ? trustedRoutes : []),
+  // Trusted-relative recovery: not offered unless the build turns it on (config.ts).
+  ...(TRUSTED_RECOVERY
+    ? ([] = [
+        {
+          path: '/recover/people',
+          component: lazyScreen(() => recoverPeople().then((m) => ({ default: m.AskTrusted }))),
+        },
+        {
+          path: '/recover/people/waiting',
+          component: lazyScreen(() => recoverPeople().then((m) => ({ default: m.WaitForTrusted }))),
+        },
+        { path: '/me/people', component: lazyScreen(() => people()) },
+        {
+          path: '/me/people/add',
+          component: lazyScreen(() => people().then((m) => ({ default: m.AddPerson }))),
+        },
+        { path: '/h', component: lazyScreen(() => import('./screens/account/helper-link')) },
+        { path: '/helping', component: lazyScreen(() => helping()) },
+        {
+          path: '/helping/:requestId',
+          component: lazyScreen(() => helping().then((m) => ({ default: m.HelpRequest }))),
+        },
+      ])
+    : []),
   { path: '/', component: Home },
   { path: '/sign-up', component: lazyScreen(() => import('./screens/account/sign-up')) },
   { path: '/sign-in', component: lazyScreen(() => import('./screens/account/sign-in')) },
@@ -216,7 +216,7 @@ const Root = (props: ParentProps) => {
           <Errored fallback={() => <CannotLoad />}>
             <Loading>
               <Show when={status() !== 'locked'} fallback={<Unlock />}>
-                <Show when={status() === 'ready' && worthAsking()}>
+                <Show when={TRUSTED_RECOVERY && status() === 'ready' && worthAsking()}>
                   <Errored fallback={() => null}>
                     <Loading>
                       <RecoveryNotice />

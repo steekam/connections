@@ -3,7 +3,7 @@ import { Result } from 'effect'
 import { createSignal } from 'solid-js'
 import { draftOf, editsOf, type DraftErrors } from '../data/person-draft'
 import { explain, nameOf, shortName } from '../data/words'
-import { useAgeCheck } from '../forms/checks'
+import { useChecks } from '../forms/checks'
 import { FORM_ID, TaskForm } from '../forms/task-form'
 import { PersonFields } from '../forms/person-fields'
 import { useReturn } from '../shell/history'
@@ -18,7 +18,7 @@ const EditScreen = (props: { id: PersonId; family: Family }) => {
   const [errors, setErrors] = createSignal<DraftErrors>({})
   const [problem, setProblem] = createSignal('')
   const person = () => `/family/person/${props.id}`
-  const ages = useAgeCheck()
+  const ages = useChecks()
 
   const save = () => {
     const state = currentState()

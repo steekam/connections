@@ -261,6 +261,40 @@ test('a child who would be older than their mother is checked before saving, nev
   await expect(page.getByRole('link', { name: /^Wambui/ })).toBeVisible()
 })
 
+test('a person who looks like someone already there is asked about before saving', async ({
+  page,
+}) => {
+  await seedFamily(page)
+  await openApp(page, personPath('anyango'))
+  await startAdding(page, 'A child')
+  await typeFirstName(page, 'Omondi')
+  await save(page)
+  const card = page.getByTestId('same-person')
+  await expect(card).toContainText('Is this the same person as Omondi Ochieng?')
+  await expect(heading(page, 'Add a child of Anyango')).toBeVisible()
+
+  // Same person: the form is left and Omondi opens. Nobody was added.
+  await card.getByRole('link', { name: /Same person, open Omondi/ }).click()
+  await expect(heading(page, 'Omondi Ochieng')).toBeVisible()
+  await openApp(page, personPath('anyango'))
+  await expect(page.getByRole('link', { name: /^Omondi/ })).toHaveCount(1)
+
+  // A different person with the same name: saved, and not asked about again.
+  await startAdding(page, 'A child')
+  await typeFirstName(page, 'Omondi')
+  await save(page)
+  await page.getByRole('button', { name: 'No, different person' }).click()
+  await expect(heading(page, 'Anyango')).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Omondi/ })).toHaveCount(2)
+
+  // A name nobody has goes straight through.
+  await startAdding(page, 'A child')
+  await typeFirstName(page, 'Zawadi')
+  await save(page)
+  await expect(heading(page, 'Anyango')).toBeVisible()
+  await expect(page.getByTestId('same-person')).toHaveCount(0)
+})
+
 test('a family can be built with the keyboard alone', async ({ page, browserName }) => {
   // Safari reaches links with Option+Tab.
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab'

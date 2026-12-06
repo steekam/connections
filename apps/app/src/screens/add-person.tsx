@@ -7,6 +7,7 @@ import { draftOf, newPerson, type DraftErrors } from '../data/person-draft'
 import { explain } from '../data/words'
 import { FORM_ID, TaskForm } from '../forms/task-form'
 import { PersonFields } from '../forms/person-fields'
+import { useChecks } from '../forms/checks'
 import { useReturn } from '../shell/history'
 import { Screen } from '../shell/screen'
 import {
@@ -29,6 +30,7 @@ const NewPersonScreen = (props: { me: boolean }) => {
   const [draft, setDraft] = createSignal({ ...empty, name: { ...empty.name, given } })
   const [errors, setErrors] = createSignal<DraftErrors>({})
   const [problem, setProblem] = createSignal('')
+  const checks = useChecks()
 
   const save = () => {
     const entry = newPerson(draft(), stamp())
@@ -41,13 +43,17 @@ const NewPersonScreen = (props: { me: boolean }) => {
       props.me
         ? Result.succeed({ ...state, meta: { ...state.meta, rootPersonId: person.id } })
         : Result.succeed(state)
-    const result = change(`Added ${given} to the family.`, (state) =>
-      chain(state, [(s) => addPerson(s, person), ...details, root]),
-    )
-    if (Result.isFailure(result)) return setProblem(explain(currentState(), result.failure))
-    if (!props.me) return done(`/family/person/${person.id}`)
-    setMe(person.id)
-    navigate(`/family/person/${person.id}`, { replace: true })
+    const step = (state: TreeState) => chain(state, [(s) => addPerson(s, person), ...details, root])
+    const write = () => {
+      const result = change(`Added ${given} to the family.`, step)
+      if (Result.isFailure(result)) return setProblem(explain(currentState(), result.failure))
+      if (!props.me) return done(`/family/person/${person.id}`)
+      setMe(person.id)
+      navigate(`/family/person/${person.id}`, { replace: true })
+    }
+    // Your own name starts the family: there is nobody to compare with yet.
+    if (props.me) write()
+    else checks.guard(step, write)
   }
 
   return (
@@ -66,7 +72,7 @@ const NewPersonScreen = (props: { me: boolean }) => {
           ? 'What is your name? Only the first name is needed.'
           : 'A first name is enough. Everything else can come later.'}
       </p>
-      <TaskForm onSave={save} problem={problem()}>
+      <TaskForm onSave={save} problem={problem()} notice={checks.card()}>
         <PersonFields draft={draft()} onChange={setDraft} errors={errors()} />
       </TaskForm>
     </Screen>

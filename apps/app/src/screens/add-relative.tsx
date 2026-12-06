@@ -40,7 +40,7 @@ import {
   UNION_KINDS,
   UNION_STATUSES,
 } from '../data/words'
-import { useAgeCheck } from '../forms/checks'
+import { useChecks } from '../forms/checks'
 import { DateFields } from '../forms/date-fields'
 import { FORM_ID, TaskForm } from '../forms/task-form'
 import { PersonFields } from '../forms/person-fields'
@@ -94,7 +94,7 @@ const useNewRelative = (id: PersonId, initial: Partial<PersonDraft> = {}) => {
   const [draft, setDraft] = createSignal<PersonDraft>({ ...draftOf(undefined), ...initial })
   const [errors, setErrors] = createSignal<DraftErrors>({})
   const [problem, setProblem] = createSignal('')
-  const ages = useAgeCheck()
+  const ages = useChecks()
 
   return {
     draft,
@@ -179,18 +179,6 @@ const ChildForm = (props: Props) => {
   const [otherError, setOtherError] = createSignal('')
   const [nameError, setNameError] = createSignal('')
 
-  const twin = () => {
-    const given = form.draft().name.given?.trim().toLocaleLowerCase()
-    if (!given) return undefined
-    return Object.values(state.parentLinks).find(
-      (l) =>
-        !l.removed &&
-        l.parentId === props.id &&
-        props.family.index.person(l.childId) &&
-        shortName(state, l.childId).toLocaleLowerCase() === given,
-    )?.childId
-  }
-
   const save = () => {
     const entry = newPerson(form.draft(), stamp())
     form.setErrors(Result.isFailure(entry) ? entry.failure : {})
@@ -248,12 +236,6 @@ const ChildForm = (props: Props) => {
       notice={form.notice()}
     >
       <PersonFields draft={form.draft()} onChange={form.setDraft} errors={form.errors()} fold />
-      <Show when={twin()}>
-        <p class="hint-card">
-          {name} already has a child with this first name. If it is the same person, go back and do
-          not add them again.
-        </p>
-      </Show>
       <ChoiceGroup<string>
         legend="Who is the other parent?"
         error={otherError()}

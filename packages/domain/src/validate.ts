@@ -294,21 +294,24 @@ const forebears = (index: TreeIndex, childId: PersonId): Forebear[] => {
   return [...found.values()].toSorted((a, b) => a.distance - b.distance)
 }
 
-const aboveWord = (forebear: Forebear, sex: Person['sex'] | undefined): string => {
-  const female = sex === 'female'
-  const male = sex === 'male'
+const GENERATIONS: Record<number, [female: string, male: string, other: string]> = {
+  1: ['mother', 'father', 'parent'],
+  2: ['grandmother', 'grandfather', 'grandparent'],
+  3: ['great-grandmother', 'great-grandfather', 'great-grandparent'],
+}
+
+const aboveWord = (forebear: Forebear, sex: Person['sex']): string => {
   if (!forebear.descent) {
-    if (forebear.distance > 1) return 'ancestor through a step, foster or guardian link'
-    return { step: 'stepparent', foster: 'foster parent', guardian: 'guardian' }[
-      forebear.link.type as 'step'
-    ]
+    return forebear.distance > 1
+      ? 'ancestor through a step, foster or guardian link'
+      : forebear.link.type === 'step'
+        ? 'stepparent'
+        : forebear.link.type === 'foster'
+          ? 'foster parent'
+          : 'guardian'
   }
-  const pick = (f: string, m: string, other: string) => (female ? f : male ? m : other)
-  if (forebear.distance === 1) return pick('mother', 'father', 'parent')
-  if (forebear.distance === 2) return pick('grandmother', 'grandfather', 'grandparent')
-  if (forebear.distance === 3)
-    return pick('great-grandmother', 'great-grandfather', 'great-grandparent')
-  return 'ancestor'
+  const words = GENERATIONS[forebear.distance]
+  return words ? words[sex === 'female' ? 0 : sex === 'male' ? 1 : 2] : 'ancestor'
 }
 
 /**

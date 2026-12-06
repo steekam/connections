@@ -42,13 +42,15 @@ const WaysPrompt = (props: { people: number }) => {
         <Show
           when={noPage()}
           fallback={
-            <>
-              <p>
-                Choose three people you trust. Any two of them can help you get back in if you lose
-                your phone and your recovery page.
-              </p>
-              <Button href="/me/people">Choose people I trust</Button>
-            </>
+            TRUSTED_RECOVERY ? (
+              <>
+                <p>
+                  Choose three people you trust. Any two of them can help you get back in if you
+                  lose your phone and your recovery page.
+                </p>
+                <Button href="/me/people">Choose people I trust</Button>
+              </>
+            ) : undefined
           }
         >
           <p>Your recovery page is not saved. Without it, a lost phone can mean a lost record.</p>
