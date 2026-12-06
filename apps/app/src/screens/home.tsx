@@ -5,7 +5,7 @@ import { tieToMe } from '../finder/client'
 import { openIssues } from '../data/relatives'
 import { nameOf } from '../data/words'
 import { Screen } from '../shell/screen'
-import { deviceRecord, type Family } from '../state/family'
+import { deviceRecord, updateDevice, type Family } from '../state/family'
 import { memberCount } from '../state/save-status'
 import { settings } from '../state/settings'
 import { Button } from '../ui/button'
@@ -20,6 +20,50 @@ const actions = [
   { href: '/connections/finder', title: 'How are we related?', detail: 'Also before a marriage' },
   { href: '/family/share', title: 'Share with a relative', detail: 'You choose what they may do' },
 ]
+
+const MANY_PEOPLE = 6
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+
+/**
+ * The one prompt on Home: the recovery page is not saved, or nobody is trusted and the family has
+ * more than a handful of people. Hidden for a week when dismissed.
+ */
+const WaysPrompt = (props: { people: number }) => {
+  const trusted = () => deviceRecord()?.trusted
+  const hidden = () => (trusted()?.promptHiddenUntil ?? 0) > Date.now()
+  const noPage = () => !deviceRecord()?.kitSaved
+  const noPeople = () => (trusted()?.people?.length ?? 0) === 0 && props.people >= MANY_PEOPLE
+  return (
+    <Show when={(noPage() || noPeople()) && !hidden()}>
+      <section class="notice" aria-labelledby="recovery-title">
+        <h2 id="recovery-title">Keep a way back in</h2>
+        <Show
+          when={noPage()}
+          fallback={
+            <>
+              <p>
+                Choose three people you trust. Any two of them can help you get back in if you lose
+                your phone and your recovery page.
+              </p>
+              <Button href="/me/people">Choose people I trust</Button>
+            </>
+          }
+        >
+          <p>Your recovery page is not saved. Without it, a lost phone can mean a lost record.</p>
+          <Button href="/recovery-kit">Make the page</Button>
+        </Show>
+        <Button
+          variant="quiet"
+          onClick={() =>
+            updateDevice({ trusted: { ...trusted(), promptHiddenUntil: Date.now() + WEEK_MS } })
+          }
+        >
+          Not now
+        </Button>
+      </section>
+    </Show>
+  )
+}
 
 const Dashboard = (props: { family: Family }) => {
   const navigate = useNavigate()
@@ -80,15 +124,7 @@ const Dashboard = (props: { family: Family }) => {
         </div>
 
         <div class="home-column">
-          <Show when={!deviceRecord()?.kitSaved}>
-            <section class="notice" aria-labelledby="recovery-title">
-              <h2 id="recovery-title">Keep a way back in</h2>
-              <p>
-                Your recovery page is not saved. Without it, a lost phone can mean a lost record.
-              </p>
-              <Button href="/recovery-kit">Make the page</Button>
-            </section>
-          </Show>
+          <WaysPrompt people={people().length} />
 
           <section class="home-section" aria-labelledby="lately-title">
             <h2 id="lately-title">Lately in the family</h2>

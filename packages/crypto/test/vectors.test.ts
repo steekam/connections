@@ -25,6 +25,7 @@ import {
   generateDeviceKey,
   generateIdentity,
   identityFingerprint,
+  identitySignSecret,
   issueDeviceCertificate,
   openKeyBundle,
   safetyCode,
@@ -59,6 +60,7 @@ import {
   recoveryRequestProof,
   recoveryRequestWords,
   resealShareForRequest,
+  signOwnerApproval,
 } from '../src/social-recovery'
 import {
   identityCheckFromText,
@@ -93,6 +95,9 @@ import {
   wrapLocalKey,
   wrapUserMasterKey,
 } from '../src/umk'
+import { createHelperInvite, openHelperNote } from '../src/helper-invite'
+import { recoveryApprovalMessage } from '../src/recovery-approval'
+import { signDetached, verifyDetached } from '../src/primitives'
 import { createPasswordParams, derivePasskeyUnlock, derivePasswordUnlock } from '../src/unlock'
 import { bytes, hex, skipping, unhex, useDeterministicRandom, verified } from './helpers'
 
@@ -227,7 +232,7 @@ async function build() {
       boxPublicKey: identity.boxPublicKey,
     }
 
-    const deterministic = {
+    const base = {
       identity: {
         signPublicKey: hex(identity.signPublicKey),
         boxPublicKey: hex(identity.boxPublicKey),
@@ -342,6 +347,46 @@ async function build() {
       trusteeId: `trustee-${n}`,
       identity: generateIdentity(),
     }))
+
+    // After every other random draw, so that the vectors above do not move.
+    const helper = await createHelperInvite({
+      inviteId: 'helper-1',
+      ownerAccountId: 'account-1',
+      ownerName: 'Wanjiru',
+      owner: identity,
+    })
+    const approvalFields = {
+      accountId: 'account-1',
+      setId: 'AAAAAAAAAAAAAAAAAAAAAA',
+      requestPublicKey: recoveryRequest.publicKey,
+    }
+    const ownerApprovalMessage = recoveryApprovalMessage('owner', {
+      ...approvalFields,
+      signerAccountId: 'account-1',
+    })
+    const trusteeApprovalMessage = recoveryApprovalMessage('trustee', {
+      ...approvalFields,
+      signerAccountId: 'trustee-1',
+    })
+    const deterministic = {
+      ...base,
+      recoveryApprovals: {
+        setId: approvalFields.setId,
+        ownerMessage: hex(ownerApprovalMessage),
+        ownerApproval: hex(signOwnerApproval(identity, approvalFields)),
+        trusteeMessage: hex(trusteeApprovalMessage),
+        trusteeApproval: hex(
+          signDetached(trusteeApprovalMessage, identitySignSecret(trustees[0]!.identity)),
+        ),
+        trusteeSignPublicKey: hex(trustees[0]!.identity.signPublicKey),
+      },
+      helperInvite: {
+        fragment: helper.fragment,
+        spokenCode: helper.spokenCode,
+        proofHash: hex(helper.proofHash),
+        sealedNote: hex(helper.sealedNote),
+      },
+    }
 
     const reseal = (trustee: Identity, sealedShare: Uint8Array) =>
       resealShareForRequest(trustee, {
@@ -590,6 +635,40 @@ describe('committed bytes still decode', () => {
     // The sealed (not yet resealed) shares still open for their trustee.
     const resealed = built.reseal(trustees[0]!.identity, unhex(social.sealedShares[0]!))
     expect(resealed.length).toBe(unhex(social.resealedShares[0]!).length)
+  })
+
+  test('approvals and the helper link: the stored bytes still verify and open', async () => {
+    const v = vectors.deterministic
+    const { identity, recoveryRequest } = built.handles
+    const fields = {
+      accountId: 'account-1',
+      setId: v.recoveryApprovals.setId,
+      requestPublicKey: recoveryRequest.publicKey,
+    }
+    expect(hex(recoveryApprovalMessage('owner', { ...fields, signerAccountId: 'account-1' }))).toBe(
+      v.recoveryApprovals.ownerMessage,
+    )
+    expect(
+      verifyDetached(
+        unhex(v.recoveryApprovals.ownerApproval),
+        unhex(v.recoveryApprovals.ownerMessage),
+        identity.signPublicKey,
+      ),
+    ).toBe(true)
+    expect(
+      verifyDetached(
+        unhex(v.recoveryApprovals.trusteeApproval),
+        unhex(v.recoveryApprovals.trusteeMessage),
+        unhex(v.recoveryApprovals.trusteeSignPublicKey),
+      ),
+    ).toBe(true)
+    const keys = await unlockInvite(
+      parseInviteFragment(v.helperInvite.fragment),
+      v.helperInvite.spokenCode,
+    )
+    const note = openHelperNote(keys, unhex(v.helperInvite.sealedNote))
+    expect(note).toMatchObject({ ownerAccountId: 'account-1', ownerName: 'Wanjiru' })
+    expect(note.owner.sameKeys(identity)).toBe(true)
   })
 
   test('blob and backups', async () => {

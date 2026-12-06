@@ -73,6 +73,8 @@ export {
 // membership log events): signingMessage(purpose, message).
 export { signingMessage }
 
+export { recoveryApprovalMessage } from './recovery-approval'
+
 export const ENVELOPE_NONCE_BYTES = 24
 export const ENVELOPE_SIGNATURE_BYTES = 64
 const AEAD_TAG_BYTES = 16

@@ -1,6 +1,7 @@
 import { Forbidden, type FreshProof } from '@tawi/api-contract'
 import { Effect } from 'effect'
 import type { Env } from '../env'
+import { COLLECTED_PROOF_MS, findRequest, progressOf } from '../recovery'
 import { bytes, equal, pepper, sha256 } from './hash'
 import { guessLimit } from './limits'
 import { verifyPasskey, type RelyingParty } from './webauthn'
@@ -20,6 +21,20 @@ export const requireFreshProof = (
   proof: typeof FreshProof.Type,
 ) =>
   Effect.gen(function* () {
+    if (proof.method === 'recovery-request') {
+      // Trusted people just let this phone in: its request key is the proof, for an hour.
+      const request = yield* Effect.promise(() => findRequest(env, proof.requestId))
+      const given = yield* Effect.promise(() => sha256(proof.proof))
+      const fresh =
+        request !== null &&
+        request.account_id === accountId &&
+        request.collected_at !== null &&
+        Date.now() < request.collected_at + COLLECTED_PROOF_MS &&
+        equal(bytes(request.proof_hash), given) &&
+        (yield* Effect.promise(() => progressOf(env, request))).ready
+      if (!fresh) return yield* new Forbidden()
+      return
+    }
     if (proof.method === 'passkey') {
       const passkey = yield* Effect.promise(() => verifyPasskey(env, party, proof))
       if (passkey?.accountId !== accountId) return yield* new Forbidden()

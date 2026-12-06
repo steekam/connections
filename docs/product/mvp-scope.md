@@ -44,7 +44,7 @@ Cross-tree discovery, groups and print are the differentiators, and they are Sta
 ### Could have (later)
 
 - Groups (church, clan) with per-member tree sharing and background matching across many trees.
-- Social (trusted-relative) recovery.
+- Social (trusted-relative) recovery: built after this cut, see trusted-recovery.md.
 - Branch-level sharing (share only my mother's side).
 - Swahili and other language UI; local kinship terms in finder results.
 - Photos beyond one profile photo per person; story attachments.

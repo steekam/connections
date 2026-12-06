@@ -17,9 +17,12 @@ export const Me = () => (
       <List label="Your account">
         <ListRow href="/me/add-phone" title="Add a new phone" />
         <ListRow href="/me/devices" title="My phones" />
-        <ListRow href="/recovery-kit" title="Recovery page" />
+        <ListRow href="/me/ways" title="Ways back in" />
         <ListRow href="/me/export" title="Save a backup" />
         <ListRow href="/me/restore" title="Restore from backup" />
+        <Show when={(deviceRecord()?.trusted?.held?.length ?? 0) > 0}>
+          <ListRow href="/helping" title="People I help get back in" />
+        </Show>
       </List>
     </Show>
     <List label="This phone">

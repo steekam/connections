@@ -408,6 +408,15 @@ export const newRecoveryPage = async () => {
   return { kit, words: await recoveryKitWords(kit), qrText: recoveryKitQrText(kit) }
 }
 
+/** The page this phone saved, to show again. Undefined when this phone does not hold it. */
+export const savedRecoveryPage = async () => {
+  const text = deviceRecord()?.kit
+  if (!text) return undefined
+  await init()
+  const kit = recoveryKitFromQrText(text)
+  return { kit, words: await recoveryKitWords(kit), qrText: text }
+}
+
 /**
  * Replacing an earlier page needs proof: the old page's code when this phone has it, otherwise
  * the person's password or passkey.
@@ -440,6 +449,39 @@ export const saveRecoveryPage = async (kit: RecoveryKit, password?: string): Pro
     }),
   )
   updateDevice({ kit: recoveryKitQrText(kit), kitSaved: true })
+}
+
+/** Whether a fresh proof will ask for the password: no saved page, and a password opens this phone. */
+export const proofNeedsPassword = async (): Promise<boolean> => {
+  const row = await accountRow()
+  return !deviceRecord()?.kit && !!row?.password?.onServer
+}
+
+/**
+ * Proof that the person is here now, for changes a session alone must not make: the saved recovery
+ * page when this phone has it, otherwise the password or passkey that opens this phone.
+ */
+export const freshProof = async (password?: string): Promise<typeof FreshProof.Type> => {
+  const { row } = current()
+  const kit = deviceRecord()?.kit
+  if (kit) return { method: 'recovery-kit', ...recoveryKitKeys(recoveryKitFromQrText(kit)) }
+  if (password !== undefined && row.password?.onServer) {
+    const { salt, opslimit, memlimit } = row.password
+    const derived = await derivePasswordUnlock(password, { salt, opslimit, memlimit })
+    return { method: 'password', authKey: derived.authKey }
+  }
+  if (row.passkey?.onServer) {
+    const { challenge } = await api((client) => client.sessions.passkeyOptions())
+    const { assertion } = await usePasskey({ credentialId: row.passkey.credentialId, challenge })
+    return { method: 'passkey', ...assertion }
+  }
+  throw new Error('no-proof')
+}
+
+/** The account's master key under a trusted-person set's key, for the server to keep. */
+export const wrapForTrustedPeople = (unlockKey: UnlockKey): Uint8Array => {
+  const { row, umk } = current()
+  return wrapUserMasterKey(unlockKey, umk, row.accountId)
 }
 
 // --- Adding a phone --------------------------------------------------------------------------

@@ -344,8 +344,3 @@ test('an enrolled phone signs in again with its device key, once per challenge',
   expect((await later.call('GET', '/api/accounts/me')).status).toBe(200)
   expect((await signIn()).status).toBe(401)
 })
-
-test('trusted-relative recovery is not routed', async () => {
-  const response = await browser().call('GET', '/api/recovery/requests')
-  expect(response.status).toBe(404)
-})

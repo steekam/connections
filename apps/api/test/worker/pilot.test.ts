@@ -12,22 +12,22 @@ const call = async (path: string, init: RequestInit) => {
 
 const send = (method: string, body: unknown): RequestInit => ({ ...json(body), method })
 
-describe('trusted-relative recovery is not routed', () => {
+describe('trusted-relative recovery is routed, and answers only what it should', () => {
   const id = newId()
   test.each([
-    ['PUT', '/api/recovery/social'],
-    ['DELETE', '/api/recovery/social'],
-    ['GET', '/api/recovery/shares'],
-    ['POST', '/api/recovery/requests'],
-    ['GET', '/api/recovery/requests'],
-    ['POST', `/api/recovery/requests/${id}/responses`],
-    ['POST', `/api/recovery/requests/${id}/collect`],
-    ['DELETE', `/api/recovery/requests/${id}`],
-  ])('%s %s answers 404', async (method, path) => {
-    expect(await call(path, { method, headers: authHeaders })).toBe(404)
+    ['PUT', '/api/recovery/social', 400],
+    ['POST', '/api/recovery/social/remove', 400],
+    ['GET', '/api/recovery/social', 200],
+    ['GET', '/api/recovery/shares', 200],
+    ['GET', '/api/recovery/requests', 200],
+    ['POST', `/api/recovery/requests/${id}/responses`, 400],
+    ['POST', `/api/recovery/requests/${id}/collect`, 400],
+    ['DELETE', `/api/recovery/requests/${id}`, 404],
+  ])('%s %s answers %d for a signed-in stranger', async (method, path, status) => {
+    expect(await call(path, { method, headers: authHeaders })).toBe(status)
   })
 
-  test('the recovery kit still is', async () => {
+  test('the recovery kit still works the way it did', async () => {
     expect(await call('/api/recovery/kit', send('POST', { kitId: b(16), authKey: b(32) }))).toBe(
       401,
     )

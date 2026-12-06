@@ -13,9 +13,12 @@ import {
   errorTypes,
   feedbackKinds,
   MAX_FEEDBACK_LENGTH,
+  recoveryShapes,
+  recoverySteps,
   screenTemplates,
   syncFailureKinds,
   timingNames,
+  wayKinds,
 } from './names'
 
 export const ErrorCode = Schema.Literals([...errorTypes, ...apiErrorCodes])
@@ -62,6 +65,11 @@ export const TelemetryEvent = Schema.Union([
     breadcrumbs: Schema.optionalKey(Breadcrumbs),
   }),
   event('error_code', { code: ErrorCode }),
+  event('way_set_up', { kind: Schema.Literals(wayKinds) }),
+  event('recovery_step', {
+    step: Schema.Literals(recoverySteps),
+    kind: Schema.optionalKey(Schema.Literals(recoveryShapes)),
+  }),
   event('timing', {
     name: Schema.Literals(timingNames),
     ms: Milliseconds,

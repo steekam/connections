@@ -6,7 +6,15 @@
 //
 // What a log says about someone is only as good as that tree's owners, so an identity from a log
 // carries the tree it came from and counts for that tree alone.
-import { Reader, Writer, assertBytes, fromBase32, toBase32 } from './codec'
+import {
+  Reader,
+  Writer,
+  assertBytes,
+  fromBase32,
+  fromBase64Url,
+  toBase32,
+  toBase64Url,
+} from './codec'
 import { fail } from './errors'
 import { INTERNAL } from './handles'
 import { identityFingerprint, safetyCode } from './identity'
@@ -130,6 +138,40 @@ export function verifyScannedIdentity(text: string): VerifiedIdentity {
   const boxPublicKey = reader.fixed(PUBLIC_KEY_BYTES)
   reader.end()
   return new VerifiedIdentity(INTERNAL, 'qr', accountId, signPublicKey, boxPublicKey)
+}
+
+// A confirmed identity, kept on the phone that confirmed it (sealed by the phone's local key).
+// Choosing trustees takes days, and a later change of trustees needs the others again, so the
+// confirmation has to outlive the screen. Only `qr` and `safety-code` identities can be kept, and
+// only those come back.
+export interface ConfirmedIdentityRecord {
+  accountId: string
+  signPublicKey: string
+  boxPublicKey: string
+  source: 'qr' | 'safety-code'
+}
+
+export function exportConfirmedIdentity(identity: VerifiedIdentity): ConfirmedIdentityRecord {
+  assertConfirmed(identity)
+  return {
+    accountId: identity.accountId,
+    signPublicKey: toBase64Url(identity.signPublicKey),
+    boxPublicKey: toBase64Url(identity.boxPublicKey),
+    source: identity.source as 'qr' | 'safety-code',
+  }
+}
+
+export function importConfirmedIdentity(record: ConfirmedIdentityRecord): VerifiedIdentity {
+  if (record.source !== 'qr' && record.source !== 'safety-code') {
+    fail('unconfirmed-identity')
+  }
+  return new VerifiedIdentity(
+    INTERNAL,
+    record.source,
+    record.accountId,
+    fromBase64Url(record.signPublicKey),
+    fromBase64Url(record.boxPublicKey),
+  )
 }
 
 // --- Checking an identity heard from someone else --------------------------------------------

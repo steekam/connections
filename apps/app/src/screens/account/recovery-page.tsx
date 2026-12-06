@@ -2,9 +2,15 @@
 import { useNavigate } from '@solidjs/router'
 import type { RecoveryKit } from '@tawi/crypto'
 import { createSignal, For, onSettled, Show } from 'solid-js'
-import { accountRow, newRecoveryPage, saveRecoveryPage } from '../../account/account'
+import {
+  accountRow,
+  newRecoveryPage,
+  savedRecoveryPage,
+  saveRecoveryPage,
+} from '../../account/account'
 import { Screen } from '../../shell/screen'
 import { deviceRecord, family, status } from '../../state/family'
+import { pendingHelperLink } from '../../account/helper-pending'
 import { pendingJoin } from '../../sharing/pending'
 import { Button } from '../../ui/button'
 import { SettingSwitch } from '../../ui/switch'
@@ -20,6 +26,7 @@ const asText = (words: string[]) =>
     'If you also lose your passkey, your password and this page, nobody can open it. Not even us.',
     'Keep this like the spare key to your house. Anyone who has it can open your family.',
     'To use it: open Tawi, "I already have an account", "I cannot get in", "Use my recovery page".',
+    'If you lose this page too: "Ask my trusted people" on the same screen. Any two of the three people you chose can help you back in. It waits 24 hours, and your other phones and your email can stop it.',
     '',
     ...words.map((word, i) => `${i + 1}. ${word}`),
     '',
@@ -33,18 +40,25 @@ const RecoveryPage = () => {
   const [needsPassword, setNeedsPassword] = createSignal(false)
   const task = useTask()
   const replacing = deviceRecord()?.kitSaved === true
+  // A page that is already saved is shown again; a new one is made only when asked for.
+  const [showing, setShowing] = createSignal(replacing && !!deviceRecord()?.kit)
   const next = () => {
+    if (showing()) return navigate('/me/ways', { replace: true })
     const joining = pendingJoin() ?? deviceRecord()?.join
-    navigate(joining ? '/j' : family() ? '/' : '/first-person', { replace: true })
+    const helping = pendingHelperLink()
+    navigate(joining ? '/j' : helping ? '/h' : family() ? '/' : '/first-person', { replace: true })
   }
 
-  onSettled(() => {
-    if (status() === 'new') return navigate('/welcome', { replace: true })
-    void task.run(async () => {
-      setPage(await newRecoveryPage())
+  const load = () =>
+    task.run(async () => {
+      setPage(showing() ? await savedRecoveryPage() : await newRecoveryPage())
       const row = await accountRow()
       setNeedsPassword(replacing && !deviceRecord()?.kit && !!row?.password?.onServer)
     })
+
+  onSettled(() => {
+    if (status() === 'new') return navigate('/welcome', { replace: true })
+    void load()
   })
 
   const download = () => {
@@ -66,18 +80,31 @@ const RecoveryPage = () => {
       title="Your recovery page"
       parent="/"
       actions={
-        <Button block disabled={!kept() || task.busy()} onClick={done}>
-          Done
-        </Button>
+        <Show
+          when={!showing()}
+          fallback={
+            <Button block onClick={next}>
+              Done
+            </Button>
+          }
+        >
+          <Button block disabled={!kept() || task.busy()} onClick={done}>
+            Done
+          </Button>
+        </Show>
       }
     >
       <p>
         If you lose your phone, sign in on a new one and your family comes back. If you also lose
         your passkey, your password and this page, nobody can open it. Not even us.
       </p>
-      <Show when={replacing}>
+      <Show when={replacing && !showing()}>
         <p class="warning-text">A new page stops your old page from working.</p>
       </Show>
+      <p>
+        You can also choose three people you trust. Any two of them together can help you back in if
+        you lose both your phone and this page. Find it under Me, Ways back in.
+      </p>
       <Problem text={task.problem()} />
       <Show when={page()}>
         {(current) => (
@@ -91,6 +118,10 @@ const RecoveryPage = () => {
             <section class="recovery-sheet" aria-label="The recovery page">
               <h2>Tawi recovery page</h2>
               <p>Anyone who has this page can open your family. Keep it somewhere safe.</p>
+              <p>
+                If you lose this page too, choose “Ask my trusted people” when you sign in: any two
+                of the three people you chose can help you back in.
+              </p>
               <QrCode text={current().qrText} label="Recovery code" />
               <ol class="recovery-words">
                 <For each={current().words}>{(word) => <li>{word}</li>}</For>
@@ -99,18 +130,36 @@ const RecoveryPage = () => {
             <Show when={needsPassword()}>
               <PasswordField label="Your password" value={password()} onValueChange={setPassword} />
             </Show>
-            <SettingSwitch
-              label="I have printed or saved this page"
-              checked={kept()}
-              onCheckedChange={setKept}
-            />
+            <Show when={!showing()}>
+              <SettingSwitch
+                label="I have printed or saved this page"
+                checked={kept()}
+                onCheckedChange={setKept}
+              />
+            </Show>
           </>
         )}
       </Show>
       <Working busy={task.busy()} />
-      <Button variant="quiet" onClick={next}>
-        Remind me later
-      </Button>
+      <Show
+        when={showing()}
+        fallback={
+          <Button variant="quiet" onClick={next}>
+            Remind me later
+          </Button>
+        }
+      >
+        <Button
+          variant="quiet"
+          onClick={() => {
+            setShowing(false)
+            setPage(undefined)
+            void load()
+          }}
+        >
+          Make a new page instead
+        </Button>
+      </Show>
     </Screen>
   )
 }

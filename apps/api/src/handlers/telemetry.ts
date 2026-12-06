@@ -28,6 +28,14 @@ export const record = (core: Core, e: TelemetryEvent, trace: TraceContext | unde
       return t.event('sync_failure', { kind: e.kind, origin: 'phone' })
     case 'error_code':
       return t.event('error_code', { code: e.code, origin: 'phone' })
+    case 'way_set_up':
+      return t.event('way_set_up', { kind: e.kind, origin: 'phone' })
+    case 'recovery_step':
+      return t.event('recovery_step', {
+        step: e.step,
+        ...(e.kind ? { kind: e.kind } : {}),
+        origin: 'phone',
+      })
     case 'timing':
       return t.bucketedTiming(e.name, e.ms, {
         origin: 'phone',

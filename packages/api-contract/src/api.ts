@@ -101,6 +101,12 @@ export const FreshProof = Schema.Union([
   Schema.Struct({ method: Schema.Literal('passkey'), ...PasskeyAssertion.fields }),
   Schema.Struct({ method: Schema.Literal('password'), authKey: AuthKey }),
   Schema.Struct({ method: Schema.Literal('recovery-kit'), ...KitProof }),
+  // A recovery by trusted people that has just finished: the new phone proves it made the request.
+  Schema.Struct({
+    method: Schema.Literal('recovery-request'),
+    requestId: RecoveryRequestId,
+    proof: Digest,
+  }),
 ])
 
 export const RotateAccountKeys = Schema.Struct({
@@ -328,11 +334,14 @@ export class DevicesApi extends HttpApiGroup.make('devices')
 // ---------------------------------------------------------------- recovery (WP-08, WP-11)
 /** Names one set of trustee shares (`createSocialRecovery` in @tawi/crypto). */
 export const SetId = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{22}$/))
-/** Three is the fewest the person recovering will accept. */
-export const Threshold = Schema.Int.check(Schema.isBetween({ minimum: 3, maximum: 255 }))
+/** Two is the fewest the person recovering will accept; the most is three of five people. */
+export const Threshold = Schema.Int.check(Schema.isBetween({ minimum: 2, maximum: 5 }))
 export const DelaySeconds = Schema.Int.check(
   Schema.isBetween({ minimum: 0, maximum: 30 * 24 * 60 * 60 }),
 )
+/** Fewest and most people a set can name (trusted-recovery.md). */
+export const MIN_TRUSTEES = 3
+export const MAX_TRUSTEES = 5
 
 /** Rises with every new set; the server refuses one that is not higher than the last. */
 export const Generation = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 0xffffffff }))
@@ -344,18 +353,36 @@ export const SocialRecoveryConfig = Schema.Struct({
   delaySeconds: DelaySeconds,
   wrappedUmk: Ciphertext,
   shares: Schema.Array(Schema.Struct({ trusteeId: AccountId, sealedShare: Ciphertext })).check(
-    Schema.isBetweenLength(3, 255),
+    Schema.isBetweenLength(MIN_TRUSTEES, MAX_TRUSTEES),
     Schema.makeFilter(
       (shares: ReadonlyArray<{ readonly trusteeId: string }>) =>
         new Set(shares.map((share) => share.trusteeId)).size === shares.length,
       { message: 'each trustee once' },
     ),
   ),
+  proof: FreshProof,
 })
 
-const RecoveryStatus = Schema.Literals(['waiting', 'ready', 'cancelled', 'completed', 'expired'])
+/** A person's answer to a request: nothing leaves before enough of them have answered. */
+const RecoveryStatus = Schema.Literals(['waiting', 'cancelled', 'completed', 'expired'])
 
-const PendingRequest = Schema.Struct({
+const OwnerRequest = Schema.Struct({
+  role: Schema.Literal('owner'),
+  id: RecoveryRequestId,
+  accountId: AccountId,
+  setId: SetId,
+  /** What the owner's phone signs to say "this is me" (`signOwnerApproval`). */
+  requestPk: PublicKey,
+  status: RecoveryStatus,
+  createdAt: Timestamp,
+  releaseAfter: Timestamp,
+  ownerConfirmed: Schema.Boolean,
+  responses: Schema.Int,
+  needed: Schema.Int,
+})
+
+const TrusteeRequest = Schema.Struct({
+  role: Schema.Literal('trustee'),
   id: RecoveryRequestId,
   accountId: AccountId,
   setId: SetId,
@@ -363,23 +390,35 @@ const PendingRequest = Schema.Struct({
   status: RecoveryStatus,
   createdAt: Timestamp,
   releaseAfter: Timestamp,
+  delaySeconds: DelaySeconds,
+  /** The owner's own "this is me", when an owner phone confirmed. */
+  ownerApproval: Schema.NullOr(Signature),
+  answered: Schema.Boolean,
 })
 
+export const PendingRequest = Schema.Union([OwnerRequest, TrusteeRequest])
+
 /**
- * Nothing leaves before enough distinct listed trustees have responded, the delay has passed and
- * nobody has cancelled. The server enforces this gate; it is the only thing that stops colluding
- * trustees from using the app, so it matters even though they could combine shares without it.
+ * What the new phone gets back. Nothing leaves before `needed` distinct accepted trustees have
+ * answered, the wait has passed and nobody has cancelled. The server enforces this gate; it is the
+ * only thing that stops colluding trustees from using the app, so it matters even though they
+ * could combine shares without it.
  */
 export const CollectedRecovery = Schema.Union([
   Schema.Struct({
     status: Schema.Literal('waiting'),
     responses: Schema.Int,
+    needed: Schema.Int,
     releaseAfter: Timestamp,
+    ownerConfirmed: Schema.Boolean,
   }),
+  Schema.Struct({ status: Schema.Literals(['cancelled', 'expired', 'completed']) }),
   Schema.Struct({
     status: Schema.Literal('ready'),
     ...EnrolmentSession.fields,
     wrappedUmk: Ciphertext,
+    setId: SetId,
+    generation: Generation,
     resealedShares: Schema.Array(Ciphertext),
   }),
 ])
@@ -399,29 +438,81 @@ export class RecoveryApi extends HttpApiGroup.make('recovery')
   )
   .prefix('/api/recovery') {}
 
+const HelperInviteState = Schema.Struct({
+  id: InviteId,
+  expiresAt: Timestamp,
+  /** Set once somebody opened the link, typed the spoken code and redeemed it. */
+  redeemed: Schema.NullOr(
+    Schema.Struct({
+      accountId: AccountId,
+      signPk: PublicKey,
+      boxPk: PublicKey,
+      bindingMac: Digest,
+    }),
+  ),
+})
+
 /**
- * Trusted-relative recovery. DEFERRED until after the pilot (brief 32): this group is not part of
- * `Api`, so the Worker answers 404 to its paths. Add it to `Api` to bring it back, after review 3's
- * M6 and N1.
+ * Trusted-relative recovery (docs/architecture/trusted-recovery.md). The server holds sealed shares
+ * and a wrap it cannot open; it enforces the gate (threshold, wait, cancel) and never sees keys.
  */
 export class SocialRecoveryApi extends HttpApiGroup.make('socialRecovery')
   .add(
-    // Replaces any earlier set and deletes its wrap and open requests.
+    // Replaces any earlier set (shares, wrap and open requests). A passkey, password or recovery
+    // page proves the person is there; so does a finished recovery (`recovery-request`).
     HttpApiEndpoint.put('configureSocial', '/social', {
       payload: SocialRecoveryConfig,
       success: HttpApiSchema.NoContent,
-      error: [Conflict, NotImplemented],
+      error: [BadRequest, Conflict, Forbidden],
     }).middleware(Authentication),
-    HttpApiEndpoint.delete('removeSocial', '/social', {
+    HttpApiEndpoint.post('removeSocial', '/social/remove', {
+      payload: Schema.Struct({ proof: FreshProof }),
       success: HttpApiSchema.NoContent,
-      error: NotImplemented,
+      error: Forbidden,
+    }).middleware(Authentication),
+    HttpApiEndpoint.get('mySocial', '/social', {
+      success: Schema.Struct({
+        /** The number of the newest set ever made, 0 for none. The next set takes one more. */
+        lastGeneration: Schema.Int,
+        set: Schema.NullOr(
+          Schema.Struct({
+            setId: SetId,
+            generation: Generation,
+            threshold: Threshold,
+            delaySeconds: DelaySeconds,
+            createdAt: Timestamp,
+            trustees: Schema.Array(
+              Schema.Struct({ trusteeId: AccountId, accepted: Schema.Boolean }),
+            ),
+          }),
+        ),
+      }),
     }).middleware(Authentication),
     // The shares sealed to the caller as a trustee.
     HttpApiEndpoint.get('heldShares', '/shares', {
       success: Schema.Array(
-        Schema.Struct({ accountId: AccountId, setId: SetId, sealedShare: Ciphertext }),
+        Schema.Struct({
+          accountId: AccountId,
+          setId: SetId,
+          generation: Generation,
+          threshold: Threshold,
+          delaySeconds: DelaySeconds,
+          sealedShare: Ciphertext,
+          accepted: Schema.Boolean,
+        }),
       ),
-      error: NotImplemented,
+    }).middleware(Authentication),
+    // The trustee's phone checked the owner's signature and keeps the share.
+    HttpApiEndpoint.post('acceptShare', '/shares/:accountId/accept', {
+      params: { accountId: AccountId },
+      payload: Schema.Struct({ setId: SetId }),
+      success: HttpApiSchema.NoContent,
+      error: NotFound,
+    }).middleware(Authentication),
+    // The trustee steps down: their share row goes, and the owner is told when they next look.
+    HttpApiEndpoint.post('leaveShare', '/shares/:accountId/leave', {
+      params: { accountId: AccountId },
+      success: HttpApiSchema.NoContent,
     }).middleware(Authentication),
     // Unauthenticated: the person has no device left. They know their login, or the account id a
     // trustee sent with the identity check. The answer has the same shape for unknown accounts,
@@ -436,36 +527,79 @@ export class SocialRecoveryApi extends HttpApiGroup.make('socialRecovery')
         // SHA-256 of `recoveryRequestProof`.
         proofHash: Digest,
       }),
-      success: Created(Schema.Struct({ id: RecoveryRequestId, releaseAfter: Timestamp })),
-      error: NotImplemented,
+      success: Created(Schema.Struct({ id: RecoveryRequestId, createdAt: Timestamp })),
+      error: RateLimited,
     }).middleware(AuthRateLimit),
-    // Requests for the caller's own account, and for accounts whose shares the caller holds.
+    // Open requests for the caller's own account, and for accounts whose shares the caller holds.
     HttpApiEndpoint.get('requests', '/requests', {
       success: Schema.Array(PendingRequest),
-      error: NotImplemented,
+    }).middleware(Authentication),
+    // A phone of the account says the request is the owner's own. `approval` is
+    // `signOwnerApproval`, checked here with the account's identity key and again by each trustee.
+    HttpApiEndpoint.post('confirm', '/requests/:requestId/confirm', {
+      params: { requestId: RecoveryRequestId },
+      payload: Schema.Struct({ approval: Signature }),
+      success: HttpApiSchema.NoContent,
+      error: [Forbidden, NotFound],
     }).middleware(Authentication),
     HttpApiEndpoint.post('respond', '/requests/:requestId/responses', {
       params: { requestId: RecoveryRequestId },
-      payload: Schema.Struct({ resealedShare: Ciphertext }),
+      // `approval` is the trustee's `recovery-approval` signature, checked with their account key.
+      payload: Schema.Struct({ resealedShare: Ciphertext, approval: Signature }),
       success: HttpApiSchema.NoContent,
-      error: [Forbidden, NotFound, NotImplemented],
+      error: [Forbidden, NotFound, Conflict],
     }).middleware(Authentication),
     // The requester proves they created the request; knowing its id is not enough.
     HttpApiEndpoint.post('collect', '/requests/:requestId/collect', {
       params: { requestId: RecoveryRequestId },
       payload: Schema.Struct({ proof: Digest }),
       success: CollectedRecovery,
-      error: [NotFound, NotImplemented],
+      error: [NotFound, RateLimited],
     }).middleware(AuthRateLimit),
     // Any device of the account cancels alone. A listed trustee's call counts as one of the two
     // trustee cancellations it takes (`recoveryCancelled` in @tawi/crypto/wire).
     HttpApiEndpoint.delete('cancel', '/requests/:requestId', {
       params: { requestId: RecoveryRequestId },
       success: HttpApiSchema.NoContent,
-      error: [NotFound, NotImplemented],
+      error: NotFound,
     }).middleware(Authentication),
   )
   .prefix('/api/recovery') {}
+
+/** The link that asks someone to be a trusted person (`createHelperInvite` in @tawi/crypto). */
+export class HelperInvitesApi extends HttpApiGroup.make('helperInvites')
+  .add(
+    HttpApiEndpoint.post('create', '/', {
+      payload: Schema.Struct({
+        id: InviteId,
+        proofHash: Digest,
+        sealedNote: Ciphertext,
+        expiresAt: Timestamp,
+      }),
+      success: Created(Schema.Struct({ id: InviteId })),
+      error: [Conflict, Forbidden],
+    }).middleware(Authentication),
+    HttpApiEndpoint.get('list', '/', {
+      success: Schema.Array(HelperInviteState),
+    }).middleware(Authentication),
+    HttpApiEndpoint.delete('revoke', '/:inviteId', {
+      params: { inviteId: InviteId },
+      success: HttpApiSchema.NoContent,
+    }).middleware(Authentication),
+    HttpApiEndpoint.post('open', '/:inviteId/open', {
+      params: { inviteId: InviteId },
+      payload: Schema.Struct({ proof: Digest }),
+      success: Schema.Struct({ sealedNote: Ciphertext, expiresAt: Timestamp }),
+      error: NotFound,
+    }).middleware(Authentication),
+    HttpApiEndpoint.post('redeem', '/:inviteId/redeem', {
+      params: { inviteId: InviteId },
+      payload: Schema.Struct({ proof: Digest, bindingMac: Digest }),
+      success: HttpApiSchema.NoContent,
+      error: [Conflict, NotFound],
+    }).middleware(Authentication),
+  )
+  .prefix('/api/helper-invites') {}
 
 // ---------------------------------------------------------------- trees (WP-08, WP-14)
 /** `details` is the key for the restricted fields of living people (brief 29). */
@@ -788,6 +922,8 @@ export class Api extends HttpApi.make('tawi')
   .add(SessionsApi)
   .add(DevicesApi)
   .add(RecoveryApi)
+  .add(SocialRecoveryApi)
+  .add(HelperInvitesApi)
   .add(TreesApi)
   .add(VaultApi)
   .add(InvitesApi)

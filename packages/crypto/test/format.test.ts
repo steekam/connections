@@ -134,6 +134,7 @@ describe('package surface', () => {
       'formats',
       'log-state',
       'log-wire',
+      'recovery-approval',
       'server-rules',
       'wire',
     ])

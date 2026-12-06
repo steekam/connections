@@ -31,10 +31,13 @@ export {
 
 export {
   IDENTITY_CHECK_WORDS,
+  type ConfirmedIdentityRecord,
   type IdentityCheck,
   type IdentitySource,
   type VerifiedIdentity,
   confirmSafetyCode,
+  exportConfirmedIdentity,
+  importConfirmedIdentity,
   identityCheckFromText,
   identityCheckFromWords,
   identityQrText,
@@ -192,7 +195,9 @@ export {
   DEFAULT_RECOVERY_DELAY_SECONDS,
   DEFAULT_THRESHOLD,
   MIN_IDENTITY_CHECKS,
+  MAX_TRUSTEES,
   MIN_THRESHOLD,
+  MIN_TRUSTEES,
   REQUEST_WORD_COUNT,
   type HeldRecoveryShare,
   type RecoveredAccount,
@@ -200,16 +205,31 @@ export {
   type RecoverySighting,
   type SocialRecoverySetup,
   acceptRecoveryShare,
+  allowedSetShape,
+  approveRecoveryRequest,
   combineRecoveryShares,
   createRecoveryRequest,
   createSocialRecovery,
   observeRecoveryRequest,
   recoveryIdentityCheck,
+  recoveryRequestFromSecret,
   recoveryRequestProof,
   recoveryRequestProofHash,
+  recoveryRequestSecret,
   recoveryRequestWords,
   resealShareForRequest,
+  signOwnerApproval,
+  verifyOwnerApproval,
 } from './social-recovery'
+
+export {
+  type CreatedHelperInvite,
+  type HelperInviteNote,
+  createHelperInvite,
+  openHelperNote,
+} from './helper-invite'
+
+export { type ApprovalKind, recoveryApprovalMessage } from './recovery-approval'
 
 export {
   DEVICE_LINK_TTL_MS,

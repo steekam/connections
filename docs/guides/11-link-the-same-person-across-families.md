@@ -57,4 +57,6 @@ An owner or editor of the other family opens **Connections**, **Other families**
 - Other families are read as last updated on this phone. Tap **Update** next to a family to refresh it.
 - Matches are suggested only for families that are shared. A family only on your phone cannot receive a request.
 
+Next: [Ways back in](12-ways-back-in.md)
+
 Back to [the index](README.md)

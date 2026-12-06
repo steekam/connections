@@ -4,7 +4,7 @@ Status: proposal from the architecture worker. Assumes the designs in `crypto-de
 
 ## Pilot scope (brief 32, after crypto review #3)
 
-The pilot ships two owners per tree, editors and viewers, owner-only join invites with approval, the printed kit, passkey or password, add-a-phone by QR and encrypted backups. Trusted-relative recovery, editor invites, view links and in-place identity change are **not reachable**: the API does not route or accept them, and readers and server refuse `identity changed`. Where the sections below mention them, they describe the later product.
+(2026-12: trusted-relative recovery is now built, 2 of 3 with a 24 h wait, and needs independent review; see trusted-recovery.md. The paragraph below describes the pilot cut that preceded it.) The pilot ships two owners per tree, editors and viewers, owner-only join invites with approval, the printed kit, passkey or password, add-a-phone by QR and encrypted backups. Trusted-relative recovery, editor invites, view links and in-place identity change are **not reachable**: the API does not route or accept them, and readers and server refuse `identity changed`. Where the sections below mention them, they describe the later product.
 
 **Protected in the pilot**
 - Content from the server and anyone who breaches it; no forged edits, members or keys without an owner's signature.
@@ -97,7 +97,7 @@ The pilot ships two owners per tree, editors and viewers, owner-only join invite
 | Adds false or shaming facts (paternity claims) | Owners review; viewers suggest rather than edit; per-person "dispute" note | A different tree can say anything about anyone; there is no global identity to protect |
 | Uses the tree to find a living person (stalking, a runaway spouse) | **Enforced by encryption** (brief 29): living people's exact dates, places, contacts and private notes, and hidden people, are in a second document under a details key that only members with that permission receive; a modified app cannot read them. Prints show living people by name only | Anyone given the details key (owners always are) can read and copy; what someone synced before a person was hidden stays with them; names and relationships of living people are visible to every member |
 | Takes over a tree | At least two owners recommended; only owners change membership; ownership transfer needs the current owner | Two colluding owners |
-| Social-recovery takeover by relatives | Threshold of at least 3, typed words, the owner's delay (default 72 h) with notice to the real user's devices and email | t colluding trustees: they can combine their shares outside the app if they also get the server's ciphertext |
+| Social-recovery takeover by relatives | Threshold of at least 3, typed words, the owner's delay (24 h by default) with notice to the real user's devices and email | t colluding trustees: they can combine their shares outside the app if they also get the server's ciphertext |
 
 ### 4.5 Metadata leaks
 | Leak | Exposure | Mitigation |

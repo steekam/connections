@@ -2,7 +2,7 @@
 
 Lost or changed your phone and cannot open Tawi? The recovery page opens your family again.
 
-If you lose your phone, sign in on a new one and your family comes back. If you also forgot your password, your recovery page is the way back in. We cannot reset your password, because we never see your family. If you have a second phone, the guide "Add a second phone" is easier. This guide is for when you have only the page.
+If you lose your phone, sign in on a new one and your family comes back. If you also forgot your password, your recovery page is the way back in. We cannot reset your password, because we never see your family. If you have a second phone, the guide "Add a second phone" is easier. This guide is for when you have only the page. If you lost the page too, "Choose people you trust" explains how three people you chose can help.
 
 ## Steps
 

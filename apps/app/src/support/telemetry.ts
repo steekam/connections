@@ -7,7 +7,7 @@
  * Nothing here knows which sinks are in use; the build chooses them (`telemetrySinks`).
  */
 import type { ErrorCode } from '@tawi/api-contract'
-import { apiErrorCodes, type SyncFailureKind } from '@tawi/api-contract/names'
+import { apiErrorCodes, type SyncFailureKind, type WayKind } from '@tawi/api-contract/names'
 import type { ActionName, BreadcrumbKind, TimingName } from '@tawi/telemetry/names'
 import { formatTraceparent, newTrace, type TraceContext } from '@tawi/telemetry/trace'
 import type { Runtime } from './telemetry-runtime'
@@ -152,6 +152,12 @@ export const trackScreen = (screen: string): void => {
 export const trackSignUp = (lock: 'passkey' | 'password'): void => {
   const trace = active ?? session
   run((rt) => rt.t.forTrace(trace).event('signup_done', { lock, origin: 'phone' }))
+}
+
+/** A way back in was set up on this phone: the kind only, never who or what. */
+export const trackWay = (kind: WayKind): void => {
+  const trace = active ?? session
+  run((rt) => rt.t.forTrace(trace).event('way_set_up', { kind, origin: 'phone' }))
 }
 
 export const reportSyncFailure = (kind: SyncFailureKind): void => {

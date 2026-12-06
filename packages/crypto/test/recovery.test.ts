@@ -152,7 +152,7 @@ describe('recovery kit', () => {
   })
 })
 
-const DELAY = 72 * 60 * 60
+const DELAY = 24 * 60 * 60
 const FIRST_SEEN = 1_795_000_000_000
 const LATER = FIRST_SEEN + DELAY * 1000
 
@@ -360,17 +360,18 @@ describe('trusted-relative recovery', () => {
     expect(await asyncErrorCode(() => recover([a, a, a]))).toBe('not-enough-shares')
   })
 
-  test('a share set that claims a threshold of 2 is refused by trustee and requester', async () => {
+  test('a share set that claims a threshold of 1 or a set of 6 is refused by trustee and requester', async () => {
     const { owner, ownerCard, trustees, request, recover, identityCheck } = await recovery()
     // Signed by the real owner key, as if an old or modified app had made it.
-    const record = (x: number) => {
+    const record = (x: number, threshold = 1, count = 5) => {
       const body = new Writer()
         .u8(0x0c)
         .u8(1)
         .id('account-1', 'accountId')
         .fixed(new Uint8Array(16), 16)
-        .u8(2)
-        .u8(5)
+        .u32(1)
+        .u8(threshold)
+        .u8(count)
         .u32(0)
         .fixed(owner.signPublicKey, 32)
         .fixed(owner.boxPublicKey, 32)
@@ -384,10 +385,22 @@ describe('trusted-relative recovery', () => {
     const weak = [1, 2, 3].map((x) => seal(record(x), request.publicKey))
     expect(await asyncErrorCode(() => recover(weak))).toBe('not-enough-shares')
     const [trustee] = trustees
-    const toTrustee = seal(record(1), trustee!.identity.boxPublicKey)
+    for (const [threshold, count] of [
+      [1, 5],
+      [1, 3],
+      [2, 6],
+      [3, 2],
+    ] as const) {
+      const toTrustee = seal(record(1, threshold, count), trustee!.identity.boxPublicKey)
+      expect(
+        errorCode(() => acceptRecoveryShare(trustee!.identity, toTrustee, ownerCard, undefined)),
+      ).toBe('malformed')
+    }
+    // The same record with an allowed shape is accepted: only the shape was wrong.
+    const fine = seal(record(1, 2, 3), trustee!.identity.boxPublicKey)
     expect(
-      errorCode(() => acceptRecoveryShare(trustee!.identity, toTrustee, ownerCard, undefined)),
-    ).toBe('malformed')
+      errorCode(() => acceptRecoveryShare(trustee!.identity, fine, ownerCard, undefined)),
+    ).toBe('accepted')
   })
 
   test('bad shares are named and do not stop recovery', async () => {
@@ -567,9 +580,9 @@ describe('trusted-relative recovery', () => {
     expect(reveal(b.social.unlockKey)).not.toEqual(reveal(a.social.unlockKey))
   })
 
-  test('every threshold from 3 up to 5 trustees', { timeout: 30_000 }, async () => {
+  test('every threshold from 2 up to 5 trustees', { timeout: 30_000 }, async () => {
     for (let count = 3; count <= 5; count++) {
-      for (let threshold = 3; threshold <= count; threshold++) {
+      for (let threshold = 2; threshold <= count; threshold++) {
         const { umk, resealed, recover } = await recovery(threshold, count)
         for (const subset of combinations(resealed, threshold)) {
           expect(reveal((await recover(subset)).userMasterKey)).toEqual(reveal(umk))
@@ -609,8 +622,15 @@ describe('trusted-relative recovery', () => {
         }),
       )
     expect(await code(3, [a, b, c])).toBe('accepted')
-    expect(await code(2, [a, b, c])).toBe('invalid-argument')
+    expect(await code(2, [a, b, c])).toBe('accepted')
+    expect(await code(1, [a, b, c])).toBe('invalid-argument')
+    expect(await code(0, [a, b, c])).toBe('invalid-argument')
     expect(await code(4, [a, b, c])).toBe('invalid-argument')
+    // Fewer than three people, or more than five.
+    expect(await code(2, [a, b])).toBe('invalid-argument')
+    const many = ['d', 'e', 'f'].map((id) => verified(generateIdentity(), id))
+    expect(await code(3, [a, b, c, ...many.slice(0, 2)])).toBe('accepted')
+    expect(await code(3, [a, b, c, ...many])).toBe('invalid-argument')
     expect(await code(3.5, [a, b, c])).toBe('invalid-argument')
     expect(await code(3, [a, b, c], -1)).toBe('invalid-argument')
     expect(await code(3, [a, a, b])).toBe('invalid-argument')
