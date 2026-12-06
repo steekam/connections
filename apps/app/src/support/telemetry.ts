@@ -8,7 +8,7 @@
  */
 import type { ErrorCode } from '@tawi/api-contract'
 import { apiErrorCodes, type SyncFailureKind, type WayKind } from '@tawi/api-contract/names'
-import type { ActionName, BreadcrumbKind, TimingName } from '@tawi/telemetry/names'
+import type { ActionName, BreadcrumbKind, SwUpdateStage, TimingName } from '@tawi/telemetry/names'
 import { formatTraceparent, newTrace, type TraceContext } from '@tawi/telemetry/trace'
 import type { Runtime } from './telemetry-runtime'
 
@@ -163,6 +163,27 @@ export const trackWay = (kind: WayKind): void => {
 export const reportSyncFailure = (kind: SyncFailureKind): void => {
   const trace = active ?? session
   run((rt) => rt.t.forTrace(trace).event('sync_failure', { kind, origin: 'phone' }))
+}
+
+/** A screen's script could not be fetched, even after trying again. Loads the runtime at once, since a reload may follow. */
+export const reportModuleLoadFailed = (screen: string, attempt: number): void => {
+  const trace = active ?? session
+  run(
+    (rt) => rt.t.forTrace(trace).event('module_load_failed', { screen, attempt, origin: 'phone' }),
+    true,
+  )
+}
+
+/** What happened to a waiting app update: offered, applied or failed to install. */
+export const reportSwUpdate = (update: SwUpdateStage): void => {
+  const trace = active ?? session
+  run((rt) => rt.t.forTrace(trace).event('sw_update', { update, origin: 'phone' }), true)
+}
+
+/** The server showed an older vault than this phone had seen, and the phone refused it. */
+export const reportVaultRollbackRefused = (): void => {
+  const trace = active ?? session
+  run((rt) => rt.t.forTrace(trace).event('vault_rollback_refused', { origin: 'phone' }), true)
 }
 
 /** An error that was caught. Loads the runtime at once, so the report is not left in the queue. */

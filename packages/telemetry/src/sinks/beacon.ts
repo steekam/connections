@@ -36,6 +36,17 @@ export const toWire = (
         return { event: 'sync_failure', ...common, kind: str(a['kind']) }
       case 'error_code':
         return { event: 'error_code', ...common, code: str(a['code']) }
+      case 'module_load_failed':
+        return {
+          event: 'module_load_failed',
+          ...common,
+          screen: str(a['screen']) ?? 'other',
+          attempt: a['attempt'],
+        }
+      case 'sw_update':
+        return { event: 'sw_update', ...common, update: str(a['update']) }
+      case 'vault_rollback_refused':
+        return { event: 'vault_rollback_refused', ...common }
       default:
         return undefined
     }

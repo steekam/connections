@@ -61,6 +61,29 @@ test('an allow-listed event is written without anything about the sender', async
   expect(JSON.stringify(points)).not.toContain('198.51.100.1')
 })
 
+test('the new client events are written with their screen, attempt or stage', async () => {
+  const base = { appVersion: '0.1.0' }
+  for (const body of [
+    { ...base, event: 'module_load_failed', screen: '/family/tree', attempt: 2 },
+    { ...base, event: 'sw_update', update: 'applied' },
+    { ...base, event: 'vault_rollback_refused' },
+  ]) {
+    expect((await post('/api/telemetry', body)).status).toBe(204)
+  }
+  expect(phonePoints().map((p) => p.blobs?.slice(0, 6))).toEqual([
+    ['module_load_failed', 'dev', '/family/tree', '', '', 'event'],
+    ['sw_update', 'dev', '', 'applied', '', 'event'],
+    ['vault_rollback_refused', 'dev', '', '', '', 'event'],
+  ])
+  for (const bad of [
+    { ...base, event: 'sw_update', update: 'whatever' },
+    { ...base, event: 'module_load_failed', screen: '/family/tree', attempt: 0 },
+    { ...base, event: 'vault_rollback_refused', accountId: '01J000000000000000000000AB' },
+  ]) {
+    expect((await post('/api/telemetry', bad)).status).toBe(400)
+  }
+})
+
 test.each([
   ['an unknown event', { event: 'tree_opened', appVersion: '1' }],
   ['an unknown field', { ...screen, accountId: '01J000000000000000000000AB' }],

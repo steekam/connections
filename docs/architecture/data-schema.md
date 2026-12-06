@@ -459,6 +459,11 @@ CREATE TABLE account_vaults (                   -- one sealed record per account
   updated_at       INTEGER NOT NULL
 );
 
+CREATE TABLE alert_state (                      -- when each alert email kind was last sent (migration 0008)
+  kind             TEXT PRIMARY KEY,            -- a fixed word such as server_errors
+  sent_at          INTEGER NOT NULL
+);
+
 CREATE TABLE sessions (
   token_hash       BLOB PRIMARY KEY,            -- SHA-256 of the session token
   account_id       TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,

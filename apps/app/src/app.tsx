@@ -22,16 +22,22 @@ import { WritingSettings } from './screens/writing-settings'
 import { trackNavigation } from './shell/history'
 import { deviceRecord, status } from './state/family'
 import { saveStatus } from './state/save-status'
-import { retryImport } from './support/retry-import'
-import { arriveAt } from './support/screen-name'
-import { trackScreen } from './support/telemetry'
+import { importTries, retryImport } from './support/retry-import'
+import { arriveAt, screenTemplate } from './support/screen-name'
+import { reportModuleLoadFailed, trackScreen } from './support/telemetry'
 import { Button } from './ui/button'
 import { IllustrationSlot } from './ui/illustration'
 import { Toasts } from './ui/toast'
 
 type LoadScreen = Parameters<typeof lazy>[0]
 
-const lazyScreen = (load: LoadScreen) => lazy(() => retryImport(load))
+const lazyScreen = (load: LoadScreen) =>
+  lazy(() =>
+    retryImport(load).catch((error: unknown) => {
+      reportModuleLoadFailed(screenTemplate(location.pathname), importTries)
+      throw error
+    }),
+  )
 
 /** Only an account the server holds a copy for, or one that helps somebody, has anything to ask. */
 const worthAsking = () => {

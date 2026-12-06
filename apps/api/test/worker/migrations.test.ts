@@ -7,6 +7,7 @@ const expectedTables = [
   'account_identities',
   'account_vaults',
   'accounts',
+  'alert_state',
   'auth_failures',
   'blobs',
   'device_certificates',

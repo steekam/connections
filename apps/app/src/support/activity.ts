@@ -83,6 +83,13 @@ export const describe = (entry: ActivityEntry): string => {
         return `${at}  The server refused a request: ${String(entry.attrs['code'] ?? 'unknown')}`
       }
       if (entry.name === 'signup_done') return `${at}  Made an account`
+      if (entry.name === 'module_load_failed') return `${at}  A screen could not be loaded`
+      if (entry.name === 'sw_update') {
+        return `${at}  App update: ${String(entry.attrs['update'] ?? 'unknown')}`
+      }
+      if (entry.name === 'vault_rollback_refused') {
+        return `${at}  Refused an older copy of the account vault from the server`
+      }
       return `${at}  ${entry.name}`
   }
 }

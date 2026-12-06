@@ -36,6 +36,16 @@ export const record = (core: Core, e: TelemetryEvent, trace: TraceContext | unde
         ...(e.kind ? { kind: e.kind } : {}),
         origin: 'phone',
       })
+    case 'module_load_failed':
+      return t.event('module_load_failed', {
+        screen: e.screen,
+        attempt: e.attempt,
+        origin: 'phone',
+      })
+    case 'sw_update':
+      return t.event('sw_update', { update: e.update, origin: 'phone' })
+    case 'vault_rollback_refused':
+      return t.event('vault_rollback_refused', { origin: 'phone' })
     case 'timing':
       return t.bucketedTiming(e.name, e.ms, {
         origin: 'phone',

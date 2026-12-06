@@ -11,9 +11,9 @@ Built as swappable layers; see `telemetry.md` for the design, sinks and how to s
 | 3. Source-mapped, fingerprinted client errors with breadcrumbs | Done: maps published; `scripts/resolve-frames.mjs` resolves frames |
 | 4. `TreeSync` spans and refusals | Done: `treesync.*` spans and `sync_refused` events |
 | 5. Phone timing marks | Done: start, sign-up, unlock, first upload, saved everywhere, sync round trip, open tree |
-| 6. Daily digest and 5xx email | Not built |
-| 7. Free-plan budget watch | Not built |
-| 8. Small consented events (`module_load_failed`, `sw_update`, queue depth) | Not built |
+| 6. Daily digest and 5xx email | Done: scheduled Worker, `apps/api/src/alerts`; runbook in `docs/delivery/playbooks.md` |
+| 7. Free-plan budget watch | Done: Durable Object rows, D1 rows and Workers requests read through the GraphQL API; R2 not watched (monthly limits) |
+| 8. Small consented events (`module_load_failed`, `sw_update`, queue depth) | `module_load_failed`, `sw_update` and `vault_rollback_refused` done; queue depth not built |
 | Telemetry rate limit | Done: `TELEMETRY_LIMIT` |
 | `network` and `conflict` sync failures | Done: sent from `sharing/live.ts` |
 

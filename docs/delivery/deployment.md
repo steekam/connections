@@ -197,7 +197,7 @@ The device of each member also holds a full encrypted copy of the tree, which is
 - **The DO logs** sequence numbers, op counts, connection counts and hibernation events, never envelopes.
 - **Metrics:** Workers Analytics Engine with small, low-cardinality labels: sign-ups per day, sync errors by code, p95 sync latency, and the storage per tree as a histogram.
 - **Client errors:** the app posts error reports to `/api/telemetry`, a first-party endpoint, holding only the error type, a fingerprint, release, own file and line numbers, and the last ten screen and action names. Messages are stripped because they could include user text. The user can turn this off in Settings. No Sentry SDK is used, because it would be a third-party script.
-- **Alerts:** Cloudflare notifications on Worker error rate and spend thresholds. Set a Workers spending limit as a backstop.
+- **Alerts:** a daily digest and threshold emails from a scheduled Worker (`apps/api/src/alerts`, runbook in `playbooks.md`), plus Cloudflare notifications on Worker error rate and spend thresholds. Set a Workers spending limit as a backstop.
 
 ## Free-plan budget for a few hundred families
 

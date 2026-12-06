@@ -28,11 +28,17 @@ selection           server: TELEMETRY_SINKS in wrangler.jsonc     phone: build-t
 | Phone sync failures | `network`, `conflict` |
 | Server | `api` span per route and status; D1 and R2 spans; `TreeSync` flush and fan-out; every 5xx and refused message with route, status, code, trace id, release |
 
+| Phone events (consent-gated) | `screen`, `signup_done`, `sync_failure` (`network`, `conflict`), `error_code`, `module_load_failed` (screen template and attempt count, after the retry gave up), `sw_update` (`offered`, `applied`, `failed`) and `vault_rollback_refused` (no attributes) |
+
 Never recorded: account ids, tree ids, names, content, free text, exact durations. The trace id is random per session or action. The Worker applies its own limit to the endpoint (`TELEMETRY_LIMIT`, 30 a minute per address).
 
 ### Analytics Engine columns (fixed, extended and never reordered)
 
 Defined in `packages/telemetry/src/sinks/analytics-engine.ts`: `blob1` name, `blob2` release, `blob3` route or screen, `blob4` outcome or reason, `blob5` bucket label, `blob6` record kind, `blob7` trace id, `blob8` error code, `blob9` status, `blob10` fingerprint, `blob11` frames, `blob12` origin; `double1` duration bucket upper bound, `double2` status.
+
+## Alerts and digest
+
+`apps/api/src/alerts` runs from two Worker cron triggers (production only). It reads the dataset through the Analytics Engine SQL API and today's free-plan use through the GraphQL API, both with one read-only token, and emails the digest and threshold alerts through `SUPPORT_MAIL`. Thresholds live in `alerts/config.ts`, the pure evaluation in `alerts/evaluate.ts`, and the last send time per alert kind in D1 (`alert_state`). Phone-sourced alerts (first-upload failures, vault rollbacks) only see people who turned reports on. The runbook is in `docs/delivery/playbooks.md`.
 
 ## Release and source maps
 
