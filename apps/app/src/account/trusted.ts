@@ -42,6 +42,7 @@ import { currentDevice, updateDevice } from '../state/family'
 import { trackWay } from '../support/telemetry'
 import {
   finishArrival,
+  accountRow,
   freshProof,
   myIdentity,
   signer,
@@ -622,6 +623,9 @@ export type Notices = { own: OwnRequest[]; helping: { id: string; ownerName: str
  * this phone holds a share for. Takes new shares first, so that a set made later is accepted.
  */
 export const pendingNotices = async (): Promise<Notices> => {
+  // An account the server does not know has nothing to ask it.
+  const row = await accountRow()
+  if (!row?.password?.onServer && !row?.passkey?.onServer) return { own: [], helping: [] }
   await ensureSession()
   const local = trustedLocal()
   const waiting = Object.keys(local.owners ?? {}).some(
