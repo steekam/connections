@@ -213,8 +213,7 @@ export const confirmPerson = async (arrived: Arrived, heard: string): Promise<vo
       (invite) => invite.id !== arrived.invite.id,
     ),
   }))
-  await ensureSession()
-  await api((c) => c.helperInvites.revoke({ params: { inviteId: asInvite(arrived.invite.id) } }))
+  // The link stays on the server: the helper opens it again to check the keeper's numbers.
 }
 
 export type SetStatus = {

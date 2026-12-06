@@ -37,7 +37,7 @@ const Way = (props: {
   testId: string
   children?: unknown
 }) => (
-  <li class="way" data-testid={props.testId} data-done={props.done}>
+  <li class="way" data-testid={props.testId} data-done={props.done ? 'true' : 'false'}>
     <p class="row-title">
       {props.title} · <span class="way-state">{props.done ? 'Done' : 'Not yet'}</span>
     </p>
