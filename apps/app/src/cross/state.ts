@@ -15,7 +15,7 @@ import {
   type TreeId,
 } from '@tawi/domain'
 import type { MatchCandidate } from '@tawi/search'
-import { createMemo, createSignal } from 'solid-js'
+import { createMemo, createSignal, NotReadyError } from 'solid-js'
 import { deviceRecord, family, familyVault, db, updateDevice } from '../state/family'
 import { createCrossStorage, type FamilySnapshot } from './storage'
 
@@ -157,20 +157,26 @@ let matchTimer: ReturnType<typeof setTimeout> | undefined
 export const searchMatches = (): void => {
   clearTimeout(matchTimer)
   matchTimer = setTimeout(async () => {
-    const trees = readableTrees()
-    const open = openTreeId()
-    if (trees.length < 2 || !open) return setMatchList([])
-    if (!linking()) await loadHeavy()
-    const findMatches = linking()!.findMatches
-    const vault = vaultDoc()
-    const links = allLinks().map((l) => [l.a, l.b] as const)
-    const found = findMatches({
-      trees,
-      notSame: new Set(Object.keys(vault.notSame)),
-      links,
-      limit: 100,
-    })
-    setMatchList(found.filter((m) => m.a.treeId === open || m.b.treeId === open))
+    try {
+      const trees = readableTrees()
+      const open = openTreeId()
+      if (trees.length < 2 || !open) return setMatchList([])
+      if (!linking()) await loadHeavy()
+      const findMatches = linking()!.findMatches
+      const vault = vaultDoc()
+      const links = allLinks().map((l) => [l.a, l.b] as const)
+      const found = findMatches({
+        trees,
+        notSame: new Set(Object.keys(vault.notSame)),
+        links,
+        limit: 100,
+      })
+      setMatchList(found.filter((m) => m.a.treeId === open || m.b.treeId === open))
+    } catch (error) {
+      // A screen change can still be settling, and a value it holds cannot be read yet. Look again.
+      if (error instanceof NotReadyError) return searchMatches()
+      throw error
+    }
   }, 50)
 }
 
