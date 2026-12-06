@@ -105,40 +105,35 @@ describe('accounts and sign-in', () => {
     }
   })
 
-  test('trusted-relative recovery needs a threshold of at least 3', () => {
+  test('trusted-relative recovery takes 3 to 5 people and a threshold of 2 to their number', () => {
     const share = { trusteeId: '01JDZ8Q9X3M4N5P6R7S8T9V0WX', sealedShare: b64(200) }
+    const proof = { method: 'password', authKey: b64(32) }
     const valid = {
       setId: 'A'.repeat(22),
       generation: 1,
-      threshold: 3,
-      delaySeconds: 72 * 60 * 60,
+      threshold: 2,
+      delaySeconds: 24 * 60 * 60,
       wrappedUmk: b64(72),
       shares: [share, ...['B', 'C'].map((c) => ({ ...share, trusteeId: c.repeat(26) }))],
+      proof,
     }
     expect(accepts(SocialRecoveryConfig, valid)).toBe(true)
-    expect(accepts(SocialRecoveryConfig, { ...valid, threshold: 2 })).toBe(false)
+    expect(accepts(SocialRecoveryConfig, { ...valid, threshold: 1 })).toBe(false)
+    expect(accepts(SocialRecoveryConfig, { ...valid, threshold: 5 })).toBe(true)
     expect(accepts(SocialRecoveryConfig, { ...valid, shares: valid.shares.slice(1) })).toBe(false)
     // The same trustee more than once.
     expect(accepts(SocialRecoveryConfig, { ...valid, shares: [share, share, share] })).toBe(false)
     expect(accepts(SocialRecoveryConfig, { ...valid, generation: 0 })).toBe(false)
     expect(accepts(SocialRecoveryConfig, { ...valid, delaySeconds: -1 })).toBe(false)
+    expect(accepts(SocialRecoveryConfig, { ...valid, proof: undefined })).toBe(false)
   })
 
-  test('trusted-relative recovery is not part of the pilot API', () => {
+  test('trusted-relative recovery is routed, and collecting needs the proof', () => {
     const paths = endpoints().map((endpoint) => `${endpoint.method} ${endpoint.path}`)
-    expect(paths.filter((path) => path.includes('/api/recovery'))).toEqual([
-      'POST /api/recovery/kit',
-    ])
-    // The deferred group keeps its shape: collecting needs the proof.
-    const deferred: string[] = []
-    HttpApi.reflect(HttpApi.make('later').add(SocialRecoveryApi), {
-      onGroup: () => {},
-      onEndpoint: ({ endpoint }) => {
-        deferred.push(`${endpoint.method} ${endpoint.path}`)
-      },
-    })
-    expect(deferred).toContain('POST /api/recovery/requests/:requestId/collect')
-    expect(deferred).toContain('PUT /api/recovery/social')
+    expect(paths).toContain('POST /api/recovery/kit')
+    expect(paths).toContain('PUT /api/recovery/social')
+    expect(paths).toContain('POST /api/recovery/requests/:requestId/collect')
+    expect(paths).toContain('POST /api/helper-invites/:inviteId/open')
   })
 
   test('a rotation and an approval carry their log entries and wraps', () => {
