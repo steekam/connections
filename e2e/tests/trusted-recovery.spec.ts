@@ -1,9 +1,16 @@
-/** Trusted people bring a family back: set up, ask on a new phone, answer, stop, remove. */
+/**
+ * Trusted people bring a family back: set up, ask on a new phone, answer, stop, remove.
+ * The feature is off in the default build. Run these against a build made with the flag:
+ *   env TAWI_TRUSTED_RECOVERY=1 mise run build && env TAWI_TRUSTED_RECOVERY=1 mise run test:e2e:run
+ */
 import { randomBytes } from 'node:crypto'
 import type { Browser, Page } from 'flashwright/test'
 import { go } from './family-data'
 import { expect, test } from './fixtures'
 import { PASSWORD, addPerson, heading, makeAccount, phone, startFamily } from './shared-family'
+
+const flagOn = process.env['TAWI_TRUSTED_RECOVERY'] === '1'
+const flagged = flagOn ? test : test.skip
 
 const text = async (page: Page, id: string) =>
   (await page.getByTestId(id).first().textContent({ timeout: 30_000 }))!.trim()
@@ -74,7 +81,7 @@ const answer = async (helper: Page, words: string) => {
   return text(helper, 'identity-words')
 }
 
-test('two of three trusted people bring the family back @multi', async ({ page, browser }) => {
+flagged('two of three trusted people bring the family back @multi', async ({ page, browser }) => {
   test.setTimeout(420_000)
   const { login, helpers } = await trustedFamily(page, browser)
   const { fresh, words } = await askFromNewPhone(browser, login)
@@ -98,27 +105,27 @@ test('two of three trusted people bring the family back @multi', async ({ page, 
   await expect(helpers[0]!.getByText('People you help')).toHaveCount(0, { timeout: 30_000 })
 })
 
-test('one answer is not enough, and the owner stops a request @multi', async ({
-  page,
-  browser,
-}) => {
-  test.setTimeout(420_000)
-  const { login, helpers } = await trustedFamily(page, browser)
-  const { fresh, words } = await askFromNewPhone(browser, login)
-  await answer(helpers[0]!, words)
-  // Longer than the wait: still only one of two.
-  await page.waitForTimeout(9_000)
-  await expect(fresh.getByTestId('progress')).toContainText('1 of 2', { timeout: 30_000 })
-  await expect(fresh.getByText('Two people said yes')).toHaveCount(0)
+flagged(
+  'one answer is not enough, and the owner stops a request @multi',
+  async ({ page, browser }) => {
+    test.setTimeout(420_000)
+    const { login, helpers } = await trustedFamily(page, browser)
+    const { fresh, words } = await askFromNewPhone(browser, login)
+    await answer(helpers[0]!, words)
+    // Longer than the wait: still only one of two.
+    await page.waitForTimeout(9_000)
+    await expect(fresh.getByTestId('progress')).toContainText('1 of 2', { timeout: 30_000 })
+    await expect(fresh.getByText('Two people said yes')).toHaveCount(0)
 
-  await expect(page.getByText('Someone asked to get into your family')).toBeVisible({
-    timeout: 90_000,
-  })
-  await page.getByRole('button', { name: 'Stop this' }).click()
-  await expect(fresh.getByText('This request was stopped')).toBeVisible({ timeout: 60_000 })
-})
+    await expect(page.getByText('Someone asked to get into your family')).toBeVisible({
+      timeout: 90_000,
+    })
+    await page.getByRole('button', { name: 'Stop this' }).click()
+    await expect(fresh.getByText('This request was stopped')).toBeVisible({ timeout: 60_000 })
+  },
+)
 
-test('a person taken out stops holding a piece @multi', async ({ page, browser }) => {
+flagged('a person taken out stops holding a piece @multi', async ({ page, browser }) => {
   test.setTimeout(420_000)
   const { helpers } = await trustedFamily(page, browser)
   await go(page, '/me/people')
@@ -132,7 +139,7 @@ test('a person taken out stops holding a piece @multi', async ({ page, browser }
   await expect(helpers[1]!.getByText('People you help')).toHaveCount(0, { timeout: 30_000 })
 })
 
-test('Ways back in shows three ways and the one next step', async ({ page }) => {
+flagged('Ways back in shows three ways and the one next step', async ({ page }) => {
   test.slow()
   await startFamily(page, 'Amina', 'Baraka')
   await go(page, '/me/ways')
@@ -148,4 +155,25 @@ test('Ways back in shows three ways and the one next step', async ({ page }) => 
   await expect(page.getByTestId('way-people')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Choose people I trust' })).toBeVisible()
   await expect(page.getByText('More ways')).toHaveCount(0)
+})
+
+test('with the flag off, Ways back in has no People I trust and the helper route is gone', async ({
+  page,
+}) => {
+  test.skip(flagOn, 'The default build only')
+  test.slow()
+  await startFamily(page, 'Amina', 'Baraka')
+  for (const name of ['Chege', 'Wanjiru', 'Dalila', 'Njeri', 'Otieno']) await addPerson(page, name)
+  await go(page, '/me/ways')
+  await expect(page.getByTestId('ways-summary')).toHaveText('Your family is safe', {
+    timeout: 30_000,
+  })
+  await expect(page.getByTestId('way-page')).toBeVisible()
+  await expect(page.getByTestId('way-everywhere')).toBeVisible()
+  await expect(page.getByTestId('way-people')).toHaveCount(0)
+  await expect(page.getByText('People I trust')).toHaveCount(0)
+  await go(page, '/')
+  await expect(page.getByText('Choose people I trust')).toHaveCount(0)
+  await go(page, '/h')
+  await expect(page.getByRole('heading', { level: 1, name: 'Be someone’s helper' })).toHaveCount(0)
 })

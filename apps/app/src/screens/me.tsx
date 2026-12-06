@@ -1,4 +1,5 @@
 import { Show } from 'solid-js'
+import { TRUSTED_RECOVERY } from '../config'
 import { Screen } from '../shell/screen'
 import { deviceRecord, lockFamily, status } from '../state/family'
 import { Button } from '../ui/button'
@@ -20,7 +21,7 @@ export const Me = () => (
         <ListRow href="/me/ways" title="Ways back in" />
         <ListRow href="/me/export" title="Save a backup" />
         <ListRow href="/me/restore" title="Restore from backup" />
-        <Show when={(deviceRecord()?.trusted?.held?.length ?? 0) > 0}>
+        <Show when={TRUSTED_RECOVERY && (deviceRecord()?.trusted?.held?.length ?? 0) > 0}>
           <ListRow href="/helping" title="People I help get back in" />
         </Show>
       </List>

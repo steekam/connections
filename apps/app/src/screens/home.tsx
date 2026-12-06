@@ -1,6 +1,7 @@
 import { useNavigate } from '@solidjs/router'
 import { valuesOf } from '@tawi/domain'
 import { createMemo, For, Show } from 'solid-js'
+import { TRUSTED_RECOVERY } from '../config'
 import { tieToMe } from '../finder/client'
 import { openIssues } from '../data/relatives'
 import { nameOf } from '../data/words'
@@ -32,7 +33,8 @@ const WaysPrompt = (props: { people: number }) => {
   const trusted = () => deviceRecord()?.trusted
   const hidden = () => (trusted()?.promptHiddenUntil ?? 0) > Date.now()
   const noPage = () => !deviceRecord()?.kitSaved
-  const noPeople = () => (trusted()?.people?.length ?? 0) === 0 && props.people >= MANY_PEOPLE
+  const noPeople = () =>
+    TRUSTED_RECOVERY && (trusted()?.people?.length ?? 0) === 0 && props.people >= MANY_PEOPLE
   return (
     <Show when={(noPage() || noPeople()) && !hidden()}>
       <section class="notice" aria-labelledby="recovery-title">

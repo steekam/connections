@@ -3,6 +3,7 @@ import { createEffect, Errored, lazy, Loading, Show, type ParentProps } from 'so
 import { AddRelative, AddRelativeChooser } from './screens/add-relative'
 import { AddUnlinked, FirstPerson } from './screens/add-person'
 import { AddSomeone } from './screens/add-someone'
+import { TRUSTED_RECOVERY } from './config'
 import { Check } from './screens/check'
 import { Connections } from './screens/connections'
 import { EditPerson } from './screens/edit-person'
@@ -41,6 +42,7 @@ const lazyScreen = (load: LoadScreen) =>
 
 /** Only an account the server holds a copy for, or one that helps somebody, has anything to ask. */
 const worthAsking = () => {
+  if (!TRUSTED_RECOVERY) return false
   const trusted = deviceRecord()?.trusted
   return (
     saveStatus() === 'everywhere' ||
@@ -59,15 +61,8 @@ const people = () => import('./screens/account/people')
 const helping = () => import('./screens/account/helping')
 const recoverPeople = () => import('./screens/account/recover-people')
 
-const routes: RouteDefinition[] = [
-  { path: '/', component: Home },
-  { path: '/sign-up', component: lazyScreen(() => import('./screens/account/sign-up')) },
-  { path: '/sign-in', component: lazyScreen(() => import('./screens/account/sign-in')) },
-  { path: '/recover', component: lazyScreen(() => signIn().then((m) => ({ default: m.Recover }))) },
-  {
-    path: '/recover/page',
-    component: lazyScreen(() => signIn().then((m) => ({ default: m.RecoverWithPage }))),
-  },
+/** Trusted-relative recovery: not offered unless the build turns it on (config.ts). */
+const trustedRoutes: RouteDefinition[] = [
   {
     path: '/recover/people',
     component: lazyScreen(() => recoverPeople().then((m) => ({ default: m.AskTrusted }))),
@@ -76,11 +71,6 @@ const routes: RouteDefinition[] = [
     path: '/recover/people/waiting',
     component: lazyScreen(() => recoverPeople().then((m) => ({ default: m.WaitForTrusted }))),
   },
-  { path: '/link-phone', component: lazyScreen(() => import('./screens/account/link-phone')) },
-  { path: '/recovery-kit', component: lazyScreen(() => import('./screens/account/recovery-page')) },
-  { path: '/me', component: Me },
-  { path: '/me/security', component: Me },
-  { path: '/me/ways', component: lazyScreen(() => import('./screens/account/ways')) },
   { path: '/me/people', component: lazyScreen(() => people()) },
   {
     path: '/me/people/add',
@@ -92,6 +82,23 @@ const routes: RouteDefinition[] = [
     path: '/helping/:requestId',
     component: lazyScreen(() => helping().then((m) => ({ default: m.HelpRequest }))),
   },
+]
+
+const routes: RouteDefinition[] = [
+  ...(TRUSTED_RECOVERY ? trustedRoutes : []),
+  { path: '/', component: Home },
+  { path: '/sign-up', component: lazyScreen(() => import('./screens/account/sign-up')) },
+  { path: '/sign-in', component: lazyScreen(() => import('./screens/account/sign-in')) },
+  { path: '/recover', component: lazyScreen(() => signIn().then((m) => ({ default: m.Recover }))) },
+  {
+    path: '/recover/page',
+    component: lazyScreen(() => signIn().then((m) => ({ default: m.RecoverWithPage }))),
+  },
+  { path: '/link-phone', component: lazyScreen(() => import('./screens/account/link-phone')) },
+  { path: '/recovery-kit', component: lazyScreen(() => import('./screens/account/recovery-page')) },
+  { path: '/me', component: Me },
+  { path: '/me/security', component: Me },
+  { path: '/me/ways', component: lazyScreen(() => import('./screens/account/ways')) },
   { path: '/me/add-phone', component: lazyScreen(() => import('./screens/account/add-phone')) },
   { path: '/me/devices', component: lazyScreen(() => import('./screens/account/phones')) },
   {

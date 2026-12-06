@@ -15,6 +15,8 @@ const commit = (): string => {
 export default defineConfig(({ command }) => ({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
+    // Trusted-relative recovery is hidden unless a build asks for it: `TAWI_TRUSTED_RECOVERY=1`.
+    __TRUSTED_RECOVERY__: JSON.stringify(process.env['TAWI_TRUSTED_RECOVERY'] === '1'),
     __APP_BUILD__: JSON.stringify(commit()),
     // Only for the email offered when the app cannot send feedback itself. It is public.
     __SUPPORT_EMAIL__: JSON.stringify('kamauwanyee+tawi-support@gmail.com'),

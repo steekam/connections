@@ -16,6 +16,7 @@ import {
   signInWithPassword,
   type Arrival,
 } from '../../account/account'
+import { TRUSTED_RECOVERY } from '../../config'
 import { Screen } from '../../shell/screen'
 import { status } from '../../state/family'
 import { Button } from '../../ui/button'
@@ -119,7 +120,9 @@ export const Recover = () => (
     <p>We cannot reset this for you, because we never have your key. Choose a way back.</p>
     <List label="Ways back">
       <ListRow href="/recover/page" title="Use my recovery page" />
-      <ListRow href="/recover/people" title="Ask my trusted people" />
+      <Show when={TRUSTED_RECOVERY}>
+        <ListRow href="/recover/people" title="Ask my trusted people" />
+      </Show>
       <ListRow href="/link-phone" title="Use my other phone" />
     </List>
   </Screen>

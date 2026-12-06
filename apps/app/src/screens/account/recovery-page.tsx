@@ -10,6 +10,7 @@ import {
 } from '../../account/account'
 import { Screen } from '../../shell/screen'
 import { deviceRecord, family, status } from '../../state/family'
+import { TRUSTED_RECOVERY } from '../../config'
 import { pendingHelperLink } from '../../account/helper-pending'
 import { pendingJoin } from '../../sharing/pending'
 import { Button } from '../../ui/button'
@@ -26,7 +27,11 @@ const asText = (words: string[]) =>
     'If you also lose your passkey, your password and this page, nobody can open it. Not even us.',
     'Keep this like the spare key to your house. Anyone who has it can open your family.',
     'To use it: open Tawi, "I already have an account", "I cannot get in", "Use my recovery page".',
-    'If you lose this page too: "Ask my trusted people" on the same screen. Any two of the three people you chose can help you back in. It waits 24 hours, and your other phones and your email can stop it.',
+    ...(TRUSTED_RECOVERY
+      ? [
+          'If you lose this page too: "Ask my trusted people" on the same screen. Any two of the three people you chose can help you back in. It waits 24 hours, and your other phones and your email can stop it.',
+        ]
+      : []),
     '',
     ...words.map((word, i) => `${i + 1}. ${word}`),
     '',
@@ -45,7 +50,7 @@ const RecoveryPage = () => {
   const next = () => {
     if (showing()) return navigate('/me/ways', { replace: true })
     const joining = pendingJoin() ?? deviceRecord()?.join
-    const helping = pendingHelperLink()
+    const helping = TRUSTED_RECOVERY ? pendingHelperLink() : undefined
     navigate(joining ? '/j' : helping ? '/h' : family() ? '/' : '/first-person', { replace: true })
   }
 
@@ -101,10 +106,12 @@ const RecoveryPage = () => {
       <Show when={replacing && !showing()}>
         <p class="warning-text">A new page stops your old page from working.</p>
       </Show>
-      <p>
-        You can also choose three people you trust. Any two of them together can help you back in if
-        you lose both your phone and this page. Find it under Me, Ways back in.
-      </p>
+      <Show when={TRUSTED_RECOVERY}>
+        <p>
+          You can also choose three people you trust. Any two of them together can help you back in
+          if you lose both your phone and this page. Find it under Me, Ways back in.
+        </p>
+      </Show>
       <Problem text={task.problem()} />
       <Show when={page()}>
         {(current) => (
@@ -118,10 +125,12 @@ const RecoveryPage = () => {
             <section class="recovery-sheet" aria-label="The recovery page">
               <h2>Tawi recovery page</h2>
               <p>Anyone who has this page can open your family. Keep it somewhere safe.</p>
-              <p>
-                If you lose this page too, choose “Ask my trusted people” when you sign in: any two
-                of the three people you chose can help you back in.
-              </p>
+              <Show when={TRUSTED_RECOVERY}>
+                <p>
+                  If you lose this page too, choose “Ask my trusted people” when you sign in: any
+                  two of the three people you chose can help you back in.
+                </p>
+              </Show>
               <QrCode text={current().qrText} label="Recovery code" />
               <ol class="recovery-words">
                 <For each={current().words}>{(word) => <li>{word}</li>}</For>

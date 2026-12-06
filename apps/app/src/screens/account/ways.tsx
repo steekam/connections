@@ -8,6 +8,7 @@ import {
   trustedPeople,
   type SetStatus,
 } from '../../account/trusted'
+import { TRUSTED_RECOVERY } from '../../config'
 import { Screen } from '../../shell/screen'
 import { deviceRecord, family } from '../../state/family'
 import { saveStatus } from '../../state/save-status'
@@ -58,12 +59,14 @@ const WaysBackIn = () => {
   const trusted = () => trustedPeople()
   const set = () => status()?.set ?? null
   const accepted = () => set()?.trustees.filter((t) => t.accepted).length ?? 0
-  const offered = () => trusted().length > 0 || peopleInFamily() >= A_FEW_PEOPLE
+  const offered = () =>
+    TRUSTED_RECOVERY && (trusted().length > 0 || peopleInFamily() >= A_FEW_PEOPLE)
   const passkey = () => deviceRecord() !== undefined && saveStatus() === 'everywhere'
 
   onSettled(() => {
     if (saved()) countOnce('recovery-page')
     if (everywhere()) countOnce('locked-copy')
+    if (!TRUSTED_RECOVERY) return
     void setStatus()
       .then(setStatusNow)
       .catch((error: unknown) => console.warn(error))
@@ -157,7 +160,7 @@ const WaysBackIn = () => {
           </Way>
         </Show>
       </ul>
-      <Show when={!offered()}>
+      <Show when={TRUSTED_RECOVERY && !offered()}>
         <p>
           When your family has a few people, you can choose three people you trust. Any two of them
           together can help you get back in.
