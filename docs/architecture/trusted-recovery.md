@@ -111,7 +111,11 @@ Plain words, no "key", "share", "node" or "kit". "People I trust", "help me get 
 
 ## Telemetry
 
-Events carry no ids and no content, only coarse counts: `recovery_helpers_set` (trustees 3 to 5 and needed 2 or 3 as strings), `recovery_helper_accepted`, `recovery_helper_removed`, `recovery_requested`, `recovery_approved` (trustee side, in the app), `recovery_cancelled` (by `owner` or `helpers`), `recovery_completed`. The server logs the same names with no ids.
+Two events, no ids and no content. The server sends `recovery_step` with `step` (`helpers-set`, `helper-accepted`, `helper-removed`, `requested`, `approved`, `cancelled`, `completed`) and, for `helpers-set`, the shape as a word (`two-of-three`). The phone sends `way_set_up` with `kind` (`recovery-page`, `locked-copy`, `people-i-trust`), once per phone. Both go through `@tawi/telemetry` with allow-listed attributes.
+
+## What the app shows (docs/product/recovery-and-backup-screens.md)
+
+The API and crypto support 3 to 5 people and thresholds up to 3 of 5. The app offers only **three people, any two**, and a **24-hour wait**: no settings. Me > Ways back in shows three rows (recovery page, saved everywhere, people I trust) and one next-step button. The owner's phones poll for requests (every 60 s, every 20 s while one is open) and show "Stop this" and "Yes it was me"; email is best effort. Taking a person out deletes the whole set at once; trusted-people recovery stays off until a third person is chosen. Choosing a person always goes through a link and a spoken code, then both sides type each other's safety numbers (a family member is not chosen from the member list). The new phone keeps its request key in the browser's local storage while it waits, so that a reload does not lose a 24-hour request; the key opens nothing without two answers and two matching check codes. After a recovery the old set is deleted with the request as proof and the person chooses again. For tests, `localStorage['tawi-test-recovery-delay']` (seconds) shortens the delay the owner signs into new shares; trustees still obey what the owner signed.
 
 ## Server data and the free plan
 

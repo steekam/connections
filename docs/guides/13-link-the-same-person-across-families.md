@@ -1,4 +1,4 @@
-# 11. Link the same person across families
+# 13. Link the same person across families
 
 When a person is in two families you can read, say so. Both families must agree before the link counts for everyone.
 

@@ -23,6 +23,8 @@ When a step fails, write down what you saw instead, and send it with **Send feed
 6. [Invite a relative and let them in](06-invite-a-relative.md): Share your family with a relative. The first person you invite must be a second keeper.
 7. [Add a second phone](07-add-a-second-phone.md): Use your family on a new phone, by pointing the old phone's camera at the new phone.
 8. [Save and restore a backup](08-save-and-restore-a-backup.md): Keep a locked copy of your family in your own storage, and bring it back if you need to.
-9. [Get back in with your recovery page](09-get-back-in.md): Lost or changed your phone and cannot open Tawi? The recovery page opens your family again.
-10. [Send us feedback](10-send-feedback.md): Tell us what is wrong, ask a question or share an idea, from inside Tawi.
-11. [Link the same person across families](11-link-the-same-person-across-families.md): When a person is in two families you can read, say so. Both families must agree before the link counts for everyone.
+9. [Ways back in](09-ways-back-in.md): See how you can get back into your family if you lose your phone, and what to do next.
+10. [Get back in with your recovery page](10-get-back-in.md): Lost or changed your phone and cannot open Tawi? The recovery page opens your family again.
+11. [Send us feedback](11-send-feedback.md): Tell us what is wrong, ask a question or share an idea, from inside Tawi.
+12. [Choose people you trust](12-trusted-people.md): Pick three people who can help you get back in if you lose your phone and your recovery page.
+13. [Link the same person across families](13-link-the-same-person-across-families.md): When a person is in two families you can read, say so. Both families must agree before the link counts for everyone.
