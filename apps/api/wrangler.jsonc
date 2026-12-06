@@ -32,6 +32,8 @@
     "RELEASE": "dev",
     // Comma list of telemetry sinks: console, analytics-engine, otlp-http, noop (docs/architecture/telemetry.md).
     "TELEMETRY_SINKS": "console,analytics-engine",
+    // The dataset the alert checks read; keep it equal to `analytics_engine_datasets` below.
+    "AE_DATASET": "tawi_events_dev",
   },
   "d1_databases": [
     {
@@ -58,7 +60,11 @@
     // `wrangler secret put <NAME> --env <name>`. Changing AUTH_PEPPER breaks every password login.
     "preview": {
       "routes": [{ "pattern": "preview.app.example.invalid", "custom_domain": true }],
-      "vars": { "ENVIRONMENT": "preview", "TELEMETRY_SINKS": "analytics-engine" },
+      "vars": {
+        "ENVIRONMENT": "preview",
+        "TELEMETRY_SINKS": "analytics-engine",
+        "AE_DATASET": "tawi_events_preview",
+      },
       "analytics_engine_datasets": [{ "binding": "EVENTS", "dataset": "tawi_events_preview" }],
       "d1_databases": [
         {
@@ -96,7 +102,11 @@
         "SUPPORT_EMAIL": "kamauwanyee+tawi-support@gmail.com",
         // `otlp-http` also needs OTLP_ENDPOINT, and OTLP_HEADERS as a secret.
         "TELEMETRY_SINKS": "analytics-engine",
+        "AE_DATASET": "tawi_events",
       },
+      // Alert checks and the daily digest (apps/api/src/alerts, config.ts holds the same crons).
+      // CF_ACCOUNT_ID and CF_API_TOKEN are secrets: docs/delivery/playbooks.md, "Alerts and usage watch".
+      "triggers": { "crons": ["*/30 * * * *", "0 7 * * *"] },
       "analytics_engine_datasets": [{ "binding": "EVENTS", "dataset": "tawi_events" }],
       // Email Routing is on for the tawi.steekam.me subdomain only; @steekam.me mail is untouched.
       "send_email": [

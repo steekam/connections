@@ -14,6 +14,33 @@ Commands from the [workflow audit](workflow-audit.md). All run with `mise run <t
 
 `verify` records its processes in `.wrangler/verify-<port>.pid` and stops only those and whatever listens on its own four ports. Logs are in `.wrangler/verify/`.
 
+## Alerts and usage watch
+
+A scheduled Worker (`apps/api/src/alerts`) reads Analytics Engine and Cloudflare's analytics, then emails `SUPPORT_EMAIL` through `SUPPORT_MAIL`. Every threshold is in `apps/api/src/alerts/config.ts`; the logic is pure and tested in `apps/api/test/node/alerts.test.ts`. Emails hold counts and route templates only, never an id, name or message.
+
+- **Daily digest**, 07:00 UTC: requests and 5xx rate, 429s, sign-ups, feedback count, first-upload failures, sync and vault errors, load and update failures, and use of each free-plan limit. A number the Worker could not read says "not readable" instead of 0.
+- **Immediate email**, checked every 30 minutes. One email per alert kind per cooldown (1 hour; 6 hours for first uploads and usage), and kinds that fire together share one email. A failed send is not recorded, so the next check tries again. State is the D1 table `alert_state`.
+
+| Alert | Fires when | What it means | What to do |
+|---|---|---|---|
+| `server_errors` | 5xx above 2% of API requests in the last hour (at least 25 requests) | The API or a Durable Object is failing | Open Workers Logs for the Worker and filter `status` 500+; the fingerprint and trace id are on each line. If it began at a deploy, `wrangler rollback --env production`. If it is D1 or Durable Object limit errors, see the usage alerts |
+| `vault_rollback_refused` | Any phone refused an older vault in the last hour (needs reports on) | The server showed an older vault than the phone had seen: a D1 restore (Time Travel), a bad rollback, or a hostile server | Check whether D1 Time Travel or a migration ran. If not, treat it as an incident: stop deploys, keep the D1 bookmark, ask affected people not to sign in again until it is understood |
+| `first_upload_failures` | Above 10% of first uploads failed in the last 24 hours (at least 5, reports on) | New families may be stuck on one phone, with no copy on the server | Look at `sync_failure` kinds and 5xx on `/api/trees` in the digest; run `mise run smoke`; fix, then ask affected testers to open the app again (the upload retries) |
+| `usage_doRowsWritten` | Durable Object rows written today reach 60,000 of 100,000 | `TreeSync` is writing more than planned; at the limit sync writes fail until 00:00 UTC | Find the cause (a loop, a client retrying, a growth spike). If growth is real, this is the move point in `deployment.md` (Workers Paid, $5 a month) |
+| `usage_d1RowsWritten`, `usage_d1RowsRead`, `usage_workerRequests` | 60% of the daily free limit (D1 reads 3 million of 5 million) | The same, for D1 or requests | As above. For reads, look for a query without an index |
+
+Not watched: R2 limits are monthly (10 GB, 1 million writes, 10 million reads) and near zero until photos exist; check the R2 page in the dashboard now and then.
+
+If no email ever arrives, check the Worker's logs for `alerts` lines: `not-configured` means a secret is missing, `unreadable` means a Cloudflare read failed (token scope), `email-not-sent` means Email Routing refused the send.
+
+### One-time setup (dashboard and secrets)
+
+1. Create an API token (My Profile → API Tokens → Custom): permission **Account → Account Analytics → Read**, limited to this account. It reads both the Analytics Engine SQL API and the GraphQL API.
+2. `pnpm --filter @tawi/api exec wrangler secret put CF_API_TOKEN --env production`
+3. `pnpm --filter @tawi/api exec wrangler secret put CF_ACCOUNT_ID --env production` (the 32-character account id).
+4. Apply migration `0008_alert_state.sql` to production D1 (`pnpm --filter @tawi/api exec wrangler d1 migrations apply tawi-prod --env production --remote`), then `mise run release`. The two cron triggers are in `wrangler.jsonc`.
+5. Check with `wrangler tail --env production` at the next :00 or :30; a quiet system sends no email, so lower a threshold briefly in `config.ts` to see one.
+
 ## Worker brief template
 
 ```

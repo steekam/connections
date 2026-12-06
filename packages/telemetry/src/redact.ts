@@ -4,7 +4,7 @@
  * values, and anything shaped like an id is refused even if the key is allowed.
  */
 import { countLabels, durationLabelValues, sizeLabels } from './bucket'
-import { breadcrumbKinds, outcomes, type ErrorType } from './names'
+import { breadcrumbKinds, outcomes, swUpdateStages, type ErrorType } from './names'
 import type { Attrs, Breadcrumb, Primitive } from './types'
 
 const name = /^[A-Za-z][\w.-]{0,63}$/
@@ -33,6 +33,7 @@ export const attributeRules = {
   reason: { kind: 'name' },
   outcome: oneOf(...outcomes),
   lock: oneOf('passkey', 'password'),
+  update: oneOf(...swUpdateStages),
   store: oneOf('d1', 'r2', 'do'),
   /** Which part of the system produced the record. */
   origin: oneOf('phone', 'api', 'treesync'),

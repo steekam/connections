@@ -41,6 +41,10 @@ export const timingNames = [
 ] as const
 export type TimingName = (typeof timingNames)[number]
 
+/** What happened to a waiting app update (sent as `update` on the `sw_update` event). */
+export const swUpdateStages = ['offered', 'applied', 'failed'] as const
+export type SwUpdateStage = (typeof swUpdateStages)[number]
+
 export const breadcrumbKinds = ['screen', 'action'] as const
 export type BreadcrumbKind = (typeof breadcrumbKinds)[number]
 

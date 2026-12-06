@@ -21,16 +21,22 @@ import { Me } from './screens/me'
 import { WritingSettings } from './screens/writing-settings'
 import { trackNavigation } from './shell/history'
 import { status } from './state/family'
-import { retryImport } from './support/retry-import'
-import { arriveAt } from './support/screen-name'
-import { trackScreen } from './support/telemetry'
+import { importTries, retryImport } from './support/retry-import'
+import { arriveAt, screenTemplate } from './support/screen-name'
+import { reportModuleLoadFailed, trackScreen } from './support/telemetry'
 import { Button } from './ui/button'
 import { IllustrationSlot } from './ui/illustration'
 import { Toasts } from './ui/toast'
 
 type LoadScreen = Parameters<typeof lazy>[0]
 
-const lazyScreen = (load: LoadScreen) => lazy(() => retryImport(load))
+const lazyScreen = (load: LoadScreen) =>
+  lazy(() =>
+    retryImport(load).catch((error: unknown) => {
+      reportModuleLoadFailed(screenTemplate(location.pathname), importTries)
+      throw error
+    }),
+  )
 
 const person = '/family/person/:personId'
 const signIn = () => import('./screens/account/sign-in')

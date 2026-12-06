@@ -18,12 +18,18 @@ import {
 import { ensureSession, vaultKey } from '../account/account'
 import { api, refusal } from '../account/api'
 import { deviceRecord, updateDevice } from '../state/family'
+import { reportVaultRollbackRefused } from '../support/telemetry'
 
 /** The server showed an older vault than this phone has already seen. */
 export class VaultRolledBack extends Error {
   constructor() {
     super('vault-rolled-back')
   }
+}
+
+const refusedRollback = (): VaultRolledBack => {
+  reportVaultRollbackRefused()
+  return new VaultRolledBack()
 }
 
 export type ServerVault = { version: number; vault: AccountVault }
@@ -37,8 +43,8 @@ export const readServerVault = async (): Promise<ServerVault> => {
   try {
     const opened = openAccountVault(key, record.sealed)
     // The version is inside the ciphertext, so the server cannot show a record under a new number.
-    if (opened.version !== record.version) throw new VaultRolledBack()
-    if (opened.version < (deviceRecord()?.vaultVersion ?? 0)) throw new VaultRolledBack()
+    if (opened.version !== record.version) throw refusedRollback()
+    if (opened.version < (deviceRecord()?.vaultVersion ?? 0)) throw refusedRollback()
     return opened
   } finally {
     key.dispose()

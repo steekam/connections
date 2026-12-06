@@ -6,7 +6,9 @@ const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  * reloads, so there only the "Try again" screen (a reload) recovers. Left unhandled, the first
  * failure shows a blank page.
  */
-export const retryImport = async <T>(load: () => Promise<T>, tries = 2): Promise<T> => {
+export const importTries = 2
+
+export const retryImport = async <T>(load: () => Promise<T>, tries = importTries): Promise<T> => {
   for (let attempt = 1; ; attempt++) {
     try {
       return await load()

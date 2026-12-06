@@ -37,7 +37,7 @@ export const toDataPoint = (record: TelemetryRecord) => {
       ? record.outcome
       : record.kind === 'error'
         ? record.errorType
-        : text(a['outcome'] ?? a['kind'] ?? a['lock'] ?? a['reason'] ?? a['code'])
+        : text(a['outcome'] ?? a['kind'] ?? a['lock'] ?? a['update'] ?? a['reason'] ?? a['code'])
   const bucket =
     record.kind === 'span' || record.kind === 'timing'
       ? record.duration

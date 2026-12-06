@@ -28,6 +28,11 @@ export interface Env {
   /** Absent until Email Routing is set up (docs/delivery/deployment.md). Feedback is then only stored. */
   readonly SUPPORT_MAIL?: SendEmail
   readonly SUPPORT_EMAIL?: string
+  /** Analytics Engine dataset the alerts read (the `EVENTS` binding's dataset). */
+  readonly AE_DATASET?: string
+  /** Account id and a read-only token ("Account Analytics: Read") for the alert checks. Secrets. */
+  readonly CF_ACCOUNT_ID?: string
+  readonly CF_API_TOKEN?: string
 }
 
 /** The Worker's bindings, provided once per isolate. */

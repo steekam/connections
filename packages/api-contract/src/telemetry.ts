@@ -3,7 +3,7 @@
  * value or event that is not named is refused. Nothing identifies an account, device or tree.
  */
 import { durationBucketValues, durationLabelValues } from '@tawi/telemetry/bucket'
-import { breadcrumbKinds } from '@tawi/telemetry/names'
+import { breadcrumbKinds, swUpdateStages } from '@tawi/telemetry/names'
 import { looksLikeId, redactAttrs } from '@tawi/telemetry/redact'
 import { Schema } from 'effect'
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from 'effect/http-api'
@@ -62,6 +62,12 @@ export const TelemetryEvent = Schema.Union([
     breadcrumbs: Schema.optionalKey(Breadcrumbs),
   }),
   event('error_code', { code: ErrorCode }),
+  event('module_load_failed', {
+    screen: Screen,
+    attempt: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 9 })),
+  }),
+  event('sw_update', { update: Schema.Literals(swUpdateStages) }),
+  event('vault_rollback_refused', {}),
   event('timing', {
     name: Schema.Literals(timingNames),
     ms: Milliseconds,

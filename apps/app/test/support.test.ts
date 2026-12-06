@@ -16,6 +16,9 @@ import {
   action,
   crumb,
   loadTelemetry,
+  reportModuleLoadFailed,
+  reportSwUpdate,
+  reportVaultRollbackRefused,
   timing,
   trackError,
   traceparent,
@@ -187,4 +190,32 @@ test('recent activity reads in plain words and fits the feedback endpoint', asyn
   expect(JSON.stringify(entries)).not.toContain(ID)
   await clearActivity()
   expect(await readActivity()).toEqual([])
+})
+
+test('module load, update and vault rollback events are sent only with consent, and fit the endpoint', async () => {
+  setSharing(false)
+  await loadTelemetry()
+  reportModuleLoadFailed('/family/person/:personId', 2)
+  reportSwUpdate('offered')
+  reportVaultRollbackRefused()
+  expect(sent).toEqual([])
+  const entries = await readActivity()
+  expect(entries.map((e) => e.name)).toEqual(
+    expect.arrayContaining(['module_load_failed', 'sw_update', 'vault_rollback_refused']),
+  )
+  expect(entries.map(describe).join('\n')).not.toContain('module_load_failed')
+
+  setSharing(true)
+  reportModuleLoadFailed('/family/person/:personId', 2)
+  reportSwUpdate('failed')
+  reportVaultRollbackRefused()
+  const events = sent.map((body) => JSON.parse(body))
+  expect(events).toMatchObject([
+    { event: 'module_load_failed', screen: '/family/person/:personId', attempt: 2 },
+    { event: 'sw_update', update: 'failed' },
+    { event: 'vault_rollback_refused' },
+  ])
+  for (const event of events) {
+    expect(() => Schema.decodeUnknownSync(TelemetryEvent)(event, strictly)).not.toThrow()
+  }
 })
