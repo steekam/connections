@@ -62,6 +62,6 @@ Type the 24 words from your recovery page, then tap **Restore**.
 - A backup cannot yet be restored over a family that has been shared. Restore is for a family you have not shared.
 - We have saved a backup and reached the 24 words in testing, but not completed a restore on a real phone.
 
-Next: [Ways back in](09-ways-back-in.md)
+Next: [Get back in with your recovery page](09-get-back-in.md)
 
 Back to [the index](README.md)

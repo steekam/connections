@@ -1,4 +1,4 @@
-# 9. Ways back in
+# 12. Ways back in
 
 See how you can get back into your family if you lose your phone, and what to do next.
 
@@ -33,6 +33,12 @@ If a button is at the bottom of the page, tap it. It is the most useful step you
 - [ ] Pass
 - [ ] Fail. What I saw instead:
 
-Next: [Get back in with your recovery page](10-get-back-in.md)
+## Not built yet
+
+- Home reminds you only when your page is not saved, or when you have no trusted people and a bigger family. Tap **Not now** to hide it for a week.
+- Adding a second phone is in **Me**, **Add another phone**. It is not a way back in, because it needs the first phone.
+- We have not yet completed this on a real phone. Tell us if something is different.
+
+Next: [Choose people you trust](13-trusted-people.md)
 
 Back to [the index](README.md)

@@ -1,4 +1,4 @@
-# 13. Link the same person across families
+# 11. Link the same person across families
 
 When a person is in two families you can read, say so. Both families must agree before the link counts for everyone.
 
@@ -56,5 +56,7 @@ An owner or editor of the other family opens **Connections**, **Other families**
 - Tawi compares only the family you have open with the others. Open another family to compare from its side.
 - Other families are read as last updated on this phone. Tap **Update** next to a family to refresh it.
 - Matches are suggested only for families that are shared. A family only on your phone cannot receive a request.
+
+Next: [Ways back in](12-ways-back-in.md)
 
 Back to [the index](README.md)
