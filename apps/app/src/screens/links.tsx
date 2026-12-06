@@ -14,6 +14,7 @@ import {
   type ParentLinkType,
   type PersonId,
   type Step,
+  type TreeState,
   type Union,
   type UnionKind,
   type UnionStatus,
@@ -34,6 +35,7 @@ import {
   UNION_STATUSES,
 } from '../data/words'
 import { DateFields } from '../forms/date-fields'
+import { useAgeCheck } from '../forms/checks'
 import { FORM_ID, TaskForm } from '../forms/task-form'
 import { useReturn } from '../shell/history'
 import { Screen } from '../shell/screen'
@@ -106,6 +108,7 @@ const useLinkSave = (id: PersonId) => {
   const done = useReturn()
   const [problem, setProblem] = createSignal('')
   const fallback = `/family/person/${id}`
+  const ages = useAgeCheck()
 
   return {
     problem,
@@ -113,10 +116,14 @@ const useLinkSave = (id: PersonId) => {
     apply(message: string, steps: Step[]) {
       if (steps.length === 0) return done(fallback)
       const before = currentState()
-      const result = change(message, (state) => chain(state, steps))
-      if (Result.isSuccess(result)) done(fallback)
-      else setProblem(explain(before, result.failure))
+      const step = (state: TreeState) => chain(state, steps)
+      ages.guard(step, () => {
+        const result = change(message, step)
+        if (Result.isSuccess(result)) done(fallback)
+        else setProblem(explain(before, result.failure))
+      })
     },
+    notice: ages.card,
   }
 }
 
@@ -125,6 +132,7 @@ type FormProps = Props & {
   onSave: () => void
   onRemove: () => void
   problem: string
+  notice: import('@solidjs/web').JSX.Element
   children: import('@solidjs/web').JSX.Element
 }
 
@@ -140,7 +148,7 @@ const LinkForm = (props: FormProps) => (
       </Button>
     }
   >
-    <TaskForm onSave={props.onSave} problem={props.problem}>
+    <TaskForm onSave={props.onSave} problem={props.problem} notice={props.notice}>
       {props.children}
     </TaskForm>
     <Button variant="secondary" block onClick={() => props.onRemove()}>
@@ -193,7 +201,14 @@ const UnionEdit = (props: Props & { union: Union }) => {
   }
 
   return (
-    <LinkForm {...props} title={pair} onSave={onSave} onRemove={remove} problem={save.problem()}>
+    <LinkForm
+      {...props}
+      title={pair}
+      onSave={onSave}
+      onRemove={remove}
+      problem={save.problem()}
+      notice={save.notice()}
+    >
       <ChoiceGroup<UnionKind>
         legend="How are they together?"
         value={kind()}
@@ -268,6 +283,7 @@ const ParentLinkEdit = (props: Props & { link: ParentLink }) => {
       }
       onRemove={remove}
       problem={save.problem()}
+      notice={save.notice()}
     >
       <ChoiceGroup<ParentLinkType>
         legend={`How is ${child} ${possessive(parent)} child?`}

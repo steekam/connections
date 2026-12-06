@@ -1,3 +1,4 @@
+import type { JSX } from '@solidjs/web'
 import { Show, type ParentProps } from 'solid-js'
 import { isLeaving } from '../shell/history'
 
@@ -5,7 +6,9 @@ import { isLeaving } from '../shell/history'
 export const FORM_ID = 'task-form'
 
 /** One task on one form. Enter saves, and a refusal is said out loud where it is seen. */
-export const TaskForm = (props: ParentProps<{ onSave: () => void; problem?: string }>) => (
+export const TaskForm = (
+  props: ParentProps<{ onSave: () => void; problem?: string; notice?: JSX.Element }>,
+) => (
   <form
     class="task-form"
     id={FORM_ID}
@@ -29,6 +32,7 @@ export const TaskForm = (props: ParentProps<{ onSave: () => void; problem?: stri
         {props.problem}
       </p>
     </Show>
+    {props.notice}
     {props.children}
   </form>
 )

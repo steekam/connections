@@ -40,6 +40,7 @@ import {
   UNION_KINDS,
   UNION_STATUSES,
 } from '../data/words'
+import { useAgeCheck } from '../forms/checks'
 import { DateFields } from '../forms/date-fields'
 import { FORM_ID, TaskForm } from '../forms/task-form'
 import { PersonFields } from '../forms/person-fields'
@@ -93,6 +94,7 @@ const useNewRelative = (id: PersonId, initial: Partial<PersonDraft> = {}) => {
   const [draft, setDraft] = createSignal<PersonDraft>({ ...draftOf(undefined), ...initial })
   const [errors, setErrors] = createSignal<DraftErrors>({})
   const [problem, setProblem] = createSignal('')
+  const ages = useAgeCheck()
 
   return {
     draft,
@@ -104,10 +106,14 @@ const useNewRelative = (id: PersonId, initial: Partial<PersonDraft> = {}) => {
     /** Runs the steps as one change, then goes back to where the person started. */
     finish(message: string, steps: Step[]) {
       const before = currentState()
-      const result = change(message, (state) => chain(state, steps))
-      if (Result.isSuccess(result)) done(`/family/person/${id}`)
-      else setProblem(explain(before, result.failure))
+      const step = (state: TreeState) => chain(state, steps)
+      ages.guard(step, () => {
+        const result = change(message, step)
+        if (Result.isSuccess(result)) done(`/family/person/${id}`)
+        else setProblem(explain(before, result.failure))
+      })
     },
+    notice: ages.card,
   }
 }
 
@@ -115,6 +121,7 @@ type FormShellProps = Props & {
   title: string
   onSave: () => void
   problem: string
+  notice: import('@solidjs/web').JSX.Element
   children: import('@solidjs/web').JSX.Element
 }
 
@@ -130,7 +137,7 @@ const FormShell = (props: FormShellProps) => (
       </Button>
     }
   >
-    <TaskForm onSave={props.onSave} problem={props.problem}>
+    <TaskForm onSave={props.onSave} problem={props.problem} notice={props.notice}>
       {props.children}
     </TaskForm>
   </Screen>
@@ -233,7 +240,13 @@ const ChildForm = (props: Props) => {
   }
 
   return (
-    <FormShell {...props} title={`Add a child of ${name}`} onSave={save} problem={form.problem()}>
+    <FormShell
+      {...props}
+      title={`Add a child of ${name}`}
+      onSave={save}
+      problem={form.problem()}
+      notice={form.notice()}
+    >
       <PersonFields draft={form.draft()} onChange={form.setDraft} errors={form.errors()} fold />
       <Show when={twin()}>
         <p class="hint-card">
@@ -325,7 +338,13 @@ const PartnerForm = (props: Props) => {
   }
 
   return (
-    <FormShell {...props} title={title()} onSave={save} problem={form.problem()}>
+    <FormShell
+      {...props}
+      title={title()}
+      onSave={save}
+      problem={form.problem()}
+      notice={form.notice()}
+    >
       <ChoiceGroup<Sex>
         legend="Who are you adding?"
         value={form.draft().sex}
@@ -426,6 +445,7 @@ const ParentForm = (props: Props) => {
       title={`Add ${possessive(name)} ${word()}`}
       onSave={save}
       problem={form.problem()}
+      notice={form.notice()}
     >
       <ChoiceGroup<Sex>
         legend="Who are you adding?"
@@ -511,6 +531,7 @@ const SiblingForm = (props: Props) => {
       title={`Add a brother or sister of ${name}`}
       onSave={save}
       problem={form.problem()}
+      notice={form.notice()}
     >
       <PersonFields draft={form.draft()} onChange={form.setDraft} errors={form.errors()} fold />
       <Show

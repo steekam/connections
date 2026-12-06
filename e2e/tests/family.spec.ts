@@ -221,12 +221,44 @@ test('a "please check" card appears for a date that cannot be right', async ({ p
   await openApp(page, `${personPath('anyango')}/edit`)
   await page.getByRole('textbox', { name: 'Year born' }).fill('1952')
   await save(page)
-  await expect(page.getByText(/Anyango was under 10 when Omondi/)).toBeVisible()
+  await expect(page.getByTestId('age-check')).toContainText(/Anyango was under 12 when Omondi/)
+  await page.getByRole('button', { name: 'Save anyway' }).click()
+  await expect(heading(page, 'Anyango')).toBeVisible()
   await written(page)
   await openApp(page, '/')
   await page.getByRole('link', { name: /^Please check/ }).click()
   await page.getByRole('button', { name: 'This is right' }).first().click()
   await expect(page.getByText('Marked as right.')).toBeVisible()
+})
+
+test('a child who would be older than their mother is checked before saving, never blocked', async ({
+  page,
+}) => {
+  await seedFamily(page)
+  await openApp(page, personPath('anyango'))
+  await startAdding(page, 'A child')
+  await typeFirstName(page, 'Kamau')
+  await page.getByText('More about them').click()
+  await page.getByRole('textbox', { name: 'Year born' }).fill('1920')
+  await save(page)
+  const card = page.getByTestId('age-check')
+  await expect(card).toContainText('Kamau would be older than their mother, Anyango')
+  await expect(heading(page, 'Add a child of Anyango')).toBeVisible()
+  // Fixing the year clears the card and saves with no question.
+  await page.getByRole('textbox', { name: 'Year born' }).fill('1960')
+  await save(page)
+  await expect(heading(page, 'Anyango')).toBeVisible()
+  await expect(page.getByTestId('age-check')).toHaveCount(0)
+
+  // The warning can be ignored: Save anyway keeps the person.
+  await startAdding(page, 'A child')
+  await typeFirstName(page, 'Wambui')
+  await page.getByText('More about them').click()
+  await page.getByRole('textbox', { name: 'Year born' }).fill('1920')
+  await save(page)
+  await page.getByRole('button', { name: 'Save anyway' }).click()
+  await expect(heading(page, 'Anyango')).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Wambui/ })).toBeVisible()
 })
 
 test('a family can be built with the keyboard alone', async ({ page, browserName }) => {

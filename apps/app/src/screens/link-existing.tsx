@@ -14,6 +14,7 @@ import { Result } from 'effect'
 import { createSignal, Show } from 'solid-js'
 import { explain, LINK_TYPES, nameOf, possessive, shortName, UNION_KINDS } from '../data/words'
 import { FORM_ID, TaskForm } from '../forms/task-form'
+import { useAgeCheck } from '../forms/checks'
 import { useReturn } from '../shell/history'
 import { Screen } from '../shell/screen'
 import { change, currentState, type Family } from '../state/family'
@@ -34,6 +35,7 @@ const LinkScreen = (props: { id: PersonId; family: Family }) => {
   const [kind, setKind] = createSignal<UnionKind>('marriage-customary')
   const [type, setType] = createSignal<ParentLinkType>('biological')
   const [problem, setProblem] = createSignal('')
+  const ages = useAgeCheck()
 
   const save = () => {
     const chosen = other()
@@ -56,9 +58,11 @@ const LinkScreen = (props: { id: PersonId; family: Family }) => {
       ],
     }
     const [message, step] = steps[tie()]
-    const result = change(message, step)
-    if (Result.isSuccess(result)) done(`/family/person/${props.id}`)
-    else setProblem(explain(state, result.failure))
+    ages.guard(step, () => {
+      const result = change(message, step)
+      if (Result.isSuccess(result)) done(`/family/person/${props.id}`)
+      else setProblem(explain(state, result.failure))
+    })
   }
 
   return (
@@ -104,7 +108,7 @@ const LinkScreen = (props: { id: PersonId; family: Family }) => {
           />
         )}
       </PersonFinder>
-      <TaskForm onSave={save} problem={problem()}>
+      <TaskForm onSave={save} problem={problem()} notice={ages.card()}>
         <Show
           when={tie() === 'partner'}
           fallback={

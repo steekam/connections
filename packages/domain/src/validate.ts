@@ -8,9 +8,9 @@ import {
 } from './dates'
 import type { PersonId, PlaceId } from './ids'
 import { birthDate, deathDate, displayName, hasDeathEvent } from './person'
-import type { Person, RecordRef, TreeState } from './records'
+import type { ParentLink, Person, RecordRef, TreeState } from './records'
 import { checkPerson, checkUnion, MAX_BIOLOGICAL_PARENTS, unionHasPartner } from './rules'
-import { DESCENT_TYPES, indexTree, isActivePerson, valuesOf } from './tree'
+import { DESCENT_TYPES, indexTree, isActivePerson, valuesOf, type TreeIndex } from './tree'
 
 export type ReviewIssueKind =
   | 'missing-name'
@@ -31,6 +31,8 @@ export type ReviewIssueKind =
   | 'duplicate-parent-link'
   | 'ancestor-cycle'
   | 'parent-too-young'
+  | 'older-than-ancestor'
+  | 'parent-died-before-birth'
   | 'union-mismatch'
   | 'place-cycle'
   | 'missing-place'
@@ -56,7 +58,9 @@ export interface ValidateOptions {
 /** People marked living who were born longer ago than this are flagged. */
 export const IMPLAUSIBLE_AGE_YEARS = 120
 /** A parent born less than this many years before the child is flagged. */
-export const MIN_PARENT_AGE_YEARS = 10
+export const MIN_PARENT_AGE_YEARS = 12
+/** A father may die this many days before his child is born. */
+const POSTHUMOUS_DAYS = 300
 
 const DAYS_PER_YEAR = 365.2425
 
@@ -246,6 +250,148 @@ const placeIssues = (state: TreeState): ReviewIssue[] => {
   return out
 }
 
+interface Forebear {
+  id: PersonId
+  distance: number
+  /** Every link on the way is birth or adoption. Step, foster and guardian links are softer. */
+  descent: boolean
+  /** The link from the child to this person, when they are a parent. */
+  link: ParentLink
+}
+
+/** Everyone above `childId`, through every link type, nearest first. */
+const forebears = (index: TreeIndex, childId: PersonId): Forebear[] => {
+  const found = new Map<PersonId, Forebear>()
+  const walk = (descentOnly: boolean) => {
+    const seen = new Set<PersonId>([childId])
+    let level: { id: PersonId; first: ParentLink | undefined }[] = [
+      { id: childId, first: undefined },
+    ]
+    for (let distance = 1; level.length > 0; distance++) {
+      const next: typeof level = []
+      for (const { id, first } of level) {
+        for (const link of index.linksOfChild(id)) {
+          if (descentOnly && !DESCENT_TYPES.has(link.type)) continue
+          if (seen.has(link.parentId)) continue
+          seen.add(link.parentId)
+          const via = first ?? link
+          if (descentOnly || !found.has(link.parentId)) {
+            found.set(link.parentId, {
+              id: link.parentId,
+              distance,
+              descent: descentOnly,
+              link: via,
+            })
+          }
+          next.push({ id: link.parentId, first: via })
+        }
+      }
+      level = next
+    }
+  }
+  walk(false)
+  walk(true)
+  return [...found.values()].toSorted((a, b) => a.distance - b.distance)
+}
+
+const aboveWord = (forebear: Forebear, sex: Person['sex'] | undefined): string => {
+  const female = sex === 'female'
+  const male = sex === 'male'
+  if (!forebear.descent) {
+    if (forebear.distance > 1) return 'ancestor through a step, foster or guardian link'
+    return { step: 'stepparent', foster: 'foster parent', guardian: 'guardian' }[
+      forebear.link.type as 'step'
+    ]
+  }
+  const pick = (f: string, m: string, other: string) => (female ? f : male ? m : other)
+  if (forebear.distance === 1) return pick('mother', 'father', 'parent')
+  if (forebear.distance === 2) return pick('grandmother', 'grandfather', 'grandparent')
+  if (forebear.distance === 3)
+    return pick('great-grandmother', 'great-grandfather', 'great-grandparent')
+  return 'ancestor'
+}
+
+/**
+ * Age problems between each person and every ancestor, through every link type: older than an
+ * ancestor, born when a parent was under 12, born after a parent died. A date range counts only
+ * when it cannot overlap the other: "about 1950" never raises one. Each pair is judged on its own
+ * links, so a father with children by several wives is checked once per child and mother.
+ */
+export const ageIssues = (state: TreeState): ReviewIssue[] => {
+  const index = indexTree(state)
+  const out: ReviewIssue[] = []
+  const nameOf = (id: PersonId): string => {
+    const person = state.persons[id]
+    return person ? displayName(person, state.meta.settings.nameOrder) : 'someone'
+  }
+  for (const child of valuesOf(state.persons)) {
+    if (child.removed) continue
+    const childBirth = interval(state, birthDate(child))
+    if (!childBirth) continue
+    for (const forebear of forebears(index, child.id)) {
+      const person = index.person(forebear.id)
+      if (!person) continue
+      const birth = interval(state, birthDate(person))
+      const refs = [personRef(child.id), personRef(forebear.id)]
+      const word = aboveWord(forebear, person.sex)
+      if (birth && certainlyBefore(childBirth, birth)) {
+        out.push(
+          issue(
+            'older-than-ancestor',
+            [
+              ...refs,
+              ...(forebear.distance === 1
+                ? [{ kind: 'parentLink' as const, id: forebear.link.id }]
+                : []),
+            ],
+            `${nameOf(child.id)} would be older than their ${word}, ${nameOf(forebear.id)}. Please check the dates or the link.`,
+          ),
+        )
+        continue
+      }
+      if (
+        forebear.distance === 1 &&
+        forebear.descent &&
+        birth &&
+        !childBirth.openEnd &&
+        !birth.openStart &&
+        childBirth.latest - birth.earliest < MIN_PARENT_AGE_YEARS * DAYS_PER_YEAR
+      ) {
+        out.push(
+          issue(
+            'parent-too-young',
+            [{ kind: 'parentLink', id: forebear.link.id }, ...refs],
+            `${nameOf(forebear.id)} was under ${MIN_PARENT_AGE_YEARS} when ${nameOf(child.id)} was born. Please check the dates or the link.`,
+          ),
+        )
+      }
+      const death = forebear.distance === 1 ? interval(state, deathDate(person)) : undefined
+      const margin = person.sex === 'female' ? 0 : POSTHUMOUS_DAYS
+      if (
+        death &&
+        !death.openEnd &&
+        !childBirth.openStart &&
+        death.latest + margin < childBirth.earliest
+      ) {
+        out.push(
+          issue(
+            'parent-died-before-birth',
+            [{ kind: 'parentLink', id: forebear.link.id }, ...refs],
+            `${nameOf(forebear.id)} died before ${nameOf(child.id)} was born. Please check the dates or the link.`,
+          ),
+        )
+      }
+    }
+  }
+  return out
+}
+
+/** Age problems that `after` has and `before` did not: what a change is about to cause. */
+export const newAgeIssues = (before: TreeState, after: TreeState): ReviewIssue[] => {
+  const known = new Set(ageIssues(before).map((found) => found.id))
+  return ageIssues(after).filter((found) => !known.has(found.id))
+}
+
 /**
  * Runs every merge check on a tree and returns "please review" issues. It never throws on bad
  * data and never changes or drops records: a merged state that breaks a rule (three birth
@@ -367,26 +513,6 @@ export const validateTree = (state: TreeState, options: ValidateOptions): Review
         )
       }
     }
-    const child = state.persons[link.childId]
-    const parent = state.persons[link.parentId]
-    const childBirth = child ? interval(state, birthDate(child)) : undefined
-    const parentBirth = parent ? interval(state, birthDate(parent)) : undefined
-    if (
-      DESCENT_TYPES.has(link.type) &&
-      childBirth &&
-      parentBirth &&
-      !childBirth.openEnd &&
-      !parentBirth.openStart &&
-      childBirth.latest - parentBirth.earliest < MIN_PARENT_AGE_YEARS * DAYS_PER_YEAR
-    ) {
-      out.push(
-        issue(
-          'parent-too-young',
-          [...refs, personRef(link.childId), personRef(link.parentId)],
-          `${nameOf(link.parentId)} was under ${MIN_PARENT_AGE_YEARS} when ${nameOf(link.childId)} was born. Please check the dates or the link.`,
-        ),
-      )
-    }
   }
 
   for (const [childId, links] of linksByChild) {
@@ -439,6 +565,7 @@ export const validateTree = (state: TreeState, options: ValidateOptions): Review
     )
   }
 
+  out.push(...ageIssues(state))
   out.push(...placeIssues(state))
 
   for (const link of valuesOf(state.sameAsLinks)) {
