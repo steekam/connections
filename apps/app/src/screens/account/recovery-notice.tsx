@@ -8,9 +8,21 @@ import {
   type Notices,
   type OwnRequest,
 } from '../../account/trusted'
+import { deviceRecord } from '../../state/family'
+import { saveStatus } from '../../state/save-status'
 import { Button } from '../../ui/button'
 import { Problem } from './parts'
 import { explainFailure, useTask } from './task'
+
+/** Only an account the server holds a copy for, or one that helps somebody, has anything to ask. */
+const worthAsking = () => {
+  const trusted = deviceRecord()?.trusted
+  return (
+    saveStatus() === 'everywhere' ||
+    (trusted?.held?.length ?? 0) > 0 ||
+    Object.keys(trusted?.owners ?? {}).length > 0
+  )
+}
 
 const IDLE_MS = 60_000
 const ALERT_MS = 20_000
@@ -64,7 +76,7 @@ const RecoveryNotice = () => {
     let stopped = false
     const loop = async () => {
       if (stopped) return
-      if (document.visibilityState === 'visible') await look()
+      if (document.visibilityState === 'visible' && worthAsking()) await look()
       const busy = notices().own.length + notices().helping.length > 0
       timer = setTimeout(loop, busy ? ALERT_MS : IDLE_MS)
     }
