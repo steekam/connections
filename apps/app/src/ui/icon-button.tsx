@@ -9,6 +9,8 @@ export type IconButtonProps = {
   icon: JSX.Element
   /** Short visible words under the icon. Give one unless the icon is a plain ✕. */
   caption?: string
+  /** The tooltip, for a button whose caption is hidden. */
+  title?: string
   class?: string
   /** Marks the control as still working. */
   busy?: boolean

@@ -6,7 +6,7 @@ These come from the brief's elder-friendly requirement and from Nielsen's heuris
 
 1. **One task per screen.** One primary button, full width, at the bottom within thumb reach. At most one secondary action shown as a text link.
 2. **Plain words.** "Add a child", "Share with a relative", "Your family". Never "node", "edge", "entity", "sync", "key", "decrypt" in the main UI. Crypto words appear only in Settings → Security, and even there with a plain line under each.
-3. **Big by default.** Body text 18 px minimum, 20 px in "Larger text" mode; tap targets 56 px tall; contrast WCAG AA at minimum, AAA for body text.
+3. **Readable by default, bigger on request.** Body text 18 px, with Bigger (24 px) and Biggest (28 px); tap targets 48 px; contrast WCAG AA at minimum, AAA for body text. Simple mode (opt-in) is the elder profile: 20 px text, 56 px targets, words under every icon, one task per screen.
 4. **Undo everywhere.** Every add, edit, delete and link shows a 10-second "Undone? Undo" bar. Deletes go to "Recently removed" for 30 days.
 5. **No dead ends.** Every empty state and error says what happened and offers one next step. Back always works; the header always shows where you are ("Kamau's family › Njoroge").
 6. **Offline is normal.** No screen blocks on network except sign-up, accepting an invite and joining a group. A small cloud icon in the header shows "Saved on this phone" or "Saved everywhere"; tapping it explains in one sentence.

@@ -5,7 +5,7 @@
  */
 import { randomBytes } from 'node:crypto'
 import type { Browser, Page } from 'flashwright/test'
-import { go } from './family-data'
+import { addRelative, go } from './family-data'
 import { expect, test } from './fixtures'
 
 const PASSWORD = 'mango tree by the river'
@@ -48,19 +48,18 @@ const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: tru
 const keeper = async (page: Page, first: string) => {
   await page.goto('/sign-up')
   await makeAccount(page, first)
-  await heading(page, 'Let’s start with you')
+  await heading(page, 'Add your name')
   await page.getByRole('textbox', { name: 'First name' }).fill(first)
   await page.getByRole('textbox', { name: 'Family name' }).fill('Otieno')
-  await page.getByRole('radio', { name: 'Woman or girl' }).click()
+  await page.getByRole('radio', { name: 'Female' }).click()
   await save(page)
   await heading(page, new RegExp(first))
-  await page.getByRole('link', { name: 'Add a relative' }).click()
-  await page.getByRole('link', { name: 'A parent' }).click()
+  await addRelative(page, 'A parent')
   await page.getByRole('textbox', { name: 'First name' }).fill('Baraka')
   await page.getByRole('textbox', { name: 'Family name' }).fill('Otieno')
   await page.getByRole('radio', { name: 'Father' }).click()
   await page.getByText('More about them').click()
-  await page.getByRole('radio', { name: 'Has died' }).click()
+  await page.getByRole('radio', { name: 'Deceased' }).click()
   await page.getByRole('textbox', { name: 'Year born' }).fill('1920')
   await page.getByRole('textbox', { name: 'Year they died' }).fill('1990')
   await save(page)

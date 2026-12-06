@@ -26,7 +26,12 @@ const NewPersonScreen = (props: { me: boolean }) => {
   const done = useReturn()
   const empty = draftOf(undefined)
   const given = props.me ? (deviceRecord()?.name ?? '') : ''
-  const [draft, setDraft] = createSignal({ ...empty, name: { ...empty.name, given } })
+  const [draft, setDraft] = createSignal({
+    ...empty,
+    // Nobody is asked whether they are alive.
+    ...(props.me ? { lifeStatus: 'living' as const } : {}),
+    name: { ...empty.name, given },
+  })
   const [errors, setErrors] = createSignal<DraftErrors>({})
   const [problem, setProblem] = createSignal('')
 
@@ -52,7 +57,7 @@ const NewPersonScreen = (props: { me: boolean }) => {
 
   return (
     <Screen
-      title={props.me ? 'Let’s start with you' : 'Add someone'}
+      title={props.me ? 'Add your name' : 'Add someone'}
       parent={props.me ? '/' : '/family/add'}
       tab="family"
       actions={
@@ -63,11 +68,11 @@ const NewPersonScreen = (props: { me: boolean }) => {
     >
       <p>
         {props.me
-          ? 'What is your name? Only the first name is needed.'
+          ? 'Only your first name is needed.'
           : 'A first name is enough. Everything else can come later.'}
       </p>
       <TaskForm onSave={save} problem={problem()}>
-        <PersonFields draft={draft()} onChange={setDraft} errors={errors()} />
+        <PersonFields draft={draft()} onChange={setDraft} errors={errors()} self={props.me} />
       </TaskForm>
     </Screen>
   )

@@ -12,11 +12,11 @@ export type ListRowProps = {
   href: string
   title: string
   detail?: string
-  /** An avatar or an icon tile before the text. */
+  /** An icon tile before the text. */
   leading?: JSX.Element
 }
 
-/** A row that goes somewhere: a person, an action, a settings page. At least 72px tall. */
+/** A row that goes somewhere: a person, an action, a settings page. At least --row-min tall. */
 export const ListRow = (props: ListRowProps) => (
   <li>
     <a class="row" href={props.href}>

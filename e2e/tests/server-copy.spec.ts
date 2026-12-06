@@ -124,7 +124,7 @@ test('a family comes back with the passkey', async ({ page, context, browserName
   await page.getByRole('button', { name: 'Use my fingerprint or face' }).click()
   await heading(page, 'Your recovery page')
   await page.getByRole('button', { name: 'Remind me later' }).click()
-  await heading(page, 'Let’s start with you')
+  await heading(page, 'Add your name')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await heading(page, /Amina/)
   await addPerson(page, 'Baraka')

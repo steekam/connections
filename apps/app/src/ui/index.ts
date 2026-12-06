@@ -1,4 +1,3 @@
-export { PersonAvatar, type PersonAvatarProps } from './avatar'
 export { Button, type ButtonProps, type ButtonVariant } from './button'
 export { ChoiceGroup, type ChoiceGroupProps } from './choice-group'
 export { Sheet, SheetClose, type SheetProps } from './dialog'

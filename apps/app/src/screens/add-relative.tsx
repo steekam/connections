@@ -51,8 +51,8 @@ import { ChoiceGroup } from '../ui/choice-group'
 import { Disclosure } from '../ui/disclosure'
 import { SettingSwitch } from '../ui/switch'
 import { TextField } from '../ui/text-field'
-import { List, ListRow } from '../ui/list'
 import { WithPerson } from './guards'
+import { RelativeChoices } from './relative-choices'
 
 type Props = { id: PersonId; family: Family }
 
@@ -67,18 +67,7 @@ const ChooserScreen = (props: Props) => {
       parent={base()}
       tab="family"
     >
-      <p>Who would you like to add?</p>
-      <List>
-        <ListRow href={`${base()}/add/parent`} title="A parent" detail="Mother or father" />
-        <ListRow href={`${base()}/add/partner`} title="A husband, wife or partner" />
-        <ListRow href={`${base()}/add/child`} title="A child" />
-        <ListRow href={`${base()}/add/sibling`} title="A brother or sister" />
-        <ListRow
-          href={`${base()}/relationship`}
-          title="Someone already in the family"
-          detail="Link two people"
-        />
-      </List>
+      <RelativeChoices id={props.id} />
     </Screen>
   )
 }
@@ -327,10 +316,10 @@ const PartnerForm = (props: Props) => {
   return (
     <FormShell {...props} title={title()} onSave={save} problem={form.problem()}>
       <ChoiceGroup<Sex>
-        legend="Who are you adding?"
+        legend="Sex"
         value={form.draft().sex}
         onValueChange={(sex) => form.setDraft((d) => ({ ...d, sex }))}
-        choices={sexChoices('A woman', 'A man', 'Not said')}
+        choices={sexChoices('Female', 'Male', 'Not recorded')}
       />
       <PersonFields
         draft={form.draft()}

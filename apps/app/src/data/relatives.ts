@@ -106,6 +106,38 @@ export const relativeGroups = (family: Family, id: PersonId): RelativeGroup[] =>
   }
 
   const parents = parentsOf(index, id)
+
+  /** Brothers and sisters, under their mother's house when there is more than one house. */
+  const siblingGroups = (): RelativeGroup[] => {
+    const siblings = siblingsOf(index, id).sort((x, y) => born(x.sibling) - born(y.sibling))
+    const own = parents.find(({ parent }) => parent.sex === 'female')?.parent.id
+    const motherOf = (siblingId: PersonId): PersonId | undefined => {
+      const mothers = parentsOf(index, siblingId).filter(({ parent }) => parent.sex === 'female')
+      return (mothers.find(({ parent }) => parent.id === own) ?? mothers[0])?.parent.id
+    }
+    const houses = new Map<PersonId | undefined, Relation[]>()
+    for (const { sibling, kind } of siblings) {
+      const key = motherOf(sibling.id)
+      houses.set(key, [
+        ...(houses.get(key) ?? []),
+        { id: sibling.id, role: siblingRole(sibling, kind) },
+      ])
+    }
+    if (houses.size <= 1) {
+      return [
+        { key: 'siblings', title: 'Brothers and sisters', people: [...houses.values()].flat() },
+      ]
+    }
+    // Their own house first, then the others by the eldest child, as the list already runs.
+    return [...houses]
+      .sort(([a], [b]) => Number(b === own) - Number(a === own))
+      .map(([mother, people]) => ({
+        key: `siblings-${mother ?? 'unknown'}`,
+        title: mother ? `${shortName(state, mother)}’s house` : 'Other brothers and sisters',
+        people,
+      }))
+  }
+
   const groups: RelativeGroup[] = [
     {
       key: 'parents',
@@ -125,13 +157,7 @@ export const relativeGroups = (family: Family, id: PersonId): RelativeGroup[] =>
       })),
     },
     ...children,
-    {
-      key: 'siblings',
-      title: 'Brothers and sisters',
-      people: siblingsOf(index, id)
-        .sort((a, b) => born(a.sibling) - born(b.sibling))
-        .map(({ sibling, kind }) => ({ id: sibling.id, role: siblingRole(sibling, kind) })),
-    },
+    ...siblingGroups(),
     { key: 'grandchildren', title: 'Grandchildren', people: [...grandchildren.values()] },
   ]
   return groups.filter((group) => group.people.length > 0)

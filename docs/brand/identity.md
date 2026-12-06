@@ -12,8 +12,9 @@ An elder sits outside or by a bright window in Nyeri, Kisumu or Mombasa, holding
 
 ## Rules every direction must meet
 
-- Body text at 20px by default, with a "Bigger" setting at 24px and "Biggest" at 28px. Nothing an elder must read goes below 18px.
-- Tap targets at least 56 × 56px, with 12px between them.
+- Body text at 18px by default, with a "Bigger" setting at 24px and "Biggest" at 28px. Nothing a person must read goes below 18px, except the dates on chart cards (16px; the chart zooms).
+- Tap targets at least 48 × 48px, with 8px between them.
+- **Simple mode** (opt-in, for elders; offered at first run and in "Writing size") keeps the earlier elder profile: Atkinson Hyperlegible Next, 20px body (24px and 28px for Bigger and Biggest), 56 × 56px targets with 12px between them, words under every icon, one task per screen. Contrast, reduced motion and screen-reader structure are not part of it; they apply to everyone.
 - WCAG AA at minimum: 4.5:1 for body text and 3:1 for large text and icons. Primary text pairs in the Kanga palette reach 8:1 or more (AAA).
 - Colour never carries meaning alone. Every relationship type has a label, and line styles differ (solid for biological, dashed for adopted or step, dotted for unknown).
 - Print must survive a black-and-white photocopy, because many families will copy the book at a local shop.
@@ -28,9 +29,11 @@ An elder sits outside or by a bright window in Nyeri, Kisumu or Mombasa, holding
 
 **Logo idea.** The mark is a square frame (the *pindo*) holding a branch that forks once. One stem rises and splits into two branches, and a saffron diamond sits at the fork. The two branches are two families; the diamond is the relative they share, so the mark draws the product's main moment, "this is how you are related". The wordmark is lowercase **tawi** in heavy semi-condensed type. The mark works at 16px as a favicon and on cloth for reunion T-shirts and real kangas. See "Mark options for Tawi" below for the alternatives.
 
-**Type pairing.**
-- *Display:* **Archivo** (variable, width 87–100, weight 800–900). Kanga sayings are printed in plain, heavy, slightly condensed capitals, and Archivo's width axis gives that voice without the novelty of a "tribal" display font. It also covers the Latin characters used in Swahili, Kikuyu, Luo, Yoruba and Hausa.
-- *UI and body:* **Atkinson Hyperlegible Next**. The Braille Institute designed it for low-vision readers: it keeps similar letters apart (I l 1, O 0, rn m), which matters for names like *Illah* or *Ombo*. This is a real requirement, not a style choice.
+**Type pairing** (revised 2026-12, after the impeccable critique in `docs/design/impeccable-critique-2026-12.md`).
+- *Display:* **Archivo** at normal width (100%) and weight 640, for screen titles and the family name only. The first build stretched it to 112% and set it in mixed case at a mid weight, which read as rounded signage. Section headings use the body face at weight 600, so only one line per screen is "display".
+- *UI and body:* **IBM Plex Sans** (variable, SIL OFL, self-hosted through `@fontsource-variable/ibm-plex-sans`), weights 400, 500 and 600. It keeps similar letters apart (the I has serifs, the l has a tail, the 1 a flag; plain zero), which matters for names like *Illah* or *Ombo*, and it has adult, engineered proportions. Everything is no longer bold: names and buttons are 600, tabs and toolbar words 500, the rest 400.
+- *Coverage:* Plex covers Swahili, Kikuyu (Ũ ũ Ĩ ĩ), Luo and Yoruba (ẹ ọ), but not the Hausa hooked letters ɓ ɗ ƙ ƴ or Yoruba ṣ. A 4 kB subset of Noto Sans (SIL OFL) holding only those letters is the fallback, named "Tawi Hooked Letters" in `base.css`; the browser downloads it only when such a letter appears. The critique's alternative, Noto Sans with stylistic alternates for I and l, is not available in the Fontsource build (its feature tables are stripped), and Noto Sans without them loses the I/l distinction.
+- *Simple mode:* **Atkinson Hyperlegible Next**, the Braille Institute's low-vision face, with Plex's digits (Atkinson's zero is slashed, which makes a date read 2Ø04) and Plex as the fallback for letters Atkinson lacks (it has no Ũ ũ Ĩ ĩ).
 
 **Palette.**
 

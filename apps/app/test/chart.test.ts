@@ -99,7 +99,7 @@ describe('a man with three wives', () => {
     const view = draw(poly.state, id('otieno'), { meId: id('otieno') })
     expect(
       view.scene.labels.filter((l) => l.kind === 'generation').map((l) => l.lines.join(' ')),
-    ).toEqual(expect.arrayContaining(['Your parents’', 'Your generation', 'Your children’s']))
+    ).toEqual(expect.arrayContaining(['Parents', 'Your generation', 'Children']))
   })
 
   test('brothers and sisters are in birth order', () => {

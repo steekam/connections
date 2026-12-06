@@ -101,10 +101,6 @@
   fill: var(--color-text);
 }
 
-.chart-card[data-dead] .chart-name {
-  fill: color-mix(in srgb, var(--color-text) 78%, var(--color-surface));
-}
-
 .chart-card[data-me] .chart-rest {
   fill: var(--color-accent);
   font-weight: var(--weight-strong);
@@ -182,15 +178,14 @@
 .chart-house-label {
   fill: var(--color-accent);
   font-weight: var(--weight-strong);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
 }
 
 .chart-house-mother {
   fill: var(--color-text);
 }
 
-.chart-house-note,
-.chart-marriage {
+.chart-house-note {
   fill: var(--color-text-muted);
   font-style: italic;
 }
@@ -269,7 +264,7 @@
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
   cursor: pointer;
 }
 
@@ -321,8 +316,17 @@
   max-width: 160px;
 }
 
+/* Icons carry the buttons; their words appear in Simple mode, in place of the icons on a phone. */
+.tree-tools .icon-button-caption {
+  display: none;
+}
+
+:root[data-simple] .tree-tools .icon-button-caption {
+  display: inline;
+}
+
 @media (max-width: 560px) {
-  .tree-tools .icon {
+  :root[data-simple] .tree-tools .icon {
     display: none;
   }
 }

@@ -6,11 +6,9 @@ import { lifeYears } from '../../data/format'
 import { nameOf } from '../../data/words'
 import { familyWords } from '../../finder/sentences'
 import type { Family } from '../../state/family'
-import { PersonAvatar } from '../../ui/avatar'
 import { Button } from '../../ui/button'
 import { List, ListRow } from '../../ui/list'
 import { PersonFinder } from '../person-picker'
-import { toneOf } from '../person-row'
 
 export type Pair = { a: PersonId | undefined; b: PersonId | undefined }
 
@@ -47,9 +45,6 @@ const Slot = (props: {
     ]
       .filter(Boolean)
       .join(' · ')
-  const face = (id: PersonId) => (
-    <PersonAvatar name={nameOf(props.family.state, id)} tone={toneOf(props.family, id)} />
-  )
 
   return (
     <section class="pair-slot" aria-label={props.label}>
@@ -76,7 +71,6 @@ const Slot = (props: {
                           href={props.hrefFor(id)}
                           title={nameOf(props.family.state, id)}
                           detail={line(id) || undefined}
-                          leading={face(id)}
                         />
                       )}
                     </For>

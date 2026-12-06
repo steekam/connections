@@ -3,6 +3,31 @@
   font-size: var(--text-sm);
 }
 
+/* Me: who this phone belongs to, and whether the way back in is saved. */
+.me-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.me-name {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+}
+
+.me-warning {
+  color: var(--color-danger);
+  font-weight: var(--weight-strong);
+}
+
+.me-warning a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+}
+
 .kit-row {
   display: flex;
   gap: var(--tap-gap);
@@ -32,8 +57,8 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: 72px;
-  padding: var(--space-3) 0;
+  min-height: var(--row-min);
+  padding: var(--space-2) 0;
   border-bottom: 1px solid var(--color-border);
   line-height: 1.35;
   text-decoration: none;
@@ -44,21 +69,12 @@
 }
 
 .home-menu strong {
-  font-family: var(--font-display);
-  font-stretch: var(--stretch-display);
-  font-weight: var(--weight-heading);
-  font-size: calc(22px * var(--text-scale));
+  font-weight: var(--weight-strong);
 }
 
 .home-menu span {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
-}
-
-.home-lately strong {
-  font-family: var(--font-body);
-  font-stretch: normal;
-  font-size: var(--text-md);
 }
 
 .notice {
@@ -70,9 +86,10 @@
   background: var(--color-surface-sunk);
 }
 
-.notice h2,
-.home-section h2 {
-  font-size: var(--text-md);
+.home-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 
 .notice h2 {
@@ -98,20 +115,18 @@
   margin-top: var(--space-3);
 }
 
-.portrait {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-4);
-}
-
 .facts {
   display: flex;
-  flex: 1 1 12ch;
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
   line-height: 1.4;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tap-gap);
 }
 
 .task-form {
@@ -742,9 +757,10 @@
 
 .check-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-3);
-  min-height: 44px;
+  min-height: var(--tap-min);
+  cursor: pointer;
 }
 
 .check-row input {

@@ -2,7 +2,6 @@ import type { FuzzyDate } from '@tawi/domain'
 import { formatDate } from '../data/format'
 import { isEditableDate, type DateForm } from '../data/forms'
 import { Disclosure } from '../ui/disclosure'
-import { SettingSwitch } from '../ui/switch'
 import { TextField } from '../ui/text-field'
 
 export type DateFieldsProps = {
@@ -35,12 +34,14 @@ export const DateFields = (props: DateFieldsProps) => {
         defaultValue={initial().year}
         onValueChange={(year) => props.onChange({ year })}
       />
-      <SettingSwitch
-        label="About that year"
-        hint="Turn on if you are not sure."
-        checked={props.value.about}
-        onCheckedChange={(about) => props.onChange({ about })}
-      />
+      <label class="check-row">
+        <input
+          type="checkbox"
+          checked={props.value.about}
+          onChange={(event) => props.onChange({ about: event.currentTarget.checked })}
+        />
+        Approximate
+      </label>
       <Disclosure label="Month and day" open={initial().month !== ''}>
         <TextField
           label="Month"

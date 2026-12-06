@@ -19,7 +19,7 @@ export const TextSizeSheet = (props: { open: boolean; onOpenChange: (open: boole
   <Sheet
     open={props.open}
     onOpenChange={(open) => props.onOpenChange(open)}
-    title="Is this writing easy to read?"
+    title="Writing size"
     description="Choose the size that suits you. You can change it any time."
   >
     <TextSizeChoices />

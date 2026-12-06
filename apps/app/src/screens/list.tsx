@@ -18,6 +18,7 @@ import { PlusIcon, WarningIcon } from '../ui/icons'
 import { List, ListRow } from '../ui/list'
 import { WithFamily } from './guards'
 import { PersonRow } from './person-row'
+import { AddRelativeButton } from './relative-choices'
 import { familyMenu } from './family-menu'
 
 /** Who the list starts with: the phone's owner, else the first person recorded. */
@@ -48,14 +49,15 @@ export const ListScreen = (props: { id: PersonId; family: Family; home?: boolean
       title={nameOf(state(), props.id)}
       crumbs={[state().meta.title]}
       parent={props.home ? undefined : '/'}
+      root={props.id === startingPerson(props.family)}
       tab="family"
       summary={
         <>
-          <Show when={!settings().simpleMode}>
-            <ViewSwitch view="list" personId={props.home ? undefined : props.id} />
-          </Show>
           <Show when={detail()}>
             <p class="summary">{detail()}</p>
+          </Show>
+          <Show when={!settings().simpleMode}>
+            <ViewSwitch view="list" personId={props.home ? undefined : props.id} />
           </Show>
         </>
       }
@@ -66,14 +68,18 @@ export const ListScreen = (props: { id: PersonId; family: Family; home?: boolean
         ...familyMenu,
       ]}
       actions={
-        <>
-          <Button block href={`/family/person/${props.id}/add-relative`}>
-            Add a relative of {shortName(state(), props.id)}
-          </Button>
+        <Show when={settings().simpleMode}>
+          <AddRelativeButton
+            id={props.id}
+            family={props.family}
+            block
+            variant="primary"
+            label={`Add a relative of ${shortName(state(), props.id)}`}
+          />
           <Button variant="quiet" href={`/family/person/${props.id}`}>
             See all about {shortName(state(), props.id)}
           </Button>
-        </>
+        </Show>
       }
     >
       <Show when={toCheck() > 0}>
@@ -125,6 +131,19 @@ export const ListScreen = (props: { id: PersonId; family: Family; home?: boolean
             />
           </List>
         </section>
+      </Show>
+
+      <Show when={!settings().simpleMode}>
+        <div class="button-row">
+          <AddRelativeButton
+            id={props.id}
+            family={props.family}
+            label={`Add a relative of ${shortName(state(), props.id)}`}
+          />
+          <Button variant="secondary" href={`/family/person/${props.id}`}>
+            See all about {shortName(state(), props.id)}
+          </Button>
+        </div>
       </Show>
     </Screen>
   )

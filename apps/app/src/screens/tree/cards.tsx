@@ -7,6 +7,7 @@ import type {
   SceneLabel,
   SceneLine,
 } from '../../chart/types'
+import { settings } from '../../state/settings'
 
 const pen = document.createElement('canvas').getContext('2d')!
 
@@ -43,7 +44,7 @@ export const Household = (props: {
         class="chart-house"
         x={labelX()}
         y={h().y + h().band * 0.55}
-        font-size={`${15 * props.scale}px`}
+        font-size={`${16 * props.scale}px`}
       >
         <tspan class="chart-house-label">{h().label.toUpperCase()}</tspan>
         <Show when={h().mother}>
@@ -61,13 +62,13 @@ export const Household = (props: {
   )
 }
 
-/** Small words on the chart: a generation, or "no marriage recorded". */
+/** Small words on the chart: the name of a generation. */
 export const Note = (props: { label: SceneLabel; scale: number }) => (
   <text
-    class={`chart-${props.label.kind === 'generation' ? 'gen' : 'marriage'}`}
+    class="chart-gen"
     x={props.label.x}
     y={props.label.y}
-    font-size={`${(props.label.kind === 'generation' ? 15 : 14.5) * props.scale}px`}
+    font-size={`${16 * props.scale}px`}
     text-anchor={props.label.anchor}
     aria-hidden="true"
   >
@@ -111,24 +112,31 @@ export const PersonCard = (props: PersonCardProps) => {
     const scale = props.scale
     const width = props.card.width - 24 * scale
     const { given, rest, me } = props.person
+    // The names are 18px and the dates 16px; Simple mode keeps 20px and 18px.
+    const [nameSize, otherSize] = settings().simpleMode ? [20, 18] : [18, 16]
     // "about" is shortened only when the years would not otherwise fit.
-    pen.font = `400 ${18 * scale}px ${getComputedStyle(document.body).fontFamily}`
+    pen.font = `400 ${otherSize * scale}px ${getComputedStyle(document.body).fontFamily}`
     const years =
       pen.measureText(props.person.years).width > width
         ? props.person.years.replaceAll('about ', 'c. ')
         : props.person.years
     return [
-      { text: fit(given, width, 700, 22 * scale), kind: 'name', size: 22 },
+      { text: fit(given, width, 600, nameSize * scale), kind: 'name', size: nameSize },
       {
-        text: fit([me ? 'You' : '', rest].filter(Boolean).join(' · '), width, 400, 19 * scale),
+        text: fit(
+          [me ? 'You' : '', rest].filter(Boolean).join(' · '),
+          width,
+          400,
+          otherSize * scale,
+        ),
         kind: 'rest',
-        size: 19,
+        size: otherSize,
       },
-      { text: fit(years, width, 400, 18 * scale), kind: 'years', size: 18 },
+      { text: fit(years, width, 400, otherSize * scale), kind: 'years', size: otherSize },
     ].filter((line) => line.text)
   })
   /** The text sits in the middle of the card, whatever the number of lines. */
-  const baseline = (at: number) => ((98 - lines().length * 26) / 2 + 20 + at * 26) * s()
+  const baseline = (at: number) => ((98 - lines().length * 25) / 2 + 19 + at * 25) * s()
 
   return (
     <g>
@@ -186,7 +194,7 @@ export const PersonCard = (props: PersonCardProps) => {
                 y={props.card.y + 98 * s() - 4 + 19 * s()}
                 font-size={`${17 * s()}px`}
               >
-                {fit(tag(), room(), 700, 17 * s())}
+                {fit(tag(), room(), 600, 17 * s())}
               </text>
             </>
           )}

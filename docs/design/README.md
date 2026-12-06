@@ -63,3 +63,26 @@ sentence and keeps the percentage in body text.
 Not everything in the critique was followed. The isometric illustration set stayed and was
 recoloured to the Pindo palette (`docs/brand/illustrations.md`), rather than replaced with line
 drawings. Where a screen still differs from the ten changes above, the code is the record.
+
+## Polish pass, 2026-12
+
+An impeccable critique of the built app (`impeccable-critique-2026-12.md`, 24/40) found that the
+elder accommodations had become the default for everyone, so the interface read as a kiosk. The
+owner approved these decisions, and `feat/impeccable-polish` applies them:
+
+- **Two profiles.** The default is for the keeper: 18px text, 48px targets, Plex Sans. Simple mode
+  (opt-in, offered at first run and in "Writing size") keeps the elder profile: Atkinson, 20px,
+  56px targets, words under icons, the add-relative page, pinned full-width buttons and the list.
+  Contrast, reduced motion and screen-reader structure stay on for everyone.
+- **Type.** Archivo at 100% width and weight 640 for titles only; headings in the body face at 600;
+  IBM Plex Sans for body (with a small Noto Sans subset for Hausa ɓ ɗ ƙ ƴ and Yoruba ṣ); weight 600
+  for names and buttons instead of 700 everywhere; plain zeros in dates; 16px dates on chart cards.
+- **Chrome and copy.** No diamond band in the app; no "Writing" button in the header; no Back on
+  tab roots; no initials discs; one icon cluster on the tree (words only in Simple mode);
+  "Zoom in" and "Zoom out"; generation labels "Parents", "Your generation", "Children"; "Female ·
+  Male", "Living · Deceased"; "Approximate"; "Save your recovery page"; Me grouped in three; siblings
+  grouped by house.
+
+Before and after screenshots at 390px and 1280px are in `applied/polish/`. Not done in this pass: the
+canvas editor (critique 4 and fix 13, a separate prototype), a Home built from the houses, and
+folding Connections into Home.

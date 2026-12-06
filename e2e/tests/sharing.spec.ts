@@ -1,5 +1,5 @@
 /** Two phones: an owner invites a relative, lets them in, both edit, and the relative is removed. */
-import { go } from './family-data'
+import { go, lock } from './family-data'
 import { expect, test } from './fixtures'
 import { addPerson, heading, makeAccount, PASSWORD, phone, sees } from './shared-family'
 
@@ -7,7 +7,7 @@ test('invite, approve, sync both ways, then remove @multi', async ({ page, brows
   test.slow()
   await page.goto('/sign-up')
   await makeAccount(page, 'Amina')
-  await heading(page, 'Let’s start with you')
+  await heading(page, 'Add your name')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await heading(page, /Amina/)
   await addPerson(page, 'Baraka')
@@ -46,8 +46,7 @@ test('invite, approve, sync both ways, then remove @multi', async ({ page, brows
   await sees(other, 'Dalila')
 
   // Locking and opening again keeps the shared family in step.
-  await go(other, '/me')
-  await other.getByRole('button', { name: 'Lock Tawi' }).press('Enter')
+  await lock(other)
   await other.getByLabel('Your password').fill(PASSWORD)
   await other.getByRole('button', { name: 'Open', exact: true }).click()
   await heading(other, /Amina/)
