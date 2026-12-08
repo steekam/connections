@@ -17,17 +17,14 @@ import {
 } from '@tawi/crypto'
 import type { StreamName } from '@tawi/crypto/wire'
 import { newId } from '@tawi/domain'
-import { encodeDoc, openTreeDocs } from '@tawi/sync'
 import { ensureSession, myIdentity, signer } from '../account/account'
 import { api, refusal } from '../account/api'
-import { createLocalStore } from '../data/local-store'
 import {
   createMembershipSource,
   createOwnMembership,
   loadMembership,
   saveMembership,
 } from '../data/membership'
-import { createSyncStore } from '../data/sync-store'
 import { action } from '../support/telemetry'
 import type { PendingInvite, PendingJoin } from '../data/tree-repo'
 import {
@@ -98,19 +95,8 @@ const upload = async (): Promise<void> => {
       },
     }),
   )
-  const local = createLocalStore(db, vault)
-  const [mainRows, detailsRows] = await Promise.all(
-    [treeId, `${treeId}/details`].map((id) => local.readDoc(id, (all) => all.at(-1)!)),
-  )
-  const docs = openTreeDocs({ main: mainRows!, details: detailsRows! })
-  await createSyncStore(db, vault, treeId).write({
-    addPending: (['main', 'details'] as const).map((doc) => ({
-      id: crypto.randomUUID(),
-      doc,
-      update: encodeDoc(docs[doc]!),
-    })),
-  })
-  updateDevice({ shared: true })
+  // The engine queues the whole tree as it opens (`queueWholeTree`).
+  updateDevice({ shared: true, firstSend: true })
   await saved()
   // The phone reloads the record asynchronously, so the engine starts after it.
   await new Promise((resolve) => setTimeout(resolve, 0))

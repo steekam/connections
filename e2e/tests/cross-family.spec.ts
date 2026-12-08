@@ -131,7 +131,10 @@ const proposeBaraka = async (wanjiru: Page) => {
   await expect(async () => {
     await go(wanjiru, '/connections/families')
     await wanjiru.getByRole('button', { name: 'Update' }).first().click()
-    await expect(wanjiru.getByText('Up to date.')).toBeVisible({ timeout: 30_000 })
+    // The toast and the screen reader's announcer both carry the words.
+    await expect(wanjiru.getByRole('region', { name: 'Messages' })).toContainText('Up to date.', {
+      timeout: 30_000,
+    })
     await go(wanjiru, '/connections/matches')
     await expect(match).toBeVisible({ timeout: 5_000 })
   }).toPass({ timeout: 120_000, intervals: [2_000] })

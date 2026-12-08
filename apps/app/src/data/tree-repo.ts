@@ -22,6 +22,8 @@ export type DeviceRecord = {
   kit?: string
   /** The open tree is kept in step with the server. */
   shared?: boolean
+  /** Set by the first upload until the engine has queued the whole tree to be sent. */
+  firstSend?: boolean
   /** The newest version of the account's vault this phone has seen, so an older one is refused. */
   vaultVersion?: number
   /** Invites this phone made and has not decided. Only this phone can check who answers them. */

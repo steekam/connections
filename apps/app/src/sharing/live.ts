@@ -19,8 +19,17 @@ import { createSignal } from 'solid-js'
 import { ensureSession, myIdentity, signer } from '../account/account'
 import { api, refusal } from '../account/api'
 import { createMembershipSource, type StoredMembership } from '../data/membership'
-import { createSyncStore } from '../data/sync-store'
-import { attachShared, db, deviceRecord, familyVault, reloadShared, saved } from '../state/family'
+import { createSyncStore, queueWholeTree } from '../data/sync-store'
+import {
+  attachShared,
+  currentDevice,
+  db,
+  deviceRecord,
+  familyVault,
+  reloadShared,
+  saved,
+  updateDevice,
+} from '../state/family'
 import { setMemberCount, setSaveStatus, setWriting } from '../state/save-status'
 import { makeTrace, reportSyncFailure, timing, within } from '../support/telemetry'
 import { recordHead } from './server-vault'
@@ -168,11 +177,14 @@ const run = async (): Promise<void> => {
     fetch: serverFetch(apiTreeId, trace),
     onHead: (head) => recordHead(treeId, head, deviceRecord()?.meId),
   })
+  const store = createSyncStore(db, vault, treeId)
   const replica = await openReplica({
     treeId,
     device: me,
     membership,
-    store: createSyncStore(db, vault, treeId),
+    store: currentDevice()!.firstSend
+      ? queueWholeTree(store, () => updateDevice({ firstSend: false }))
+      : store,
   })
 
   let status: SyncStatus = 'connecting'

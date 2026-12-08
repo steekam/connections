@@ -3,7 +3,7 @@
  * rows the editor writes (`docs` and `updates`), so there is one copy of the tree.
  */
 import type { SyncStore, SyncWrite, StoredSync } from '@tawi/sync/engine'
-import { compactUpdates } from '@tawi/sync'
+import { compactUpdates, encodeDoc, openTreeDocs } from '@tawi/sync'
 import type { SyncRow, TawiDb } from './db'
 import { createLocalStore } from './local-store'
 import { decodeRecord, encodeRecord } from './sync-codec'
@@ -110,3 +110,24 @@ export const createSyncStore = (db: TawiDb, vault: Vault, treeId: string): SyncS
     },
   }
 }
+
+/**
+ * For the first upload: queues everything the engine is about to open with, from the engine's own
+ * read. A change stored a moment later is then not in its documents either, so it is carried over
+ * and sent like any other. Two separate reads would leave such a change on this phone only.
+ */
+export const queueWholeTree = (store: SyncStore, queued: () => void): SyncStore => ({
+  ...store,
+  async load() {
+    const stored = await store.load()
+    const docs = openTreeDocs(stored.docs)
+    const addPending = (['main', 'details'] as const).map((doc) => ({
+      id: crypto.randomUUID(),
+      doc,
+      update: encodeDoc(docs[doc]!),
+    }))
+    await store.write({ addPending })
+    queued()
+    return { ...stored, pending: [...stored.pending, ...addPending] }
+  },
+})

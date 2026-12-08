@@ -64,7 +64,7 @@ const recoverPeople = () => import('./screens/account/recover-people')
 const routes: RouteDefinition[] = [
   // Trusted-relative recovery: not offered unless the build turns it on (config.ts).
   ...(TRUSTED_RECOVERY
-    ? ([] = [
+    ? [
         {
           path: '/recover/people',
           component: lazyScreen(() => recoverPeople().then((m) => ({ default: m.AskTrusted }))),
@@ -84,7 +84,7 @@ const routes: RouteDefinition[] = [
           path: '/helping/:requestId',
           component: lazyScreen(() => helping().then((m) => ({ default: m.HelpRequest }))),
         },
-      ])
+      ]
     : []),
   { path: '/', component: Home },
   { path: '/sign-up', component: lazyScreen(() => import('./screens/account/sign-up')) },
