@@ -10,9 +10,8 @@ const baseURL = `http://localhost:${port}`
 const secureURL = `https://localhost:${port + 1}`
 const own = process.env.E2E_PORT ? `-${port}` : ''
 
-// Tiers (docs/delivery/playbooks.md): @quarantine is skipped everywhere and @multi on WebKit.
+// Tiers (docs/delivery/playbooks.md): both browsers run everything except @quarantine.
 const quarantined = /@quarantine/
-const multiAndQuarantined = /@multi|@quarantine/
 
 // A small phone, the size the screens are drawn for.
 const viewport = { width: 390, height: 844 }
@@ -49,9 +48,7 @@ export default defineConfig({
     {
       name: 'webkit',
       use: { ...devices['iPhone 14'], viewport, baseURL: secureURL, ignoreHTTPSErrors: true },
-      // Tests with several phones are slow and, on WebKit, were the only ones that flaked.
-      // Chromium runs them; WebKit keeps every single-phone screen.
-      grepInvert: multiAndQuarantined,
+      grepInvert: quarantined,
     },
   ],
   webServer: [

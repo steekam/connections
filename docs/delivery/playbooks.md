@@ -87,8 +87,7 @@ deploys, leaving stray specs or servers behind, retries added to the config.
 ## Test tiers
 
 - Unit tests prove rules.
-- Single-phone e2e tests run on chromium and webkit, on every PR.
-- `@multi` tests (several phones) run on chromium only in the PR gate. `verify --fast` skips them locally.
+- E2e tests, `@multi` (several phones) included, run on chromium and webkit. `verify --fast` skips `@multi` locally.
 - Nothing runs on a schedule. Tests run before a release (`verify` and CI), then `smoke` after it.
 - `smoke` runs after every deploy.
 - A new e2e test must justify more than 5 seconds.
