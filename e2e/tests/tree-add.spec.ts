@@ -210,7 +210,7 @@ test('the keyboard selects, adds and lets go', async ({ page }) => {
   await expect(panel(page)).toHaveCount(0)
 })
 
-test('a relative can be added with no internet', async ({ page, context }) => {
+test('a relative can be added with no internet', async ({ page, context, problems }) => {
   await open(page)
   await card(page, 'otieno').click()
   // The form's script is fetched once here; installed apps hold it from the start (pwa.spec).
@@ -221,6 +221,12 @@ test('a relative can be added with no internet', async ({ page, context }) => {
   await button(page, 'Add a child of Otieno').click()
   await save(page, 'Baraka')
   await context.setOffline(false)
+  // Sending in the background fails while offline, and the browser says so.
+  problems.splice(
+    0,
+    problems.length,
+    ...problems.filter((text) => !text.startsWith('Failed to load resource')),
+  )
 })
 
 test('a member who may only look sees no way to add @multi', async ({ page, browser }) => {
