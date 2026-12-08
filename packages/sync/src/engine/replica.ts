@@ -204,9 +204,10 @@ export const openReplica = async (options: ReplicaOptions) => {
 
   const save = async (): Promise<void> => {
     if (unsaved.length === 0) return
-    const batch = unsaved
-    unsaved = []
+    // Counted as unsaved until the store has it, so nothing reads as complete half way.
+    const batch = unsaved.slice()
     await write({ addPending: batch, docs: batch.map(({ doc, update }) => ({ doc, update })) })
+    unsaved = unsaved.slice(batch.length)
     pending.push(...batch)
   }
 

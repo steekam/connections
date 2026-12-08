@@ -28,6 +28,28 @@ const reopen = async (
 }
 
 describe('offline first', () => {
+  test('a change is not complete while the phone is still writing it', async () => {
+    const world = await setUp()
+    const store = memoryStore()
+    let finish = (): void => {}
+    let held: Promise<void> | undefined
+    const owner = await createDevice(world.server, world.family, world.family.owner, {
+      store: {
+        ...store,
+        write: async (change) => {
+          await held
+          await store.write(change)
+        },
+      },
+    })
+    held = new Promise((resolve) => (finish = resolve))
+    add(owner, 'Akoth')
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(owner.replica.rotationInputs().complete).toBe(false)
+    finish()
+    await owner.replica.idle()
+  })
+
   test('a restart keeps unsent changes and asks only for what is new', async () => {
     const world = await setUp()
     const { server, owner } = world
