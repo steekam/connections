@@ -4,6 +4,8 @@ Start with yourself, then add parents, wives, husbands, children and anyone else
 
 Tawi records a family the way the family tells it. A man can have several wives, each wife has her own house, and every child sits under the right mother. "About 1946" is a good answer when you are not sure of a year. The example here is an invented family.
 
+If you use Simple mode, **Family** opens a list instead of the tree. Tap **Add a relative of** and the person's name, then choose who you are adding.
+
 ## Steps
 
 ### Step 1
@@ -19,18 +21,20 @@ After the recovery page, Tawi asks **Let's start with you**. Type your first nam
 
 ### Step 2
 
-Tap your own name, then tap **Add a relative**.
+Tap **Family**. The tree opens. Tap the card with your name.
 
-**Expected result:** A page called **Who would you like to add?** with the choices **A parent**, **A child**, **A husband, wife or partner**, **A brother or sister** and **Someone already in the family**.
+**Expected result:** Round **+** buttons around your card, named **Parent**, **Partner**, **Sibling** and **Child**. At the bottom of a phone are **Open page**, **Edit** and **Focus on this branch**. On a computer these are on the right, with the same choices under **Add a relative**.
+
+![The family tree with one card chosen and a round plus button above, below and on each side of it, named Parent, Child, Sibling and Partner.](../../apps/site/public/help/08-family-tree-zoomed.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
 
 ### Step 3
 
-Tap **A husband, wife or partner**. Type their name. If the person has more than one partner, choose the right one under **Which wife is this?**, such as **First wife** or **Second wife**. Tap **Save**.
+Tap **Partner** to add a husband, wife or partner. Type their name. If this is not the first one, choose the right answer under **Which wife is this?** (or **Which husband is this?**), such as **Second wife**. Tap **Save**.
 
-**Expected result:** The new person is added. Each wife has her own house in the tree.
+**Expected result:** The new person appears in the tree. A message at the top says who was added. If it was a mistake, tap **Undo** within ten seconds.
 
 ![A form that asks Which wife is this?, with First wife and Second wife to choose from, and a Save button.](../../apps/site/public/help/05-second-wife.png)
 
@@ -39,36 +43,43 @@ Tap **A husband, wife or partner**. Type their name. If the person has more than
 
 ### Step 4
 
-Tap a wife, tap **Add a relative**, then tap **A child**. Type the child's name, choose how they belong (for example **Born to them**, **Adopted**, **Step-child** or **Foster child**), and tap **Save**.
+To add a child, tap one parent's card, then tap **Child**. When a person has more than one partner, the buttons say whose child it is, such as **Child with Grace**. Type the child's name, answer **Who is the other parent?** if you are asked, choose how the child belongs (for example **Born to them** or **Adopted**), and tap **Save**.
 
-**Expected result:** The child appears under their mother, in her house.
+**Expected result:** The child appears under their parents, in the mother's house.
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
 
 ### Step 5
 
-Repeat step 4 for every child, and step 3 for every other wife. Each wife's children stay under her.
+Adding several children? Tap **Save and add another** instead of **Save**.
 
-**Expected result:** Every house shows the same way. No wife is ranked above another.
+**Expected result:** The child is saved and an empty form opens for the next one. Tap **Cancel** when you have finished.
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
 
 ### Step 6
 
-Tap **Family**, then **Tree**. Tap **Smaller** if part of the tree is off the edge of the screen. Tap **List** to see everyone as a list instead.
+Tap **Parent** to add a mother or father, and **Sibling** to add a brother or sister. You can also tap the small diamond on the line between a couple, then tap **Child**.
 
-**Expected result:** The tree, with a house for each wife and a card for each child.
+**Expected result:** Each person appears in their place. The people closest to the card you chose stay bright, and the others are drawn more faintly.
 
-![The family tree with two houses, the first wife and the second wife, each with her children under her.](../../apps/site/public/help/08-family-tree-zoomed.png)
+- [ ] Pass
+- [ ] Fail. What I saw instead:
+
+### Step 7
+
+To close the buttons, tap an empty part of the tree. To see more of the family, tap the **−** button, or on a phone tap **Whole family** at the top. Tap **List** to see everyone as a list instead.
+
+**Expected result:** The tree gets smaller and more of it fits on the screen.
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
 
 ## Not built yet
 
-- On a phone, the tree may open with the right-hand house cut off. Tap **Smaller** once or twice to fit it all.
+- On a phone, the tree may open with the right-hand house cut off. Tap the **−** button once or twice to fit it all.
 - Printing the family on paper is not built yet.
 
 Next: [Find a relative](04-find-a-relative.md)

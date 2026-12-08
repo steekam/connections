@@ -51,3 +51,19 @@ const shoot = async (page: Page, width: number, height: number) => {
 
 test('390', ({ page }) => shoot(page, 390, 844))
 test('1280', ({ page }) => shoot(page, 1280, 800))
+
+const dark = async (page: Page, width: number, height: number) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.setViewportSize({ width, height })
+  await page.addInitScript(() =>
+    localStorage.setItem('tawi.settings', JSON.stringify({ reducedMotion: true })),
+  )
+  await seedFamily(page)
+  await openApp(page, '/family/tree')
+  await card(page, 'otieno').click()
+  await page.waitForTimeout(350)
+  await page.screenshot({ path: `${dir}${width}-dark-selected.png` })
+}
+
+test('390 dark', ({ page }) => dark(page, 390, 844))
+test('1280 dark', ({ page }) => dark(page, 1280, 800))
