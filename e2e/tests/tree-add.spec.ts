@@ -3,7 +3,7 @@ import axe from 'axe-core'
 import type { Page } from 'flashwright/test'
 import { go, openApp, sample, seedFamily } from './family-data'
 import { expect, test } from './fixtures'
-import { heading, makeAccount, phone, shareWith, startFamily } from './shared-family'
+import { heading, makeAccount, PASSWORD, phone, shareWith, startFamily } from './shared-family'
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -261,4 +261,173 @@ test('a member who may only look sees no way to add @multi', async ({ page, brow
   await expect(viewer.getByRole('link', { name: /^Add a / })).toHaveCount(0)
   await amina.press('c')
   await expect(viewer.getByRole('textbox', { name: 'First name' })).toHaveCount(0)
+
+  // Nor do the list, the person page, Home or Search, in either mode.
+  const changing = /^(Add |Change |Remove |Bring )/
+  const offers = async (path: string, shown: string | RegExp) => {
+    await go(viewer, path)
+    await heading(viewer, shown)
+    await expect(viewer.getByRole('button', { name: changing })).toHaveCount(0)
+    await expect(viewer.getByRole('link', { name: changing })).toHaveCount(0)
+  }
+  const look = async () => {
+    await offers('/family/list', /Chege|Amina|Wanjiru/)
+    const person = viewer.getByRole('link', { name: /^See all about/ })
+    await person.click()
+    await expect(viewer).toHaveURL(/\/family\/person\//)
+    await expect(viewer.getByRole('button', { name: changing })).toHaveCount(0)
+    await expect(viewer.getByRole('link', { name: changing })).toHaveCount(0)
+    await viewer.getByRole('button', { name: 'Menu' }).click()
+    await expect(viewer.getByRole('menuitem', { name: 'Show in the tree' })).toBeVisible()
+    await expect(viewer.getByRole('menuitem', { name: changing })).toHaveCount(0)
+    await viewer.keyboard.press('Escape')
+  }
+  await look()
+  await offers('/search', 'Find a relative')
+  await offers('/', /Amina/)
+  await viewer.evaluate(() =>
+    localStorage.setItem('tawi.settings', JSON.stringify({ simpleMode: true })),
+  )
+  await viewer.reload()
+  await viewer.getByLabel('Your password').fill(PASSWORD)
+  await viewer.getByRole('button', { name: 'Open', exact: true }).click()
+  await look()
+})
+
+/** What is on screen of the selection that a label or message must not lie over. */
+const overlapping = (page: Page, selector: string, others: string) =>
+  page.evaluate(
+    ([selector, others]) => {
+      const boxes = (query: string) =>
+        [...document.querySelectorAll(query)]
+          .filter((el) => getComputedStyle(el).visibility !== 'hidden')
+          .map((el) => el.getBoundingClientRect())
+      const under = boxes(others!)
+      return boxes(selector!).filter((a) =>
+        under.some(
+          (b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom,
+        ),
+      ).length
+    },
+    [selector, others],
+  )
+
+const clipped = (page: Page) =>
+  page.evaluate(() => {
+    const window = document.querySelector('.tree-canvas')!.getBoundingClientRect()
+    const panel = document.querySelector('.tree-panel')?.getBoundingClientRect()
+    const side = panel && panel.width < window.width
+    const right = side ? panel.left : window.right
+    const bottom = panel && !side ? panel.top : window.bottom
+    return [...document.querySelectorAll('.chart-gen')]
+      .filter((el) => getComputedStyle(el).visibility !== 'hidden')
+      .filter((el) => {
+        const box = el.getBoundingClientRect()
+        return box.left < window.left - 1 || box.right > right + 1 || box.bottom > bottom + 1
+      })
+      .map((el) => el.textContent)
+  })
+
+const AROUND = '.tree-point-dot, .tree-point-caption'
+
+for (const [width, height] of [
+  [390, 844],
+  [1280, 800],
+] as const) {
+  test(`labels and messages keep clear of the selection at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await open(page)
+    await card(page, 'otieno').click()
+    await expect(button(page, 'Add a child of Otieno')).toBeVisible()
+    expect(await overlapping(page, '.chart-gen', `${AROUND}, .chart-card[aria-pressed=true]`)).toBe(
+      0,
+    )
+    expect(await clipped(page)).toEqual([])
+    await button(page, 'Add a child of Otieno').click()
+    await save(page, 'Zawadi')
+    await expect(button(page, 'Add a child of Zawadi')).toBeVisible()
+    await expect(page.locator('.toast')).toBeVisible()
+    await expect
+      .poll(() => overlapping(page, '.toast', `${AROUND}, .tree-panel, .tree-tools`))
+      .toBe(0)
+    expect(await clipped(page)).toEqual([])
+    await button(page, 'Undo').click()
+    await expect(named(page, 'Zawadi')).toHaveCount(0)
+  })
+}
+
+test('relatives who are not close to the selected person are drawn quietly', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 })
+  await open(page)
+  const far = (label: string) => page.locator('.chart-far', { has: card(page, label) })
+  await card(page, 'otieno').click()
+  await expect(far('anyango')).toHaveCount(1)
+  // Mother, partner, child, sister and half-brother.
+  for (const near of ['akoth', 'adhiambo', 'brian', 'atieno', 'omondi']) {
+    await expect(far(near)).toHaveCount(0)
+  }
+  // A quiet card still takes a tap.
+  for (let step = 0; step < 2; step += 1) await button(page, 'Zoom out').click()
+  await card(page, 'anyango').click()
+  await expect(card(page, 'anyango')).toHaveAttribute('aria-pressed', 'true')
+  await expect(far('atieno')).toHaveCount(1)
+  await expect(far('omondi')).toHaveCount(0)
+  await button(page, 'Close').click()
+  await expect(page.locator('.chart-far')).toHaveCount(0)
+})
+
+test('Tab goes from the card to its add buttons and panel, and Escape returns', async ({
+  page,
+}) => {
+  await open(page)
+  await card(page, 'otieno').focus()
+  await page.keyboard.press('Enter')
+  const focused = () =>
+    page.evaluate(
+      () =>
+        document.activeElement?.getAttribute('aria-label') ??
+        document.activeElement?.textContent?.trim(),
+    )
+  const order: (string | undefined)[] = []
+  for (let step = 0; step < 12 && order.at(-1) !== 'Close'; step += 1) {
+    await page.keyboard.press('Tab')
+    order.push(await focused())
+  }
+  // His diamonds come first, then the buttons around the card, then the panel.
+  expect(order.filter((name) => !/^(Couple|Marriage) of /.test(name ?? ''))).toEqual([
+    'Add a parent of Otieno',
+    'Add a partner of Otieno',
+    'Add a brother or sister of Otieno',
+    'Add a child of Otieno',
+    'Close',
+  ])
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Escape')
+  await expect(panel(page)).toHaveCount(0)
+  await expect(card(page, 'otieno')).toBeFocused()
+
+  const diamond = button(page, /^Couple of .*Otieno/)
+  await diamond.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('status').filter({ hasText: 'selected' })).toHaveText(
+    /Otieno and Adhiambo selected\.|Adhiambo and Otieno selected\./,
+  )
+  await button(page, 'Close').focus()
+  await page.keyboard.press('Escape')
+  await expect(panel(page)).toHaveCount(0)
+  await expect(diamond).toBeFocused()
+})
+
+test('the empty places around a first person say whom they add to @multi', async ({ page }) => {
+  await page.goto('/sign-up')
+  await makeAccount(page, 'Amina')
+  await heading(page, 'Add your name')
+  await button(page, 'Save').click()
+  await heading(page, /Amina/)
+  await go(page, '/family/tree')
+  for (const relative of ['parent', 'partner', 'child']) {
+    await expect(
+      page.getByRole('link', { name: `Add a ${relative} of Amina`, exact: true }),
+    ).toBeVisible()
+  }
 })

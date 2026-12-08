@@ -32,7 +32,7 @@ export const zoomAt = (
   return { k, x: px - (px - view.x) * ratio, y: py - (py - view.y) * ratio }
 }
 
-const hull = (boxes: Box[]): Box => {
+export const hull = (boxes: Box[]): Box => {
   const x = Math.min(...boxes.map((b) => b.x))
   const y = Math.min(...boxes.map((b) => b.y))
   return {

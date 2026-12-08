@@ -750,6 +750,12 @@
   bottom: calc(var(--footer-height, 0px) + var(--space-3));
 }
 
+/* On the tree the foot holds the person's panel and add buttons, so a message sits at the top. */
+:root:has(.screen-fill) .toasts[data-slot] {
+  top: calc(env(safe-area-inset-top) + var(--space-2));
+  bottom: auto;
+}
+
 /* A message must never cover a choice in an open menu or sheet. */
 :root:has(.menu[data-open], .dialog[data-open]) .toasts[data-slot] {
   visibility: hidden;

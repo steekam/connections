@@ -15,7 +15,6 @@ import { nameOf, shortName } from '../../data/words'
 import { Screen } from '../../shell/screen'
 import { ViewSwitch } from '../../shell/view-switch'
 import { mayChange, type Family } from '../../state/family'
-import { saveStatus } from '../../state/save-status'
 import { settings, type TextSize } from '../../state/settings'
 import { timing } from '../../support/telemetry'
 import { Button } from '../../ui/button'
@@ -105,12 +104,7 @@ const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => 
   const meId = () => props.family.device.meId
   const home = () => startingPerson(props.family)
 
-  const mayAdd = createMemo(() => {
-    // Who may change a shared family is not a signal: ask again when the family or sync moves.
-    void props.family
-    saveStatus()
-    return mayChange()
-  })
+  const mayAdd = createMemo(mayChange)
   const person = () => {
     const id = selected()
     return id && props.family.index.person(id) ? id : undefined
@@ -166,12 +160,11 @@ const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => 
    */
   let landing: PersonId | undefined
   const cardOf = (scene: Scene, id: string) => scene.cards.find((card) => card.id === id)
-  const focusCard = (id: string | undefined) =>
+  const focusOn = (selector: string) =>
     requestAnimationFrame(() =>
-      document
-        .querySelector<SVGElement>(`.chart-card[data-person="${id}"]`)
-        ?.focus({ preventScroll: true }),
+      document.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true }),
     )
+  const focusCard = (id: string) => focusOn(`.chart-card[data-person="${id}"]`)
 
   createEffect(
     () => ({ chart: model(), scale: scale(), wide: wide() }),
@@ -294,7 +287,12 @@ const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => 
     if (current()) return
     const same = knot() === familyId
     letGo()
-    if (!same) setKnot(familyId)
+    if (same) return
+    setKnot(familyId)
+    const names = drawn()
+      ?.model.families.find((f) => f.id === familyId)
+      ?.parents.map((id) => shortName(props.family.state, id as PersonId))
+    setAnnouncement(`${names?.join(' and ')} selected.`)
   }
   const couple = (): Couple | undefined => {
     const family = drawn()?.model.families.find((f) => f.id === knot())
@@ -339,8 +337,10 @@ const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => 
   const escape = () => {
     if (current()) return cancelAdding()
     const from = selected()
+    const diamond = knot()
     letGo()
-    focusCard(from)
+    if (from) focusCard(from)
+    else if (diamond) focusOn(`[data-knot="${diamond}"]`)
   }
 
   const showEveryone = () =>

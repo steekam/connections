@@ -9,9 +9,19 @@ import { neighbour, type Direction } from '../../chart/keys'
 import type { Box, ChartModel, Scene, SceneCard } from '../../chart/types'
 import { PlusIcon } from '../../ui/icons'
 import type { Adding } from './adding'
-import { GhostCard, Household, Knot, Line, NewCard, Note, PersonCard, UnknownCard } from './cards'
+import {
+  GhostCard,
+  Household,
+  Knot,
+  Line,
+  NewCard,
+  Note,
+  noteBox,
+  PersonCard,
+  UnknownCard,
+} from './cards'
 import { coveredBoxes, overlap, pointsAround, type Point } from './points'
-import { reveal, zoomAt, type Inset, type Size, type View } from './viewport'
+import { hull, reveal, zoomAt, type Inset, type Size, type View } from './viewport'
 
 export type CanvasProps = {
   model: ChartModel
@@ -138,6 +148,47 @@ export const Canvas = (props: CanvasProps) => {
         .filter((card) => under.some((box) => overlap(box, screen(card))))
         .map((card) => card.id),
     )
+  })
+
+  /** The buttons, and the selected card with the room up to those above and below it. */
+  const taken = createMemo((): Box[] => {
+    const card = props.scene.cards.find((c) => c.id === props.selected)
+    const boxes = (list: Point[]) => list.flatMap((point) => coveredBoxes(point, props.narrow))
+    const stacked = (point: Point) => point.key === 'parent' || point.key === 'child'
+    const column = card ? [hull([screen(card), ...boxes(points().filter(stacked))])] : []
+    return [...column, ...boxes(points())]
+  })
+
+  /** A generation's name is written whole and clear of the buttons, or not at all. */
+  const hidden = (label: Scene['labels'][number]) => {
+    const box = screen(noteBox(label, props.scale))
+    const { width, height } = clear()
+    return (
+      box.x < 0 ||
+      box.y < 0 ||
+      box.x + box.width > width ||
+      box.y + box.height > height ||
+      taken().some((other) => overlap(box, other))
+    )
+  }
+
+  /** The selected person with their parents, partners, children, brothers and sisters. */
+  const kin = createMemo(() => {
+    const id = props.selected
+    if (!id) return undefined
+    const { families } = props.model
+    const parents = families
+      .filter((f) => f.children.some((child) => child.id === id))
+      .flatMap((f) => f.parents)
+    return new Set([
+      id,
+      ...parents,
+      ...families.flatMap((f) => {
+        const own = f.parents.includes(id)
+        if (!own && !f.parents.some((parent) => parents.includes(parent))) return []
+        return [...(own ? f.parents : []), ...f.children.map((child) => child.id)]
+      }),
+    ])
   })
 
   /** The families of the selected person or couple, whose lines stand out. */
@@ -342,7 +393,7 @@ export const Canvas = (props: CanvasProps) => {
             {(knot) => <Knot knot={knot} active={props.knot === knot.familyId} />}
           </For>
           <For each={props.scene.labels}>
-            {(label) => <Note label={label} scale={props.scale} />}
+            {(label) => <Note label={label} scale={props.scale} hidden={hidden(label)} />}
           </For>
           <For each={props.scene.cards} keyed={cardKey}>
             {(card) => (
@@ -359,6 +410,7 @@ export const Canvas = (props: CanvasProps) => {
                           card={card()}
                           scale={props.scale}
                           href={`/family/person/${props.model.focusId}/add/${relative()}`}
+                          of={people().get(props.model.focusId)?.given ?? ''}
                           onOpen={() =>
                             props.onAdd({
                               relative: relative(),
@@ -383,6 +435,7 @@ export const Canvas = (props: CanvasProps) => {
                       active={active() === card().id}
                       selected={props.selected === card().id}
                       covered={covered().has(card().id)}
+                      near={kin()?.has(card().id)}
                       onSelect={() => props.onSelect(card().id)}
                       onExpand={() => {
                         const id = card().id
@@ -411,6 +464,7 @@ export const Canvas = (props: CanvasProps) => {
             <button
               type="button"
               class="tree-knot"
+              data-knot={knot().familyId}
               style={{ left: `${at(knot()).x}px`, top: `${at(knot()).y}px` }}
               tabindex={parentsOf(knot().familyId).includes(active()) ? 0 : -1}
               aria-label={`${knot().married ? 'Marriage' : 'Couple'} of ${couple(knot().familyId)}`}

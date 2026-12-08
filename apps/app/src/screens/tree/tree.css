@@ -71,6 +71,11 @@
   pointer-events: none;
 }
 
+/* A close relative under a button keeps their full strength. */
+.chart-covered.chart-near {
+  opacity: 1;
+}
+
 .chart-ring {
   fill: none;
   stroke: color-mix(in srgb, var(--pd-ochre) 55%, transparent);
@@ -178,6 +183,16 @@
 .chart-card .chart-tag {
   font-weight: var(--weight-strong);
   fill: var(--color-text);
+}
+
+/* Unrelated to the selected person. Muted colours, not opacity, so the words stay readable. */
+.chart-far .chart-card .chart-card-box {
+  fill: var(--color-bg);
+  stroke: var(--color-border);
+}
+
+.chart-far .chart-card[data-person] text {
+  fill: var(--color-text-muted);
 }
 
 .chart-card:focus-visible .chart-card-box,

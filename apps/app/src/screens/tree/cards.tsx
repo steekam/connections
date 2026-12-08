@@ -1,6 +1,7 @@
 /** The SVG pieces of the chart. Each root is an SVG-only tag, so Solid builds it as SVG. */
 import { createMemo, For, Show } from 'solid-js'
 import type {
+  Box,
   ChartPerson,
   SceneCard,
   SceneHousehold,
@@ -80,10 +81,27 @@ export const Household = (props: {
   )
 }
 
+/** The room a generation's name takes on the chart. */
+export const noteBox = ({ x, y, lines, anchor }: SceneLabel, scale: number): Box => {
+  const size = 16 * scale
+  pen.font = `400 ${size}px ${getComputedStyle(document.body).fontFamily}`
+  // With the 0.02em between letters.
+  const width = Math.max(
+    ...lines.map((text) => pen.measureText(text).width + text.length * size * 0.02),
+  )
+  return {
+    x: anchor === 'middle' ? x - width / 2 : x,
+    y: y - size * 0.8,
+    width,
+    height: size * lines.length,
+  }
+}
+
 /** Small words on the chart: the name of a generation. */
-export const Note = (props: { label: SceneLabel; scale: number }) => (
+export const Note = (props: { label: SceneLabel; scale: number; hidden: boolean }) => (
   <text
     class="chart-gen"
+    visibility={props.hidden ? 'hidden' : undefined}
     x={props.label.x}
     y={props.label.y}
     font-size={`${16 * props.scale}px`}
@@ -136,6 +154,8 @@ export type PersonCardProps = {
   selected: boolean
   /** Under an add button: faded, and it takes no taps. */
   covered: boolean
+  /** False for someone who is not a close relative of the selected person: drawn quietly. */
+  near?: boolean
   onSelect: () => void
   onFocus: (element: SVGElement) => void
   onExpand: () => void
@@ -175,7 +195,13 @@ export const PersonCard = (props: PersonCardProps) => {
   }
 
   return (
-    <g class={{ 'chart-covered': props.covered }}>
+    <g
+      class={{
+        'chart-covered': props.covered,
+        'chart-near': props.near === true,
+        'chart-far': props.near === false,
+      }}
+    >
       <g
         class="chart-card"
         role="button"
@@ -335,12 +361,15 @@ export const GhostCard = (props: {
   card: SceneCard
   scale: number
   href: string
+  /** Whose relative the place is for. */
+  of: string
   onOpen: () => void
 }) => (
   <g>
     <a
       class="chart-ghost"
       href={props.href}
+      aria-label={`${GHOSTS[props.card.ghost!]} of ${props.of}`}
       onClick={(event: MouseEvent) => {
         event.preventDefault()
         props.onOpen()
