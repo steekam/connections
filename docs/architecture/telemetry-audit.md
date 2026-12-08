@@ -95,7 +95,7 @@ FROM tawi_events WHERE timestamp > NOW() - INTERVAL '1' DAY
 GROUP BY event, route, outcome ORDER BY n DESC
 ```
 
-The digest adds p95 flush time (`quantileWeighted(0.95, double1, _sample_interval)`), feedback count and budget use. It emails at once on: 5xx above 2%, any refused rollback, first-upload failures above 10%, or DO rows written above 60,000 (the move point in `deployment.md`). `uptime.yml` should also run after each deploy and check that `/sync` accepts a socket upgrade.
+The digest adds p95 flush time (`quantileWeighted(0.95, double1, _sample_interval)`), feedback count and budget use. It emails at once on: 5xx above 2%, any refused rollback, first-upload failures above 10%, or DO rows written above 60,000 (the move point in `deployment.md`). `smoke` should also check that `/sync` accepts a socket upgrade.
 
 ## Ranked build list
 
