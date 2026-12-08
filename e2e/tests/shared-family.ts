@@ -48,7 +48,7 @@ export const addPerson = async (page: Page, name: string) => {
   await go(page, '/family/add/new')
   await page.getByLabel('First name').fill(name)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText(`Added ${name} to the family.`)).toBeVisible()
+  await expect(page.locator('.toast').getByText(`Added ${name} to the family.`)).toBeVisible()
   // Saving leaves the form a moment later, and would undo a move made before then.
   await expect(page).toHaveURL((url) => url.pathname !== '/family/add/new')
 }

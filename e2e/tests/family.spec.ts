@@ -38,7 +38,7 @@ test('a person is added, and is still there after closing the app', async ({ pag
   await page.getByRole('link', { name: 'Someone not linked to anyone yet' }).click()
   await typeFirstName(page, 'Kamau')
   await save(page)
-  await expect(page.getByText('Added Kamau to the family.')).toBeVisible()
+  await expect(page.locator('.toast').getByText('Added Kamau to the family.')).toBeVisible()
   await written(page)
   await openApp(page, '/')
   await expect(page.getByText('2 people · only you so far')).toBeVisible()
@@ -51,7 +51,7 @@ test('a second wife and her children, grouped under their mother', async ({ page
   await expect(heading(page, 'Add Ochieng’s wife')).toBeVisible()
   await typeFirstName(page, 'Akoth')
   await save(page)
-  await expect(page.getByText('Added Akoth as Ochieng’s wife.')).toBeVisible()
+  await expect(page.locator('.toast').getByText('Added Akoth as Ochieng’s wife.')).toBeVisible()
 
   await addRelative(page, 'A husband, wife or partner')
   await expect(heading(page, 'Add Ochieng’s second wife')).toBeVisible()
@@ -134,7 +134,9 @@ test('remove and undo, then remove and bring back later', async ({ page }) => {
   const remove = async () => {
     await openApp(page, personPath('anyango'))
     await chooseFromMenu(page, 'Remove from this family')
-    await expect(page.getByText('Removed Anyango from this family.')).toBeVisible()
+    await expect(
+      page.locator('.toast').getByText('Removed Anyango from this family.'),
+    ).toBeVisible()
     await written(page)
   }
   const wives = async () => {
@@ -150,7 +152,7 @@ test('remove and undo, then remove and bring back later', async ({ page }) => {
   await remove()
   await openApp(page, '/me/removed')
   await page.getByRole('button', { name: 'Bring back Anyango' }).click()
-  await expect(page.getByText('Brought back: Anyango.')).toBeVisible()
+  await expect(page.locator('.toast').getByText('Brought back: Anyango.')).toBeVisible()
   await written(page)
   await openApp(page, personPath('anyango'))
   await expect(section(page, 'Husband').getByRole('link')).toContainText(['Ochieng Odhiambo'])
@@ -212,7 +214,7 @@ test('a "please check" card appears for a date that cannot be right', async ({ p
   await openApp(page, '/')
   await page.getByRole('link', { name: /^Please check/ }).click()
   await page.getByRole('button', { name: 'This is right' }).first().click()
-  await expect(page.getByText('Marked as right.')).toBeVisible()
+  await expect(page.locator('.toast').getByText('Marked as right.')).toBeVisible()
 })
 
 test('a child who would be older than their mother is checked before saving, never blocked', async ({

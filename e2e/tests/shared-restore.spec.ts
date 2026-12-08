@@ -42,7 +42,9 @@ test('a backup with someone the shared family lacks adds them once, and nobody e
 
   // The second phone has never heard of Zawadi, and takes the backup.
   await restoreFrom(second, file, words)
-  await expect(second.getByText('Added 1 person from the backup.')).toBeVisible({ timeout: 30_000 })
+  await expect(second.locator('.toast').getByText('Added 1 person from the backup.')).toBeVisible({
+    timeout: 30_000,
+  })
   await sees(second, 'Zawadi')
   await sees(wanjiru, 'Zawadi')
 
