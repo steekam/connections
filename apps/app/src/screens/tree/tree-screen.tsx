@@ -325,6 +325,7 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
               households: [],
               lines: [],
               labels: [],
+              knots: [],
             }
           }
           scale={scale()}

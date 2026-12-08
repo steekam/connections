@@ -110,6 +110,9 @@ export type SceneLine = {
   familyId: string
 }
 
+/** Where a couple's line carries its diamond: married is filled, not recorded is hollow. */
+export type SceneKnot = { familyId: string; x: number; y: number; married: boolean }
+
 export type Scene = {
   width: number
   height: number
@@ -117,4 +120,5 @@ export type Scene = {
   households: SceneHousehold[]
   lines: SceneLine[]
   labels: SceneLabel[]
+  knots: SceneKnot[]
 }

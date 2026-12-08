@@ -1,7 +1,8 @@
 /**
  * Chooses who is drawn around the person in focus. The whole family is never drawn: only some
  * generations up and down, the partners of everyone shown, brothers and sisters, co-wives with
- * their children, and whatever the person has opened with a "more" button.
+ * their children, and whatever the person has opened with a "more" button. A branch is narrower:
+ * the person's ancestors and descendants, and the partners of the person and their descendants.
  */
 import {
   activeUnions,
@@ -23,6 +24,8 @@ export type NeighbourhoodOptions = {
   focusId: PersonId
   up: number
   down: number
+  /** Only this person's branch. */
+  branch?: boolean
   /** People whose hidden relatives were asked for, in the order asked. */
   expanded?: readonly PersonId[]
   /** The most people drawn at once. */
@@ -128,7 +131,7 @@ export const neighbourhood = (
   index: TreeIndex,
   options: NeighbourhoodOptions,
 ): Neighbourhood => {
-  const { focusId, up, down, expanded = [], limit = DEFAULT_LIMIT } = options
+  const { focusId, up, down, branch = false, expanded = [], limit = DEFAULT_LIMIT } = options
   const people = new Map<PersonId, number>()
   let capped = false
 
@@ -156,7 +159,7 @@ export const neighbourhood = (
     generation = generation.flatMap((id) =>
       parentIds(index, id).filter((parent) => add(parent, -level)),
     )
-    blood.push(...generation)
+    if (!branch) blood.push(...generation)
   }
 
   generation = [focusId]
@@ -168,7 +171,7 @@ export const neighbourhood = (
   }
 
   // Brothers and sisters, whole and half.
-  if (up >= 1) {
+  if (up >= 1 && !branch) {
     for (const parent of parentIds(index, focusId)) {
       for (const sibling of childIds(index, parent)) if (add(sibling, 0)) blood.push(sibling)
     }
@@ -177,7 +180,7 @@ export const neighbourhood = (
   for (const id of blood) addPartners(id)
 
   // A co-wife's household is shown as fully as one's own.
-  for (const partner of partnerIds(focusId)) {
+  for (const partner of branch ? [] : partnerIds(focusId)) {
     if (partnerIds(partner).length < 2) continue
     addPartners(partner)
     for (const child of childIds(index, partner)) add(child, people.get(partner)! + 1)

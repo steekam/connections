@@ -19,6 +19,7 @@ import type {
   Scene,
   SceneCard,
   SceneHousehold,
+  SceneKnot,
   SceneLabel,
   SceneLine,
   Tie,
@@ -470,6 +471,12 @@ export const layoutChart = (model: ChartModel, metrics: Metrics): Scene => {
   ): void => {
     lines.push({ familyId, kind, tie, d: d.join(' ') })
   }
+  const knots: SceneKnot[] = []
+  const knot = (family: ChartFamily, x: number, y: number) => {
+    if (family.parents.length === 2) {
+      knots.push({ familyId: family.id, x, y, married: family.married })
+    }
+  }
   const centre = (box: Box) => box.x + box.width / 2
   const bottom = bottomOf
   const labels: SceneLabel[] = []
@@ -510,6 +517,11 @@ export const layoutChart = (model: ChartModel, metrics: Metrics): Scene => {
         'H',
         b.x,
       ])
+      knot(
+        model.families.find((f) => f.id === link.familyId)!,
+        (a.x + a.width + b.x) / 2,
+        y,
+      )
     }
   }
 
@@ -528,6 +540,7 @@ export const layoutChart = (model: ChartModel, metrics: Metrics): Scene => {
       'V',
       at.y,
     ])
+    knot(family, x, at.y - rankGap / 4)
   }
 
   /** Families on one row take turns at three heights, so their lines do not run together. */
@@ -542,6 +555,7 @@ export const layoutChart = (model: ChartModel, metrics: Metrics): Scene => {
       const y = a!.y + size.height / 2
       line(family.id, 'partner', tie, ['M', a!.x + a!.width, y, 'H', b!.x])
       start = { x: (a!.x + a!.width + b!.x) / 2, y }
+      knot(family, start.x, start.y)
     } else if (source.kind === 'household' && source.familyId === family.id) {
       const head = cardOf.get(family.parents.find((id) => blockOf.get(id) === source) ?? '')
       const card = head ?? unknownOf.get(family.id)!
@@ -560,6 +574,7 @@ export const layoutChart = (model: ChartModel, metrics: Metrics): Scene => {
         bottom(b),
       ])
       start = { x: (centre(a!) + centre(b)) / 2, y }
+      knot(family, start.x, start.y)
     } else {
       start = { x: centre(a!), y: bottom(a!) }
     }
@@ -663,6 +678,7 @@ export const layoutChart = (model: ChartModel, metrics: Metrics): Scene => {
     ),
     households: panels.map(move),
     lines: lines.map((l) => ({ ...l, d: shift(l.d, dx, dy) })),
+    knots: knots.map((k) => ({ ...k, x: Math.round(k.x + dx), y: Math.round(k.y + dy) })),
     labels: labels.map((label) => ({
       ...label,
       x: Math.round(label.x === -1 ? MARGIN : label.x + dx),
@@ -699,6 +715,7 @@ const alone = (person: ChartPerson, metrics: Metrics): Scene => {
     ],
     households: [],
     labels: [],
+    knots: [],
     lines: [
       stub(`M ${middle} ${MARGIN + height} V ${row}`),
       stub(`M ${MARGIN + width} ${row + height / 2} H ${partnerX}`),

@@ -123,6 +123,32 @@ describe('a man with three wives', () => {
     expect(after.model.people.find((p) => p.given === 'Otieno')!.more).toBeUndefined()
   })
 
+  test('each marriage has a diamond above its own house', () => {
+    expect(scene.knots).toHaveLength(scene.households.length + 1)
+    for (const house of scene.households) {
+      const knot = scene.knots.find((k) => k.familyId === house.familyId)!
+      expect(knot.x).toBeGreaterThan(house.x)
+      expect(knot.x).toBeLessThan(house.x + house.width)
+      expect(knot.y).toBeLessThan(house.y)
+      expect(knot.y).toBeGreaterThan(card('Ochieng').y + card('Ochieng').height)
+    }
+  })
+
+  test("a branch is one person's line: no brothers, sisters or other wives", () => {
+    const model = chartModel(poly.state, indexTree(poly.state), {
+      focusId: id('otieno'),
+      up: 2,
+      down: 3,
+      branch: true,
+    })
+    const names = model.people.map((p) => p.given)
+    for (const name of ['Otieno', 'Ochieng', 'Akoth', 'Adhiambo', 'Brian']) {
+      expect(names).toContain(name)
+    }
+    for (const name of ['Atieno', 'Anyango', 'Awino', 'Omondi']) expect(names).not.toContain(name)
+    expect(model.people.find((p) => p.given === 'Ochieng')!.more).toBeDefined()
+  })
+
   test('arrow keys follow the family', () => {
     const go = (from: string, ...keys: ('up' | 'down' | 'left' | 'right')[]) => {
       const names = new Map(model.people.map((p) => [p.id, p.given]))
