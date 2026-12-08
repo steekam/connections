@@ -1,6 +1,5 @@
 import { createRouter, useLocation, type RouteDefinition } from '@solidjs/router'
 import { createEffect, Errored, lazy, Loading, Show, type ParentProps } from 'solid-js'
-import { AddRelative, AddRelativeChooser } from './screens/add-relative'
 import { AddUnlinked, FirstPerson } from './screens/add-person'
 import { AddSomeone } from './screens/add-someone'
 import { TRUSTED_RECOVERY } from './config'
@@ -52,6 +51,7 @@ const worthAsking = () => {
 }
 
 const person = '/family/person/:personId'
+const addRelative = () => import('./screens/add-relative')
 const signIn = () => import('./screens/account/sign-in')
 const backup = () => import('./screens/account/backup')
 const share = lazyScreen(() => import('./screens/sharing/share'))
@@ -124,8 +124,14 @@ const routes: RouteDefinition[] = [
   { path: '/family/check', component: Check },
   { path: person, component: PersonPage },
   { path: `${person}/edit`, component: EditPerson },
-  { path: `${person}/add-relative`, component: AddRelativeChooser },
-  { path: `${person}/add/:relative`, component: AddRelative },
+  {
+    path: `${person}/add-relative`,
+    component: lazyScreen(() => addRelative().then((m) => ({ default: m.AddRelativeChooser }))),
+  },
+  {
+    path: `${person}/add/:relative`,
+    component: lazyScreen(() => addRelative().then((m) => ({ default: m.AddRelative }))),
+  },
   { path: `${person}/relationship`, component: LinkExisting },
   { path: `${person}/links`, component: Links },
   { path: `${person}/links/:linkId`, component: LinkEdit },

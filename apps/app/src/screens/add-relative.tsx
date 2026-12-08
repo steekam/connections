@@ -3,6 +3,7 @@
  * partners, each in order, and children placed under their mother.
  */
 import { useParams } from '@solidjs/router'
+import type { JSX } from '@solidjs/web'
 import {
   activeUnions,
   addChildOf,
@@ -25,7 +26,7 @@ import {
   type UnionStatus,
 } from '@tawi/domain'
 import { Result } from 'effect'
-import { createSignal, Match, Show, Switch } from 'solid-js'
+import { createSignal, Match, Show, Switch, untrack } from 'solid-js'
 import { parseDate, emptyDate, type DateForm } from '../data/forms'
 import { draftOf, newPerson, type DraftErrors, type PersonDraft } from '../data/person-draft'
 import { childRole, parentRole, siblingRole } from '../data/relatives'
@@ -55,7 +56,25 @@ import { TextField } from '../ui/text-field'
 import { WithPerson } from './guards'
 import { RelativeChoices } from './relative-choices'
 
-type Props = { id: PersonId; family: Family }
+export type Relative = 'parent' | 'sibling' | 'child' | 'partner'
+
+export type FormShellProps = {
+  title: string
+  onSave: () => void
+  problem: string
+  notice: JSX.Element
+  children: JSX.Element
+}
+
+/** An add form shown over the tree instead of on a page of its own. */
+export type AddPanel = {
+  Shell: (props: FormShellProps) => JSX.Element
+  /** The other parent of a child, already answered by where the keeper tapped. */
+  otherParent?: PersonId
+  onAdded: (added: PersonId) => void
+}
+
+type Props = { id: PersonId; family: Family; panel?: AddPanel }
 
 const ChooserScreen = (props: Props) => {
   const base = () => `/family/person/${props.id}`
@@ -78,7 +97,7 @@ export const AddRelativeChooser = () => (
 )
 
 /** The state every "add" form shares: a new person's boxes, errors and the return home. */
-const useNewRelative = (id: PersonId, initial: Partial<PersonDraft> = {}) => {
+const useNewRelative = (props: Props, initial: Partial<PersonDraft> = {}) => {
   const done = useReturn()
   const [draft, setDraft] = createSignal<PersonDraft>({ ...draftOf(undefined), ...initial })
   const [errors, setErrors] = createSignal<DraftErrors>({})
@@ -93,43 +112,55 @@ const useNewRelative = (id: PersonId, initial: Partial<PersonDraft> = {}) => {
     problem,
     setProblem,
     /** Runs the steps as one change, then goes back to where the person started. */
-    finish(message: string, steps: Step[]) {
+    finish(message: string, steps: Step[], added: PersonId) {
       const before = currentState()
       const step = (state: TreeState) => chain(state, steps)
       ages.guard(step, () => {
         const result = change(message, step)
-        if (Result.isSuccess(result)) done(`/family/person/${id}`)
-        else setProblem(explain(before, result.failure))
+        if (Result.isFailure(result)) setProblem(explain(before, result.failure))
+        else if (props.panel) props.panel.onAdded(added)
+        else done(`/family/person/${props.id}`)
       })
     },
     notice: ages.card,
   }
 }
 
-type FormShellProps = Props & {
-  title: string
-  onSave: () => void
-  problem: string
-  notice: import('@solidjs/web').JSX.Element
-  children: import('@solidjs/web').JSX.Element
-}
-
-const FormShell = (props: FormShellProps) => (
-  <Screen
-    title={props.title}
-    crumbs={[props.family.state.meta.title, nameOf(props.family.state, props.id)]}
-    parent={`/family/person/${props.id}/add-relative`}
-    tab="family"
-    actions={
-      <Button block type="submit" form={FORM_ID}>
-        Save
-      </Button>
+const FormShell = (props: Props & FormShellProps) => (
+  <Show
+    when={props.panel}
+    fallback={
+      <Screen
+        title={props.title}
+        crumbs={[props.family.state.meta.title, nameOf(props.family.state, props.id)]}
+        parent={`/family/person/${props.id}/add-relative`}
+        tab="family"
+        actions={
+          <Button block type="submit" form={FORM_ID}>
+            Save
+          </Button>
+        }
+      >
+        <TaskForm onSave={props.onSave} problem={props.problem} notice={props.notice}>
+          {props.children}
+        </TaskForm>
+      </Screen>
     }
   >
-    <TaskForm onSave={props.onSave} problem={props.problem} notice={props.notice}>
-      {props.children}
-    </TaskForm>
-  </Screen>
+    {(panel) => {
+      const Shell = untrack(() => panel().Shell)
+      return (
+        <Shell
+          title={props.title}
+          onSave={props.onSave}
+          problem={props.problem}
+          notice={props.notice}
+        >
+          {props.children}
+        </Shell>
+      )
+    }}
+  </Show>
 )
 
 const sexChoices = (female: string, male: string, other: string) =>
@@ -152,7 +183,7 @@ const OTHER = 'other'
 const UNKNOWN = 'unknown'
 
 const ChildForm = (props: Props) => {
-  const form = useNewRelative(props.id)
+  const form = useNewRelative(props)
   const state = props.family.state
   const name = shortName(state, props.id)
   const unions = activeUnions(state, props.id)
@@ -160,7 +191,8 @@ const ChildForm = (props: Props) => {
     id: otherPartner(union, props.id),
     title: partnerTitle(state, props.id, union),
   }))
-  const only = partners.length === 1 ? partners[0]!.id : undefined
+  const tapped = props.panel?.otherParent
+  const only = tapped ?? (partners.length === 1 ? partners[0]!.id : undefined)
   // With several partners nobody is guessed: the person has to say whose child it is.
   const [other, setOther] = createSignal<string>(only ?? (partners.length === 0 ? UNKNOWN : ''))
   const [otherName, setOtherName] = createSignal('')
@@ -213,36 +245,41 @@ const ChildForm = (props: Props) => {
           ),
         ...entry.success.details,
       ],
+      entry.success.person.id,
     )
   }
 
   return (
     <FormShell
       {...props}
-      title={`Add a child of ${name}`}
+      title={
+        tapped ? `Add a child of ${name} and ${shortName(state, tapped)}` : `Add a child of ${name}`
+      }
       onSave={save}
       problem={form.problem()}
       notice={form.notice()}
     >
       <PersonFields draft={form.draft()} onChange={form.setDraft} errors={form.errors()} fold />
-      <ChoiceGroup<string>
-        legend="Who is the other parent?"
-        error={otherError()}
-        value={other()}
-        onValueChange={(value) => {
-          setOther(value)
-          setOtherError('')
-        }}
-        choices={[
-          ...partners.map((p) => ({
-            value: p.id as string,
-            label: nameOf(state, p.id),
-            detail: `${possessive(name)} ${p.title}`,
-          })),
-          { value: OTHER, label: 'Someone else' },
-          { value: UNKNOWN, label: 'Not known' },
-        ]}
-      />
+      <Show when={!tapped}>
+        <ChoiceGroup<string>
+          legend="Who is the other parent?"
+          error={otherError()}
+          value={other()}
+          onValueChange={(value) => {
+            setOther(value)
+            setOtherError('')
+          }}
+          choices={[
+            ...partners.map((p) => ({
+              value: p.id as string,
+              label: nameOf(state, p.id),
+              detail: `${possessive(name)} ${p.title}`,
+            })),
+            { value: OTHER, label: 'Someone else' },
+            { value: UNKNOWN, label: 'Not known' },
+          ]}
+        />
+      </Show>
       <Show when={other() === OTHER}>
         <TextField
           label="The other parent’s first name"
@@ -267,7 +304,7 @@ const PartnerForm = (props: Props) => {
   const name = shortName(state, props.id)
   const existing = activeUnions(state, props.id).length
   const guess: Sex = me.sex === 'male' ? 'female' : me.sex === 'female' ? 'male' : 'unknown'
-  const form = useNewRelative(props.id, { sex: guess })
+  const form = useNewRelative(props, { sex: guess })
   const [kind, setKind] = createSignal<UnionKind>('marriage-customary')
   // Nothing about how things stand now is recorded unless someone says.
   const [status, setStatus] = createSignal<UnionStatus>('unknown')
@@ -305,6 +342,7 @@ const PartnerForm = (props: Props) => {
           ),
         ...entry.success.details,
       ],
+      entry.success.person.id,
     )
   }
 
@@ -374,7 +412,7 @@ const ParentForm = (props: Props) => {
   const name = shortName(state, props.id)
   const parents = parentsOf(props.family.index, props.id)
   const has = (sex: Sex) => parents.some((p) => p.parent.sex === sex)
-  const form = useNewRelative(props.id, {
+  const form = useNewRelative(props, {
     sex: has('female') && !has('male') ? 'male' : 'female',
   })
   const [unnamed, setUnnamed] = createSignal(false)
@@ -398,16 +436,20 @@ const ParentForm = (props: Props) => {
         : createPlaceholder({ ...stamp(), sex: form.draft().sex })
     const coupleWith = couple() && couple() !== UNKNOWN ? (couple() as PersonId) : undefined
     const added = entry ? form.draft().name.given!.trim() : `an unknown ${word()}`
-    form.finish(`Added ${added} as ${possessive(name)} ${word()}.`, [
-      (s) =>
-        addParentOf(
-          s,
-          props.id,
-          { parent, type: type(), ...(coupleWith ? { coupleWith } : {}) },
-          randomIds,
-        ),
-      ...(entry && Result.isSuccess(entry) ? entry.success.details : []),
-    ])
+    form.finish(
+      `Added ${added} as ${possessive(name)} ${word()}.`,
+      [
+        (s) =>
+          addParentOf(
+            s,
+            props.id,
+            { parent, type: type(), ...(coupleWith ? { coupleWith } : {}) },
+            randomIds,
+          ),
+        ...(entry && Result.isSuccess(entry) ? entry.success.details : []),
+      ],
+      parent.id,
+    )
   }
 
   return (
@@ -479,7 +521,7 @@ const SiblingForm = (props: Props) => {
   const state = props.family.state
   const name = shortName(state, props.id)
   const parents = parentsOf(props.family.index, props.id).map((p) => p.parent.id)
-  const form = useNewRelative(props.id)
+  const form = useNewRelative(props)
   const [shared, setShared] = createSignal<string>(ALL)
 
   const save = () => {
@@ -493,6 +535,7 @@ const SiblingForm = (props: Props) => {
         (s) => addSiblingOf(s, props.id, entry.success.person, with_, stamp(), randomIds),
         ...entry.success.details,
       ],
+      entry.success.person.id,
     )
   }
 
@@ -536,6 +579,24 @@ const SiblingForm = (props: Props) => {
   )
 }
 
+/** The form for one kind of relative; `fallback` when the kind is not one of the four. */
+export const RelativeForm = (props: Props & { relative: string; fallback?: JSX.Element }) => (
+  <Switch fallback={props.fallback}>
+    <Match when={props.relative === 'child'}>
+      <ChildForm id={props.id} family={props.family} panel={props.panel} />
+    </Match>
+    <Match when={props.relative === 'partner'}>
+      <PartnerForm id={props.id} family={props.family} panel={props.panel} />
+    </Match>
+    <Match when={props.relative === 'parent'}>
+      <ParentForm id={props.id} family={props.family} panel={props.panel} />
+    </Match>
+    <Match when={props.relative === 'sibling'}>
+      <SiblingForm id={props.id} family={props.family} panel={props.panel} />
+    </Match>
+  </Switch>
+)
+
 export const AddRelative = () => {
   const params = useParams()
 
@@ -544,20 +605,12 @@ export const AddRelative = () => {
       {(id, family) => (
         <Show when={params.relative as string} keyed>
           {(relative) => (
-            <Switch fallback={<ChooserScreen id={id} family={family()} />}>
-              <Match when={relative === 'child'}>
-                <ChildForm id={id} family={family()} />
-              </Match>
-              <Match when={relative === 'partner'}>
-                <PartnerForm id={id} family={family()} />
-              </Match>
-              <Match when={relative === 'parent'}>
-                <ParentForm id={id} family={family()} />
-              </Match>
-              <Match when={relative === 'sibling'}>
-                <SiblingForm id={id} family={family()} />
-              </Match>
-            </Switch>
+            <RelativeForm
+              id={id}
+              family={family()}
+              relative={relative}
+              fallback={<ChooserScreen id={id} family={family()} />}
+            />
           )}
         </Show>
       )}
