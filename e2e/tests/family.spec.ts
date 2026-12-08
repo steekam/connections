@@ -220,7 +220,7 @@ test('a child who would be older than their mother is checked before saving, nev
 }) => {
   await seedFamily(page)
   await openApp(page, personPath('anyango'))
-  await startAdding(page, 'A child')
+  await addRelative(page, 'A child')
   await typeFirstName(page, 'Kamau')
   await page.getByText('More about them').click()
   await page.getByRole('textbox', { name: 'Year born' }).fill('1920')
@@ -235,7 +235,7 @@ test('a child who would be older than their mother is checked before saving, nev
   await expect(page.getByTestId('age-check')).toHaveCount(0)
 
   // The warning can be ignored: Save anyway keeps the person.
-  await startAdding(page, 'A child')
+  await addRelative(page, 'A child')
   await typeFirstName(page, 'Wambui')
   await page.getByText('More about them').click()
   await page.getByRole('textbox', { name: 'Year born' }).fill('1920')
@@ -250,7 +250,7 @@ test('a person who looks like someone already there is asked about before saving
 }) => {
   await seedFamily(page)
   await openApp(page, personPath('anyango'))
-  await startAdding(page, 'A child')
+  await addRelative(page, 'A child')
   await typeFirstName(page, 'Omondi')
   await save(page)
   const card = page.getByTestId('same-person')
@@ -264,7 +264,7 @@ test('a person who looks like someone already there is asked about before saving
   await expect(page.getByRole('link', { name: /^Omondi/ })).toHaveCount(1)
 
   // A different person with the same name: saved, and not asked about again.
-  await startAdding(page, 'A child')
+  await addRelative(page, 'A child')
   await typeFirstName(page, 'Omondi')
   await save(page)
   await page.getByRole('button', { name: 'No, different person' }).click()
@@ -272,7 +272,7 @@ test('a person who looks like someone already there is asked about before saving
   await expect(page.getByRole('link', { name: /^Omondi/ })).toHaveCount(2)
 
   // A name nobody has goes straight through.
-  await startAdding(page, 'A child')
+  await addRelative(page, 'A child')
   await typeFirstName(page, 'Zawadi')
   await save(page)
   await expect(heading(page, 'Anyango')).toBeVisible()
