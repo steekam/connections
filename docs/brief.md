@@ -122,6 +122,8 @@ People sign up, build their family tree (by tapping or by talking), share it pri
 
 43. **Client feedback and roadmap ideas (2026-12-05).** Eight ideas from the client are triaged in `docs/product/client-feedback-2026-12.md`: authoritative values when sources disagree, collection forms, per-person submit links, sub-tree viewing, text extraction, age validation, a canvas editor and entity resolution. Principle adopted: anything arriving from a form, pasted text or another family is a proposal with a source, matched against existing people first and reversible; nothing writes itself into the tree. The canvas editor is research and prototype only until its verdict.
 
+44. **Polish pass: two profiles (user, 2026-12-06; `feat/impeccable-polish`).** After the impeccable critique (`docs/design/impeccable-critique-2026-12.md`), the default interface is for the keeper (18px body, 48px targets, IBM Plex Sans body, Archivo at 100% width and weight 640 for titles, 16px dates on chart cards) and the elder accommodations move into Simple mode (Atkinson, 20px, 56px targets, words under icons, add-relative chooser page, list first), offered at first run and in "Writing size". Contrast, reduced motion and screen-reader support stay on for everyone. Copy: "Deceased", "Sex: Female / Male", "Approximate", "Save your recovery page". The canvas editor is a separate prototype and is not part of this pass. See `docs/design/README.md`.
+
 ## Open decisions
 
 None right now. New questions go here.

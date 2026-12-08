@@ -52,6 +52,7 @@ const EditScreen = (props: { id: PersonId; family: Family }) => {
           onChange={setDraft}
           errors={errors()}
           stored={personDetails(currentState(), props.id)}
+          self={props.family.device.meId === props.id}
         />
       </TaskForm>
     </Screen>

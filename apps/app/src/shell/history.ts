@@ -18,8 +18,11 @@ export const trackNavigation = (): void => {
   createEffect(
     () => location.pathname,
     (pathname) => {
-      const at = depth()
-      if (at !== undefined) paths.set(at, pathname)
+      // The router writes the new history entry just after this runs: read its depth a moment later.
+      setTimeout(() => {
+        const at = depth()
+        if (at !== undefined) paths.set(at, pathname)
+      })
       if (!first) {
         moves += 1
       }

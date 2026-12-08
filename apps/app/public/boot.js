@@ -6,6 +6,7 @@
     if (saved.textSize && saved.textSize !== 'base') root.setAttribute('data-text', saved.textSize)
     if (saved.theme && saved.theme !== 'system') root.setAttribute('data-theme', saved.theme)
     if (saved.reducedMotion) root.setAttribute('data-motion', 'reduced')
+    if (saved.simpleMode === true) root.setAttribute('data-simple', '')
     // oxlint-disable-next-line no-unused-vars -- ES5 needs the binding
   } catch (e) {
     // Private mode can block storage; the defaults are fine.

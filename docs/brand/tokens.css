@@ -1,9 +1,11 @@
 /*
   Tawi design tokens, "Pindo" (docs/design/README.md).
   Light mode is the default. Dark mode follows the OS unless the app sets data-theme.
-  Text size: the app sets data-text="bigger" or data-text="biggest" on <html>.
-  Fonts are self-hosted (both are SIL OFL):
-    Archivo (variable, wdth + wght) and Atkinson Hyperlegible Next (variable, wght).
+  Text size: the app sets data-text="bigger" (body 24px) or data-text="biggest" (28px) on <html>.
+  Simple mode (data-simple on <html>) is the elder profile: Atkinson Hyperlegible Next, a 20px body,
+  56px targets with 12px gaps. See apps/app/src/ui/tokens.css for its values.
+  Fonts are self-hosted (all SIL OFL): Archivo (variable, wght), IBM Plex Sans (variable, wght),
+  a Noto Sans subset for the hooked letters, and Atkinson Hyperlegible Next for Simple mode.
 */
 
 :root {
@@ -56,31 +58,32 @@
 
   /* ---------- Type ---------- */
   --font-display: "Archivo", "Arial Narrow", sans-serif;
-  --font-body: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
-  --stretch-display: 112%;
+  /* Plex lacks the Hausa hooked letters; a small Noto Sans subset fills them in. */
+  --font-body: "IBM Plex Sans", "Tawi Hooked Letters", system-ui, sans-serif;
+  --stretch-display: 100%;
 
-  /* Base is 20px. Ratio 1.25. Nothing an elder must read uses a step below --text-sm. */
-  --text-base-px: 20px;
+  /* Base is 18px. Nothing a person must read uses a step below --text-sm; --text-xs is for chart dates. */
   --text-scale: 1;
-  --text-xs: calc(16px * var(--text-scale));   /* print footers and legal only */
+  --text-xs: calc(16px * var(--text-scale));
   --text-sm: calc(18px * var(--text-scale));
-  --text-md: calc(20px * var(--text-scale));   /* body */
-  --text-lg: calc(25px * var(--text-scale));
-  --text-xl: calc(31px * var(--text-scale));   /* screen titles */
-  --text-2xl: calc(39px * var(--text-scale));
-  --text-3xl: calc(49px * var(--text-scale));  /* relationship reveal */
-  --text-4xl: calc(61px * var(--text-scale));  /* marketing hero */
+  --text-md: calc(18px * var(--text-scale));   /* body */
+  --text-lg: calc(20px * var(--text-scale));   /* section headings, in the body face */
+  --text-xl: calc(28px * var(--text-scale));   /* screen titles */
+  --text-2xl: calc(34px * var(--text-scale));
+  --text-3xl: calc(44px * var(--text-scale));  /* relationship reveal */
+  --text-4xl: calc(56px * var(--text-scale));  /* marketing hero */
 
-  --leading-tight: 1.14;
+  --leading-tight: 1.15;
   --leading-snug: 1.3;
-  --leading-body: 1.55;
-  --tracking-display: -0.012em;
+  --leading-body: 1.5;
+  --tracking-display: -0.01em;
   --tracking-caps: 0.04em;
   --weight-body: 400;
-  --weight-strong: 700;
-  --weight-display: 520;
+  --weight-medium: 500;
+  --weight-strong: 600;
+  --weight-display: 640;
   --weight-heading: 600;
-  --measure: 34em;              /* ~65ch at body size */
+  --measure: 36em;              /* ~65ch at body size */
 
   /* ---------- Spacing (4px grid) ---------- */
   --space-1: 4px;
@@ -93,8 +96,8 @@
   --space-8: 64px;
   --space-9: 96px;
 
-  --tap-min: 56px;              /* minimum touch target */
-  --tap-gap: 12px;              /* minimum gap between targets */
+  --tap-min: 48px;              /* minimum touch target (56px in Simple mode) */
+  --tap-gap: 8px;               /* minimum gap between targets (12px in Simple mode) */
   --gutter: 16px;
   --frame-band: 10px;
   --band-height: 30px; /* the printed pindo, used along one edge only */

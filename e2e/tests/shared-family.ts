@@ -1,7 +1,7 @@
 /** Helpers for tests with two phones on one shared family. */
 import { randomBytes } from 'node:crypto'
 import type { Browser, Page } from 'flashwright/test'
-import { go } from './family-data'
+import { go, lock } from './family-data'
 import { expect, test } from './fixtures'
 
 export const PASSWORD = 'mango tree by the river'
@@ -64,7 +64,7 @@ export const sees = async (page: Page, name: string) => {
 export const startFamily = async (page: Page, name: string, relative: string, login?: string) => {
   await page.goto('/sign-up')
   const words = await makeAccount(page, name, login)
-  await heading(page, 'Let’s start with you')
+  await heading(page, 'Add your name')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await heading(page, new RegExp(name))
   await addPerson(page, relative)
@@ -117,8 +117,7 @@ export const shareWith = async (page: Page, browser: Browser, keeper: string) =>
 }
 
 export const lockAndOpen = async (page: Page) => {
-  await go(page, '/me')
-  await page.getByRole('button', { name: 'Lock Tawi' }).press('Enter')
+  await lock(page)
   await page.getByLabel('Your password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Open', exact: true }).click()
 }

@@ -141,6 +141,43 @@ export const openApp = async (page: Page, path: string): Promise<void> => {
   await unlockIfLocked(page)
 }
 
+/**
+ * Opens the header menu by keyboard, and picks one item. On phones the menu is a sheet that slides
+ * up, and a scripted tap that lands while it still moves is ignored or drags it closed.
+ */
+export const chooseFromMenu = async (page: Page, name: string): Promise<void> => {
+  await page.getByRole('button', { name: 'Menu' }).press('Enter')
+  const items = page.getByRole('menuitem')
+  await expect(items.first()).toBeFocused()
+  const item = page.getByRole('menuitem', { name })
+  for (let i = (await items.count()) - 1; i > 0; i -= 1) {
+    if (await item.evaluate((element) => element === document.activeElement)) break
+    await page.keyboard.press('ArrowDown')
+  }
+  await expect(item).toBeFocused()
+  await page.keyboard.press('Enter')
+  // Wait for the sheet to leave, so that the next opening is not lost in it.
+  await expect(page.getByRole('menu')).toBeHidden()
+}
+
+/**
+ * From a person's page: opens the "Add a relative" sheet by keyboard and picks a kind. The sheet
+ * slides up, and a scripted click that lands while it still moves can miss the link.
+ */
+export const addRelative = async (page: Page, kind: string): Promise<void> => {
+  await page.getByRole('button', { name: 'Add a relative' }).press('Enter')
+  const link = page.getByRole('link', { name: kind })
+  await expect(link).toBeVisible()
+  await link.focus()
+  await page.keyboard.press('Enter')
+}
+
+/** Locks Tawi from the menu on Me. */
+export const lock = async (page: Page): Promise<void> => {
+  await go(page, '/me')
+  await chooseFromMenu(page, 'Lock Tawi')
+}
+
 export const reloadApp = async (page: Page): Promise<void> => {
   await page.reload()
   await unlockIfLocked(page)

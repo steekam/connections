@@ -1,6 +1,6 @@
 import axe from 'axe-core'
 import type { Page } from 'flashwright/test'
-import { personPath, seedFamily, openApp, reloadApp } from './family-data'
+import { chooseFromMenu, personPath, seedFamily, openApp, reloadApp } from './family-data'
 import { expect, test } from './fixtures'
 
 const ochieng = personPath('ochieng')
@@ -26,8 +26,9 @@ const pages = [
 ]
 
 const looks = [
-  { name: 'light', settings: {} },
-  { name: 'dark, biggest writing', settings: { theme: 'dark', textSize: 'biggest' } },
+  { name: 'light', settings: {}, target: 48 },
+  { name: 'dark, biggest writing', settings: { theme: 'dark', textSize: 'biggest' }, target: 48 },
+  { name: 'simple mode', settings: { simpleMode: true }, target: 56 },
 ]
 
 const use = (page: Page, settings: object) =>
@@ -47,26 +48,29 @@ const violations = async (page: Page) => {
   })
 }
 
-/** Everything a finger can press, smaller than 56 by 56 pixels. */
-const smallTargets = (page: Page) =>
-  page.evaluate(() => {
+/** Everything a finger can press, smaller than the minimum by the minimum: 48px, or 56px in Simple mode. */
+const smallTargets = (page: Page, minimum: number) =>
+  page.evaluate((minimum) => {
     const pressable = 'a[href], button, input, [role="switch"], [role="option"], [role="tab"]'
     return (
       [...document.querySelectorAll<HTMLElement>(pressable)]
         .map((element) => {
-          // A radio is pressed through its whole row.
-          const target = element.closest('.choice') ?? element.closest('.search-field-group')
+          // A radio or checkbox is pressed through its whole row.
+          const target =
+            element.closest('.choice') ??
+            element.closest('.check-row') ??
+            element.closest('.search-field-group')
           return { element, box: (target ?? element).getBoundingClientRect() }
         })
         // 1px boxes are the hidden inputs behind switches and radios.
         .filter(({ element, box }) => element.checkVisibility() && box.width > 1)
-        .filter(({ box }) => box.width < 55.5 || box.height < 55.5)
+        .filter(({ box }) => box.width < minimum - 0.5 || box.height < minimum - 0.5)
         .map(
           ({ element, box }) =>
             `${element.className} "${element.textContent}" ${box.width}x${box.height}`,
         )
     )
-  })
+  }, minimum)
 
 for (const look of looks) {
   test(`no axe violations or small targets: ${look.name}`, async ({ page }) => {
@@ -76,7 +80,7 @@ for (const look of looks) {
       await openApp(page, path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       expect(await violations(page), path).toEqual([])
-      expect(await smallTargets(page), path).toEqual([])
+      expect(await smallTargets(page, look.target), path).toEqual([])
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
       )
@@ -87,7 +91,7 @@ for (const look of looks) {
 
 test('the writing size is kept after closing the app', async ({ page }) => {
   await openApp(page, '/')
-  await page.getByRole('button', { name: 'Writing size' }).click()
+  await chooseFromMenu(page, 'Writing size')
   await page.getByRole('radio', { name: 'Biggest' }).click()
   await page.getByRole('button', { name: 'Done' }).click()
   await reloadApp(page)
@@ -114,7 +118,7 @@ for (const look of looks) {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       expect(await violations(page), path).toEqual([])
-      expect(await smallTargets(page), path).toEqual([])
+      expect(await smallTargets(page, look.target), path).toEqual([])
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
       )

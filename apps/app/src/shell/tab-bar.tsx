@@ -26,7 +26,12 @@ export const TabBar = (props: { current?: TabId }) => (
     </a>
     <For each={settings().simpleMode ? simpleTabs : tabs}>
       {(tab) => (
-        <a class="tab" href={tab.href} data-current={props.current === tab.id ? '' : undefined}>
+        <a
+          class="tab"
+          href={tab.href}
+          data-current={props.current === tab.id ? '' : undefined}
+          aria-current={props.current === tab.id ? 'true' : undefined}
+        >
           <span class="tab-icon">{tab.icon()}</span>
           <span class="tab-label">{tab.label}</span>
         </a>

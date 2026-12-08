@@ -92,9 +92,9 @@ export type SceneHousehold = Box & {
   band: number
 }
 
-/** Small text in the chart that is not a card: a generation, or "no marriage recorded". */
+/** Small text in the chart that is not a card: the name of a generation. */
 export type SceneLabel = {
-  kind: 'generation' | 'marriage'
+  kind: 'generation'
   x: number
   y: number
   /** One entry per line. */

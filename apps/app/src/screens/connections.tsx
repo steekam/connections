@@ -6,8 +6,7 @@ import { List, ListRow } from '../ui/list'
 const OtherFamiliesRow = lazy(() => import('./cross/connections-row'))
 
 export const Connections = () => (
-  <Screen title="Connections" parent="/" tab="connections">
-    <p>Choose what you want to know.</p>
+  <Screen title="Connections" parent="/" root tab="connections">
     <List>
       <ListRow
         href="/connections/finder"

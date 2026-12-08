@@ -7,7 +7,10 @@ export type Settings = {
   textSize: TextSize
   theme: Theme
   reducedMotion: boolean
-  /** Hides Connections and Search behind "Me" and opens Family as a list. */
+  /**
+   * The elder's profile: Atkinson Hyperlegible Next at 20px, 56px targets, words under icons, the
+   * chooser page for adding a relative, Connections and Search behind "Me", and Family as a list.
+   */
   simpleMode: boolean
 }
 
@@ -45,7 +48,7 @@ const read = (): Settings => {
   }
 }
 
-const apply = ({ textSize, theme, reducedMotion }: Settings): void => {
+const apply = ({ textSize, theme, reducedMotion, simpleMode }: Settings): void => {
   const root = globalThis.document?.documentElement
   if (!root) return
   const set = (name: string, value: string | null) =>
@@ -53,6 +56,7 @@ const apply = ({ textSize, theme, reducedMotion }: Settings): void => {
   set('data-text', textSize === 'base' ? null : textSize)
   set('data-theme', theme === 'system' ? null : theme)
   set('data-motion', reducedMotion ? 'reduced' : null)
+  set('data-simple', simpleMode ? '' : null)
 }
 
 let current = read()

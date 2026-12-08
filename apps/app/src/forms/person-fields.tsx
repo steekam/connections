@@ -29,11 +29,13 @@ export type PersonFieldsProps = {
   fold?: boolean
   /** The question above the sex choices; left out when the screen already knows. */
   askSex?: boolean
+  /** The form is for the person holding the phone: no "are they living", and "you" for "they". */
+  self?: boolean
 }
 
-const Folded = (props: ParentProps<{ fold: boolean; wrong: boolean }>) => (
+const Folded = (props: ParentProps<{ fold: boolean; wrong: boolean; self: boolean }>) => (
   <Show when={props.fold} fallback={props.children}>
-    <Disclosure label="More about them" open={props.wrong}>
+    <Disclosure label={props.self ? 'More about you' : 'More about them'} open={props.wrong}>
       {props.children}
     </Disclosure>
   </Show>
@@ -83,29 +85,35 @@ export const PersonFields = (props: PersonFieldsProps) => {
 
       <Show when={props.askSex !== false}>
         <ChoiceGroup<Sex>
-          legend="Woman or man?"
+          legend="Sex"
           value={props.draft.sex}
           onValueChange={(sex) => set({ sex })}
           choices={[
-            { value: 'female', label: 'Woman or girl' },
-            { value: 'male', label: 'Man or boy' },
+            { value: 'female', label: 'Female' },
+            { value: 'male', label: 'Male' },
             { value: 'intersex', label: 'Intersex' },
-            { value: 'unknown', label: 'Not said' },
+            { value: 'unknown', label: 'Not recorded' },
           ]}
         />
       </Show>
 
-      <Folded fold={props.fold === true} wrong={Boolean(props.errors.birth ?? props.errors.death)}>
-        <ChoiceGroup<LifeStatus>
-          legend="Are they living?"
-          value={props.draft.lifeStatus}
-          onValueChange={(lifeStatus) => set({ lifeStatus })}
-          choices={[
-            { value: 'living', label: 'Living' },
-            { value: 'deceased', label: 'Has died' },
-            { value: 'unknown', label: 'Not known' },
-          ]}
-        />
+      <Folded
+        fold={props.fold === true}
+        self={props.self === true}
+        wrong={Boolean(props.errors.birth ?? props.errors.death)}
+      >
+        <Show when={!props.self}>
+          <ChoiceGroup<LifeStatus>
+            legend="Living or deceased"
+            value={props.draft.lifeStatus}
+            onValueChange={(lifeStatus) => set({ lifeStatus })}
+            choices={[
+              { value: 'living', label: 'Living' },
+              { value: 'deceased', label: 'Deceased' },
+              { value: 'unknown', label: 'Not known' },
+            ]}
+          />
+        </Show>
         <DateFields
           label="Year born"
           value={props.draft.birth}
@@ -114,12 +122,12 @@ export const PersonFields = (props: PersonFieldsProps) => {
           onChange={(patch) => setDate('birth', patch)}
         />
         <TextField
-          label="Where they were born"
+          label={props.self ? 'Where you were born' : 'Where they were born'}
           autocomplete="off"
           defaultValue={first.birthPlace}
           onValueChange={(birthPlace) => set({ birthPlace })}
         />
-        <Show when={props.draft.lifeStatus === 'deceased'}>
+        <Show when={!props.self && props.draft.lifeStatus === 'deceased'}>
           <DateFields
             label="Year they died"
             value={props.draft.death}

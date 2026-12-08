@@ -11,7 +11,6 @@ import {
   ListRow,
   MenuIcon,
   PencilIcon,
-  PersonAvatar,
   SearchField,
   SettingSwitch,
   ShareIcon,
@@ -112,14 +111,8 @@ const Kit = () => {
         ]}
       />
       <List label="People">
-        <ListRow
-          href="/family/person/wanjiku"
-          title="Wanjiku"
-          detail="your mother"
-          leading={<PersonAvatar name="Wanjiku" tone="saffron" />}
-        />
+        <ListRow href="/family/person/wanjiku" title="Wanjiku" detail="your mother" />
       </List>
-      <PersonAvatar name="Kamau wa Njoroge" tone="leaf" large />
     </Screen>
   )
 }

@@ -1,6 +1,8 @@
 /*
   Copy of docs/brand/tokens.css ("Pindo"). Only the font family names differ:
   they match the self-hosted @fontsource-variable packages. App-only tokens live in base.css.
+  The default is the keeper's profile: 18px text and 48px targets. Simple mode (data-simple) is
+  the elder's: 20px text, 56px targets, Atkinson Hyperlegible Next.
 */
 
 :root {
@@ -53,32 +55,32 @@
 
   /* ---------- Type ---------- */
   --font-display: 'Archivo Variable', 'Arial Narrow', sans-serif;
-  --font-body:
-    'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible', system-ui, sans-serif;
-  --stretch-display: 112%;
+  /* The hooked letters Plex lacks (ɓ ɗ ƙ ƴ, ṣ) come from a small Noto Sans subset. */
+  --font-body: 'IBM Plex Sans Variable', 'Tawi Hooked Letters', system-ui, sans-serif;
+  --stretch-display: 100%;
 
-  /* Base is 20px. Ratio 1.25. Nothing an elder must read uses a step below --text-sm. */
-  --text-base-px: 20px;
+  /* Base is 18px. Nothing a person must read goes below --text-sm; --text-xs is for the dates on chart cards. */
   --text-scale: 1;
-  --text-xs: calc(16px * var(--text-scale)); /* print footers and legal only */
+  --text-xs: calc(16px * var(--text-scale));
   --text-sm: calc(18px * var(--text-scale));
-  --text-md: calc(20px * var(--text-scale)); /* body */
-  --text-lg: calc(25px * var(--text-scale));
-  --text-xl: calc(31px * var(--text-scale)); /* screen titles */
-  --text-2xl: calc(39px * var(--text-scale));
-  --text-3xl: calc(49px * var(--text-scale)); /* relationship reveal */
-  --text-4xl: calc(61px * var(--text-scale)); /* marketing hero */
+  --text-md: calc(18px * var(--text-scale)); /* body */
+  --text-lg: calc(20px * var(--text-scale)); /* section headings, in the body face */
+  --text-xl: calc(28px * var(--text-scale)); /* screen titles */
+  --text-2xl: calc(34px * var(--text-scale));
+  --text-3xl: calc(44px * var(--text-scale)); /* relationship reveal */
+  --text-4xl: calc(56px * var(--text-scale)); /* marketing hero */
 
-  --leading-tight: 1.14;
+  --leading-tight: 1.15;
   --leading-snug: 1.3;
-  --leading-body: 1.55;
-  --tracking-display: -0.012em;
+  --leading-body: 1.5;
+  --tracking-display: -0.01em;
   --tracking-caps: 0.04em;
   --weight-body: 400;
-  --weight-strong: 700;
-  --weight-display: 520;
+  --weight-medium: 500;
+  --weight-strong: 600; /* names, buttons, form labels */
+  --weight-display: 640;
   --weight-heading: 600;
-  --measure: 34em; /* ~65ch at body size */
+  --measure: 36em; /* ~65ch at body size */
 
   /* ---------- Spacing (4px grid) ---------- */
   --space-1: 4px;
@@ -91,11 +93,11 @@
   --space-8: 64px;
   --space-9: 96px;
 
-  --tap-min: 56px; /* minimum touch target */
-  --tap-gap: 12px; /* minimum gap between targets */
+  --tap-min: 48px; /* minimum touch target (56px in Simple mode) */
+  --tap-gap: 8px; /* minimum gap between targets (12px in Simple mode) */
+  --row-min: 64px; /* a list row */
   --gutter: 16px;
   --frame-band: 10px;
-  --band-height: 30px; /* the printed pindo, used along one edge only */
 
   /* ---------- Radius ---------- */
   --radius-sm: 4px; /* inputs, chips */
@@ -117,13 +119,42 @@
   --dur-reveal: 900ms; /* the one authored moment: "you are related" */
 }
 
-/* Elder text-size settings */
+/* Writing size. Normal is 18px; Bigger and Biggest give a body of 24px and 28px. */
 :root[data-text='bigger'] {
-  --text-scale: 1.2;
-} /* body 24px */
+  --text-scale: calc(24 / 18);
+}
 :root[data-text='biggest'] {
+  --text-scale: calc(28 / 18);
+}
+
+/*
+  Simple mode is the profile for an elder: Atkinson Hyperlegible Next, a body of 20px, 56px targets
+  with 12px between them, and words under every icon. Bigger and Biggest give 24px and 28px.
+*/
+:root[data-simple] {
+  --font-body:
+    'Plex Figures', 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible',
+    'IBM Plex Sans Variable', 'Tawi Hooked Letters', system-ui, sans-serif;
+  --text-xs: calc(16px * var(--text-scale));
+  --text-sm: calc(18px * var(--text-scale));
+  --text-md: calc(20px * var(--text-scale));
+  --text-lg: calc(25px * var(--text-scale));
+  --text-xl: calc(31px * var(--text-scale));
+  --text-2xl: calc(39px * var(--text-scale));
+  --text-3xl: calc(49px * var(--text-scale));
+  --text-4xl: calc(61px * var(--text-scale));
+  --leading-body: 1.55;
+  --weight-strong: 700;
+  --tap-min: 56px;
+  --tap-gap: 12px;
+  --row-min: 72px;
+}
+:root[data-simple][data-text='bigger'] {
+  --text-scale: 1.2;
+}
+:root[data-simple][data-text='biggest'] {
   --text-scale: 1.4;
-} /* body 28px */
+}
 
 /* ---------- Dark mode ---------- */
 @media (prefers-color-scheme: dark) {

@@ -1,7 +1,12 @@
-/* Tawi UI kit, Pindo: ink on cotton, thin rules, one dyed accent. Every target is at least --tap-min (56px). */
+/* Tawi UI kit, Pindo: ink on cotton, thin rules, one dyed accent. Every target is at least --tap-min (48px; 56px in Simple mode). */
 
 .icon {
   flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+:root[data-simple] .icon {
   width: 28px;
   height: 28px;
 }
@@ -22,8 +27,8 @@
   gap: var(--space-2);
   font-family: var(--font-display);
   font-stretch: var(--stretch-display);
-  font-weight: var(--weight-heading);
-  font-size: min(var(--text-lg), 30px);
+  font-weight: var(--weight-display);
+  font-size: 26px;
   letter-spacing: var(--tracking-display);
   line-height: 1;
 }
@@ -123,7 +128,7 @@
 
 .icon-button-caption {
   font-size: min(var(--text-sm), 21px);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
   line-height: 1.15;
 }
 
@@ -227,7 +232,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 60px;
+  min-height: calc(var(--tap-min) + 4px);
   padding-left: var(--space-4);
   border: 1.5px solid var(--color-border-strong);
   border-radius: var(--radius-md);
@@ -334,8 +339,6 @@
 .dialog-title {
   margin: 0;
   padding-top: var(--space-3);
-  font-family: var(--font-display);
-  font-stretch: var(--stretch-display);
   font-weight: var(--weight-heading);
   font-size: var(--text-lg);
   line-height: var(--leading-snug);
@@ -376,7 +379,7 @@
   min-height: var(--tap-min);
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-sm);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
   line-height: 1.3;
   text-decoration: none;
   cursor: pointer;
@@ -468,8 +471,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  min-height: 72px;
-  padding: var(--space-3) 0;
+  min-height: var(--row-min);
+  padding: var(--space-2) 0;
   border-bottom: 1px solid var(--color-border);
   text-decoration: none;
 }
@@ -520,7 +523,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  min-height: 64px;
+  min-height: var(--row-min);
   padding: var(--space-2) var(--space-4);
   border: 1.5px solid var(--color-control-border);
   border-radius: var(--radius-md);
@@ -566,7 +569,7 @@
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
   cursor: pointer;
 }
 
@@ -585,7 +588,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  min-height: 72px;
+  min-height: var(--row-min);
 }
 
 .setting-switch-text {
@@ -629,7 +632,7 @@
 
 .switch-thumb {
   position: absolute;
-  top: 12px;
+  top: calc((var(--tap-min) - 32px) / 2);
   left: 6px;
   width: 32px;
   height: 32px;
@@ -646,21 +649,47 @@
 /* ---------- Choice group (radios) ---------- */
 .choice-group-list {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: var(--tap-gap);
-  margin-top: var(--space-3);
+  margin-top: var(--space-2);
 }
 
 .choice {
   display: flex;
+  flex: 1 1 10rem;
   align-items: center;
-  gap: var(--space-4);
-  min-height: 72px;
-  padding: var(--space-3) var(--space-4);
+  gap: var(--space-3);
+  min-height: var(--tap-min);
+  padding: var(--space-2) var(--space-3);
   border: 1.5px solid var(--color-control-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--color-surface);
   cursor: pointer;
+}
+
+:root[data-simple] .choice-group-list {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  margin-top: var(--space-3);
+}
+
+:root[data-simple] .radio {
+  width: 32px;
+  height: 32px;
+  border-width: 3px;
+}
+
+:root[data-simple] .radio-dot {
+  width: 16px;
+  height: 16px;
+}
+
+:root[data-simple] .choice {
+  flex: none;
+  gap: var(--space-4);
+  min-height: var(--row-min);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
 }
 
 .choice:has([data-checked]) {
@@ -673,18 +702,18 @@
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  border: 3px solid var(--color-border-strong);
+  border: 2px solid var(--color-border-strong);
   border-radius: 50%;
   background: var(--color-surface);
   cursor: pointer;
 }
 
 .radio-dot {
-  width: 16px;
-  height: 16px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: var(--color-border-strong);
 }
@@ -714,50 +743,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-}
-
-/* ---------- Avatar ---------- */
-.avatar {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: 50%;
-  font-family: var(--font-display);
-  font-stretch: var(--stretch-display);
-  font-weight: var(--weight-heading);
-  font-size: 18px;
-  line-height: 1;
-}
-
-.avatar-large {
-  width: 80px;
-  height: 80px;
-  font-size: 28px;
-}
-
-.avatar-saffron {
-  border: 2px solid var(--color-accent);
-  color: var(--color-accent);
-}
-
-.avatar-mist {
-  background: var(--color-surface-sunk);
-  color: var(--color-text);
-}
-
-.avatar-leaf {
-  background: var(--color-surface-sunk);
-  color: var(--color-text);
-}
-
-.avatar-image {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 /* UI SDK centres the region; we only lift it above the action bar and tabs. */

@@ -30,7 +30,7 @@ export const cardSizes = ({ scale }: Metrics) => ({
   tag: Math.round(30 * scale),
   /** The label over a household's rule. */
   band: Math.round(34 * scale),
-  /** Room between partners when no marriage is recorded, for the words that say so. */
+  /** Room between partners when no marriage is recorded. */
   apart: Math.round(92 * scale),
   /** Room over the first row of a generation, for its label, when it cannot stand in a margin. */
   label: Math.round(26 * scale),
@@ -475,8 +475,6 @@ export const layoutChart = (model: ChartModel, metrics: Metrics): Scene => {
   const labels: SceneLabel[] = []
   const handled = new Set<string>()
   const lineHeight = Math.round(16 * metrics.scale)
-  const unmarried = (x: number, y: number, anchor: SceneLabel['anchor'], lines: string[]) =>
-    labels.push({ kind: 'marriage', x, y, lines, anchor })
 
   // A household's children hang from one rail, each on a short tick; its partners are joined
   // side by side.
@@ -512,10 +510,6 @@ export const layoutChart = (model: ChartModel, metrics: Metrics): Scene => {
         'H',
         b.x,
       ])
-      if (!link.married) {
-        const x = (a.x + a.width + b.x) / 2
-        unmarried(x, y - 10 - lineHeight, 'middle', ['no marriage', 'recorded'])
-      }
     }
   }
 
@@ -534,7 +528,6 @@ export const layoutChart = (model: ChartModel, metrics: Metrics): Scene => {
       'V',
       at.y,
     ])
-    if (!family.married) unmarried(x + 10, at.y - 12, 'start', ['no marriage recorded'])
   }
 
   /** Families on one row take turns at three heights, so their lines do not run together. */
@@ -548,12 +541,6 @@ export const layoutChart = (model: ChartModel, metrics: Metrics): Scene => {
     if (source.kind === 'couple' && source.familyId === family.id) {
       const y = a!.y + size.height / 2
       line(family.id, 'partner', tie, ['M', a!.x + a!.width, y, 'H', b!.x])
-      if (!family.married) {
-        unmarried((a!.x + a!.width + b!.x) / 2, y - 10 - lineHeight, 'middle', [
-          'no marriage',
-          'recorded',
-        ])
-      }
       start = { x: (a!.x + a!.width + b!.x) / 2, y }
     } else if (source.kind === 'household' && source.familyId === family.id) {
       const head = cardOf.get(family.parents.find((id) => blockOf.get(id) === source) ?? '')
@@ -684,14 +671,13 @@ export const layoutChart = (model: ChartModel, metrics: Metrics): Scene => {
   }
 }
 
-/** "Your generation", "Your children’s", "Ochieng’s generation". */
+/** "Parents", "Your generation", "Children", "Ochieng’s generation". */
 const generationName = (gen: number, focus: ChartPerson): string => {
-  const owner = focus.me ? 'Your' : `${focus.given}’s`
-  if (gen === 0) return `${owner} generation`
-  const kin = ['parents’', 'grandparents’', 'great-grandparents’']
-  const kids = ['children’s', 'grandchildren’s', 'great-grandchildren’s']
-  if (gen < 0) return `${owner} ${kin[-gen - 1] ?? `${-gen} generations up`}`
-  return `${owner} ${kids[gen - 1] ?? `${gen} generations down`}`
+  if (gen === 0) return focus.me ? 'Your generation' : `${focus.given}’s generation`
+  const kin = ['Parents', 'Grandparents', 'Great-grandparents']
+  const kids = ['Children', 'Grandchildren', 'Great-grandchildren']
+  if (gen < 0) return kin[-gen - 1] ?? `${-gen} generations up`
+  return kids[gen - 1] ?? `${gen} generations down`
 }
 
 /** One person, with places to add a parent, a partner and a child. */

@@ -1,4 +1,4 @@
-/* The header, action bar and tabs every screen shares. Home alone wears the night field and band. */
+/* The header, action bar and tabs every screen shares. Home alone wears the night field. */
 
 .screen {
   display: flex;
@@ -77,6 +77,10 @@
 
 .appbar-saved .icon-button-caption {
   font-weight: var(--weight-body);
+}
+
+.appbar-row .icon-button-caption {
+  font-weight: var(--weight-medium);
 }
 
 .appbar-title {
@@ -233,10 +237,11 @@
   align-items: center;
   justify-content: center;
   min-width: var(--tap-min);
-  min-height: 64px;
+  min-height: calc(var(--tap-min) + 8px);
   padding: var(--space-1) 2px;
   /* Capped like the header captions, so four words keep their space at the biggest size. */
   font-size: min(var(--text-sm), 21px);
+  font-weight: var(--weight-medium);
   line-height: 1.2;
   text-decoration: none;
 }
@@ -247,8 +252,13 @@
 }
 
 .tab[data-current] {
-  box-shadow: inset 0 4px var(--pd-ochre);
   font-weight: var(--weight-strong);
+}
+
+.tab[data-current] .tab-label {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
 }
 
 .tab:focus-visible {
@@ -328,7 +338,10 @@
 
   .tab[data-current] {
     background: var(--color-surface-sunk);
-    box-shadow: none;
+  }
+
+  .tab[data-current] .tab-label {
+    text-decoration: none;
   }
 
   .tab:hover {
@@ -346,5 +359,5 @@
 }
 
 .screen-fill h1 {
-  font-size: var(--text-lg);
+  font-size: calc(24px * var(--text-scale));
 }

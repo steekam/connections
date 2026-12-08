@@ -88,6 +88,16 @@ const screens = [
   '/recover',
 ]
 
+const tabRoots = [
+  '/family',
+  '/family/tree',
+  '/family/list',
+  '/search',
+  '/connections',
+  '/me',
+  '/me/security',
+]
+
 test('every screen has a title and a way back', async ({ page, problems }) => {
   // One unlock for each screen.
   test.slow()
@@ -95,7 +105,10 @@ test('every screen has a title and a way back', async ({ page, problems }) => {
     await openApp(page, path)
     await expect(page.getByRole('heading', { level: 1 }), path).toBeVisible()
     await expect(page.getByRole('heading', { name: 'We cannot find that page' }), path).toBeHidden()
-    await expect(page.getByRole('button', { name: 'Back', exact: true }), path).toBeVisible()
+    // The first screen of a tab shows the wordmark; every other screen has Back.
+    const back = page.getByRole('button', { name: 'Back', exact: true })
+    if (tabRoots.includes(path)) await expect(back, path).toHaveCount(0)
+    else await expect(back, path).toBeVisible()
   }
   // The server does not know the sealed test account, and "My phones" asks it.
   problems.splice(0, problems.length, ...problems.filter((text) => !text.includes('401')))

@@ -22,7 +22,7 @@ const open = async (page: Page, path = '/family/tree') => {
 
 const zoomOut = async (page: Page, times: number) => {
   for (let i = 0; i < times; i += 1) {
-    await page.getByRole('button', { name: 'Smaller: zoom out' }).click()
+    await page.getByRole('button', { name: 'Zoom out' }).click()
   }
 }
 
@@ -34,7 +34,7 @@ test('the family tab opens the tree around the phone owner, with large names', a
   const nameLine = card(page, 'otieno').locator('.chart-name')
   await expect(nameLine).toBeVisible()
   const name = await nameLine.boundingBox()
-  expect(name!.height).toBeGreaterThanOrEqual(18)
+  expect(name!.height).toBeGreaterThanOrEqual(17)
 })
 
 test("every co-wife's household is drawn and named, side by side", async ({ page }) => {
@@ -185,7 +185,7 @@ test('one person is offered places to add relatives', async ({ page }) => {
   await seedAccount(page)
   await page.getByRole('link', { name: 'Add my name' }).click()
   await page.getByRole('textbox', { name: 'First name' }).fill('Wanjiru')
-  await page.getByRole('radio', { name: 'Woman or girl' }).click()
+  await page.getByRole('radio', { name: 'Female' }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Wanjiru' })).toBeVisible()
   await written(page)

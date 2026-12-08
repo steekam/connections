@@ -8,13 +8,11 @@ import { useAnswer } from '../finder/client'
 import { familyWords } from '../finder/sentences'
 import { Screen } from '../shell/screen'
 import type { Family } from '../state/family'
-import { PersonAvatar } from '../ui/avatar'
 import { Button } from '../ui/button'
 import { EmptyState } from '../ui/empty-state'
 import { List, ListRow } from '../ui/list'
 import { SearchField } from '../ui/search-field'
 import { NeedsFamily } from './relations/needs-family'
-import { toneOf } from './person-row'
 
 const SHOWN = 30
 
@@ -32,9 +30,6 @@ const Results = (props: { family: Family; hits: SearchHit[]; label: string }) =>
           href={`/family/person/${id}`}
           title={nameOf(props.family.state, id)}
           detail={detail(props.family, id) || undefined}
-          leading={
-            <PersonAvatar name={nameOf(props.family.state, id)} tone={toneOf(props.family, id)} />
-          }
         />
       )}
     </For>
@@ -126,6 +121,7 @@ export const Search = () => (
       <Screen
         title="Find a relative"
         parent="/"
+        root
         tab="search"
         actions={
           <Button block href="/family/add">

@@ -1,14 +1,13 @@
 import type { JSX } from '@solidjs/web'
-import { createSignal, For, onSettled, Show, type ParentProps } from 'solid-js'
+import { For, onSettled, Show, type ParentProps } from 'solid-js'
 import { IconButton } from '../ui/icon-button'
-import { BackIcon, TextSizeIcon } from '../ui/icons'
+import { BackIcon } from '../ui/icons'
 import { Wordmark } from '../ui/mark'
 import type { MenuAction } from '../ui/menu'
 import { HeaderMenu } from './header-menu'
 import { hasNavigated, useBack } from './history'
 import { SaveStatusButton } from './save-status'
 import { TabBar, type TabId } from './tab-bar'
-import { TextSizeSheet } from './text-size'
 
 export type ScreenProps = ParentProps<{
   title: string
@@ -16,13 +15,15 @@ export type ScreenProps = ParentProps<{
   crumbs?: string[]
   /** Where Back goes when this screen was opened directly. Leave out on Home. */
   parent?: string
+  /** The first screen of a tab: it shows the wordmark, not Back. */
+  root?: boolean
   tab?: TabId
   /** Lines under the title, inside the header. */
   summary?: JSX.Element
   menu?: MenuAction[]
   /** One primary button and at most one quiet link (screens.md, rule 1). */
   actions?: JSX.Element
-  /** Home only: the night header with one printed band under it. */
+  /** Home only: the night header. */
   hero?: boolean
   /** The body takes all the room between header and footer, as the tree view's canvas does. */
   fill?: boolean
@@ -34,8 +35,8 @@ export type ScreenProps = ParentProps<{
  */
 export const Screen = (props: ScreenProps) => {
   const back = useBack()
-  const [sizeOpen, setSizeOpen] = createSignal(false)
   const isHome = () => props.parent === undefined
+  const hasBack = () => !isHome() && !props.root
   let heading: HTMLHeadingElement | undefined
   let footer: HTMLElement | undefined
 
@@ -63,7 +64,7 @@ export const Screen = (props: ScreenProps) => {
           <div class="appbar-inner">
             <div class="appbar-row">
               <Show
-                when={!isHome()}
+                when={hasBack()}
                 fallback={
                   <span class="appbar-brand">
                     <Wordmark />
@@ -80,15 +81,6 @@ export const Screen = (props: ScreenProps) => {
               </Show>
               <div class="appbar-tools">
                 <SaveStatusButton />
-                <Show when={isHome()}>
-                  <IconButton
-                    label="Writing size"
-                    caption="Writing"
-                    icon={<TextSizeIcon />}
-                    onClick={() => setSizeOpen(true)}
-                  />
-                  <TextSizeSheet open={sizeOpen()} onOpenChange={setSizeOpen} />
-                </Show>
                 <HeaderMenu extra={props.menu} />
               </div>
             </div>
@@ -105,9 +97,6 @@ export const Screen = (props: ScreenProps) => {
             </div>
           </div>
         </div>
-        <Show when={props.hero}>
-          <div class="band" aria-hidden="true" />
-        </Show>
       </header>
 
       <main class="screen-body">{props.children}</main>

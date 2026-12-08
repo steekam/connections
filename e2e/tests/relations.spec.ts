@@ -25,7 +25,7 @@ const shot = async (page: Page, name: string) => {
 test('search waits for two letters, then finds Ndũta by typing "nduta"', async ({ page }) => {
   await openApp(page, '/family/add/new')
   await page.getByRole('textbox', { name: 'First name' }).fill('Ndũta')
-  await page.getByRole('radio', { name: 'Woman or girl' }).click()
+  await page.getByRole('radio', { name: 'Female' }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: /Ndũta/ })).toBeVisible()
 

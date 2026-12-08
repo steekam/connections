@@ -1,5 +1,14 @@
 import type { Locator, Page } from 'flashwright/test'
-import { personPath, seedAccount, seedFamily, openApp, reloadApp, written } from './family-data'
+import {
+  addRelative,
+  chooseFromMenu,
+  personPath,
+  seedAccount,
+  seedFamily,
+  openApp,
+  reloadApp,
+  written,
+} from './family-data'
 import { expect, test } from './fixtures'
 
 // Exact, so that a name does not match "Add Ochieng’s wife" on the form still showing.
@@ -17,39 +26,14 @@ const addFirstPerson = async (page: Page, name: string, sex: string) => {
   await seedAccount(page)
   await page.getByRole('link', { name: 'Add my name' }).click()
   await typeFirstName(page, name)
-  await page.getByRole('radio', { name: sex }).click()
+  await page.getByRole('radio', { name: sex, exact: true }).click()
   await save(page)
   await expect(heading(page, name)).toBeVisible()
   await written(page)
 }
 
-/**
- * Chooses from the header menu with the keyboard. On phones the menu is a sheet that slides up,
- * and a scripted tap that lands while it still moves is ignored or drags it closed.
- */
-const chooseFromMenu = async (page: Page, name: string) => {
-  await page.getByRole('button', { name: 'Menu' }).press('Enter')
-  const items = page.getByRole('menuitem')
-  await expect(items.first()).toBeFocused()
-  const item = page.getByRole('menuitem', { name })
-  for (let i = (await items.count()) - 1; i > 0; i -= 1) {
-    if (await item.evaluate((element) => element === document.activeElement)) break
-    await page.keyboard.press('ArrowDown')
-  }
-  await expect(item).toBeFocused()
-  await page.keyboard.press('Enter')
-  // Wait for the sheet to leave, so that the next opening is not lost in it.
-  await expect(page.getByRole('menu')).toBeHidden()
-}
-
-/** From a person's page: Add a relative, then the kind of relative. */
-const startAdding = async (page: Page, kind: string) => {
-  await page.getByRole('link', { name: 'Add a relative' }).click()
-  await page.getByRole('link', { name: kind }).click()
-}
-
 test('a person is added, and is still there after closing the app', async ({ page }) => {
-  await addFirstPerson(page, 'Wanjiru', 'Woman or girl')
+  await addFirstPerson(page, 'Wanjiru', 'Female')
   await openApp(page, '/family/add')
   await page.getByRole('link', { name: 'Someone not linked to anyone yet' }).click()
   await typeFirstName(page, 'Kamau')
@@ -61,15 +45,15 @@ test('a person is added, and is still there after closing the app', async ({ pag
 })
 
 test('a second wife and her children, grouped under their mother', async ({ page }) => {
-  await addFirstPerson(page, 'Ochieng', 'Man or boy')
+  await addFirstPerson(page, 'Ochieng', 'Male')
 
-  await startAdding(page, 'A husband, wife or partner')
+  await addRelative(page, 'A husband, wife or partner')
   await expect(heading(page, 'Add Ochieng’s wife')).toBeVisible()
   await typeFirstName(page, 'Akoth')
   await save(page)
   await expect(page.getByText('Added Akoth as Ochieng’s wife.')).toBeVisible()
 
-  await startAdding(page, 'A husband, wife or partner')
+  await addRelative(page, 'A husband, wife or partner')
   await expect(heading(page, 'Add Ochieng’s second wife')).toBeVisible()
   await typeFirstName(page, 'Anyango')
   await save(page)
@@ -80,7 +64,7 @@ test('a second wife and her children, grouped under their mother', async ({ page
     ['Omondi', 'Anyango', 'second'],
     ['Achieng', 'Anyango', 'second'],
   ] as const) {
-    await startAdding(page, 'A child')
+    await addRelative(page, 'A child')
     await typeFirstName(page, child)
     await page.getByRole('radio', { name: `${mother} Ochieng’s ${which} wife` }).click()
     await save(page)
@@ -100,7 +84,7 @@ test('a second wife and her children, grouped under their mother', async ({ page
 test('Save pressed twice in a row adds one person, not two', async ({ page }) => {
   await seedFamily(page)
   await openApp(page, personPath('akoth'))
-  await startAdding(page, 'A brother or sister')
+  await addRelative(page, 'A brother or sister')
   await typeFirstName(page, 'Adhiambo')
   // Both submits happen before the form has been left, as a quick double tap would.
   await page.locator('form#task-form').evaluate((form: HTMLFormElement) => {
@@ -128,7 +112,7 @@ test('a date is changed to "about 1940", and the change can be undone', async ({
   await expect(page.getByText('Born April 1938', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Change details' }).click()
   await page.getByRole('textbox', { name: 'Year born' }).fill('1940')
-  await page.getByRole('switch', { name: 'About that year' }).click()
+  await page.getByRole('checkbox', { name: 'Approximate' }).check()
   // The month and day are already open, because April is recorded.
   await page.getByRole('textbox', { name: 'Month' }).fill('')
   await save(page)
@@ -174,9 +158,9 @@ test('remove and undo, then remove and bring back later', async ({ page }) => {
 })
 
 test('the last changes can be undone one after another from the menu', async ({ page }) => {
-  await addFirstPerson(page, 'Ochieng', 'Man or boy')
+  await addFirstPerson(page, 'Ochieng', 'Male')
   for (const name of ['Akoth', 'Anyango']) {
-    await startAdding(page, 'A husband, wife or partner')
+    await addRelative(page, 'A husband, wife or partner')
     await typeFirstName(page, name)
     await save(page)
     await expect(heading(page, 'Ochieng')).toBeVisible()
@@ -310,13 +294,13 @@ test('a family can be built with the keyboard alone', async ({ page, browserName
   await seedAccount(page)
   await tabTo(page.getByRole('link', { name: 'Add my name' }))
   await page.keyboard.press('Enter')
-  await expect(heading(page, 'Let’s start with you')).toBeVisible()
+  await expect(heading(page, 'Add your name')).toBeVisible()
   await tabTo(page.getByRole('textbox', { name: 'First name' }))
   await page.keyboard.type('Nyokabi')
   await page.keyboard.press('Enter')
   await expect(heading(page, 'Nyokabi')).toBeVisible()
 
-  await tabTo(page.getByRole('link', { name: 'Add a relative' }))
+  await tabTo(page.getByRole('button', { name: 'Add a relative' }))
   await page.keyboard.press('Enter')
   await tabTo(page.getByRole('link', { name: 'A child' }))
   await page.keyboard.press('Enter')

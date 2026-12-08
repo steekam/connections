@@ -38,7 +38,7 @@ const WaysPrompt = (props: { people: number }) => {
   return (
     <Show when={(noPage() || noPeople()) && !hidden()}>
       <section class="notice" aria-labelledby="recovery-title">
-        <h2 id="recovery-title">Keep a way back in</h2>
+        <h2 id="recovery-title">Save your recovery page</h2>
         <Show
           when={noPage()}
           fallback={
@@ -54,7 +54,7 @@ const WaysPrompt = (props: { people: number }) => {
           }
         >
           <p>Your recovery page is not saved. Without it, a lost phone can mean a lost record.</p>
-          <Button href="/recovery-kit">Make the page</Button>
+          <Button href="/recovery-kit">Save recovery page</Button>
         </Show>
         <Button
           variant="quiet"
@@ -100,7 +100,28 @@ const Dashboard = (props: { family: Family }) => {
             label="Find a relative"
             onSearch={(query) => navigate(`/search?q=${encodeURIComponent(query)}`)}
           />
-          <nav aria-label="Things to do">
+          <WaysPrompt people={people().length} />
+
+          <section class="home-section" aria-labelledby="lately-title">
+            <h2 id="lately-title">Recent people</h2>
+            <ul class="home-menu">
+              <For each={lately()}>
+                {(id) => (
+                  <li>
+                    <a href={`/family/person/${id}`}>
+                      <strong>{nameOf(props.family.state, id)}</strong>
+                      <span>{tieToMe(props.family, id)}</span>
+                    </a>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </section>
+        </div>
+
+        <div class="home-column">
+          <section class="home-section" aria-labelledby="next-title">
+            <h2 id="next-title">Next steps</h2>
             <ul class="home-menu">
               <Show when={toCheck() > 0}>
                 <li>
@@ -119,26 +140,6 @@ const Dashboard = (props: { family: Family }) => {
                     <a href={action.href}>
                       <strong>{action.title}</strong>
                       <span>{action.detail}</span>
-                    </a>
-                  </li>
-                )}
-              </For>
-            </ul>
-          </nav>
-        </div>
-
-        <div class="home-column">
-          <WaysPrompt people={people().length} />
-
-          <section class="home-section" aria-labelledby="lately-title">
-            <h2 id="lately-title">Lately in the family</h2>
-            <ul class="home-menu home-lately">
-              <For each={lately()}>
-                {(id) => (
-                  <li>
-                    <a href={`/family/person/${id}`}>
-                      <strong>{nameOf(props.family.state, id)}</strong>
-                      <span>{tieToMe(props.family, id)}</span>
                     </a>
                   </li>
                 )}

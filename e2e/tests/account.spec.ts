@@ -1,7 +1,7 @@
 /** Accounts: sign up, recovery page, lock and unlock, backup and restore, adding a phone. */
 import { randomBytes } from 'node:crypto'
 import type { Browser, Page } from 'flashwright/test'
-import { go } from './family-data'
+import { go, lock } from './family-data'
 import { expect, test } from './fixtures'
 import { fakeCamera } from './shared-family'
 
@@ -43,7 +43,7 @@ const signUp = async (page: Page, lock: 'password' | 'passkey' = 'password') => 
   await page.getByRole('switch', { name: 'I have printed or saved this page' }).click()
   await done.click()
 
-  await heading(page, 'Let’s start with you')
+  await heading(page, 'Add your name')
   await expect(page.getByLabel('First name')).toHaveValue('Amina')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: /Amina/ })).toBeVisible()
@@ -55,9 +55,8 @@ const keptOnServer = (page: Page) =>
   expect(page.getByRole('button', { name: 'Saved everywhere' })).toBeVisible({ timeout: 30_000 })
 
 const lockAndUnlock = async (page: Page, unlock: () => Promise<void>) => {
-  await go(page, '/me')
   // By keyboard: the "Added" message may still be over the bottom of the screen.
-  await page.getByRole('button', { name: 'Lock Tawi' }).press('Enter')
+  await lock(page)
   await heading(page, 'Open Tawi')
   await expect(page.getByText('Amina')).toBeHidden()
   await unlock()

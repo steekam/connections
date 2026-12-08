@@ -2,17 +2,18 @@ import { useNavigate } from '@solidjs/router'
 import { personDetails, removeRecord, tombstone, type PersonId } from '@tawi/domain'
 import { createMemo, For, lazy, onSettled, Show } from 'solid-js'
 import { tieToMe } from '../finder/client'
-import { lifeYears, momentLine } from '../data/format'
+import { momentLine } from '../data/format'
 import { openIssues, peopleInIssue, relativeGroups } from '../data/relatives'
 import { nameOf, shortName } from '../data/words'
 import { Screen } from '../shell/screen'
 import { change, setMe, stamp, visit, type Family } from '../state/family'
-import { PersonAvatar } from '../ui/avatar'
+import { settings } from '../state/settings'
 import { Button } from '../ui/button'
 import { List, ListRow } from '../ui/list'
 import type { MenuAction } from '../ui/menu'
 import { WithPerson } from './guards'
-import { PersonRow, toneOf } from './person-row'
+import { PersonRow } from './person-row'
+import { AddRelativeButton } from './relative-choices'
 import { ReviewCard } from './review-card'
 
 const OtherFamilies = lazy(() => import('./cross/person-links'))
@@ -24,7 +25,7 @@ const facts = (family: Family, id: PersonId): string[] => {
     person.lifeStatus === 'living'
       ? 'Living'
       : person.lifeStatus === 'deceased' && !details.death.date && !details.death.place
-        ? 'Has died'
+        ? 'Deceased'
         : ''
   const otherNames = Object.entries(person.names)
     .filter(([nameId]) => nameId !== person.primaryNameId)
@@ -82,35 +83,32 @@ const PersonScreen = (props: { id: PersonId; family: Family }) => {
       tab="family"
       menu={menu()}
       summary={
-        <Show when={tie() || lifeYears(personDetails(state(), props.id))}>
-          <p class="summary">
-            {[tie(), lifeYears(personDetails(state(), props.id))].filter(Boolean).join(' · ')}
-          </p>
+        <Show when={tie()}>
+          <p class="summary">{tie()}</p>
         </Show>
       }
       actions={
-        <>
-          <Button block href={`${base()}/add-relative`}>
-            Add a relative
-          </Button>
+        <Show when={settings().simpleMode}>
+          <AddRelativeButton id={props.id} family={props.family} block variant="primary" />
           <Button variant="quiet" href={`${base()}/edit`}>
             Change details
           </Button>
-        </>
+        </Show>
       }
     >
-      <div class="portrait">
-        <PersonAvatar
-          name={nameOf(state(), props.id)}
-          tone={toneOf(props.family, props.id)}
-          large
-        />
-        <ul class="facts">
-          <For each={facts(props.family, props.id)} fallback={<li>No dates or places yet.</li>}>
-            {(fact) => <li>{fact}</li>}
-          </For>
-        </ul>
-      </div>
+      <ul class="facts">
+        <For each={facts(props.family, props.id)} fallback={<li>No dates or places yet.</li>}>
+          {(fact) => <li>{fact}</li>}
+        </For>
+      </ul>
+      <Show when={!settings().simpleMode}>
+        <div class="button-row">
+          <AddRelativeButton id={props.id} family={props.family} />
+          <Button variant="secondary" href={`${base()}/edit`}>
+            Change details
+          </Button>
+        </div>
+      </Show>
 
       <Show when={issues().length > 0}>
         <section class="section" aria-labelledby="check-title">

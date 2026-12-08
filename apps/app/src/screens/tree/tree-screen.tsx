@@ -229,6 +229,7 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
       fill
       title={props.family.state.meta.title}
       parent="/"
+      root={props.focusId === home()}
       tab="family"
       summary={
         <>
@@ -249,25 +250,29 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
         <div class="tree-tools">
           <IconButton
             label="Find a person"
+            title="Find a person"
             caption="Find"
             icon={<SearchIcon />}
             onClick={() => setFinding(true)}
           />
           <IconButton
             label={meId() ? 'Back to me' : 'Back to start'}
-            caption={meId() ? 'Me' : 'Start'}
+            title={meId() ? 'Back to me' : 'Back to start'}
+            caption={meId() ? 'My place' : 'Start'}
             icon={<CentreIcon />}
             onClick={backToMe}
           />
           <IconButton
-            label="Smaller: zoom out"
-            caption="Smaller"
+            label="Zoom out"
+            title="Zoom out"
+            caption="Zoom out"
             icon={<MinusIcon />}
             onClick={() => zoom(0.8)}
           />
           <IconButton
-            label="Bigger: zoom in"
-            caption="Bigger"
+            label="Zoom in"
+            title="Zoom in"
+            caption="Zoom in"
             icon={<PlusIcon />}
             onClick={() => zoom(1.25)}
           />

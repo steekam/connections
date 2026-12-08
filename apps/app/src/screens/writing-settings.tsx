@@ -17,6 +17,12 @@ export const WritingSettings = () => (
       </Button>
     }
   >
+    <SettingSwitch
+      label="Simple mode"
+      hint="Larger writing and buttons, words under every button, and your family as a list."
+      checked={settings().simpleMode}
+      onCheckedChange={(simpleMode) => updateSettings({ simpleMode })}
+    />
     <TextSizeChoices />
     <ChoiceGroup<Theme>
       legend="Light or dark"
@@ -29,12 +35,6 @@ export const WritingSettings = () => (
       ]}
     />
     <div class="settings-switches">
-      <SettingSwitch
-        label="Simple mode"
-        hint="Shows your family as a list and hides extra pages."
-        checked={settings().simpleMode}
-        onCheckedChange={(simpleMode) => updateSettings({ simpleMode })}
-      />
       <SettingSwitch
         label="Less movement"
         hint="Stops things sliding and fading."
