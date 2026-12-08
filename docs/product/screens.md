@@ -94,7 +94,8 @@ Format: **Purpose** · **Key elements** · **Primary action** · **Empty / error
 ### 5. Tree view (graph)
 - **Purpose:** See the shape of the family.
 - **Key elements:** Pan/zoom canvas centred on a focus person; person cards (photo, name, years); partnership connectors showing each partnership as its own joining bar, children hanging from the bar of their two parents, or from a single parent if there is no partnership; line style per parent type (solid biological, dashed adopted/step/foster, dotted unknown); "Centre on me" button; generation depth control (± generations); toggle to "List".
-- **Primary:** Tap a person → Person page.
+- **Primary:** Tap a person → they are selected, with labelled add buttons around the card (parent, partner, sibling, child, or "Child with <partner>" for each of several partners) and a panel: "Open page", "Edit", "Focus on this branch". Wide windows keep the panel at the right, with "Add a relative" and the add form in it; a phone uses a bar and a sheet, and the chart shows where the new person will land.
+- **Also:** Tap a marriage diamond → "Add a child" of that couple. "Focus on this branch" shows two generations up and three down, with "Show everyone" to leave. A member who may only look sees no add or edit controls. Keys: Enter selects, P, C, S and R add, Escape lets go.
 - **Empty:** One person → ghost cards "Add mother", "Add father", "Add partner", "Add child" around them.
 - **Error:** Tree too big to draw on this phone → draws 3 generations around focus with "Show more" at edges.
 - **Elder:** Never the default in Simple mode. Plus/minus buttons for zoom besides pinch.
