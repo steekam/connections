@@ -160,7 +160,10 @@ const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => 
 
   /** The card that must not move when the chart is drawn again. */
   let anchor: string = props.focusId
-  /** The new person's card takes the focus once it is drawn. */
+  /**
+   * The card to focus once the chart is next drawn: the new person's, or the one a cancelled form
+   * was about. Focusing sooner is lost when the redraw reorders the cards.
+   */
   let landing: PersonId | undefined
   const cardOf = (scene: Scene, id: string) => scene.cards.find((card) => card.id === id)
   const focusCard = (id: string | undefined) =>
@@ -312,10 +315,9 @@ const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => 
   }
 
   const cancelAdding = () => {
-    const from = current()?.id
+    landing = current()?.id
     setAdding(undefined)
     setFollow('selected')
-    focusCard(from)
   }
 
   const added = (id: PersonId, another: boolean) => {
