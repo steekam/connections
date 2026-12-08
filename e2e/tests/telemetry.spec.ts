@@ -1,6 +1,7 @@
 /** Telemetry: a trace id follows an action to the server's log, and activity goes only when asked. */
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
+import { go } from './family-data'
 import { expect, test } from './fixtures'
 
 // The dev server colours its output.
@@ -55,7 +56,8 @@ test('feedback carries the recent activity only when the box is ticked', async (
     await page.getByRole('link', { name: 'Recent activity' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Recent activity' })).toBeVisible()
     await expect(page.getByRole('list', { name: 'Recent activity' })).toBeVisible()
-    await page.goto('/feedback')
+    // Inside the app: a reload within a quarter of a second drops what was not yet saved.
+    await go(page, '/feedback')
     const box = page.getByRole('checkbox', { name: /Include my recent activity/ })
     await expect(box).not.toBeChecked()
     if (tick) {
