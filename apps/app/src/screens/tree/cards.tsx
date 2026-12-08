@@ -4,6 +4,7 @@ import type {
   ChartPerson,
   SceneCard,
   SceneHousehold,
+  SceneKnot,
   SceneLabel,
   SceneLine,
 } from '../../chart/types'
@@ -18,6 +19,23 @@ const fit = (text: string, width: number, weight: number, size: number): string 
   let cut = text
   while (cut.length > 1 && pen.measureText(`${cut}…`).width > width) cut = cut.slice(0, -1)
   return `${cut.trimEnd()}…`
+}
+
+/** Breaks text into at most `rows` lines, at spaces where it can; only the last may be cut. */
+const wrap = (text: string, width: number, weight: number, size: number, rows: number) => {
+  pen.font = `${weight} ${size}px ${getComputedStyle(document.body).fontFamily}`
+  const over = (part: string) => pen.measureText(part).width > width
+  const lines: string[] = []
+  let rest = text
+  while (lines.length < rows - 1 && over(rest)) {
+    let end = rest.length - 1
+    while (end > 1 && over(rest.slice(0, end))) end -= 1
+    const space = rest.lastIndexOf(' ', end)
+    const at = space > 0 ? space : end
+    lines.push(rest.slice(0, at))
+    rest = rest.slice(at).trimStart()
+  }
+  return rest ? [...lines, fit(rest, width, weight, size)] : lines
 }
 
 export const Household = (props: {
@@ -82,8 +100,11 @@ export const Note = (props: { label: SceneLabel; scale: number }) => (
   </text>
 )
 
-export const Line = (props: { line: SceneLine }) => (
-  <g aria-hidden="true">
+export const Line = (props: { line: SceneLine; lit?: boolean }) => (
+  <g
+    class={{ 'chart-lit': props.lit === true, 'chart-dim': props.lit === false }}
+    aria-hidden="true"
+  >
     <Show
       when={props.line.kind === 'partner'}
       fallback={<path class={`chart-line chart-line-${props.line.tie}`} d={props.line.d} />}
@@ -94,13 +115,28 @@ export const Line = (props: { line: SceneLine }) => (
   </g>
 )
 
+/** The diamond on a couple's line: filled when married, hollow when no marriage is recorded. */
+export const Knot = (props: { knot: SceneKnot; active: boolean }) => (
+  <path
+    class={[
+      'chart-knot',
+      { 'chart-knot-loose': !props.knot.married, 'chart-knot-active': props.active },
+    ]}
+    d={`M ${props.knot.x} ${props.knot.y - 8} l 6 8 l -6 8 l -6 -8 z`}
+    aria-hidden="true"
+  />
+)
+
 export type PersonCardProps = {
   card: SceneCard
   person: ChartPerson
   scale: number
   /** The one card Tab reaches; the arrow keys move from it. */
   active: boolean
-  onOpen: () => void
+  selected: boolean
+  /** Under an add button: faded, and it takes no taps. */
+  covered: boolean
+  onSelect: () => void
   onFocus: (element: SVGElement) => void
   onExpand: () => void
 }
@@ -120,56 +156,68 @@ export const PersonCard = (props: PersonCardProps) => {
       pen.measureText(props.person.years).width > width
         ? props.person.years.replaceAll('about ', 'c. ')
         : props.person.years
+    const names = wrap(given, width, 600, nameSize * scale, 2)
+    const extra = [me ? 'You' : '', rest].filter(Boolean).join(' · ')
     return [
-      { text: fit(given, width, 600, nameSize * scale), kind: 'name', size: nameSize },
-      {
-        text: fit(
-          [me ? 'You' : '', rest].filter(Boolean).join(' · '),
-          width,
-          400,
-          otherSize * scale,
-        ),
+      ...names.map((text) => ({ text, kind: 'name', size: nameSize })),
+      ...wrap(extra, width, 400, otherSize * scale, 3 - names.length).map((text) => ({
+        text,
         kind: 'rest',
         size: otherSize,
-      },
+      })),
       { text: fit(years, width, 400, otherSize * scale), kind: 'years', size: otherSize },
     ].filter((line) => line.text)
   })
   /** The text sits in the middle of the card, whatever the number of lines. */
-  const baseline = (at: number) => ((98 - lines().length * 25) / 2 + 19 + at * 25) * s()
+  const baseline = (at: number) => {
+    const row = lines().length > 3 ? 22 : 25
+    return ((98 - lines().length * row) / 2 + row * 0.76 + at * row) * s()
+  }
 
   return (
-    <g>
-      <a
+    <g class={{ 'chart-covered': props.covered }}>
+      <g
         class="chart-card"
+        role="button"
         data-person={props.card.id}
         data-me={props.person.me ? '' : undefined}
         data-focus={props.person.focus ? '' : undefined}
         data-head={props.card.head ? '' : undefined}
         data-dead={props.person.deceased ? '' : undefined}
-        href={`/family/person/${props.card.id}`}
         tabindex={props.active ? 0 : -1}
-        aria-label={`${props.person.spoken} Open their page.`}
-        onClick={(event: MouseEvent) => {
-          if (event.metaKey || event.ctrlKey || event.shiftKey) return
+        aria-label={props.person.spoken}
+        aria-pressed={props.selected ? 'true' : 'false'}
+        onClick={() => props.onSelect()}
+        onKeyDown={(event: KeyboardEvent) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return
           event.preventDefault()
-          props.onOpen()
+          props.onSelect()
         }}
-        onFocus={(event: FocusEvent) => props.onFocus(event.currentTarget as unknown as SVGElement)}
+        onFocus={(event: FocusEvent) => props.onFocus(event.currentTarget as SVGElement)}
       >
+        <Show when={props.selected}>
+          <rect
+            class="chart-ring"
+            x={props.card.x - 4}
+            y={props.card.y - 4}
+            width={props.card.width + 8}
+            height={props.card.height + 8}
+            rx="6"
+          />
+        </Show>
         <rect
           class="chart-card-box"
           x={props.card.x}
           y={props.card.y}
           width={props.card.width}
           height={props.card.height}
-          rx="2"
+          rx="4"
         />
         <For each={lines()}>
           {(line, at) => (
             <text
               class={`chart-${line.kind}`}
-              x={props.card.x + props.card.width / 2}
+              x={props.card.x + 12 * s()}
               y={props.card.y + baseline(at())}
               font-size={`${line.size * s()}px`}
             >
@@ -199,7 +247,7 @@ export const PersonCard = (props: PersonCardProps) => {
             </>
           )}
         </Show>
-      </a>
+      </g>
       <Show when={props.card.moreBox}>
         {(box) => (
           <g
@@ -225,6 +273,38 @@ export const PersonCard = (props: PersonCardProps) => {
           </g>
         )}
       </Show>
+    </g>
+  )
+}
+
+/** Where someone not yet saved will stand. */
+export const NewCard = (props: { card: SceneCard; label: string; scale: number }) => {
+  const lines = () =>
+    wrap(props.label, props.card.width - 24 * props.scale, 600, 18 * props.scale, 2)
+  return (
+    <g class="chart-new" data-new="" aria-hidden="true">
+      <rect
+        x={props.card.x}
+        y={props.card.y}
+        width={props.card.width}
+        height={props.card.height}
+        rx="4"
+      />
+      <For each={lines()}>
+        {(text, at) => (
+          <text
+            x={props.card.x + props.card.width / 2}
+            y={
+              props.card.y +
+              props.card.height / 2 +
+              (at() - (lines().length - 1) / 2) * 24 * props.scale
+            }
+            font-size={`${18 * props.scale}px`}
+          >
+            {text}
+          </text>
+        )}
+      </For>
     </g>
   )
 }

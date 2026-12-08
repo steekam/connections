@@ -3,6 +3,8 @@ import type { Box, ChartModel, Scene, SceneHousehold } from '../../chart/types'
 
 export type View = { x: number; y: number; k: number }
 export type Size = { width: number; height: number }
+/** The edges of the window that a panel covers. */
+export type Inset = { right: number; bottom: number }
 
 export const MAX_ZOOM = 2
 const MIN_ZOOM = 0.4
@@ -134,6 +136,22 @@ export const reveal = (view: View, box: Box, size: Size, margin = 16): View => {
     k: view.k,
     x: along(view.x, box.x, box.width, size.width),
     y: along(view.y, box.y, box.height, size.height),
+  }
+}
+
+/**
+ * Puts the new person's place in the middle of the clear part of the window, along with the person
+ * they are added to when both fit at a readable size.
+ */
+export const placeView = (view: View, place: Box, from: Box, size: Size): View => {
+  const both = hull([place, from])
+  const fit = Math.min((size.width - 2 * EDGE) / both.width, (size.height - 2 * EDGE) / both.height)
+  const k = fit >= 0.65 ? Math.min(view.k, fit) : view.k
+  const box = fit >= 0.65 ? both : place
+  return {
+    k,
+    x: size.width / 2 - (box.x + box.width / 2) * k,
+    y: size.height / 2 - (box.y + box.height / 2) * k,
   }
 }
 

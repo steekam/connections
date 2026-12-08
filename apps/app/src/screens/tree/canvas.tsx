@@ -1,12 +1,17 @@
 /**
  * The window onto the chart: drag to move, two fingers or the wheel with Ctrl to zoom, arrow keys
  * to go from relative to relative. Moving changes one transform; nothing is redrawn by hand.
+ * Over the chart sit the buttons that add relatives: around the selected card, and on the
+ * marriage diamonds.
  */
-import { createSignal, createUniqueId, For, onSettled, Show } from 'solid-js'
+import { createMemo, createSignal, createUniqueId, For, onSettled, Show } from 'solid-js'
 import { neighbour, type Direction } from '../../chart/keys'
-import type { ChartModel, Scene, SceneCard } from '../../chart/types'
-import { GhostCard, Household, Line, Note, PersonCard, UnknownCard } from './cards'
-import { reveal, zoomAt, type Size, type View } from './viewport'
+import type { Box, ChartModel, Scene, SceneCard } from '../../chart/types'
+import { PlusIcon } from '../../ui/icons'
+import type { Adding } from './adding'
+import { GhostCard, Household, Knot, Line, NewCard, Note, PersonCard, UnknownCard } from './cards'
+import { coveredBoxes, overlap, pointsAround, type Point } from './points'
+import { reveal, zoomAt, type Inset, type Size, type View } from './viewport'
 
 export type CanvasProps = {
   model: ChartModel
@@ -14,11 +19,26 @@ export type CanvasProps = {
   scale: number
   view: View
   size: Size
+  /** What the panel of the selected person covers. */
+  inset: Inset
+  selected: string | undefined
+  /** The family of the chosen marriage diamond. */
+  knot: string | undefined
+  /** The card standing in for the person being added. */
+  standIn: string | undefined
+  /** Narrow screens write the captions of the side buttons under them. */
+  narrow: boolean
+  mayAdd: boolean
+  adding: boolean
+  marriagesOf: (id: string) => { partner: Adding['id']; name: string }[]
   onView: (change: (view: View) => View) => void
   onSize: (size: Size) => void
-  onOpen: (id: string) => void
+  /** A card was tapped, or the background (`undefined`). */
+  onSelect: (id: string | undefined) => void
+  onKnot: (familyId: string) => void
   onExpand: (id: string) => void
-  onAdd: (relative: 'parent' | 'partner' | 'child') => void
+  onAdd: (adding: Adding) => void
+  onEscape: () => void
   onHome: () => void
 }
 
@@ -32,16 +52,106 @@ const ARROWS: Record<string, Direction> = {
   ArrowRight: 'right',
 }
 
+const LETTERS: Record<string, Adding['relative']> = {
+  p: 'parent',
+  c: 'child',
+  s: 'sibling',
+  r: 'partner',
+}
+
+/** Below this zoom the add buttons would bury the chart. */
+const BUTTONS_FROM = 0.6
+
 export const Canvas = (props: CanvasProps) => {
   const help = createUniqueId()
   let frame!: HTMLDivElement
   const [chosen, setChosen] = createSignal<string | undefined>()
   const people = () => new Map(props.model.people.map((person) => [person.id, person]))
-  /** The card Tab reaches: the last one visited, else the person in focus. */
+  /** The card Tab reaches: the selected one, the last one visited, else the person in focus. */
   const active = () => {
-    const id = chosen()
+    const id = props.selected ?? chosen()
     return id && people().has(id) ? id : props.model.focusId
   }
+
+  const screen = (box: Box): Box => ({
+    x: box.x * props.view.k + props.view.x,
+    y: box.y * props.view.k + props.view.y,
+    width: box.width * props.view.k,
+    height: box.height * props.view.k,
+  })
+  const at = (point: { x: number; y: number }) => screen({ ...point, width: 0, height: 0 })
+  const clear = (): Size => ({
+    width: props.size.width - props.inset.right,
+    height: props.size.height - props.inset.bottom,
+  })
+  const buttons = () => props.mayAdd && !props.adding && props.view.k >= BUTTONS_FROM
+  const parentsOf = (familyId: string) =>
+    props.model.families.find((family) => family.id === familyId)?.parents ?? []
+  const couple = (familyId: string) =>
+    parentsOf(familyId)
+      .map((id) => people().get(id)?.given)
+      .join(' and ')
+
+  const points = createMemo((): Point[] => {
+    if (!buttons()) return []
+    const id = props.selected
+    const card = id && props.scene.cards.find((c) => c.id === id)
+    if (card) {
+      const foot = screen(card.moreBox ?? card)
+      const marriages = props.marriagesOf(card.id).map(({ partner, name }) => {
+        const family = props.model.families.find(
+          (f) => f.parents.includes(card.id) && f.parents.includes(partner),
+        )
+        const knot = family && props.scene.knots.find((k) => k.familyId === family.id)
+        return { partner, name, ...(knot ? { at: at(knot) } : {}) }
+      })
+      return pointsAround(
+        { card: screen(card), foot: foot.y + foot.height, window: clear() },
+        card.id as Adding['id'],
+        people().get(card.id)?.given ?? '',
+        marriages,
+        props.narrow,
+      )
+    }
+    const knot = props.scene.knots.find((k) => k.familyId === props.knot)
+    if (!knot) return []
+    const [a, b] = parentsOf(knot.familyId) as Adding['id'][]
+    const place = at(knot)
+    return [
+      {
+        key: 'couple-child',
+        adding: { relative: 'child', id: a!, otherParent: b! },
+        x: place.x,
+        y: place.y + 36,
+        side: 'bottom',
+        caption: 'Child',
+        label: `Add a child of ${couple(knot.familyId)}`,
+      },
+    ]
+  })
+
+  const covered = createMemo(() => {
+    const under = points().flatMap((point) => coveredBoxes(point, props.narrow))
+    return new Set(
+      props.scene.cards
+        .filter((card) => card.id && card.id !== props.selected)
+        .filter((card) => under.some((box) => overlap(box, screen(card))))
+        .map((card) => card.id),
+    )
+  })
+
+  /** The families of the selected person or couple, whose lines stand out. */
+  const touched = createMemo(() => {
+    const id = props.selected
+    if (id) {
+      return new Set(
+        props.model.families
+          .filter((f) => f.parents.includes(id) || f.children.some((child) => child.id === id))
+          .map((f) => f.id),
+      )
+    }
+    return props.knot ? new Set([props.knot]) : undefined
+  })
 
   const zoom = (factor: number, px = props.size.width / 2, py = props.size.height / 2) =>
     props.onView((view) => zoomAt(view, factor, px, py, props.scene, props.size))
@@ -50,7 +160,16 @@ export const Canvas = (props: CanvasProps) => {
 
   const show = (id: string) => {
     const card = props.scene.cards.find((c) => c.id === id)
-    if (card) props.onView((view) => reveal(view, card, props.size))
+    if (card) props.onView((view) => reveal(view, card, clear()))
+  }
+  /** A diamond reached with the keyboard off the screen is brought onto it. */
+  const seek = (el: Element, at: { x: number; y: number }) => {
+    if (!el.matches(':focus-visible')) return
+    props.onView((view) => {
+      const half = 28 / view.k
+      const box = { x: at.x - half, y: at.y - half, width: 2 * half, height: 2 * half }
+      return reveal(view, box, clear(), 0)
+    })
   }
   const element = (id: string) => frame.querySelector<SVGElement>(`[data-person="${id}"]`)
   const go = (id: string) => {
@@ -65,7 +184,21 @@ export const Canvas = (props: CanvasProps) => {
     if (direction) {
       event.preventDefault()
       const next = neighbour(props.model, props.scene, active(), direction)
-      if (next) go(next)
+      if (!next || next === props.standIn) return
+      go(next)
+      // The selection travels with the focus.
+      if (props.selected) props.onSelect(next)
+      return
+    }
+    if (event.key === 'Escape') {
+      props.onEscape()
+      return
+    }
+    const relative = LETTERS[event.key.toLowerCase()]
+    if (relative) {
+      if (!props.mayAdd || props.adding) return
+      event.preventDefault()
+      props.onAdd({ relative, id: active() as Adding['id'] })
       return
     }
     if (event.key === '+' || event.key === '=') zoom(1.25)
@@ -158,6 +291,12 @@ export const Canvas = (props: CanvasProps) => {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      onClick={(event: MouseEvent) => {
+        const target = event.target as Element
+        if (!target.closest('[data-person], .chart-more, .chart-ghost, button')) {
+          props.onSelect(undefined)
+        }
+      }}
       // WebKit would start dragging a link itself and cancel the pointer.
       onDragStart={(event: DragEvent) => event.preventDefault()}
       onKeyDown={onKeyDown}
@@ -167,8 +306,13 @@ export const Canvas = (props: CanvasProps) => {
       }}
     >
       <p class="visually-hidden" id={help}>
-        Use the arrow keys to go from one relative to another, Enter to open their page, plus and
-        minus to zoom. The List view shows the same family as a list.
+        Use the arrow keys to go from one relative to another, Enter to select one, Escape to let
+        go, plus and minus to zoom.
+        <Show when={props.mayAdd}>
+          {' '}
+          Press P to add a parent, C a child, S a brother or sister, R a partner.
+        </Show>{' '}
+        The List view shows the same family as a list.
       </p>
       <svg
         class="tree-chart"
@@ -191,7 +335,12 @@ export const Canvas = (props: CanvasProps) => {
               />
             )}
           </For>
-          <For each={props.scene.lines}>{(line) => <Line line={line} />}</For>
+          <For each={props.scene.lines}>
+            {(line) => <Line line={line} lit={touched()?.has(line.familyId)} />}
+          </For>
+          <For each={props.scene.knots}>
+            {(knot) => <Knot knot={knot} active={props.knot === knot.familyId} />}
+          </For>
           <For each={props.scene.labels}>
             {(label) => <Note label={label} scale={props.scale} />}
           </For>
@@ -205,40 +354,91 @@ export const Canvas = (props: CanvasProps) => {
                     fallback={<UnknownCard card={card()} scale={props.scale} />}
                   >
                     {(relative) => (
-                      <GhostCard
-                        card={card()}
-                        scale={props.scale}
-                        href={`/family/person/${props.model.focusId}/add/${relative()}`}
-                        onOpen={() => props.onAdd(relative())}
-                      />
+                      <Show when={props.mayAdd}>
+                        <GhostCard
+                          card={card()}
+                          scale={props.scale}
+                          href={`/family/person/${props.model.focusId}/add/${relative()}`}
+                          onOpen={() =>
+                            props.onAdd({
+                              relative: relative(),
+                              id: props.model.focusId as Adding['id'],
+                            })
+                          }
+                        />
+                      </Show>
                     )}
                   </Show>
                 }
               >
                 {(person) => (
-                  <PersonCard
-                    card={card()}
-                    person={person()}
-                    scale={props.scale}
-                    active={active() === card().id}
-                    onOpen={() => props.onOpen(card().id)}
-                    onExpand={() => {
-                      const id = card().id
-                      setChosen(id)
-                      props.onExpand(id)
-                    }}
-                    onFocus={(el) => {
-                      setChosen(card().id)
-                      // Only the keyboard moves the chart; a tap must stay where it landed.
-                      if (el.matches(':focus-visible')) show(card().id)
-                    }}
-                  />
+                  <Show
+                    when={card().id !== props.standIn}
+                    fallback={<NewCard card={card()} label={person().given} scale={props.scale} />}
+                  >
+                    <PersonCard
+                      card={card()}
+                      person={person()}
+                      scale={props.scale}
+                      active={active() === card().id}
+                      selected={props.selected === card().id}
+                      covered={covered().has(card().id)}
+                      onSelect={() => props.onSelect(card().id)}
+                      onExpand={() => {
+                        const id = card().id
+                        setChosen(id)
+                        props.onExpand(id)
+                      }}
+                      onFocus={(el) => {
+                        setChosen(card().id)
+                        // Only the keyboard moves the chart; a tap must stay where it landed.
+                        // The screen itself keeps the selected card clear of its panel.
+                        if (el.matches(':focus-visible') && props.selected !== card().id) {
+                          show(card().id)
+                        }
+                      }}
+                    />
+                  </Show>
                 )}
               </Show>
             )}
           </For>
         </g>
       </svg>
+      <Show when={buttons()}>
+        <For each={props.scene.knots} keyed={(k) => k.familyId}>
+          {(knot) => (
+            <button
+              type="button"
+              class="tree-knot"
+              style={{ left: `${at(knot()).x}px`, top: `${at(knot()).y}px` }}
+              tabindex={parentsOf(knot().familyId).includes(active()) ? 0 : -1}
+              aria-label={`${knot().married ? 'Marriage' : 'Couple'} of ${couple(knot().familyId)}`}
+              aria-pressed={props.knot === knot().familyId ? 'true' : 'false'}
+              onClick={() => props.onKnot(knot().familyId)}
+              onFocus={(event) => seek(event.currentTarget, knot())}
+            />
+          )}
+        </For>
+      </Show>
+      <For each={points()} keyed={(p) => p.key}>
+        {(point) => (
+          <button
+            type="button"
+            class={`tree-point tree-point-${point().side}`}
+            style={{ left: `${point().x}px`, top: `${point().y}px` }}
+            aria-label={point().label}
+            onClick={() => props.onAdd(point().adding)}
+          >
+            <span class="tree-point-dot" aria-hidden="true">
+              <PlusIcon />
+            </span>
+            <span class="tree-point-caption" aria-hidden="true">
+              {point().caption}
+            </span>
+          </button>
+        )}
+      </For>
     </div>
   )
 }

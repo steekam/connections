@@ -61,6 +61,64 @@
   outline: none;
 }
 
+.chart-card text {
+  text-anchor: start;
+}
+
+/* Under an add button: seen, but it must not take the tap meant for the button. */
+.chart-covered {
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+.chart-ring {
+  fill: none;
+  stroke: color-mix(in srgb, var(--pd-ochre) 55%, transparent);
+  stroke-width: 4;
+}
+
+.chart-card[aria-pressed='true'] .chart-card-box {
+  stroke: var(--color-accent);
+  stroke-width: 2.5;
+}
+
+.chart-new rect {
+  fill: color-mix(in srgb, var(--color-primary) 8%, var(--color-bg));
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  stroke-dasharray: 8 6;
+}
+
+.chart-new text {
+  fill: var(--color-primary);
+  font-weight: var(--weight-strong);
+  dominant-baseline: central;
+}
+
+.chart-knot {
+  fill: var(--line-partner);
+  stroke: var(--line-partner);
+  stroke-width: 1.5;
+}
+
+.chart-knot-loose {
+  fill: var(--color-bg);
+}
+
+.chart-knot-active {
+  stroke: color-mix(in srgb, var(--pd-ochre) 70%, transparent);
+  stroke-width: 6;
+  paint-order: stroke;
+}
+
+.chart-lit .chart-line {
+  stroke-width: 2.5;
+}
+
+.chart-dim {
+  opacity: 0.25;
+}
+
 .chart-card-box {
   fill: var(--color-surface);
   stroke: var(--color-control-border);
@@ -333,4 +391,299 @@
 
 .screen-fill .screen-actions-inner {
   padding-block: 0;
+}
+
+.tree-knot,
+.tree-point {
+  position: absolute;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  cursor: pointer;
+  translate: -50% -50%;
+}
+
+.tree-knot {
+  border-radius: 50%;
+}
+
+.tree-knot:focus-visible {
+  outline: 3px solid var(--color-focus);
+}
+
+.tree-point-dot {
+  position: absolute;
+  inset: calc(50% - 16px);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  box-shadow: var(--shadow-1);
+  animation: tree-pop var(--dur-base) var(--ease-out);
+}
+
+.tree-point-dot .icon {
+  width: 18px;
+  height: 18px;
+}
+
+@keyframes tree-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+.tree-point:hover .tree-point-dot {
+  background: var(--color-primary-hover);
+}
+
+.tree-point:focus-visible {
+  outline: none;
+}
+
+.tree-point:focus-visible .tree-point-dot {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.tree-point-caption {
+  position: absolute;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* Words sit outward from the card: 20px from the middle of the dot. */
+.tree-point-top .tree-point-caption {
+  bottom: calc(50% + 20px);
+  left: 50%;
+  translate: -50% 0;
+}
+
+.tree-point-bottom .tree-point-caption {
+  top: calc(50% + 20px);
+  left: 50%;
+  translate: -50% 0;
+}
+
+.tree-point-left .tree-point-caption,
+.tree-point-edge-right .tree-point-caption {
+  top: 50%;
+  right: calc(50% + 20px);
+  translate: 0 -50%;
+}
+
+.tree-point-right .tree-point-caption,
+.tree-point-edge-left .tree-point-caption {
+  top: 50%;
+  left: calc(50% + 20px);
+  translate: 0 -50%;
+}
+
+.tree-point-edge-right .tree-point-caption::after {
+  content: ' →';
+}
+
+.tree-point-edge-left .tree-point-caption::before {
+  content: '← ';
+}
+
+/* On a phone the side captions go under their dots, so they never run off the screen. */
+@media (max-width: 899px) {
+  .tree-point-left .tree-point-caption,
+  .tree-point-right .tree-point-caption {
+    top: calc(50% + 20px);
+    right: auto;
+    left: 50%;
+    translate: -50% 0;
+  }
+}
+
+.tree-panel {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: 100%;
+  padding: var(--space-3) var(--gutter);
+  overflow-y: auto;
+  border-top: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-2);
+}
+
+/* The form takes the lower part of a phone; the new person's place shows above it. */
+.tree-panel-form {
+  height: 62%;
+  padding-bottom: 0;
+}
+
+.tree-panel-side {
+  top: 0;
+  left: auto;
+  width: 360px;
+  height: auto;
+  padding: var(--space-4) var(--space-5);
+  border-top: 0;
+  border-left: 1px solid var(--color-border);
+  box-shadow: none;
+}
+
+.tree-panel-side.tree-panel-form {
+  padding-bottom: 0;
+}
+
+.tree-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.tree-panel-title {
+  font-family: var(--font-body);
+  font-size: var(--text-lg);
+}
+
+.tree-add > .tree-panel-title {
+  margin-bottom: var(--space-4);
+}
+
+.tree-panel-title[tabindex='-1']:focus {
+  outline: none;
+}
+
+.tree-panel-line {
+  color: var(--color-text-muted);
+}
+
+.tree-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tap-gap);
+}
+
+.tree-panel-actions .button {
+  flex: 1 1 auto;
+  padding-inline: var(--space-3);
+}
+
+.tree-panel-heading {
+  margin-top: var(--space-4);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+}
+
+.tree-rows button,
+.tree-rows a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tree-rows button:hover,
+.tree-rows a:hover {
+  background: var(--color-hover);
+}
+
+.tree-rows .icon {
+  flex: none;
+  color: var(--color-primary);
+}
+
+.tree-rows .tree-panel-line {
+  margin-left: auto;
+}
+
+.tree-add-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tap-gap);
+  margin-inline: calc(-1 * var(--gutter));
+  padding: var(--space-3) var(--gutter);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.tree-panel-side .tree-add-actions {
+  margin-inline: calc(-1 * var(--space-5));
+  padding-inline: var(--space-5);
+}
+
+/* On a phone the three buttons share two rows, to leave the form room. */
+.tree-panel:not(.tree-panel-side) .tree-add-actions {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.tree-panel:not(.tree-panel-side) .tree-add-actions .button {
+  flex: 1 1 auto;
+  width: auto;
+  padding-inline: var(--space-3);
+}
+
+.tree-branch {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  left: var(--space-2);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  margin-inline: auto;
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+
+.tree-branch .button {
+  flex: none;
+}
+
+.tree-key-knot {
+  width: 10px;
+  height: 10px;
+  margin-inline: 9px;
+  flex: none;
+  border: 1.5px solid var(--line-partner);
+  background: var(--line-partner);
+  rotate: 45deg;
+}
+
+.tree-key-knot-loose {
+  background: var(--color-bg);
+}
+
+.tree-tools[hidden] {
+  display: none;
 }

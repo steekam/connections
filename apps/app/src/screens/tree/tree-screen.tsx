@@ -1,21 +1,24 @@
 /**
  * The tree view (screens.md, 5): the family drawn around one person, a few generations up and
- * down. Tapping a card opens that person; the buttons below find, centre and zoom.
+ * down. Tapping a card selects that person: buttons to add their relatives appear around it, and
+ * their panel offers their page and their branch. The buttons below find, centre and zoom.
  */
-import { useNavigate, useParams } from '@solidjs/router'
-import { personDetails, type PersonId } from '@tawi/domain'
+import { useNavigate, useParams, useSearchParams } from '@solidjs/router'
+import { indexTree, personDetails, type PersonId } from '@tawi/domain'
 import { createEffect, createMemo, createSignal, For, onSettled, Show } from 'solid-js'
 import { tieToMe } from '../../finder/client'
 import { chartModel } from '../../chart/model'
 import { DEFAULT_LIMIT } from '../../chart/neighbourhood'
 import type { ChartModel, Scene } from '../../chart/types'
 import { lifeYears } from '../../data/format'
-import { nameOf } from '../../data/words'
+import { nameOf, shortName } from '../../data/words'
 import { Screen } from '../../shell/screen'
 import { ViewSwitch } from '../../shell/view-switch'
-import type { Family } from '../../state/family'
+import { mayChange, type Family } from '../../state/family'
+import { saveStatus } from '../../state/save-status'
 import { settings, type TextSize } from '../../state/settings'
 import { timing } from '../../support/telemetry'
+import { Button } from '../../ui/button'
 import { ChoiceGroup } from '../../ui/choice-group'
 import { Sheet, SheetClose } from '../../ui/dialog'
 import { IconButton } from '../../ui/icon-button'
@@ -25,14 +28,19 @@ import { WithFamily } from '../guards'
 import { startingPerson } from '../list'
 import { PersonFinder } from '../person-picker'
 import { familyMenu } from '../family-menu'
+import { draft, partnersOf, type Adding } from './adding'
 import { Canvas } from './canvas'
 import { layout } from './layout-client'
+import { AddPanel, CouplePanel, PersonPanel, type Couple } from './panel'
 import {
   fitZoom,
   houseView,
   openingView,
+  placeView,
+  reveal,
   surroundings,
   zoomAt,
+  type Inset,
   type Size,
   type View,
 } from './viewport'
@@ -45,21 +53,48 @@ type Depth = '1' | '2' | '3' | '4'
 const [depth, setDepth] = createSignal<Depth>('2')
 
 /** What was opened and where the chart stood, so that Back returns to the same sight. */
-const memory = new Map<string, { expanded: PersonId[]; view?: View }>()
+const memory = new Map<string, { expanded: PersonId[]; view?: View; selected?: PersonId }>()
+
+/** A branch is two generations up and three down. */
+const BRANCH = { up: 2, down: 3 }
+
+type Chart = { model: ChartModel; standIn?: PersonId; open: PersonId[] }
+
+const media = (query: string) => {
+  const list = window.matchMedia(query)
+  const [matches, setMatches] = createSignal(list.matches)
+  onSettled(() => {
+    const change = () => setMatches(list.matches)
+    list.addEventListener('change', change)
+    return () => list.removeEventListener('change', change)
+  })
+  return matches
+}
 
 const still = () =>
   settings().reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-const Tree = (props: { focusId: PersonId; family: Family }) => {
+const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => {
   const navigate = useNavigate()
   const treeRequested = performance.now()
   let opened = false
-  const saved = memory.get(props.focusId)
+  const place = `${props.focusId}${props.branch ? '?branch' : ''}`
+  const saved = memory.get(place)
   const [expanded, setExpanded] = createSignal<PersonId[]>(saved?.expanded ?? [])
   /** Where the person has put the chart. Until they move it, the opening view applies. */
   const [moved, setMoved] = createSignal<View | undefined>(saved?.view)
   const [size, setSize] = createSignal<Size | undefined>()
-  const [drawn, setDrawn] = createSignal<{ model: ChartModel; scene: Scene } | undefined>()
+  const [drawn, setDrawn] = createSignal<(Chart & { scene: Scene }) | undefined>()
+  const [selected, setSelected] = createSignal<PersonId | undefined>(saved?.selected)
+  /** The family of the marriage diamond that was tapped. */
+  const [knot, setKnot] = createSignal<string | undefined>()
+  /** A new object for each form, so that "Save and add another" starts an empty one. */
+  const [adding, setAdding] = createSignal<Adding | undefined>()
+  const [inset, setInset] = createSignal<Inset>({ right: 0, bottom: 0 })
+  /** What the chart keeps in the clear while panels open, until a finger moves it. */
+  const [follow, setFollow] = createSignal<'selected' | 'standIn' | undefined>()
+  const [announcement, setAnnouncement] = createSignal('')
+  const desktop = media('(min-width: 900px)')
   const [finding, setFinding] = createSignal(false)
   const [choosingDepth, setChoosingDepth] = createSignal(false)
   const [keying, setKeying] = createSignal(false)
@@ -70,15 +105,39 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
   const meId = () => props.family.device.meId
   const home = () => startingPerson(props.family)
 
-  const model = createMemo(() =>
-    chartModel(props.family.state, props.family.index, {
-      focusId: props.focusId,
-      meId: meId(),
-      up: Number(depth()),
-      down: Number(depth()),
-      expanded: expanded(),
-    }),
-  )
+  const mayAdd = createMemo(() => {
+    // Who may change a shared family is not a signal: ask again when the family or sync moves.
+    void props.family
+    saveStatus()
+    return mayChange()
+  })
+  const person = () => {
+    const id = selected()
+    return id && props.family.index.person(id) ? id : undefined
+  }
+
+  const ahead = createMemo(() => {
+    const next = adding()
+    return next && draft(props.family, next)
+  })
+  const model = createMemo((): Chart => {
+    const next = ahead()
+    const state = next?.state ?? props.family.state
+    const index = next ? indexTree(next.state) : props.family.index
+    const around = (open: PersonId[]) =>
+      chartModel(state, index, {
+        focusId: props.focusId,
+        meId: meId(),
+        ...(props.branch ? BRANCH : { up: Number(depth()), down: Number(depth()) }),
+        branch: props.branch,
+        expanded: [...expanded(), ...open],
+      })
+    const chart = around([])
+    if (!next) return { model: chart, open: [] }
+    return chart.people.some((p) => p.id === next.id)
+      ? { model: chart, standIn: next.id, open: [] }
+      : { model: around(next.open), standIn: next.id, open: next.open }
+  })
 
   const opening = ({ scene, model }: { scene: Scene; model: ChartModel }, window: Size) =>
     openingView(scene, window, surroundings(scene, model, props.focusId))
@@ -96,13 +155,21 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
 
   /** The card that must not move when the chart is drawn again. */
   let anchor: string = props.focusId
+  /** The new person's card takes the focus once it is drawn. */
+  let landing: PersonId | undefined
   const cardOf = (scene: Scene, id: string) => scene.cards.find((card) => card.id === id)
+  const focusCard = (id: string | undefined) =>
+    requestAnimationFrame(() =>
+      document
+        .querySelector<SVGElement>(`.chart-card[data-person="${id}"]`)
+        ?.focus({ preventScroll: true }),
+    )
 
   createEffect(
-    () => ({ model: model(), scale: scale(), wide: wide() }),
-    ({ model, scale, wide }) => {
+    () => ({ chart: model(), scale: scale(), wide: wide() }),
+    ({ chart, scale, wide }) => {
       let stale = false
-      void layout(model, { scale, wide }).then(({ scene, ms }) => {
+      void layout(chart.model, { scale, wide }).then(({ scene, ms }) => {
         if (stale) return
         const shown = drawn()?.scene
         const before = shown && cardOf(shown, anchor)
@@ -117,7 +184,11 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
         }
         // Read by the tests and the performance report.
         document.documentElement.dataset['chartMs'] = ms.toFixed(1)
-        setDrawn({ model, scene })
+        setDrawn({ ...chart, scene })
+        if (landing && cardOf(scene, landing)) {
+          focusCard(landing)
+          landing = undefined
+        }
         if (!opened) {
           opened = true
           timing('open_tree', performance.now() - treeRequested)
@@ -148,19 +219,146 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
     frame = requestAnimationFrame(step)
   }
 
+  createEffect(
+    () => ({ follow: follow(), chart: drawn(), inset: inset(), size: size(), id: person() }),
+    ({ follow, chart, inset, size, id }) => {
+      const now = view()
+      if (!follow || !chart || !size || !now) return
+      const room = { width: size.width - inset.right, height: size.height - inset.bottom }
+      if (follow === 'standIn') {
+        const spot = chart.standIn && cardOf(chart.scene, chart.standIn)
+        const from = cardOf(chart.scene, anchor)
+        if (spot && from) glide(placeView(now, spot, from, room))
+        return
+      }
+      const card = id && cardOf(chart.scene, id)
+      if (!card) return
+      // Room for the add buttons around the card.
+      const x = (mayAdd() ? (desktop() ? 140 : 96) : 8) / now.k
+      const y = (mayAdd() ? 72 : 8) / now.k
+      const around = {
+        x: card.x - x,
+        y: card.y - y,
+        width: card.width + 2 * x,
+        height: card.height + 2 * y,
+      }
+      glide(reveal(now, around, room, 0))
+    },
+  )
+
+  /** Holds the chart where it is, closer when it is too far out to work on `id`. */
+  const hold = (id: string) => {
+    const from = view()
+    const chart = drawn()
+    const card = chart && cardOf(chart.scene, id)
+    if (!from) return
+    if (!card || from.k >= 0.8) {
+      setMoved(from)
+      return
+    }
+    setMoved({
+      k: 1,
+      x: from.x + (card.x + card.width / 2) * (from.k - 1),
+      y: from.y + (card.y + card.height / 2) * (from.k - 1),
+    })
+  }
+
+  const letGo = () => {
+    setSelected(undefined)
+    setKnot(undefined)
+    setFollow(undefined)
+    setAnnouncement('')
+  }
+
+  /** A tap on a card selects it, a second tap or one on the background lets go. */
+  const select = (id: string | undefined) => {
+    if (adding()) return
+    if (id === undefined || id === selected()) return letGo()
+    anchor = id
+    hold(id)
+    setKnot(undefined)
+    setSelected(id as PersonId)
+    setFollow('selected')
+    setAnnouncement(`${nameOf(props.family.state, id as PersonId)} selected.`)
+  }
+
+  const chooseKnot = (familyId: string) => {
+    if (adding()) return
+    const same = knot() === familyId
+    letGo()
+    if (!same) setKnot(familyId)
+  }
+  const couple = (): Couple | undefined => {
+    const family = drawn()?.model.families.find((f) => f.id === knot())
+    const [a, b] = (family?.parents ?? []) as PersonId[]
+    if (!family || !a || !b) return undefined
+    return { a, b, married: family.married, children: family.children.length }
+  }
+
+  const startAdding = (next: Adding) => {
+    if (!mayAdd()) return
+    anchor = next.id
+    hold(next.id)
+    setKnot(undefined)
+    setSelected(next.id)
+    setAdding({ ...next })
+    setFollow('standIn')
+    setAnnouncement('')
+  }
+
+  const cancelAdding = () => {
+    const from = adding()?.id
+    setAdding(undefined)
+    setFollow('selected')
+    focusCard(from)
+  }
+
+  const added = (id: PersonId, another: boolean) => {
+    const from = adding()
+    if (!from) return
+    // Keep the new person in sight when the chart would not have reached them.
+    const open = drawn()?.open ?? []
+    if (open.length > 0) setExpanded((all) => [...all, ...open])
+    if (another) {
+      setAdding({ ...from })
+      return
+    }
+    landing = id
+    setAdding(undefined)
+    setSelected(id)
+    setFollow('selected')
+  }
+
+  const escape = () => {
+    if (adding()) return cancelAdding()
+    const from = selected()
+    letGo()
+    focusCard(from)
+  }
+
+  const showEveryone = () =>
+    navigate(props.focusId === home() ? '/family/tree' : `/family/tree/${props.focusId}`)
+  const focusBranch = () => {
+    const id = person()!
+    if (props.branch && id === props.focusId) showEveryone()
+    else navigate(`/family/tree/${id}?branch=1`)
+  }
+
   const zoom = (factor: number) => {
     const chart = drawn()
     const window = size()
     if (!chart || !window) return
+    setFollow(undefined)
     move((now) => zoomAt(now, factor, window.width / 2, window.height / 2, chart.scene, window))
   }
 
   const backToMe = () => {
-    if (props.focusId !== home()) {
+    if (props.focusId !== home() || props.branch) {
       memory.delete(home())
       navigate('/family/tree')
       return
     }
+    if (!adding()) letGo()
     backToFocus()
   }
 
@@ -170,7 +368,7 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
     if (!link) return
     setFinding(false)
     memory.clear()
-    if (link.pathname.endsWith(props.focusId)) backToFocus()
+    if (link.pathname.endsWith(props.focusId) && !props.branch) backToFocus()
   }
 
   const backToFocus = () => {
@@ -185,6 +383,7 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
     const window = size()
     if (!chart || !window) return
     const k = Math.min(1, fitZoom(chart.scene, window))
+    setFollow(undefined)
     glide({
       k,
       x: (window.width - chart.scene.width * k) / 2,
@@ -198,6 +397,7 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
     const window = size()
     if (!chart || !window) return
     const house = chart.scene.households.find((h) => h.familyId === familyId)
+    setFollow(undefined)
     if (house) glide(houseView(house, window))
     else showAll()
   }
@@ -215,7 +415,7 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
 
   onSettled(() => () => {
     cancelAnimationFrame(frame)
-    memory.set(props.focusId, { expanded: expanded(), view: moved() })
+    memory.set(place, { expanded: expanded(), view: moved(), selected: selected() })
   })
 
   const around = () => {
@@ -223,13 +423,20 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
     return [`Around ${nameOf(props.family.state, props.focusId)}`, tie].filter(Boolean).join(' · ')
   }
   const generations = () => (depth() === '1' ? '1 generation' : `${depth()} generations`)
+  /** A phone gives the whole screen to the form and the place the new person will take. */
+  const crowded = () => adding() !== undefined && !desktop()
+  const marriagesOf = (id: string) =>
+    partnersOf(props.family, id as PersonId).map((partner) => ({
+      partner,
+      name: shortName(props.family.state, partner),
+    }))
 
   return (
     <Screen
       fill
       title={props.family.state.meta.title}
       parent="/"
-      root={props.focusId === home()}
+      root={props.focusId === home() && !props.branch}
       tab="family"
       summary={
         <>
@@ -240,14 +447,16 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
         </>
       }
       menu={[
-        { label: 'Add someone', href: '/family/add' },
+        ...(mayAdd() ? [{ label: 'Add someone', href: '/family/add' }] : []),
         { label: 'Show the whole tree', onSelect: showAll },
-        { label: 'Generations shown', onSelect: () => setChoosingDepth(true) },
+        ...(props.branch
+          ? []
+          : [{ label: 'Generations shown', onSelect: () => setChoosingDepth(true) }]),
         { label: 'What the lines mean', onSelect: () => setKeying(true) },
         ...familyMenu,
       ]}
       actions={
-        <div class="tree-tools">
+        <div class="tree-tools" hidden={crowded()}>
           <IconButton
             label="Find a person"
             title="Find a person"
@@ -279,7 +488,7 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
         </div>
       }
     >
-      <Show when={houses().length > 1 && !wide()}>
+      <Show when={houses().length > 1 && !wide() && !crowded()}>
         <div class="tree-houses" role="group" aria-label="Jump to a house">
           <For each={houses()} keyed={(h) => h.familyId}>
             {(house) => (
@@ -315,8 +524,16 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
         <Show when={!drawn()}>
           <p class="tree-waiting">Drawing your family…</p>
         </Show>
+        <Show when={props.branch}>
+          <div class="tree-branch">
+            <p>Showing {shortName(props.family.state, props.focusId)}’s branch</p>
+            <Button variant="quiet" onClick={showEveryone}>
+              Show everyone
+            </Button>
+          </div>
+        </Show>
         <Canvas
-          model={drawn()?.model ?? model()}
+          model={drawn()?.model ?? model().model}
           scene={
             drawn()?.scene ?? {
               width: 1,
@@ -328,22 +545,85 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
               knots: [],
             }
           }
+          inset={inset()}
+          selected={person()}
+          knot={knot()}
+          standIn={drawn()?.standIn}
+          narrow={!desktop()}
+          mayAdd={mayAdd()}
+          adding={adding() !== undefined}
+          marriagesOf={marriagesOf}
           scale={scale()}
           view={view() ?? { x: 0, y: 0, k: 1 }}
           size={size() ?? { width: 0, height: 0 }}
           onSize={setSize}
           onView={(change) => {
             cancelAnimationFrame(frame)
+            setFollow(undefined)
             move(change)
           }}
-          onOpen={(id) => navigate(`/family/person/${id}`)}
-          onAdd={(relative) => navigate(`/family/person/${props.focusId}/add/${relative}`)}
+          onSelect={select}
+          onKnot={chooseKnot}
+          onAdd={startAdding}
+          onEscape={escape}
           onExpand={(id) => {
             anchor = id
             setExpanded((all) => [...all, id as PersonId])
           }}
           onHome={backToMe}
         />
+        <Show
+          when={adding()}
+          keyed
+          fallback={
+            <Show
+              when={person()}
+              fallback={
+                <Show when={couple()}>
+                  {(pair) => (
+                    <CouplePanel
+                      family={props.family}
+                      couple={pair()}
+                      wide={desktop()}
+                      mayAdd={mayAdd()}
+                      onInset={setInset}
+                      onClose={escape}
+                      onAdd={startAdding}
+                    />
+                  )}
+                </Show>
+              }
+            >
+              {(id) => (
+                <PersonPanel
+                  family={props.family}
+                  id={id()}
+                  wide={desktop()}
+                  mayAdd={mayAdd()}
+                  focused={props.branch && id() === props.focusId}
+                  onFocus={focusBranch}
+                  onInset={setInset}
+                  onClose={escape}
+                  onAdd={startAdding}
+                />
+              )}
+            </Show>
+          }
+        >
+          {(next) => (
+            <AddPanel
+              family={props.family}
+              adding={next}
+              wide={desktop()}
+              onInset={setInset}
+              onCancel={cancelAdding}
+              onAdded={added}
+            />
+          )}
+        </Show>
+        <p class="visually-hidden" role="status">
+          {announcement()}
+        </p>
       </div>
       <Show when={drawn()?.model.capped}>
         <p class="note tree-note">
@@ -387,6 +667,12 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
           <li>
             <span class="tree-key-line tree-key-unmarried" /> no marriage recorded
           </li>
+          <li>
+            <span class="tree-key-knot" /> married: tap it to add their child
+          </li>
+          <li>
+            <span class="tree-key-knot tree-key-knot-loose" /> a couple with no marriage recorded
+          </li>
         </ul>
         <SheetClose>Close</SheetClose>
       </Sheet>
@@ -410,6 +696,7 @@ const Tree = (props: { focusId: PersonId; family: Family }) => {
 
 export default function TreeScreen() {
   const params = useParams()
+  const [query] = useSearchParams()
 
   return (
     <WithFamily>
@@ -418,9 +705,15 @@ export default function TreeScreen() {
           const asked = params.personId as PersonId | undefined
           return asked && family().index.person(asked) ? asked : startingPerson(family())
         }
+        const shown = () => `${id()}${query['branch'] === undefined ? '' : '?branch'}`
         return (
-          <Show when={id()} keyed>
-            {(focus) => <Tree focusId={focus} family={family()} />}
+          <Show when={shown()} keyed>
+            {(key) => {
+              const [focus, branch] = key.split('?')
+              return (
+                <Tree focusId={focus as PersonId} branch={branch !== undefined} family={family()} />
+              )
+            }}
           </Show>
         )
       }}
