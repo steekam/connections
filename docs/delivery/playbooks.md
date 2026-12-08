@@ -74,7 +74,7 @@ deploys, leaving stray specs or servers behind, retries added to the config.
 
 1. Reproduce one spec: `pnpm --filter e2e exec playwright test -c flashwright.config.ts --project=webkit --repeat-each=10 --workers=1 tests/<file>.spec.ts`. Do not rerun the whole suite.
 2. If the failure comes from your change, fix it.
-3. **Quarantine rule:** a test that fails twice for reasons unrelated to the change under test gets `@quarantine` added to its title. The PR gate (`flashwright.config.ts`) skips `@quarantine` on both browsers; the nightly WebKit run (`E2E_FULL=1`) still runs it.
+3. **Quarantine rule:** a test that fails twice for reasons unrelated to the change under test gets `@quarantine` added to its title. `flashwright.config.ts` skips `@quarantine` on both browsers, so nothing runs the test until it is fixed.
 4. Add a row below in the same commit: test, owner, date quarantined. A quarantine lasts 7 days; fix the test or delete it.
 5. Do not add retries to the config.
 
@@ -87,8 +87,7 @@ deploys, leaving stray specs or servers behind, retries added to the config.
 ## Test tiers
 
 - Unit tests prove rules.
-- Single-phone e2e tests run on chromium and webkit, on every PR.
-- `@multi` tests (several phones) run on chromium only in the PR gate. `verify --fast` skips them locally.
-- A nightly WebKit job (`.github/workflows/nightly-webkit.yml`) runs everything on WebKit, including `@multi` and `@quarantine`.
+- E2e tests, `@multi` (several phones) included, run on chromium and webkit. `verify --fast` skips `@multi` locally.
+- Nothing runs on a schedule. Tests run before a release (`verify` and CI), then `smoke` after it.
 - `smoke` runs after every deploy.
 - A new e2e test must justify more than 5 seconds.

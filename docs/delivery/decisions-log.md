@@ -431,3 +431,10 @@ These run inside the Durable Object, whose CPU limit is far above the Worker's 1
 2. **A backup restored over a shared family adds what is missing, as one ordinary edit; a backup of
    another family is refused.** See crypto-design §11.
 3. **A device claims the client ids in its own envelopes** (crypto-design §6.4).
+
+## 2026-12-09: no scheduled GitHub jobs (user)
+
+Removed `uptime.yml`, `nightly-webkit.yml` and `perf.yml`. Testing before a release is enough for
+now. What is no longer covered: nothing reports an outage, and timing suites run only by hand
+(`mise run test:perf`). Both browser engines stay: `@multi` tests, which WebKit skipped before a
+release, now run there too.
