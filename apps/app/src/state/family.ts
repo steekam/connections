@@ -313,12 +313,15 @@ export const startFamily = (title: string): void => {
   void keepOnServer()
 }
 
+/** False for a member who may only look: screens offer them nothing that changes the family. */
+export const mayChange = (): boolean => !shared || shared.mayEdit()
+
 /**
  * Runs a command on the open family. When it works, `message` appears with an Undo button;
  * when it is refused, nothing changes and the reasons come back.
  */
 export const change = (message: string, step: Step): Commit => {
-  if (shared && !shared.mayEdit()) {
+  if (!mayChange()) {
     showToast('You can look at this family, but not change it.')
     return Result.fail([{ code: 'view-only' }])
   }
