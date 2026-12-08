@@ -40,9 +40,10 @@ export const registerServiceWorker = async (): Promise<void> => {
     reportSwUpdate('failed')
     throw error
   })
-  // With no controller this is the first install, so there is nothing to update.
+  // An update replaces an active worker. On a first install there is none, or it is this one:
+  // the page may be claimed before it hears that the worker was installed.
   const offer = (worker: ServiceWorker | null) => {
-    if (worker && navigator.serviceWorker.controller) offerUpdate(worker)
+    if (worker && registration.active && registration.active !== worker) offerUpdate(worker)
   }
   offer(registration.waiting)
   registration.addEventListener('updatefound', () => {
