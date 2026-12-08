@@ -176,7 +176,8 @@ export const CouplePanel = (props: Common & { couple: Couple }) => {
     `${shortName(props.family.state, props.couple.a)} and ${shortName(props.family.state, props.couple.b)}`
   const line = () => {
     const { married, children } = props.couple
-    return `${married ? 'Married' : 'No marriage recorded'} · ${children} ${children === 1 ? 'child' : 'children'} shown`
+    const shown = `${children}\u00a0${children === 1 ? 'child' : 'children'}\u00a0shown`
+    return `${married ? 'Married' : 'No marriage recorded'} · ${shown}`
   }
   return (
     <Frame
