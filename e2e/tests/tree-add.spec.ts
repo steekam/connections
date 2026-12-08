@@ -1,0 +1,258 @@
+/** Adding relatives on the tree itself: the plus-points, the marriage diamonds and the panel. */
+import axe from 'axe-core'
+import type { Page } from 'flashwright/test'
+import { go, openApp, sample, seedFamily } from './family-data'
+import { expect, test } from './fixtures'
+import { heading, makeAccount, phone, shareWith, startFamily } from './shared-family'
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.serviceWorker.register = () => new Promise(() => {})
+    localStorage.setItem('tawi.settings', JSON.stringify({ reducedMotion: true }))
+  })
+})
+
+const id = (label: string) => sample.people[label]!
+const card = (page: Page, label: string) => page.locator(`.chart-card[data-person="${id(label)}"]`)
+const named = (page: Page, name: string) => page.locator('.chart-card', { hasText: name })
+const button = (page: Page, name: string | RegExp) =>
+  page.getByRole('button', { name, exact: typeof name === 'string' })
+const panel = (page: Page) => page.getByRole('complementary')
+
+const open = async (page: Page, path = '/family/tree') => {
+  await seedFamily(page)
+  await openApp(page, path)
+  await expect(page.locator('.chart-card').first()).toBeVisible()
+}
+
+const save = async (page: Page, name: string) => {
+  await page.getByRole('textbox', { name: 'First name' }).fill(name)
+  await button(page, 'Save').click()
+  await expect(named(page, name)).toBeVisible()
+}
+
+const noViolations = async (page: Page) => {
+  await page.evaluate(axe.source)
+  const found = await page.evaluate(async () => {
+    const result = await (window as unknown as { axe: typeof axe }).axe.run()
+    return result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)
+  })
+  expect(found).toEqual([])
+}
+
+test('a plus-point adds a child, the child is selected, and Undo removes it', async ({ page }) => {
+  await open(page)
+  await card(page, 'otieno').click()
+  await expect(page).toHaveURL(/\/family\/tree$/)
+  await expect(card(page, 'otieno')).toHaveAttribute('aria-pressed', 'true')
+  await noViolations(page)
+  await button(page, 'Add a child of Otieno').click()
+  await expect(panel(page).getByRole('heading', { name: 'Add a child of Otieno' })).toBeFocused()
+  await noViolations(page)
+  await save(page, 'Zawadi')
+  await expect(named(page, 'Zawadi')).toHaveAttribute('aria-pressed', 'true')
+  await expect(named(page, 'Zawadi')).toBeFocused()
+  await button(page, 'Undo').click()
+  await expect(named(page, 'Zawadi')).toHaveCount(0)
+  await expect(panel(page)).toHaveCount(0)
+})
+
+test('a man with three wives gets a Child point for each, all within reach', async ({ page }) => {
+  await open(page, `/family/tree/${id('ochieng')}`)
+  await card(page, 'ochieng').click()
+  await expect(button(page, 'Add a child of Ochieng')).toHaveCount(0)
+  for (const wife of ['Akoth', 'Anyango', 'Awino']) {
+    const point = button(page, `Add a child of Ochieng and ${wife}`)
+    await expect(point).toBeInViewport({ ratio: 1 })
+    // Nothing lies over it: the click would reach it.
+    await point.click({ trial: true })
+  }
+  await button(page, 'Add a child of Ochieng and Awino').click()
+  await save(page, 'Zawadi')
+  await button(page, 'Open page')
+    .or(page.getByRole('link', { name: 'Open page' }))
+    .click()
+  await expect(page.getByRole('region', { name: /^Parents/ })).toContainText('Awino')
+})
+
+test('a marriage diamond offers a child of that couple', async ({ page }) => {
+  await open(page)
+  await button(page, /^Couple of .*Otieno/).click()
+  await expect(panel(page)).toContainText('No marriage recorded')
+  await noViolations(page)
+  await button(page, /^Add a child of .*Adhiambo/).click()
+  await save(page, 'Zawadi')
+  await page.getByRole('link', { name: 'Open page' }).click()
+  const parents = page.getByRole('region', { name: /^Parents/ })
+  await expect(parents).toContainText('Otieno')
+  await expect(parents).toContainText('Adhiambo')
+})
+
+test('on a wide window the panel holds the add form beside the chart', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page)
+  await card(page, 'otieno').click()
+  const side = page.getByRole('complementary', { name: 'Selected person' })
+  expect((await side.boundingBox())!.width).toBe(360)
+  await side.getByRole('button', { name: 'Brother or sister' }).click()
+  await expect(page.getByRole('textbox', { name: 'First name' })).toBeFocused()
+  // Not a modal: the chart beside it is still there to use.
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await noViolations(page)
+  await save(page, 'Baraka')
+  await expect(side.getByRole('heading', { name: /^Baraka/ })).toBeVisible()
+})
+
+test('on a phone the new person’s place stays above the form', async ({ page }) => {
+  await open(page)
+  await card(page, 'otieno').click()
+  await button(page, 'Add a child of Otieno').click()
+  const place = page.locator('[data-new]')
+  await expect(place).toBeInViewport({ ratio: 1 })
+  const form = page.getByRole('complementary', { name: 'New relative' })
+  await expect
+    .poll(async () => {
+      const spot = (await place.boundingBox())!
+      return spot.y + spot.height - (await form.boundingBox())!.y
+    })
+    .toBeLessThanOrEqual(0)
+  await button(page, 'Cancel').click()
+  await expect(place).toHaveCount(0)
+  await expect(card(page, 'otieno')).toBeFocused()
+})
+
+test('“Save and add another” starts an empty form for the same person', async ({ page }) => {
+  await open(page)
+  await card(page, 'otieno').click()
+  await button(page, 'Add a child of Otieno').click()
+  const first = page.getByRole('textbox', { name: 'First name' })
+  await first.fill('Zawadi')
+  await button(page, 'Save and add another').click()
+  await expect(named(page, 'Zawadi')).toBeAttached()
+  await expect(first).toHaveValue('')
+  await save(page, 'Baraka')
+  await expect(named(page, 'Zawadi')).toBeAttached()
+})
+
+test('the age and duplicate questions are asked on the tree too', async ({ page }) => {
+  await open(page)
+  await card(page, 'otieno').click()
+  await button(page, 'Add a child of Otieno').click()
+  await page.getByRole('textbox', { name: 'First name' }).fill('Brian')
+  await button(page, 'Save').click()
+  await expect(page.getByTestId('same-person')).toContainText('Is this the same person as Brian')
+  await button(page, 'No, different person').click()
+  await expect(named(page, 'Brian')).toHaveCount(2)
+
+  // The new Brian is selected; back to the father for the next one.
+  await card(page, 'otieno').click()
+  await button(page, 'Add a child of Otieno').click()
+  await page.getByRole('textbox', { name: 'First name' }).fill('Kamau')
+  await page.getByText('More about them').click()
+  await page.getByRole('textbox', { name: 'Year born' }).fill('1920')
+  await button(page, 'Save').click()
+  await expect(page.getByTestId('age-check')).toContainText('older than their')
+  await expect(named(page, 'Kamau')).toHaveCount(0)
+  await button(page, 'Save anyway').click()
+  await expect(named(page, 'Kamau')).toBeVisible()
+})
+
+test('a card under an add button is faded and takes no tap', async ({ page }) => {
+  await open(page)
+  await card(page, 'otieno').click()
+  // Akoth sits above her son, under the "Parent" button.
+  const under = page.locator('.chart-covered', { has: card(page, 'akoth') })
+  await expect(under).toHaveCSS('pointer-events', 'none')
+  const box = (await card(page, 'akoth').boundingBox())!
+  await page.mouse.click(box.x + 8, box.y + box.height - 8)
+  await expect(card(page, 'akoth')).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('a long name wraps to a second line', async ({ page }) => {
+  await open(page)
+  await card(page, 'otieno').click()
+  await button(page, 'Add a child of Otieno').click()
+  await page.getByRole('textbox', { name: 'First name' }).fill('Nyaboke Moraa Kerubo')
+  await button(page, 'Save').click()
+  const lines = named(page, 'Nyaboke').locator('.chart-name')
+  await expect(lines).toHaveCount(2)
+  await expect(lines).toHaveText(['Nyaboke Moraa', 'Kerubo'])
+})
+
+test('Focus on this branch shows one line, and Show everyone returns', async ({ page }) => {
+  await open(page)
+  await expect(card(page, 'omondi')).toBeAttached()
+  await card(page, 'otieno').click()
+  await button(page, 'Focus on this branch').click()
+  await expect(page).toHaveURL(new RegExp(`/family/tree/${id('otieno')}\\?branch=1$`))
+  await expect(page.getByText('Showing Otieno’s branch')).toBeVisible()
+  await expect(card(page, 'brian')).toBeAttached()
+  await expect(card(page, 'omondi')).toHaveCount(0)
+  await noViolations(page)
+  await button(page, 'Show everyone').click()
+  await expect(page.getByText('Showing Otieno’s branch')).toHaveCount(0)
+  await expect(card(page, 'omondi')).toBeAttached()
+})
+
+test('the keyboard selects, adds and lets go', async ({ page }) => {
+  await open(page)
+  await card(page, 'otieno').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('status').filter({ hasText: 'selected' })).toHaveText(
+    'Otieno Ochieng selected.',
+  )
+  await page.keyboard.press('c')
+  await expect(panel(page).getByRole('heading', { name: 'Add a child of Otieno' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('textbox', { name: 'First name' })).toHaveCount(0)
+  await expect(card(page, 'otieno')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(panel(page)).toHaveCount(0)
+})
+
+test('a relative can be added with no internet', async ({ page, context }) => {
+  await open(page)
+  await card(page, 'otieno').click()
+  // The form's script is fetched once here; installed apps hold it from the start (pwa.spec).
+  await button(page, 'Add a child of Otieno').click()
+  await save(page, 'Zawadi')
+  await context.setOffline(true)
+  await card(page, 'otieno').click()
+  await button(page, 'Add a child of Otieno').click()
+  await save(page, 'Baraka')
+  await context.setOffline(false)
+})
+
+test('a member who may only look sees no way to add @multi', async ({ page, browser }) => {
+  test.slow()
+  await startFamily(page, 'Amina', 'Baraka')
+  await shareWith(page, browser, 'Wanjiru')
+
+  await go(page, '/family')
+  await go(page, '/family/share')
+  await page.getByLabel('Their name').fill('Chege')
+  await page.getByRole('radio', { name: 'Only look' }).click()
+  await button(page, 'Make an invite').click()
+  const link = (await page.getByTestId('invite-link').textContent({ timeout: 30_000 }))!.trim()
+  const viewer = await phone(browser)
+  await viewer.goto(link)
+  await viewer.getByRole('link', { name: 'Create my account' }).click()
+  await makeAccount(viewer, 'Chege')
+  await heading(viewer, 'You are invited')
+  await viewer.getByRole('button', { name: 'Ask to join' }).click()
+  const code = (await viewer.getByTestId('safety-code').textContent({ timeout: 30_000 }))!.trim()
+  await expect(page.getByTestId('safety-code')).toHaveText(code, { timeout: 30_000 })
+  await page.getByRole('button', { name: 'The numbers match, let them in' }).click()
+  await heading(viewer, /Amina/)
+
+  await go(viewer, '/family/tree')
+  const amina = viewer.getByRole('button', { name: /^Amina/ })
+  await amina.click()
+  const side = viewer.getByRole('complementary', { name: 'Selected person' })
+  await expect(side.getByRole('link', { name: 'Open page' })).toBeVisible()
+  await expect(side.getByRole('link', { name: 'Edit' })).toHaveCount(0)
+  await expect(viewer.getByRole('button', { name: /^Add a / })).toHaveCount(0)
+  await expect(viewer.getByRole('link', { name: /^Add a / })).toHaveCount(0)
+  await amina.press('c')
+  await expect(viewer.getByRole('textbox', { name: 'First name' })).toHaveCount(0)
+})

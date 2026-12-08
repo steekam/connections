@@ -82,14 +82,30 @@ test('hidden relatives open on a tap', async ({ page }) => {
   await expect(more).toHaveCount(0)
 })
 
-test('a tap opens the person, and Back returns to the same view', async ({ page }) => {
+test('a tap selects a person, and Back from their page returns to the same view', async ({
+  page,
+}) => {
+  // The chart then moves in one step.
+  await page.addInitScript(() =>
+    localStorage.setItem('tawi.settings', JSON.stringify({ reducedMotion: true })),
+  )
   await open(page)
   await zoomOut(page, 1)
-  const before = await card(page, 'adhiambo').boundingBox()
   await card(page, 'adhiambo').click()
+  await expect(card(page, 'adhiambo')).toHaveAttribute('aria-pressed', 'true')
+  const panel = page.getByRole('complementary', { name: 'Selected person' })
+  await expect(panel.getByRole('heading', { name: 'Adhiambo Were' })).toBeVisible()
+  // The chart moves the card in from the edge, to make room for the buttons beside it.
+  const right = async () => {
+    const box = (await card(page, 'adhiambo').boundingBox())!
+    return box.x + box.width
+  }
+  await expect.poll(right).toBeLessThanOrEqual(page.viewportSize()!.width - 80)
+  const before = await card(page, 'adhiambo').boundingBox()
+  await panel.getByRole('link', { name: 'Open page' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Adhiambo Were' })).toBeVisible()
   await page.getByRole('button', { name: 'Back' }).click()
-  await expect(card(page, 'adhiambo')).toBeVisible()
+  await expect(card(page, 'adhiambo')).toHaveAttribute('aria-pressed', 'true')
   await expect.poll(() => card(page, 'adhiambo').boundingBox()).toEqual(before)
 })
 
@@ -145,7 +161,7 @@ test('two fingers and the wheel zoom the chart', async ({ page }) => {
   await expect(page).toHaveURL(/\/family\/tree$/)
 })
 
-test('the arrow keys walk the family and Enter opens a person', async ({ page }) => {
+test('the arrow keys walk the family and Enter selects a person', async ({ page }) => {
   await open(page, `/family/tree/${id('ochieng')}`)
   await card(page, 'ochieng').focus()
   const steps = [
@@ -167,7 +183,11 @@ test('the arrow keys walk the family and Enter opens a person', async ({ page })
   // Only one card is in the Tab order.
   await expect(page.locator('.chart-card[tabindex="0"]')).toHaveCount(1)
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { level: 1, name: 'Akoth' })).toBeVisible()
+  await expect(card(page, 'akoth')).toHaveAttribute('aria-pressed', 'true')
+  // The selection travels with the focus.
+  await page.keyboard.press('ArrowRight')
+  await expect(card(page, 'anyango')).toHaveAttribute('aria-pressed', 'true')
+  await expect(card(page, 'akoth')).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('List and Tree switch both ways, keeping the person', async ({ page }) => {
@@ -194,5 +214,6 @@ test('one person is offered places to add relatives', async ({ page }) => {
     await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible()
   }
   await page.getByRole('link', { name: /Add a child/ }).click()
-  await expect(page).toHaveURL(/\/add\/child$/)
+  await expect(page.getByRole('heading', { name: 'Add a child of Wanjiru' })).toBeVisible()
+  await expect(page).toHaveURL(/\/family\/tree$/)
 })
