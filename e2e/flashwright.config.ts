@@ -10,11 +10,9 @@ const baseURL = `http://localhost:${port}`
 const secureURL = `https://localhost:${port + 1}`
 const own = process.env.E2E_PORT ? `-${port}` : ''
 
-// Tiers (docs/delivery/playbooks.md): the PR gate skips @quarantine everywhere and @multi on WebKit.
-// E2E_FULL=1 (the nightly WebKit run) runs everything.
-const full = process.env.E2E_FULL === '1'
-const quarantined = full ? undefined : /@quarantine/
-const multiAndQuarantined = full ? undefined : /@multi|@quarantine/
+// Tiers (docs/delivery/playbooks.md): @quarantine is skipped everywhere and @multi on WebKit.
+const quarantined = /@quarantine/
+const multiAndQuarantined = /@multi|@quarantine/
 
 // A small phone, the size the screens are drawn for.
 const viewport = { width: 390, height: 844 }

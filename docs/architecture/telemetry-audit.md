@@ -49,7 +49,7 @@ Every family now syncs to the server, but the owner sees almost nothing of that 
 
 - **Phone, with consent** (`packages/api-contract/src/telemetry.ts`): screen, sign-up finished (passkey or password), sync failure (`network` and `conflict` are defined but never sent), error type and code locations, API error tag, boot and sign-up timings.
 - **Server**: one redacted Workers Logs line per API request (route, status, duration), plus rate-limit hits, `blob.stored` and failed feedback emails (`apps/api/src/log.ts`). Workers Logs on the free plan keeps 3 days, so none of this builds a trend.
-- **Feedback**: stored in D1 and emailed. **Uptime**: a daily check of three URLs (`uptime.yml`); the brief's "on each deploy" is not built.
+- **Feedback**: stored in D1 and emailed. **Uptime**: no check since 2026-12-09; the brief's daily job was removed.
 - **Promised in `deployment.md`, not built**: server metrics in Analytics Engine, Durable Object logs, Cloudflare alerts.
 
 Biggest blind spot: `TreeSync` (`apps/api/src/tree-sync.ts`) logs nothing, and only opted-in phones write to Analytics Engine.
@@ -104,7 +104,7 @@ The digest adds p95 flush time (`quantileWeighted(0.95, double1, _sample_interva
 3. `TreeSync` points: opens, refusals, flush time (Medium).
 4. Budget watch against the free limits (Medium).
 5. Phone events: `first_upload`, `vault_rollback_refused`, `module_load_failed`, `sw_update`, plus the missing sync kinds (Small each).
-6. Uptime on deploy, plus the socket check (Small).
+6. A socket check in `smoke` (Small).
 7. Telemetry rate limit; queue-depth bucket (Small).
 
 ## Do not instrument

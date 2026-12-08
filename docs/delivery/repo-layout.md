@@ -17,7 +17,7 @@ connections/
 ├─ pnpm-workspace.yaml       # apps/*, packages/*
 ├─ tsconfig.base.json        # strict, moduleResolution bundler, verbatimModuleSyntax
 ├─ .oxlintrc.json  .oxfmtrc.json  .oxlintignore  .editorconfig
-├─ .github/workflows/        # ci.yml, perf.yml, uptime.yml
+├─ .github/workflows/        # ci.yml
 ├─ docs/                     # specs (this folder)
 ├─ apps/
 │  ├─ app/                   # @tawi/app   SolidJS + Vite PWA, the screens and the service worker
@@ -108,10 +108,8 @@ The judgement calls no rule can make are in `../coding-standards.md`.
 4. `e2e` waits for the gate and the build, downloads the output, and runs Flashwright. Pull requests
    run Chromium; `main` also runs WebKit.
 
-**`perf.yml`** runs `mise run test:perf` nightly and on pushes to `main`: the finder, village and
-search timing suites, one package at a time.
-
-**`uptime.yml`** checks the pilot once a day and emails the owner when it fails.
+The finder, village and search timing suites run by hand: `mise run test:perf`. No workflow runs
+on a schedule.
 
 Deployment is `mise run deploy:prod` from a machine, not from Actions; `deployment.md` records the
 production resources and why the pilot works this way.
@@ -124,7 +122,7 @@ production resources and why the pilot works this way.
 | Crypto independence | A second small implementation of the formats over Node's crypto, so a bug cannot confirm itself | `packages/crypto/test/independent.test.ts` |
 | Crypto properties | Encrypt/decrypt round trips, a flipped bit fails, wrong keys fail, membership log replay and anchors | `packages/crypto/test` |
 | Domain | Golden families in `test/golden/`, the relationship properties (symmetry, cousin degree, half siblings, no loop on cycles), partial dates, commands | `packages/domain/test` |
-| Timing | Finder, village and search suites with thresholds; nightly in `perf.yml` | `*.perf.test.ts`, `packages/search` benches |
+| Timing | Finder, village and search suites with thresholds; run by hand with `mise run test:perf` | `*.perf.test.ts`, `packages/search` benches |
 | Sync | Protocol decoders, envelope handling, ordering, reconnect and backoff | `packages/sync/test` |
 | API and DO | Auth, membership, invites, rate limits, headers, migrations, telemetry, and "the server stores no plaintext", in workerd with real bindings | `apps/api/test/worker` |
 | App | Vault, undo, chart layout, forms, settings, and the local store under `fake-indexeddb` | `apps/app/test` |

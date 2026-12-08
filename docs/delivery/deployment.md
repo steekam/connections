@@ -170,7 +170,7 @@ The layers, sinks and how to switch them are in `docs/architecture/telemetry.md`
 - **Events** go to `/api/telemetry` and into Workers Analytics Engine (binding `EVENTS`, dataset `tawi_events`). `packages/api-contract/src/telemetry.ts` is the allow-list, and the Worker refuses anything else. No ids, names, content or IP addresses are written. The column order is documented at `dataPoint` in `apps/api/src/handlers/telemetry.ts`.
 - **Consent:** nothing is sent until the person continues past the switch at sign-up, or turns it on in Me → Privacy.
 - **Feedback** goes to `/api/feedback`, limited to 5 a minute per address (`FEEDBACK_LIMIT`). Each message is stored in the D1 table `feedback`, then emailed if `SUPPORT_MAIL` and `SUPPORT_EMAIL` are set. `emailed_at` is NULL when no email went out. Read the stored messages with `wrangler d1 execute tawi-prod --env production --remote --command "SELECT * FROM feedback ORDER BY id DESC LIMIT 20"`.
-- **Uptime:** `.github/workflows/uptime.yml` checks the app, the API and the landing page daily.
+- **Uptime:** nothing checks it. `smoke` checks the live app after each release.
 
 ### Feedback email
 
