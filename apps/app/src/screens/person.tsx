@@ -6,7 +6,7 @@ import { momentLine } from '../data/format'
 import { openIssues, peopleInIssue, relativeGroups } from '../data/relatives'
 import { nameOf, shortName } from '../data/words'
 import { Screen } from '../shell/screen'
-import { change, setMe, stamp, visit, type Family } from '../state/family'
+import { change, mayChange, setMe, stamp, visit, type Family } from '../state/family'
 import { settings } from '../state/settings'
 import { Button } from '../ui/button'
 import { List, ListRow } from '../ui/list'
@@ -66,13 +66,13 @@ const PersonScreen = (props: { id: PersonId; family: Family }) => {
   }
 
   const menu = (): MenuAction[] => [
-    { label: 'Change family links', href: `${base()}/links` },
+    ...(mayChange() ? [{ label: 'Change family links', href: `${base()}/links` }] : []),
     { label: 'Show in the list', href: `/family/list/${props.id}` },
     { label: 'Show in the tree', href: `/family/tree/${props.id}` },
     ...(props.family.device.meId === props.id
       ? []
       : [{ label: 'This is me', onSelect: () => setMe(props.id) }]),
-    { label: 'Remove from this family', onSelect: remove },
+    ...(mayChange() ? [{ label: 'Remove from this family', onSelect: remove }] : []),
   ]
 
   return (
@@ -88,7 +88,7 @@ const PersonScreen = (props: { id: PersonId; family: Family }) => {
         </Show>
       }
       actions={
-        <Show when={settings().simpleMode}>
+        <Show when={settings().simpleMode && mayChange()}>
           <AddRelativeButton id={props.id} family={props.family} block variant="primary" />
           <Button variant="quiet" href={`${base()}/edit`}>
             Change details
@@ -101,7 +101,7 @@ const PersonScreen = (props: { id: PersonId; family: Family }) => {
           {(fact) => <li>{fact}</li>}
         </For>
       </ul>
-      <Show when={!settings().simpleMode}>
+      <Show when={!settings().simpleMode && mayChange()}>
         <div class="button-row">
           <AddRelativeButton id={props.id} family={props.family} />
           <Button variant="secondary" href={`${base()}/edit`}>
@@ -110,7 +110,7 @@ const PersonScreen = (props: { id: PersonId; family: Family }) => {
         </div>
       </Show>
 
-      <Show when={issues().length > 0}>
+      <Show when={issues().length > 0 && mayChange()}>
         <section class="section" aria-labelledby="check-title">
           <h2 id="check-title">Please check</h2>
           <ul class="check-list">
@@ -138,25 +138,32 @@ const PersonScreen = (props: { id: PersonId; family: Family }) => {
 
       <OtherFamilies id={props.id} />
 
-      <section class="section" aria-label="Notes">
-        <h2>Notes</h2>
-        <Show when={notes().length > 0}>
-          <List>
-            <For each={notes()}>
-              {(note) => (
-                <ListRow
-                  href={`${base()}/note/${note.id}`}
-                  title={note.body}
-                  detail="Change this note"
-                />
-              )}
-            </For>
-          </List>
-        </Show>
-        <Button variant="secondary" block href={`${base()}/note`}>
-          Add a note about {name()}
-        </Button>
-      </section>
+      <Show when={mayChange() || notes().length > 0}>
+        <section class="section" aria-label="Notes">
+          <h2>Notes</h2>
+          <Show
+            when={mayChange()}
+            fallback={<For each={notes()}>{(note) => <p>{note.body}</p>}</For>}
+          >
+            <Show when={notes().length > 0}>
+              <List>
+                <For each={notes()}>
+                  {(note) => (
+                    <ListRow
+                      href={`${base()}/note/${note.id}`}
+                      title={note.body}
+                      detail="Change this note"
+                    />
+                  )}
+                </For>
+              </List>
+            </Show>
+            <Button variant="secondary" block href={`${base()}/note`}>
+              Add a note about {name()}
+            </Button>
+          </Show>
+        </section>
+      </Show>
 
       <Show when={toldBy().length > 0}>
         <p class="note">Told by {toldBy().join(', ')}</p>

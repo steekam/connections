@@ -4,7 +4,7 @@ import type { JSX } from '@solidjs/web'
 import { Show } from 'solid-js'
 import { nameOf } from '../data/words'
 import { Screen } from '../shell/screen'
-import { change, deviceRecord, family, type Family } from '../state/family'
+import { change, deviceRecord, family, mayChange, type Family } from '../state/family'
 import { saveStatus } from '../state/save-status'
 import { Button } from '../ui/button'
 import { IllustrationSlot } from '../ui/illustration'
@@ -42,7 +42,7 @@ const MissingPerson = (props: { id: string }) => {
     >
       <IllustrationSlot name="not-found" />
       <Show
-        when={removed()}
+        when={removed() && mayChange()}
         fallback={<p>The link may be old or copied badly. Your family is safe.</p>}
       >
         <p>

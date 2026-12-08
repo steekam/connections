@@ -6,7 +6,7 @@ import { tieToMe } from '../finder/client'
 import { openIssues } from '../data/relatives'
 import { nameOf } from '../data/words'
 import { Screen } from '../shell/screen'
-import { deviceRecord, updateDevice, type Family } from '../state/family'
+import { deviceRecord, mayChange, updateDevice, type Family } from '../state/family'
 import { memberCount } from '../state/save-status'
 import { settings } from '../state/settings'
 import { Button } from '../ui/button'
@@ -72,7 +72,7 @@ const WaysPrompt = (props: { people: number }) => {
 const Dashboard = (props: { family: Family }) => {
   const navigate = useNavigate()
   const people = createMemo(() => valuesOf(props.family.state.persons).filter((p) => !p.removed))
-  const toCheck = createMemo(() => openIssues(props.family).length)
+  const toCheck = createMemo(() => (mayChange() ? openIssues(props.family).length : 0))
   /** Where they were last, then the newest names. */
   const lately = createMemo(() => {
     const last = props.family.device.recent.find((id) => props.family.index.person(id))
@@ -134,7 +134,7 @@ const Dashboard = (props: { family: Family }) => {
                   </a>
                 </li>
               </Show>
-              <For each={actions}>
+              <For each={actions.filter((a) => mayChange() || a.href !== '/family/add')}>
                 {(action) => (
                   <li>
                     <a href={action.href}>

@@ -35,7 +35,7 @@ import type { Vault } from '../data/vault'
 import { requestPersistentStorage } from '../pwa/persist'
 import { showToast } from '../ui/toast'
 import { undoStack } from './app-undo'
-import { setWriting } from './save-status'
+import { saveStatus, setWriting } from './save-status'
 
 export type Family = {
   state: TreeState
@@ -314,7 +314,12 @@ export const startFamily = (title: string): void => {
 }
 
 /** False for a member who may only look: screens offer them nothing that changes the family. */
-export const mayChange = (): boolean => !shared || shared.mayEdit()
+export const mayChange = (): boolean => {
+  // The rights are not a signal: screens ask again when the family or sync moves.
+  family()
+  saveStatus()
+  return !shared || shared.mayEdit()
+}
 
 /**
  * Runs a command on the open family. When it works, `message` appears with an Undo button;

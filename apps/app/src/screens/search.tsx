@@ -7,7 +7,7 @@ import { nameOf } from '../data/words'
 import { useAnswer } from '../finder/client'
 import { familyWords } from '../finder/sentences'
 import { Screen } from '../shell/screen'
-import type { Family } from '../state/family'
+import { mayChange, type Family } from '../state/family'
 import { Button } from '../ui/button'
 import { EmptyState } from '../ui/empty-state'
 import { List, ListRow } from '../ui/list'
@@ -84,9 +84,11 @@ const Finder = (props: { family: Family }) => {
                 illustration="no-results"
                 title={`No one called “${result().question.query}” in this family`}
               >
-                <Button variant="secondary" href="/family/add/new">
-                  Add someone new
-                </Button>
+                <Show when={mayChange()}>
+                  <Button variant="secondary" href="/family/add/new">
+                    Add someone new
+                  </Button>
+                </Show>
               </EmptyState>
             }
           >
@@ -124,9 +126,11 @@ export const Search = () => (
         root
         tab="search"
         actions={
-          <Button block href="/family/add">
-            Add someone
-          </Button>
+          <Show when={mayChange()}>
+            <Button block href="/family/add">
+              Add someone
+            </Button>
+          </Show>
         }
       >
         <Finder family={family()} />

@@ -11,7 +11,7 @@ import { openIssues, relativeGroups } from '../data/relatives'
 import { nameOf, shortName } from '../data/words'
 import { Screen } from '../shell/screen'
 import { ViewSwitch } from '../shell/view-switch'
-import { family as currentFamily, visit, type Family } from '../state/family'
+import { family as currentFamily, mayChange, visit, type Family } from '../state/family'
 import { settings } from '../state/settings'
 import { Button } from '../ui/button'
 import { PlusIcon, WarningIcon } from '../ui/icons'
@@ -34,7 +34,9 @@ export const ListScreen = (props: { id: PersonId; family: Family; home?: boolean
   const state = () => props.family.state
   const groups = createMemo(() => relativeGroups(props.family, props.id))
   const hasChildren = () => groups().some((group) => group.key.startsWith('children-'))
-  const toCheck = createMemo(() => (props.home ? openIssues(props.family).length : 0))
+  const toCheck = createMemo(() =>
+    props.home && mayChange() ? openIssues(props.family).length : 0,
+  )
   const detail = () =>
     [tieToMe(props.family, props.id), lifeYears(personDetails(state(), props.id))]
       .filter(Boolean)
@@ -69,13 +71,15 @@ export const ListScreen = (props: { id: PersonId; family: Family; home?: boolean
       ]}
       actions={
         <Show when={settings().simpleMode}>
-          <AddRelativeButton
-            id={props.id}
-            family={props.family}
-            block
-            variant="primary"
-            label={`Add a relative of ${shortName(state(), props.id)}`}
-          />
+          <Show when={mayChange()}>
+            <AddRelativeButton
+              id={props.id}
+              family={props.family}
+              block
+              variant="primary"
+              label={`Add a relative of ${shortName(state(), props.id)}`}
+            />
+          </Show>
           <Button variant="quiet" href={`/family/person/${props.id}`}>
             See all about {shortName(state(), props.id)}
           </Button>
@@ -116,7 +120,7 @@ export const ListScreen = (props: { id: PersonId; family: Family; home?: boolean
         )}
       </For>
 
-      <Show when={!hasChildren()}>
+      <Show when={!hasChildren() && mayChange()}>
         <section class="section" aria-label="Children">
           <h2>Children</h2>
           <List>
@@ -135,11 +139,13 @@ export const ListScreen = (props: { id: PersonId; family: Family; home?: boolean
 
       <Show when={!settings().simpleMode}>
         <div class="button-row">
-          <AddRelativeButton
-            id={props.id}
-            family={props.family}
-            label={`Add a relative of ${shortName(state(), props.id)}`}
-          />
+          <Show when={mayChange()}>
+            <AddRelativeButton
+              id={props.id}
+              family={props.family}
+              label={`Add a relative of ${shortName(state(), props.id)}`}
+            />
+          </Show>
           <Button variant="secondary" href={`/family/person/${props.id}`}>
             See all about {shortName(state(), props.id)}
           </Button>
