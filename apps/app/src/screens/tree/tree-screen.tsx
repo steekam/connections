@@ -116,8 +116,13 @@ const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => 
     return id && props.family.index.person(id) ? id : undefined
   }
 
-  const ahead = createMemo(() => {
+  /** Undo can take away the person whose relative is being added: then there is no form. */
+  const current = createMemo(() => {
     const next = adding()
+    return next && props.family.index.person(next.id) ? next : undefined
+  })
+  const ahead = createMemo(() => {
+    const next = current()
     return next && draft(props.family, next)
   })
   const model = createMemo((): Chart => {
@@ -272,7 +277,7 @@ const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => 
 
   /** A tap on a card selects it, a second tap or one on the background lets go. */
   const select = (id: string | undefined) => {
-    if (adding()) return
+    if (current()) return
     if (id === undefined || id === selected()) return letGo()
     anchor = id
     hold(id)
@@ -283,7 +288,7 @@ const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => 
   }
 
   const chooseKnot = (familyId: string) => {
-    if (adding()) return
+    if (current()) return
     const same = knot() === familyId
     letGo()
     if (!same) setKnot(familyId)
@@ -307,14 +312,14 @@ const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => 
   }
 
   const cancelAdding = () => {
-    const from = adding()?.id
+    const from = current()?.id
     setAdding(undefined)
     setFollow('selected')
     focusCard(from)
   }
 
   const added = (id: PersonId, another: boolean) => {
-    const from = adding()
+    const from = current()
     if (!from) return
     // Keep the new person in sight when the chart would not have reached them.
     const open = drawn()?.open ?? []
@@ -330,7 +335,7 @@ const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => 
   }
 
   const escape = () => {
-    if (adding()) return cancelAdding()
+    if (current()) return cancelAdding()
     const from = selected()
     letGo()
     focusCard(from)
@@ -358,7 +363,7 @@ const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => 
       navigate('/family/tree')
       return
     }
-    if (!adding()) letGo()
+    if (!current()) letGo()
     backToFocus()
   }
 
@@ -424,7 +429,7 @@ const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => 
   }
   const generations = () => (depth() === '1' ? '1 generation' : `${depth()} generations`)
   /** A phone gives the whole screen to the form and the place the new person will take. */
-  const crowded = () => adding() !== undefined && !desktop()
+  const crowded = () => current() !== undefined && !desktop()
   const marriagesOf = (id: string) =>
     partnersOf(props.family, id as PersonId).map((partner) => ({
       partner,
@@ -551,7 +556,7 @@ const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => 
           standIn={drawn()?.standIn}
           narrow={!desktop()}
           mayAdd={mayAdd()}
-          adding={adding() !== undefined}
+          adding={current() !== undefined}
           marriagesOf={marriagesOf}
           scale={scale()}
           view={view() ?? { x: 0, y: 0, k: 1 }}
@@ -573,7 +578,7 @@ const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => 
           onHome={backToMe}
         />
         <Show
-          when={adding()}
+          when={current()}
           keyed
           fallback={
             <Show
