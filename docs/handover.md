@@ -83,12 +83,14 @@ restored on a phone with no family creates an unshared local copy (it should ope
 
 - App: https://app.tawi.steekam.me
 - Landing page: https://tawi.steekam.me
-- Code: `main` at `18f22ab`, deployed 2026-12-05. No new migrations since the proof run, so the
-  production data below is untouched.
+- Code: the last `mise run release` of `main`, which prints `RELEASE PASS <commit>` and applies any
+  new database migrations.
 
-Production runs packages A and B: accounts, on-phone encryption, recovery page, second phone,
-backups, sharing with invites and owner approval, sync, telemetry and feedback, fuzzy search, the
-relationship finder, the tree view and the Pindo redesign.
+Production runs accounts, on-phone encryption, the recovery page, second phone, backups, sharing
+with invites and owner approval, sync, telemetry and feedback, fuzzy search, the relationship
+finder, cross-family matching, adding relatives on the tree, a hint line for a first family and the
+Pindo design. Trusted-people recovery is built but switched off. Alerts send nothing until
+`CF_API_TOKEN` and `CF_ACCOUNT_ID` are set (see `docs/delivery/playbooks.md`).
 
 ## What the proof run proved
 

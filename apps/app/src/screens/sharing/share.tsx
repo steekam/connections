@@ -312,8 +312,11 @@ const Sharing = () => {
             </For>
           </ul>
         </Show>
-        <Show when={mayInvite()} fallback={<p>Only a keeper can invite relatives.</p>}>
-          <InviteForm needsSecondKeeper={needsSecondKeeper()} />
+        {/* The form waits for the list above it, which would otherwise push it down mid-tap. */}
+        <Show when={!deviceRecord()?.shared || members().length > 0}>
+          <Show when={mayInvite()} fallback={<p>Only a keeper can invite relatives.</p>}>
+            <InviteForm needsSecondKeeper={needsSecondKeeper()} />
+          </Show>
         </Show>
       </Show>
     </Screen>
