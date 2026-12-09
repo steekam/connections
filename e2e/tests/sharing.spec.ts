@@ -32,12 +32,20 @@ test('invite, approve, sync both ways, then remove @multi', async ({ page, brows
   expect(code.replaceAll(' ', '')).toMatch(/^\d{30}$/)
 
   await expect(page.getByTestId('safety-code')).toHaveText(code, { timeout: 30_000 })
+  // Home tells the keeper that someone is waiting.
+  await go(page, '/')
+  const waiting = page.getByRole('region', { name: 'Wanjiru wants to join' })
+  await expect(waiting).toContainText('Call them and check the numbers.', { timeout: 30_000 })
+  await waiting.getByRole('link', { name: 'Check and let them in' }).click()
   await page.getByRole('button', { name: 'The numbers match, let them in' }).click()
   await expect(page.getByRole('list', { name: 'Members' })).toContainText('Wanjiru', {
     timeout: 30_000,
   })
 
-  // The tree arrives, and edits travel both ways.
+  // The tree arrives, the newcomer says who they are, and edits travel both ways.
+  await heading(other, 'Which one is you?')
+  await other.getByRole('link', { name: /^Baraka/ }).click()
+  await expect(other.locator('.chart-card[data-me]')).toContainText('Baraka')
   await heading(other, /Amina/)
   await sees(other, 'Baraka')
   await addPerson(other, 'Chege')

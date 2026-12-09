@@ -94,6 +94,10 @@ export const restoreFrom = async (page: Page, file: string, words: string) => {
   await page.getByRole('button', { name: 'Restore' }).click()
 }
 
+/** Passes by "Which one is you?", which a relative is asked once they are let in. */
+export const notInIt = (page: Page) =>
+  page.getByRole('button', { name: 'I am not in it yet' }).click()
+
 /** The owner invites a second keeper, who joins and is let in. Returns the new keeper's phone. */
 export const shareWith = async (page: Page, browser: Browser, keeper: string) => {
   await go(page, '/family/share')
@@ -115,6 +119,7 @@ export const shareWith = async (page: Page, browser: Browser, keeper: string) =>
   await expect(page.getByRole('list', { name: 'Members' })).toContainText(keeper, {
     timeout: 30_000,
   })
+  await notInIt(other)
   return other
 }
 

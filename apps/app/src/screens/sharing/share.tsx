@@ -2,7 +2,7 @@
 import { warningText } from '@tawi/sync/engine'
 import { createSignal, For, onSettled, Show } from 'solid-js'
 import { Screen } from '../../shell/screen'
-import { deviceRecord } from '../../state/family'
+import { deviceRecord, mayChange } from '../../state/family'
 import {
   approve,
   cancelInvite,
@@ -286,7 +286,7 @@ const Sharing = () => {
       </Show>
       <Warnings />
       <Show
-        when={deviceRecord()?.kitSaved}
+        when={deviceRecord()?.kitSaved || !mayChange()}
         fallback={
           <section class="notice">
             <h2>First, save your recovery page</h2>
@@ -295,7 +295,7 @@ const Sharing = () => {
               share.
             </p>
             <Button block href="/recovery-kit">
-              Make the page
+              Open the recovery page
             </Button>
           </section>
         }

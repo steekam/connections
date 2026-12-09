@@ -20,6 +20,7 @@ import { WithFamily } from './guards'
 import { PersonRow } from './person-row'
 import { AddRelativeButton } from './relative-choices'
 import { familyMenu } from './family-menu'
+import { ViewOnlyNote, WaitingNotice } from './home-sharing'
 
 /** Who the list starts with: the phone's owner, else the first person recorded. */
 export const startingPerson = (family: Family): PersonId => {
@@ -58,6 +59,9 @@ export const ListScreen = (props: { id: PersonId; family: Family; home?: boolean
           <Show when={detail()}>
             <p class="summary">{detail()}</p>
           </Show>
+          <Show when={props.home}>
+            <ViewOnlyNote />
+          </Show>
           <Show when={!settings().simpleMode}>
             <ViewSwitch view="list" personId={props.home ? undefined : props.id} />
           </Show>
@@ -67,7 +71,7 @@ export const ListScreen = (props: { id: PersonId; family: Family; home?: boolean
         ...(settings().simpleMode
           ? []
           : [{ label: 'Show the tree', href: `/family/tree/${props.id}` }]),
-        ...familyMenu,
+        ...familyMenu(),
       ]}
       actions={
         <Show when={settings().simpleMode}>
@@ -86,6 +90,9 @@ export const ListScreen = (props: { id: PersonId; family: Family; home?: boolean
         </Show>
       }
     >
+      <Show when={props.home}>
+        <WaitingNotice />
+      </Show>
       <Show when={toCheck() > 0}>
         <List>
           <ListRow

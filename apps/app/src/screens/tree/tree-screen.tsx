@@ -460,7 +460,7 @@ const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => 
           ? []
           : [{ label: 'Generations shown', onSelect: () => setChoosingDepth(true) }]),
         { label: 'What the lines mean', onSelect: () => setKeying(true) },
-        ...familyMenu,
+        ...familyMenu(),
       ]}
       actions={
         <div class="tree-tools" hidden={crowded()}>

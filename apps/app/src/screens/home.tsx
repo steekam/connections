@@ -14,6 +14,7 @@ import { SearchField } from '../ui/search-field'
 import { WithFamily } from './guards'
 import { ListScreen, startingPerson } from './list'
 import { familyMenu } from './family-menu'
+import { ViewOnlyNote, WaitingNotice } from './home-sharing'
 
 const actions = [
   { href: '/family', title: 'See the family', detail: 'Houses and generations' },
@@ -86,16 +87,20 @@ const Dashboard = (props: { family: Family }) => {
     <Screen
       hero
       title={props.family.state.meta.title}
-      menu={familyMenu}
+      menu={familyMenu()}
       summary={
-        <p class="summary">
-          {people().length === 1 ? '1 person' : `${people().length} people`} ·{' '}
-          {memberCount() > 1 ? 'shared' : 'only you so far'}
-        </p>
+        <>
+          <p class="summary">
+            {people().length === 1 ? '1 person' : `${people().length} people`} ·{' '}
+            {memberCount() > 1 ? 'shared' : 'only you so far'}
+          </p>
+          <ViewOnlyNote />
+        </>
       }
     >
       <div class="home-columns">
         <div class="home-column">
+          <WaitingNotice />
           <SearchField
             label="Find a relative"
             onSearch={(query) => navigate(`/search?q=${encodeURIComponent(query)}`)}
@@ -134,7 +139,11 @@ const Dashboard = (props: { family: Family }) => {
                   </a>
                 </li>
               </Show>
-              <For each={actions.filter((a) => mayChange() || a.href !== '/family/add')}>
+              <For
+                each={actions.filter(
+                  (a) => mayChange() || !['/family/add', '/family/share'].includes(a.href),
+                )}
+              >
                 {(action) => (
                   <li>
                     <a href={action.href}>
