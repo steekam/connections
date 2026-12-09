@@ -24,6 +24,7 @@ export const Format = {
   recoveryApproval: 0x12,
   helperNote: 0x13,
   formAnswer: 0x14,
+  formLinkRecord: 0x15,
 } as const
 
 export type FormatId = (typeof Format)[keyof typeof Format]

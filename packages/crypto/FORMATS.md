@@ -354,6 +354,29 @@ answer = sealed(pad(14 01 | from str (≤ 256)), link pk)
 What a relative with no account sends back through a form link (§6). `pad` is the bucket padding of
 §5; the prefix is inside the box. Only the phone that made the link holds the secret key.
 
+### Form link record (`15`)
+
+```
+record = 15 01 | account id | link id | nonce[24] ‖ ct
+ct     = AEAD(vault key, body, ad = every byte before the nonce)
+body   = link sk[32] | tree id | person id
+```
+
+Ids are a u16 length and UTF-8. The keeper's phone stores this beside the link in the server's drop
+box, so that another phone of the same account can open the answers and knows which person they are
+about. The server cannot read it, and the link id inside stops it showing one link's record under
+another. Not padded: every part has a length the server already knows.
+
+Example: vault key of the user master key `01`×32 for account `account-1`, link `link-1`, link sk
+`07`×32, tree `tree-1`, person `person-1`, nonce `24`×24:
+
+```
+150100096163636f756e742d3100066c696e6b2d312424242424242424242424
+2424242424242424242424242479d5d4cfd28d7d3e7897acf330c26e070c3848
+eda40b9aa0d1fb9b1150819292da9115e72bcf4ebf01af5b9463cdfc9ed1434c
+1259e510fa446ba27dfb6449dbb4b4
+```
+
 ### Device link (`0d`)
 
 ```

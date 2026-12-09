@@ -298,3 +298,4 @@ export {
   parseFormLink,
   sealFormAnswer,
 } from './form-link'
+export { type FormLinkRecordFields, openFormLinkRecord, sealFormLinkRecord } from './form-record'
