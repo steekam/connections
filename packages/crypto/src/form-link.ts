@@ -26,7 +26,7 @@ const ANSWER_VERSION = 2
 export interface CreatedFormLink {
   // Goes after '#' in https://<app>/f#<fragment>.
   fragment: string
-  // The secret key that opens answers, as text. Keep it in the vault; it is never sent.
+  // The secret key that opens answers, as text. It leaves the phone only sealed (form-record.ts).
   secret: string
   // Uploaded to the server.
   tokenHash: Uint8Array

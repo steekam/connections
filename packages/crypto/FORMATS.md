@@ -29,7 +29,8 @@ any data existed in these formats. The rule above applies from the first release
 trailing bytes.
 
 **Prefix.** Every binary format starts with `format u8, version u8`. The version is `1`. For the
-formats carried in a sealed box (`02`, `0c`, `0d`), the prefix is inside the box.
+formats carried in a sealed box (`02`, `0c`, `0d`, `14`), the prefix is inside the box. The form
+answer (`14`) is now written as version `2`.
 
 | format | name | format | name |
 |---|---|---|---|
@@ -46,6 +47,7 @@ formats carried in a sealed box (`02`, `0c`, `0d`), the prefix is inside the box
 | | | `12` | recovery approval |
 | | | `13` | helper note |
 | | | `14` | form answer |
+| | | `15` | form link record |
 
 **Labels and signatures.** `label(name)` is the bytes `tawi:<name>:v1` then `0x00`. A signature
 always covers `label(purpose) ‖ payload`, so a signature for one purpose never verifies for
@@ -353,7 +355,8 @@ old    = sealed(pad(14 01 | from str (≤ 256)), link pk)        still opened, n
 ```
 
 What a relative with no account sends back through a form link (§6). `pad` is the bucket padding of
-§5; the prefix is inside the box. Only the phone that made the link holds the secret key. The JSON
+§5; the prefix is inside the box. Only the keeper's account holds the secret key: the phone that
+made the link, and its other phones through the form link record (`15`). The JSON
 is the relative's name and the family they describe, with people named by keys local to the answer;
 `packages/domain/src/form-answer.ts` validates it after opening.
 

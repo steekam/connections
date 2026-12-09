@@ -408,7 +408,12 @@ const TheirSide = () => {
         {(opened) => (
           <Show
             when={!sent()}
-            fallback={<p role="status">Sent. Only the relative who asked you can read it.</p>}
+            fallback={
+              <p role="status">
+                Sent. Only your relative, and those who help them look after the family, can read
+                it.
+              </p>
+            }
           >
             <p class="their-side">
               A relative is asking about {possessive(opened().firstName)} side of the family. You do

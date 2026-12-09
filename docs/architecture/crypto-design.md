@@ -278,6 +278,25 @@ Someone who intercepts or is forwarded the link gets only a pending request the 
 
 **View mode (opt-in, read-only).** `sealed_payload` also contains the log head, `TK_e` (and `DK_e` only if the share includes living people's details), so the link alone opens the tree in the browser without an account, as in Excalidraw's shared links. Anyone with the link can read until it expires or is revoked; revocation stops the server serving ciphertext, and if the link was ever opened by the wrong person the owner rotates the epoch. Default expiry 24 hours. Show a clear warning.
 
+## 7.1 Form links ("Ask for their side")
+
+A keeper asks a relative who has no account about one person's side of the family. Byte layouts are in `packages/crypto/FORMATS.md`: form answer (`14`) and form link record (`15`) in §4, the fragment and suggestion id in §6.
+
+Link: `https://<app>/f#1.<token>.<link pk>.<first name>`, each part after `1` in base64url. The keeper's phone makes two random 32-byte values: `token`, and the secret half of a new X25519 keypair (`link pk` is the public half). The browser never sends the fragment to the server.
+
+| Value | Who holds it | What it allows |
+|---|---|---|
+| `token` | Anyone with the link. The server stores `SHA-256(token)` and sees the token itself when an answer is posted | Leaving an answer |
+| `link pk` | Anyone with the link. Never sent to the server | Sealing an answer |
+| First name | Anyone with the link. Never sent to the server | The page can say who it asks about |
+| Link secret key | The keeper's phones | Opening answers, naming their suggestions |
+
+1. The keeper's phone uploads `SHA-256(token)`, the tree id and a **link record**: `AEAD(K_vault, link sk ‖ tree id ‖ person id)`, with the account id and link id as additional data. Another phone of the same account can then collect. The server cannot read the record, or show it under another link.
+2. The relative's browser seals the answer, `crypto_box_seal(pad(answer), link pk)`, and posts it with the token. The server stores the sealed bytes.
+3. The keeper's phone fetches and opens it, validates it (`suggestionFromAnswer`), and posts it as a `'form'` suggestion to the `details-inbox`, signed like any other inbox item. The suggestion id is a keyed hash of the answer id under the link secret key, so collecting twice lists it once and the server cannot compute it. The phone deletes the server's copy once it sees the suggestion in its stored inbox.
+
+The link is a bearer secret. Whoever has it can leave answers under any name until it expires (14 days) or is cancelled; the server holds at most 5 waiting answers per link. A link holder cannot read anyone's answer or anything in the tree. A sealed box does not say who made it, so an answer is only a claim: it may only add people, marriages and parent links, and nothing enters the tree until an owner or editor accepts it.
+
 ## 8. Same-person proposals between trees (BRIEF 9)
 
 Goal: tree A and tree B each receive a proposal; the server must not learn that the two proposals concern the same person or each other.
@@ -367,3 +386,5 @@ The biggest practical risk to any browser E2EE app is the server sending modifie
 ## 14. What the server can see
 
 For every tree, private or shared: that it exists, its id, its creation and last-write times, its size (padded to buckets), the number of envelopes, which accounts are members and with which role, each member's device and identity public keys, the membership log (signed, no names), the sealed key wraps, and IP addresses at connection time (not stored or logged). For every account: its public keys, its wrapped key bundle, its login handle and email (kept apart from the account row), its devices, the size and version of its sealed vault, and when it last signed in. It sees nothing of names, dates, places, relationships, notes or the vault's contents: they are sealed with keys it never holds. A private family differs from a shared one only in that it has a single member.
+
+For each form link (§7.1) it also sees the tree, the account that made it, when it was made and when it expires, `SHA-256(token)`, the size of the sealed link record, and how many answers wait, when each arrived and its padded size. It does not see which person the link is about, the name in the link, or anything in an answer.

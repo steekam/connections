@@ -1,3 +1,5 @@
+import { Show } from 'solid-js'
+import { ASK_THEIR_SIDE } from '../config'
 import { Screen } from '../shell/screen'
 import { CONSENT_SENTENCE, setSharing, sharing } from '../support/consent'
 import { Button } from '../ui/button'
@@ -24,6 +26,16 @@ const Privacy = () => (
       change and which accounts a family is shared with. We cannot see a name, a date, a place or a
       photo.
     </p>
+    <Show when={ASK_THEIR_SIDE}>
+      <p>
+        When you ask a relative for their side of the family, their answers are locked on their
+        phone before they are sent. We hold the locked answer, which we cannot open, until your
+        phone has collected it, for 30 days at most. We can see that you made a link, and when
+        answers arrive and roughly how big they are, but not whom the link is about. Anyone you or
+        your relative pass the link to can send an answer too. Nothing joins your family until you
+        say yes.
+      </p>
+    </Show>
     <p>
       The server counts each request it handles: which part of Tawi it was, whether it worked and
       roughly how long it took. It keeps no name, no address and nothing from your family, and the

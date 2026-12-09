@@ -441,7 +441,8 @@ release, now run there too.
 
 ## 2026-12-10: relatives describe their side of the family (spec #1)
 
-Decided in the spec before building. None of the form is built yet.
+Decided in the spec before building. Built since (tickets #2 to #10); where the build differs, the
+item says so.
 
 1. **One branching walkthrough from one person**: husband or wives, children under each wife,
    parents, siblings. Every branch can be skipped, at most 30 people per answer. No template
@@ -449,6 +450,8 @@ Decided in the spec before building. None of the form is built yet.
 2. **The server never touches the tree.** It stores a hashed token, the sealed answer and the expiry
    (14 days by default, 30 at most), and nothing about the person the link is about. The link's
    public key and the person's first name travel after the `#`, which is never sent to the server.
+   As built, every link lasts 14 days, and an answer is kept until the keeper's phone has collected
+   it, or for 30 days from when it was sent, even after its link expires.
    Answers are sealed with `seal()` from `packages/crypto/src/primitives.ts`.
 3. **The link's secret key, tree and person stay sealed on the keeper's phone.** Second-phone support
    will use a blob on the drop-box row, sealed with the vault key under its own format. The account

@@ -107,6 +107,7 @@ Status: proposal from the architecture worker. Assumes the designs in `crypto-de
 | Activity timing | When a tree is edited, by which device | Not hidden |
 | Same-person links | That two trees share a person | Hidden: proposals are ordinary inbox items with random delays (crypto §8); residual timing hint accepted |
 | Trustee graph | Who trusts whom for recovery | Disclosed; optional feature |
+| Form links | That a keeper asked someone about a family, and when answers came | Contents sealed; disclosed in the privacy screen (§4.11) |
 | IP and user agent | Rough location | Cloudflare log retention set to the minimum; no analytics with identifiers |
 | Login identifier | Email/phone at login time | Stored only as an HMAC; passkey-only accounts need none |
 
@@ -135,6 +136,30 @@ Status: proposal from the architecture worker. Assumes the designs in `crypto-de
 - Someone shows or sends an "add a new phone" code and says "scan this to join the family". No server compromise is needed, and the victim's own phone would hand over the master key.
 - Mitigations (crypto-design §3.4, workflows §11): the code works only on its own screen, from the live camera, for two minutes; a plain warning; a fresh passkey or password; notice to every device and the email with a one-tap removal that rotates the master and identity keys.
 - **Not covered:** a victim who is on the right screen, ignores the warning and unlocks. Whatever the attacker copied before removal stays copied.
+
+### 4.11 Form links ("Ask for their side")
+
+A keeper sends a link about one person; a relative with no account answers it in a browser, which seals the answer to a key in the link (crypto-design §7.1).
+
+**The server learns:**
+- that a link exists, which family it belongs to, which account made it, when, and when it expires;
+- `SHA-256` of the link's token, and the token itself when an answer is posted;
+- how many answers arrive, when, and their padded sizes; when the keeper's phone collects and deletes them;
+- the IP address of the relative's requests, as for any request. It is used for rate limiting and not stored or logged.
+
+**The server never learns:** which person the link is about, the first name in the link, the link's keys, the relative's name, or anything else in an answer. It never writes to the tree.
+
+**Kept for:** an answer is deleted once the keeper's phone has its suggestion in the family inbox, and otherwise 30 days after it was sent, even if its link has expired. Cancelling a link deletes it and its answers at once.
+
+| Threat | Mitigation | Not covered |
+|---|---|---|
+| The link is forwarded, or read from the chat it was sent in (it is a bearer secret) | Expires after 14 days; the keeper can cancel it; a holder sees only the first name in it and cannot read answers or the tree | Whoever has it can send answers under any name. At most 5 wait at once, and each one collected frees a place |
+| False or hostile answer | Only a suggestion: it can only add people, marriages and parent links; an owner or editor accepts some, all or none; Undo | A believable lie that the reviewer accepts |
+| Junk that is not a valid answer | The keeper's phone ignores it | It takes up a place on that link until it is 30 days old or the link is cancelled |
+| Guessing or flooding tokens | 256-bit token; 10 tries a minute per address and per token; unknown, cancelled and expired links look the same; size limit | A link holder can still fill the link |
+| Viewers reading unreviewed claims about living people | Suggestions go to the `details-inbox` only; the app gives viewers no details key | — |
+| Server drops, delays or repeats an answer | It cannot read one, or seal a new one without the link's public key | The keeper is not told that an answer was dropped |
+| Server serves malicious JavaScript to the relative | Same as §4.1 | It could read what that relative types |
 
 **Account email (brief 28, WP-08).** The server may keep an email address for security notices. It is the one readable personal detail in D1: a database leak shows which addresses have accounts. No mail is sent in the pilot, so nobody is told when a phone is added.
 

@@ -143,9 +143,9 @@ type Change =
   | { op: 'removeRecord'; kind: 'person' | 'union' | 'parentLink'; id: string }
   | { op: 'addSameAsLink'; draft: Omit<SameAsLink, 'approvedBy' | 'approvedAt'> };
 type InboxItem =
-  | { type: 'suggestion'; id: SuggestionId; source: 'viewer-edit' | 'same-as' | 'import' | 'match' | 'voice';
+  | { type: 'suggestion'; id: SuggestionId; source: 'relative' | 'same-as' | 'import' | 'match' | 'form' | 'voice';
       proposedBy: AccountId; createdAt: IsoInstant; changes: Change[];
-      evidence?: { text?: string; mediaIds?: MediaId[] }; supersedes?: SuggestionId }
+      evidence?: { name?: string; text?: string; mediaIds?: MediaId[] }; supersedes?: SuggestionId }
   | { type: 'review'; suggestionId: SuggestionId; by: AccountId; at: IsoInstant;
       outcome: 'applied' | 'partly-applied' | 'rejected'; appliedChangeIndexes: number[]; comment?: string }
   | { type: 'withdraw'; suggestionId: SuggestionId; by: AccountId; at: IsoInstant };
@@ -274,6 +274,8 @@ The server rules cannot stop a malicious server from leaving a stream out. Exist
 ### 2.5 Inbox stream
 
 Same DO, separate table. Items are `InboxItem`s (§1) encrypted with the inbox subkey of the tree key, or of the details key for `details-inbox`. Status of a suggestion is derived by clients from the items (`suggestion` + later `review`/`withdraw`). The server sees only "account X posted an inbox item of bucket size S". Inbox items are not covered by snapshots, so the DO keeps them all; pruning them would show up as gaps.
+
+**Suggestions from form links** (`source: 'form'`, crypto-design §7.1) and their reviews are always posted to `details-inbox`, never the main inbox, which every member reads. The app gives the details key to owners and editors only, so viewers do not receive them. `proposedBy` is the account that made the link; `evidence.name` is the name the relative typed, which nothing checks, and `evidence.text` their note. Readers ignore a `'form'` suggestion proposed by a viewer, or one with any change other than `addPerson`, `addUnion` or `addParentLink`. A keeper without details access cannot post an answer; it stays on the server until an owner grants access or its 30 days end.
 
 ### 2.6 Snapshots, compaction and retention
 
@@ -595,7 +597,35 @@ CREATE TABLE blobs (
   deleted_at       INTEGER
 );
 CREATE INDEX blobs_tree ON blobs(tree_id);
+
+-- Form links: "Ask for their side" (migrations 0010 and 0011) --------------
+CREATE TABLE form_links (
+  id               TEXT PRIMARY KEY,
+  tree_id          TEXT NOT NULL REFERENCES trees(id) ON DELETE CASCADE,
+  created_by       TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  token_hash       BLOB NOT NULL UNIQUE,        -- SHA-256 of the token in the link
+  expires_at       INTEGER NOT NULL,            -- 14 days after creation; no answer is taken after this
+  created_at       INTEGER NOT NULL,
+  sealed_record    BLOB                         -- format 15: link secret key, tree and person, sealed with K_vault; NULL for links made before 0011
+);
+CREATE INDEX form_links_created_by ON form_links(created_by);
+
+CREATE TABLE form_answers (                     -- the drop box
+  id               TEXT PRIMARY KEY,
+  link_id          TEXT NOT NULL REFERENCES form_links(id) ON DELETE CASCADE,
+  sealed_payload   BLOB NOT NULL,               -- format 14: sealed to the link's public key, at most 64 KiB
+  created_at       INTEGER NOT NULL
+);
+CREATE INDEX form_answers_link ON form_answers(link_id);
 ```
+
+**Form link rules** (`apps/api/src/handlers/forms.ts`). The server never writes to the tree.
+
+- Only an owner or editor of the tree can make a link. Only the account that made it can collect its answers (while still an owner or editor), delete them or cancel it.
+- Submitting needs no account. It is limited to 10 tries a minute per address and per token. An unknown, a cancelled and an expired link get the same `NotFound`.
+- A link holds at most 5 answers at a time; a sixth gets `Conflict`. Deleting a collected answer frees its place.
+- The keeper's phone deletes an answer once its suggestion is in the family inbox. Otherwise the answer is kept **30 days from when it was sent**, even if its link has expired, and then deleted.
+- An expired link is deleted once it has no answers. Cancelling deletes the link and its answers at once. Both deletions on age run on the Worker's 30-minute cron.
 
 ### 3.2 Durable Object storage (SQLite inside each DO)
 
@@ -641,10 +671,13 @@ CREATE TABLE inbox     (seq INTEGER PRIMARY KEY AUTOINCREMENT, epoch INTEGER NOT
 | `invites` target, role, counts, expiry, mode | D1 | Enforce single use, expiry, approval | That someone invited someone to a tree; not who, until redeemed |
 | `invite_redemptions` | D1 | Approval queue | Who joined through which invite |
 | `blobs` tree, padded size, uploader, time | D1 | Quotas, access checks, deletion | Rough count and size of photos per tree |
+| `form_links` tree, creator, token hash, times | D1 | Accept answers, check rights, expire | That a keeper asked a relative something, and when; not whom, or about which person |
+| `form_links.sealed_record` | D1 | Let the keeper's other phones collect | Ciphertext only |
+| `form_answers` sealed bytes and time | D1 | Hold an answer until the keeper's phone collects it | How many answers came, when, and their padded size |
 | Envelope header (`kind`, `epoch`, `deviceId`, `nonce`) and padded size, `received_at` | DO | Ordering, signature check, role check | **Activity timing and volume** per tree and per device |
 | IP address, user agent, request times | Cloudflare edge logs | Operating the service | Rough location; set log retention to the minimum (see threat model) |
 
-Not visible to the server: names, dates, places, relationships, notes, photos, tree titles, group names, display names, which persons are linked across trees, search queries, match results, relationship results.
+Not visible to the server, including anything a relative types into a form link: names, dates, places, relationships, notes, photos, tree titles, group names, display names, which persons are linked across trees, search queries, match results, relationship results.
 
 ---
 
