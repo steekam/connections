@@ -10,9 +10,9 @@ If you use Simple mode, **Family** opens a list instead of the tree. Tap **Add a
 
 ### Step 1
 
-After the recovery page, Tawi asks **Let's start with you**. Type your first name and family name, add what you know, then tap **Save**.
+After the recovery page, Tawi opens **Add your name**. Type your first name, add what you know, then tap **Save**. If someone older will use this phone, switch on **Simple mode** on the same page.
 
-**Expected result:** Your family appears, with you as the first person.
+**Expected result:** The tree opens with your card chosen. One line at the bottom says what to add next, starting with your mother and father. Tap **Not now** to hide it. In Simple mode your own page opens instead.
 
 ![A person form with Year born 1968 and a Clan box being filled in, and a Save button.](../../apps/site/public/help/04-first-person.png)
 
@@ -21,9 +21,9 @@ After the recovery page, Tawi asks **Let's start with you**. Type your first nam
 
 ### Step 2
 
-Tap **Family**. The tree opens. Tap the card with your name.
+Later, tap **Family** to open the tree, then tap a card.
 
-**Expected result:** Round **+** buttons around your card, named **Parent**, **Partner**, **Sibling** and **Child**. At the bottom of a phone are **Open page**, **Edit** and **Focus on this branch**. On a computer these are on the right, with the same choices under **Add a relative**.
+**Expected result:** Round **+** buttons around the card, named **Parent**, **Partner**, **Sibling** and **Child**. At the bottom of a phone are **Open page**, **Edit** and **Focus on this branch**. On a computer these are on the right, with the same choices under **Add a relative**.
 
 ![The family tree with one card chosen and a round plus button above, below and on each side of it, named Parent, Child, Sibling and Partner.](../../apps/site/public/help/08-family-tree-zoomed.png)
 
@@ -34,7 +34,7 @@ Tap **Family**. The tree opens. Tap the card with your name.
 
 Tap **Partner** to add a husband, wife or partner. Type their name. If this is not the first one, choose the right answer under **Which wife is this?** (or **Which husband is this?**), such as **Second wife**. Tap **Save**.
 
-**Expected result:** The new person appears in the tree. A message at the top says who was added. If it was a mistake, tap **Undo** within ten seconds.
+**Expected result:** The new person appears in the tree. A message says who was added. If it was a mistake, tap **Undo** within ten seconds.
 
 ![A form that asks Which wife is this?, with First wife and Second wife to choose from, and a Save button.](../../apps/site/public/help/05-second-wife.png)
 
@@ -43,7 +43,7 @@ Tap **Partner** to add a husband, wife or partner. Type their name. If this is n
 
 ### Step 4
 
-To add a child, tap one parent's card, then tap **Child**. When a person has more than one partner, the buttons say whose child it is, such as **Child with Grace**. Type the child's name, answer **Who is the other parent?** if you are asked, choose how the child belongs (for example **Born to them** or **Adopted**), and tap **Save**.
+To add a child, tap one parent's card, then tap **Child**. Type the child's name, answer **Who is the other parent?** if you are asked, choose how the child belongs (for example **Born to them** or **Adopted**), and tap **Save**.
 
 **Expected result:** The child appears under their parents, in the mother's house.
 
@@ -54,7 +54,7 @@ To add a child, tap one parent's card, then tap **Child**. When a person has mor
 
 Adding several children? Tap **Save and add another** instead of **Save**.
 
-**Expected result:** The child is saved and an empty form opens for the next one. Tap **Cancel** when you have finished.
+**Expected result:** The child is saved and an empty form opens for the next one, with the same mother already chosen. Tap **Cancel** when you have finished, or go back if the form is on a page of its own.
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:

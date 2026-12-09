@@ -10,23 +10,28 @@ If you use Simple mode, **Family** opens a list instead of the tree. Tap **Add a
 
 ## Steps
 
-1. After the recovery page, Tawi asks **Let's start with you**. Type your first name and family name, add what you know, then tap **Save**.
-   - See: Your family appears, with you as the first person.
+1. After the recovery page, Tawi opens **Add your name**. Type your first name, add what you know, then tap **Save**. If someone older will use this phone, switch on **Simple mode** on the same page.
+   - See: The tree opens with your card chosen. One line at the bottom says what to add next, starting with your mother and father. Tap **Not now** to hide it. In Simple mode your own page opens instead.
    - Image: 04-first-person.png | A person form with Year born 1968 and a Clan box being filled in, and a Save button.
-2. Tap **Family**. The tree opens. Tap the card with your name.
-   - See: Round **+** buttons around your card, named **Parent**, **Partner**, **Sibling** and **Child**. At the bottom of a phone are **Open page**, **Edit** and **Focus on this branch**. On a computer these are on the right, with the same choices under **Add a relative**.
+2. Later, tap **Family** to open the tree, then tap a card.
+   - See: Round **+** buttons around the card, named **Parent**, **Partner**, **Sibling** and **Child**. At the bottom of a phone are **Open page**, **Edit** and **Focus on this branch**. On a computer these are on the right, with the same choices under **Add a relative**.
    - Image: 08-family-tree-zoomed.png | The family tree with one card chosen and a round plus button above, below and on each side of it, named Parent, Child, Sibling and Partner.
 3. Tap **Partner** to add a husband, wife or partner. Type their name. If this is not the first one, choose the right answer under **Which wife is this?** (or **Which husband is this?**), such as **Second wife**. Tap **Save**.
-   - See: The new person appears in the tree. A message at the top says who was added. If it was a mistake, tap **Undo** within ten seconds.
+   - See: The new person appears in the tree. A message says who was added. If it was a mistake, tap **Undo** within ten seconds.
    - Image: 05-second-wife.png | A form that asks Which wife is this?, with First wife and Second wife to choose from, and a Save button.
-4. To add a child, tap one parent's card, then tap **Child**. When a person has more than one partner, the buttons say whose child it is, such as **Child with Grace**. Type the child's name, answer **Who is the other parent?** if you are asked, choose how the child belongs (for example **Born to them** or **Adopted**), and tap **Save**.
+4. To add a child, tap one parent's card, then tap **Child**. Type the child's name, answer **Who is the other parent?** if you are asked, choose how the child belongs (for example **Born to them** or **Adopted**), and tap **Save**.
    - See: The child appears under their parents, in the mother's house.
 5. Adding several children? Tap **Save and add another** instead of **Save**.
-   - See: The child is saved and an empty form opens for the next one. Tap **Cancel** when you have finished.
+   - See: The child is saved and an empty form opens for the next one, with the same mother already chosen. Tap **Cancel** when you have finished, or go back if the form is on a page of its own.
 6. Tap **Parent** to add a mother or father, and **Sibling** to add a brother or sister. You can also tap the small diamond on the line between a couple, then tap **Child**.
    - See: Each person appears in their place. The people closest to the card you chose stay bright, and the others are drawn more faintly.
 7. To close the buttons, tap an empty part of the tree. To see more of the family, tap the **−** button, or on a phone tap **Whole family** at the top. Tap **List** to see everyone as a list instead.
    - See: The tree gets smaller and more of it fits on the screen.
+
+## Good to know
+
+- A computer lists **Child with Grace** and the like on the right. On a phone, a button that has no room around the card is at the bottom of the screen instead.
+- Brothers and sisters with no birth date are shown in the order you added them. The **?** button explains the marks on the tree.
 
 ## Not built yet
 

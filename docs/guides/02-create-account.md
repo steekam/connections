@@ -50,9 +50,9 @@ Tap **Print the page**, or **Save it as a file**. Keep it somewhere safe and pri
 
 ### Step 5
 
-Turn on the switch that says you have saved it, then tap **Done**.
+Turn on the switch that says you have saved it, then tap **Done**. If you cannot save it now, tap **Remind me later**: the page keeps the same 24 words for next time.
 
-**Expected result:** Tawi asks you to start your family with your own name. The **Done** button is dimmed until you turn the switch on.
+**Expected result:** A page called **Add your name**. The **Done** button is dimmed until you turn the switch on.
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:

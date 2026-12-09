@@ -8,7 +8,7 @@ If you get a new phone, or want your family on two phones, the old phone can pas
 
 ## Steps
 
-1. On the new phone, open Tawi and tap **I already have an account**, then **I cannot get in**, then **Use my other phone**.
+1. On the new phone, open Tawi and tap **I already have an account**, then **I cannot get in**, then **Use my other phone**. On a phone that will not unlock, tap **I cannot get in** on the lock screen instead.
    - See: A page called **Use your other phone** shows a square code. It says it is waiting for your old phone.
    - Image: 22-new-phone.png | The Use your other phone page with its square code hidden, and the words Waiting for your old phone.
 2. On the old phone, open Tawi and unlock it. Tap **Me**, then **Add a new phone**.

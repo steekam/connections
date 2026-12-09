@@ -2,7 +2,7 @@
 
 Keep a locked copy of your family in your own storage, and bring it back if you need to.
 
-Your family is already kept on our servers, locked, so a lost phone does not lose it. A backup is an extra copy for you to hold yourself. It is a file that ends in ".tawi". It is locked. You can keep it in Google Drive, iCloud, an email or anywhere else, and nobody can read it there. Your recovery page opens it, so keep the page safe too.
+Your family is already kept on our servers, locked, so a lost phone does not lose it. A backup is an extra copy for you to hold yourself. It is a file that ends in ".tawi". It is locked. You can keep it in Google Drive, iCloud, an email or anywhere else, and nobody can read it there. Your recovery page opens it, so keep the page safe too. If you have not saved your recovery page, Tawi asks you to choose a password for the backup instead.
 
 ## Steps
 
@@ -37,9 +37,9 @@ To restore, open Tawi, tap **Me**, then **Restore from backup**.
 
 ### Step 4
 
-Tap **Choose file** and pick your ".tawi" file.
+Tap **Backup file** and pick your ".tawi" file.
 
-**Expected result:** The file name and the date it was saved.
+**Expected result:** The date it was saved, and a **Restore** button.
 
 ![The Restore from backup page with a backup file chosen and Saved on 29/11/2026.](../../apps/site/public/help/20-restore.png)
 
@@ -48,9 +48,9 @@ Tap **Choose file** and pick your ".tawi" file.
 
 ### Step 5
 
-Type the 24 words from your recovery page, then tap **Restore**.
+Tap **Restore**. If Tawi asks, type the 24 words from your recovery page, or the backup password, and tap **Restore** again.
 
-**Expected result:** Your family comes back as it was on the day of the backup.
+**Expected result:** Your family, with everyone who was in the backup. A phone that already holds your recovery page does not ask for the words.
 
 ![The Restore from backup page asking for the 24 words on your recovery page, with a Restore button.](../../apps/site/public/help/21-restore-words.png)
 
@@ -59,8 +59,8 @@ Type the 24 words from your recovery page, then tap **Restore**.
 
 ## Not built yet
 
-- A backup cannot yet be restored over a family that has been shared. Restore is for a family you have not shared.
-- We have saved a backup and reached the 24 words in testing, but not completed a restore on a real phone.
+- A shared family takes only a backup of itself: it adds the people who are missing. Someone who may only look cannot restore into it.
+- We have not completed a restore on a real phone.
 
 Next: [Get back in with your recovery page](09-get-back-in.md)
 

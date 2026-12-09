@@ -2,7 +2,7 @@
 
 Lost or changed your phone and cannot open Tawi? The recovery page opens your family again.
 
-If you lose your phone, sign in on a new one and your family comes back. If you also forgot your password, your recovery page is the way back in. We cannot reset your password, because we never see your family. If you have a second phone, the guide "Add a second phone" is easier. This guide is for when you have only the page. If you lost the page too, "Choose people you trust" explains how three people you chose can help.
+If you lose your phone, sign in on a new one and your family comes back. If you also forgot your password, your recovery page is the way back in. We cannot reset your password, because we never see your family. If you have a second phone, the guide "Add a second phone" is easier. This guide is for when you have only the page. If you are still on your own phone but it will not unlock, tap **I cannot get in** on the lock screen: your family stays on the phone while you get back in.
 
 ## Steps
 
@@ -47,6 +47,7 @@ Choose how this phone is locked, such as a new password, and finish.
 ## Not built yet
 
 - Your recovery page brings back your account and your family. If our servers hold no family for your account yet, Tawi asks for a backup file, as in the guide "Save and restore a backup".
+- On a locked phone, **Delete this phone’s copy and sign in again** is offered only when our servers have everything the phone holds, and Tawi asks you to confirm.
 - If you have several families, this phone opens one of them. The others stay safe on our servers.
 - We have not yet completed a recovery on a real phone. This guide describes the screens we have seen. Tell us if something is different.
 - If you lose your passkey, your password and this page, nobody can open your family. Not even us. That is the price of keeping it private.

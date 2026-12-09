@@ -19,8 +19,8 @@ Your family is kept safely on our servers, locked so only you and the relatives 
 4. Tap **Print the page**, or **Save it as a file**. Keep it somewhere safe and private, like a drawer or a locked folder. Never post it or send it to anyone.
    - See: Your phone offers to print the page or to save a file. The page shows a square code and 24 words.
    - Image: 03-recovery-page.png | The recovery page with its square code hidden. It has the buttons Print the page and Save it as a file, and a Done button.
-5. Turn on the switch that says you have saved it, then tap **Done**.
-   - See: Tawi asks you to start your family with your own name. The **Done** button is dimmed until you turn the switch on.
+5. Turn on the switch that says you have saved it, then tap **Done**. If you cannot save it now, tap **Remind me later**: the page keeps the same 24 words for next time.
+   - See: A page called **Add your name**. The **Done** button is dimmed until you turn the switch on.
 
 ## Not built yet
 

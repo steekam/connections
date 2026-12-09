@@ -19,16 +19,15 @@ Only a keeper can invite. You need your own recovery page saved first (see "Crea
 4. On their phone, your relative opens the link, makes their own account, and types the spoken code if there is one.
    - See: Their phone says **You are invited** and **Waiting for them to let you in**, and shows safety numbers.
    - Image: 15-join-waiting.png | The You are invited page on the relative's phone, with Waiting for them to let you in and a set of safety numbers.
-5. On your phone, open **Menu**, then **Share this tree** again. A card says their name and **wants to join**. Call them and ask them to read their safety numbers aloud. If every number is the same, tap **The numbers match, let them in**. If not, tap **They do not match**.
+5. On your phone, **Home** shows a card with their name and **wants to join**. Tap **Check and let them in**. Call them and ask them to read their safety numbers aloud. If every number is the same, tap **The numbers match, let them in**. If not, tap **They do not match**.
    - See: Their name appears in **Who can see this family**.
-6. Your relative opens Tawi on their phone and unlocks it with their password.
+6. Your relative keeps Tawi open, or opens the link again. At **Which one is you?** they tap their own name, or **I am not in it yet**.
    - See: They see the family tree. Anything either of you adds shows on the other phone after a moment.
    - Image: 17-shared-tree.png | The shared family tree on the relative's phone, with a Caleb added under the second wife.
 7. After the first keeper, invite others the same way. Under **What may they do?** choose **Add and change**, **Only look** or **Be a keeper too**.
-   - See: They join with the part you chose.
+   - See: They join with the part you chose. Someone who may only look sees **You can look** and who can make changes, and has no **Share this tree**.
 
 ## Not built yet
 
 - Only the phone that sent the invite can let the relative in. Do not sign out of it, or use another phone, until they are in.
-- If you use a second phone of your own, it does not yet receive families that were shared with you.
-- You may see a warning card that "A change from ... phone was not accepted". Tap **I have read this**. A message may repeat after you add a second phone; this is a known problem we are fixing.
+- Nothing tells you on your phone's lock screen or by email that someone is waiting. Open Tawi to see it.
