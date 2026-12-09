@@ -10,6 +10,7 @@ import {
   reviewSuggestion,
   suggestionFromAnswer,
   type AccountId,
+  type SamePeople,
   type SuggestionId,
   type SuggestionView,
 } from '@tawi/domain'
@@ -142,12 +143,14 @@ export const collectAnswers = async (): Promise<Answers> => {
 
 /**
  * Adds the accepted changes to the family as one change, with one Undo; `false` turns the whole
- * suggestion down. The review is posted either way.
+ * suggestion down. The review is posted either way. `same` is who the reviewer says is in the
+ * family already.
  */
 export const answerSuggestion = async (
   view: SuggestionView,
   accept: readonly number[] | false,
   message: string,
+  same: SamePeople = new Map(),
 ): Promise<'done' | 'refused'> => {
   const running = await engine()
   const member = running.membership.current().view.member(me())
@@ -157,6 +160,7 @@ export const answerSuggestion = async (
     reviewerRole: member.role,
     at: new Date().toISOString(),
     accept: accept || [],
+    same,
   }
   const checked = reviewSuggestion(currentState(), view, decision)
   if (Result.isFailure(checked)) return 'refused'

@@ -5,13 +5,17 @@ import {
   displayName,
   heldBack,
   type FuzzyDate,
+  personDetails,
   type PersonId,
+  type SamePeople,
   type Suggestion,
   type TreeState,
 } from '@tawi/domain'
 import { createSignal, For, onSettled, Show } from 'solid-js'
-import { momentLine } from '../../data/format'
+import { findSuggestedTwins, type Twin } from '../../data/duplicates'
+import { lifeYears, momentLine } from '../../data/format'
 import { nameOf, possessive } from '../../data/words'
+import { ask } from '../../finder/client'
 import { answerSuggestion, collectAnswers, type Answers } from '../../sharing/answers'
 import { Screen } from '../../shell/screen'
 import { family, mayChange } from '../../state/family'
@@ -84,15 +88,85 @@ const suggested = (state: TreeState, { proposedBy, createdAt, changes, evidence 
   }))
 }
 
+/**
+ * "Is this the same person?" about someone in a suggestion who looks like someone in the family.
+ * `same` is undefined until the reviewer says.
+ */
+const SamePerson = (props: {
+  name: string
+  existingId: PersonId
+  same: boolean | undefined
+  busy: boolean
+  onSay: (same: boolean | undefined) => void
+}) => {
+  const existing = () => nameOf(family()!.state, props.existingId)
+  const years = () => lifeYears(personDetails(family()!.state, props.existingId))
+
+  return (
+    <div class="check-actions" data-testid="same-person">
+      <Show
+        when={props.same === undefined}
+        fallback={
+          <>
+            <p>
+              {props.same
+                ? `${props.name} is the ${existing()} already in the family, and will not be added twice.`
+                : `${props.name} will be added as a different person.`}
+            </p>
+            <Button variant="quiet" disabled={props.busy} onClick={() => props.onSay(undefined)}>
+              Change
+            </Button>
+          </>
+        }
+      >
+        <h2 class="row-title">Is this the same person as {existing()}?</h2>
+        <Show when={years()}>
+          <p>{years()}</p>
+        </Show>
+        <p>Someone with this name is already in the family.</p>
+        <Button variant="secondary" block disabled={props.busy} onClick={() => props.onSay(true)}>
+          Same person
+        </Button>
+        <Button variant="quiet" disabled={props.busy} onClick={() => props.onSay(false)}>
+          No, different person
+        </Button>
+      </Show>
+    </div>
+  )
+}
+
 /** One relative's answer. Each person is ticked or not, and takes their links with them. */
 const AnswerCard = (props: {
   suggestion: Suggestion
   busy: boolean
-  onAnswer: (accept: number[] | false, names: string[]) => void
+  onAnswer: (accept: number[] | false, names: string[], same?: SamePeople) => void
 }) => {
   const [unticked, setUnticked] = createSignal<ReadonlySet<PersonId>>(new Set())
+  /** Who may be in the family already. Undefined while the names are being searched. */
+  const [twins, setTwins] = createSignal<Twin[]>()
+  const [said, setSaid] = createSignal<ReadonlyMap<PersonId, boolean>>(new Map())
+  onSettled(() => {
+    const open = family()!
+    void findSuggestedTwins(open.state, props.suggestion, (query) =>
+      ask(open, { kind: 'search', query, limit: 8 }),
+    ).then(setTwins)
+  })
+  const twinOf = (id: PersonId) => twins()?.find((twin) => twin.newId === id)
+  const say = (id: PersonId, same: boolean | undefined) =>
+    setSaid((before) => {
+      const next = new Map(before)
+      if (same === undefined) next.delete(id)
+      else next.set(id, same)
+      return next
+    })
+  const same = (): SamePeople =>
+    new Map(
+      (twins() ?? []).flatMap((twin) =>
+        said().get(twin.newId) ? [[twin.newId, twin.existingId] as const] : [],
+      ),
+    )
   const people = () => suggested(family()!.state, props.suggestion)
-  const held = () => heldBack(props.suggestion.changes, unticked())
+  const held = () => heldBack(props.suggestion.changes, unticked(), same())
   const coming = (id: PersonId) => !unticked().has(id) && !held().has(id)
   const tick = (id: PersonId, ticked: boolean) =>
     setUnticked((before) => {
@@ -101,12 +175,18 @@ const AnswerCard = (props: {
       else next.add(id)
       return next
     })
+  /** Every match needs an answer before anything is added. */
+  const unanswered = () =>
+    !twins() || twins()!.some((twin) => coming(twin.newId) && !said().has(twin.newId))
   const add = () =>
     props.onAnswer(
       props.suggestion.changes.flatMap((change, index) =>
         change.op === 'addPerson' && unticked().has(change.draft.id) ? [] : [index],
       ),
-      people().flatMap((person) => (coming(person.id) ? [person.name] : [])),
+      people().flatMap((person) =>
+        coming(person.id) && !same().has(person.id) ? [person.name] : [],
+      ),
+      same(),
     )
 
   return (
@@ -151,6 +231,17 @@ const AnswerCard = (props: {
                   </Show>
                 </span>
               </label>
+              <Show when={coming(person.id) && twinOf(person.id)}>
+                {(twin) => (
+                  <SamePerson
+                    name={person.name}
+                    existingId={twin().existingId}
+                    same={said().get(person.id)}
+                    busy={props.busy}
+                    onSay={(answer) => say(person.id, answer)}
+                  />
+                )}
+              </Show>
             </li>
           )}
         </For>
@@ -158,7 +249,7 @@ const AnswerCard = (props: {
       <div class="check-actions">
         <Button
           block
-          disabled={props.busy || !people().some((person) => coming(person.id))}
+          disabled={props.busy || unanswered() || !people().some((person) => coming(person.id))}
           onClick={add}
         >
           Add to the family
@@ -189,10 +280,13 @@ const ReviewSuggestions = () => (
         view: Answers['waiting'][number],
         accept: number[] | false,
         names: string[],
+        same?: SamePeople,
       ) =>
         task.run(async () => {
-          const message = `Added ${listed.format(names)} to your family.`
-          const result = await answerSuggestion(view, accept, message)
+          const message = names.length
+            ? `Added ${listed.format(names)} to your family.`
+            : 'Added to your family.'
+          const result = await answerSuggestion(view, accept, message, same)
           if (result === 'refused') showToast('That could not be added. Nothing was changed.')
           else if (!accept) showToast('Not added. Your family is as it was.')
           await reload()
@@ -218,7 +312,7 @@ const ReviewSuggestions = () => (
                   <AnswerCard
                     suggestion={view.suggestion}
                     busy={task.busy()}
-                    onAnswer={(accept, names) => void answer(view, accept, names)}
+                    onAnswer={(accept, names, same) => void answer(view, accept, names, same)}
                   />
                 )}
               </For>

@@ -7,16 +7,18 @@ import {
   exactDate,
   personName,
   randomIds,
+  suggestionFromAnswer,
   type Person,
   type PersonId,
   type Sex,
+  type SuggestionId,
   type TreeState,
 } from '@tawi/domain'
 import { FIXTURE_ACCOUNT, FIXTURE_INSTANT } from '@tawi/domain/fixtures'
 import { createSearchIndex } from '@tawi/search'
 import { Result } from 'effect'
 import { expect, test } from 'vitest'
-import { findTwins } from '../src/data/duplicates'
+import { findSuggestedTwins, findTwins } from '../src/data/duplicates'
 
 const stamp = { createdBy: FIXTURE_ACCOUNT, createdAt: FIXTURE_INSTANT }
 const named = (
@@ -106,4 +108,34 @@ test('different family names, or different sexes, are not offered', async () => 
   expect(await findTwins(before, adding(before, otherFamily), searcher(before))).toEqual([])
   const woman = named('Kamau', 'Mwangi', { sex: 'female', birth: exactDate(1950) })
   expect(await findTwins(before, adding(before, woman), searcher(before))).toEqual([])
+})
+
+test('a relative’s Joseph Kamau born 1940 is offered against the one in the family', async () => {
+  const mary = named('Mary')
+  const joseph = named('Joseph', 'Kamau', { birth: exactDate(1940) })
+  const before = familyOf(mary, joseph)
+  const suggestion = unwrap(
+    suggestionFromAnswer(
+      {
+        from: 'Njeri',
+        people: [
+          { key: 'p1', name: 'Joseph Kamau', born: '1940' },
+          { key: 'p2', name: 'Grace Kamau' },
+        ],
+        children: [{ child: 'p2', parents: ['p1'] }],
+      },
+      {
+        id: '07000000000000000000000007' as SuggestionId,
+        proposedBy: FIXTURE_ACCOUNT,
+        proposerRole: 'owner',
+        createdAt: FIXTURE_INSTANT,
+        anchorId: mary.id,
+      },
+    ),
+  )
+  const [first] = suggestion.changes
+  if (first?.op !== 'addPerson') throw new Error('Joseph comes first')
+  expect(await findSuggestedTwins(before, suggestion, searcher(before))).toEqual([
+    { newId: first.draft.id, existingId: joseph.id },
+  ])
 })

@@ -1,5 +1,6 @@
 /** "Is this the same person?": a new person who looks like someone already in the family. */
 import {
+  applyChange,
   birthDate,
   certainlyBefore,
   indexTree,
@@ -8,9 +9,11 @@ import {
   toInterval,
   type Person,
   type PersonId,
+  type Suggestion,
   type TreeState,
 } from '@tawi/domain'
 import type { SearchHit } from '@tawi/search'
+import { Result } from 'effect'
 
 export type Twin = { newId: PersonId; existingId: PersonId }
 
@@ -82,4 +85,17 @@ export const findTwins = async (
     }
   }
   return twins
+}
+
+/** The people already in the family that someone in a suggestion may be, to ask at review. */
+export const findSuggestedTwins = (
+  state: TreeState,
+  { changes, proposedBy, createdAt }: Suggestion,
+  search: NameSearch,
+): Promise<Twin[]> => {
+  const after = changes.reduce((tried, change) => {
+    const result = applyChange(tried, change, { by: proposedBy, at: createdAt })
+    return Result.isSuccess(result) ? result.success : tried
+  }, state)
+  return findTwins(state, after, search)
 }
