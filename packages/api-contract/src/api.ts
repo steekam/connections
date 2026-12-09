@@ -881,13 +881,19 @@ export class FormsApi extends HttpApiGroup.make('forms')
         }),
       ),
     }).middleware(Authentication),
-    // Public. An unknown and an expired link look the same; `Conflict` means the link is full. The
-    // Worker counts the body as it reads it, up to `maxFormAnswerBodyBytes`.
+    // Public. An unknown, a cancelled and an expired link look the same; `Conflict` means the link
+    // is full. Limited per address and per token. The Worker counts the body as it reads it, up to
+    // `maxFormAnswerBodyBytes`.
     HttpApiEndpoint.post('submit', '/answers', {
       payload: Schema.Struct({ token: Digest, sealed: Ciphertext }),
       success: HttpApiSchema.NoContent,
-      error: [BadRequest, NotFound, Conflict, PayloadTooLarge],
+      error: [BadRequest, NotFound, Conflict, PayloadTooLarge, RateLimited],
     }).middleware(AuthRateLimit),
+    // Whoever made the link. Its answers are deleted with it. Succeeds if there is nothing to cancel.
+    HttpApiEndpoint.delete('cancel', '/:linkId', {
+      params: { linkId: FormLinkId },
+      success: HttpApiSchema.NoContent,
+    }).middleware(Authentication),
   )
   .prefix('/api/forms') {}
 

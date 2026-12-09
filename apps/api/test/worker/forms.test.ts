@@ -1,8 +1,14 @@
 // The drop box behind "Ask for their side": a keeper makes a link, anyone holding it leaves a
 // sealed answer, and only that keeper collects it.
 import type { Session, TreeRole } from '@tawi/api-contract'
+import {
+  createExecutionContext,
+  createScheduledController,
+  waitOnExecutionContext,
+} from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
-import { describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import worker from '../../src/index'
 import {
   addMember,
   appFor,
@@ -40,6 +46,26 @@ const submit = async (token: Uint8Array, answer: string) => {
   )
 }
 
+const cancel = (session: Session, id: string) =>
+  app(session).fetch(
+    new Request(url(`/api/forms/${id}`), { method: 'DELETE', headers: authHeaders }),
+  )
+
+/** A submit from one network address, against the real rate limits. */
+const submitFrom = async (address: string, token: Uint8Array) =>
+  appFor(await seedAccount()).fetch(
+    new Request(
+      url('/api/forms/answers'),
+      json({ token: b64url(token), sealed: sealed(1) }, { 'cf-connecting-ip': address }),
+    ),
+  )
+
+const runCron = async () => {
+  const ctx = createExecutionContext()
+  worker.scheduled(createScheduledController({ cron: '*/30 * * * *' }), env, ctx)
+  await waitOnExecutionContext(ctx)
+}
+
 const collect = async (session: Session) => {
   const response = await app(session).fetch(
     new Request(url('/api/forms/answers'), { headers: authHeaders }),
@@ -47,6 +73,10 @@ const collect = async (session: Session) => {
   expect(response.status).toBe(200)
   return (await response.json()) as { linkId: string; sealed: string }[]
 }
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 const family = async () => {
   const keeper = await seedAccount()
@@ -82,18 +112,30 @@ describe('the drop box', () => {
     expect(expiresAt - before).toBeLessThan(14 * DAY + 60_000)
   })
 
-  test('an unknown and an expired link get the same answer, and nothing is kept', async () => {
+  test('an unknown, a cancelled and an expired link are refused identically', async () => {
     const { keeper, treeId } = await family()
-    const { id, token } = await createLink(keeper, treeId)
-    await env.DB.prepare('UPDATE form_links SET expires_at = ? WHERE id = ?')
-      .bind(Date.now() - 1, id)
-      .run()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-03-01T12:00:00Z'))
+    const expiredToken = new Uint8Array(32).fill(0x11)
+    await createLink(keeper, treeId, expiredToken)
+    vi.setSystemTime(new Date('2026-03-20T12:00:00Z'))
+    const cancelledToken = new Uint8Array(32).fill(0x22)
+    const { id } = await createLink(keeper, treeId, cancelledToken)
+    expect((await cancel(keeper, id)).status).toBe(204)
 
-    const expired = await submit(token, sealed(1))
-    const unknown = await submit(newToken(), sealed(1))
+    const refusals = []
+    for (const token of [new Uint8Array(32).fill(0x33), cancelledToken, expiredToken]) {
+      const response = await submit(token, sealed(1))
+      refusals.push({
+        status: response.status,
+        headers: Object.fromEntries(response.headers),
+        body: await response.text(),
+      })
+    }
 
-    expect([expired.status, unknown.status]).toEqual([404, 404])
-    expect(await expired.text()).toBe(await unknown.text())
+    expect(refusals[0]?.status).toBe(404)
+    expect(refusals[1]).toEqual(refusals[0])
+    expect(refusals[2]).toEqual(refusals[0])
     expect(await collect(keeper)).toEqual([])
   })
 
@@ -159,5 +201,74 @@ describe('the drop box', () => {
       app(keeper).fetch(new Request(url('/api/forms/answers'), { ...json({}), body }))
     expect((await post('not json')).status).toBe(400)
     expect((await post('{"sealed":"AQID"}')).status).toBe(400)
+  })
+})
+
+describe('cancelling a link', () => {
+  test('deletes its answers and leaves the keeper’s other links alone', async () => {
+    const { keeper, treeId } = await family()
+    const dropped = await createLink(keeper, treeId)
+    const kept = await createLink(keeper, treeId)
+    await submit(dropped.token, sealed(4))
+    await submit(kept.token, sealed(5))
+
+    expect((await cancel(keeper, dropped.id)).status).toBe(204)
+
+    expect((await collect(keeper)).map((answer) => answer.sealed)).toEqual([sealed(5)])
+    expect((await submit(kept.token, sealed(6))).status).toBe(204)
+  })
+
+  test('is only for whoever made it', async () => {
+    const { keeper, treeId } = await family()
+    const { id, token } = await createLink(keeper, treeId)
+    await submit(token, sealed(8))
+
+    await cancel(await member(treeId, 'owner'), id)
+    await cancel((await family()).keeper, id)
+
+    expect(await collect(keeper)).toHaveLength(1)
+    expect((await submit(token, sealed(9))).status).toBe(204)
+  })
+})
+
+describe('expiry', () => {
+  test('the cleanup deletes an expired link’s answers and keeps a live link’s', async () => {
+    const { keeper, treeId } = await family()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-03-01T12:00:00Z'))
+    const early = await createLink(keeper, treeId, new Uint8Array(32).fill(0x44))
+    await submit(early.token, sealed(1))
+    vi.setSystemTime(new Date('2026-03-10T12:00:00Z'))
+    const late = await createLink(keeper, treeId, new Uint8Array(32).fill(0x55))
+    await submit(late.token, sealed(2))
+
+    // The first link ran out on 15 March; the second runs until 24 March.
+    vi.setSystemTime(new Date('2026-03-16T12:00:00Z'))
+    expect((await collect(keeper)).map((answer) => answer.sealed)).toEqual([sealed(1), sealed(2)])
+
+    await runCron()
+
+    expect((await collect(keeper)).map((answer) => answer.sealed)).toEqual([sealed(2)])
+    expect((await submit(late.token, sealed(3))).status).toBe(204)
+  })
+})
+
+describe('guessing is throttled', () => {
+  test('one link’s token is refused after 10 tries a minute, from however many addresses', async () => {
+    const token = new Uint8Array(32).fill(0x66)
+    const statuses: number[] = []
+    for (let host = 1; host <= 11; host++) {
+      statuses.push((await submitFrom(`198.51.100.${host}`, token)).status)
+    }
+    expect(statuses).toEqual([404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 429])
+    expect((await submitFrom('198.51.100.12', new Uint8Array(32).fill(0x77))).status).toBe(404)
+  })
+
+  test('one address is refused after 10 tries a minute, whatever tokens it guesses', async () => {
+    const statuses: number[] = []
+    for (let guess = 0x81; guess <= 0x8b; guess++) {
+      statuses.push((await submitFrom('203.0.113.9', new Uint8Array(32).fill(guess))).status)
+    }
+    expect(statuses).toEqual([404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 429])
   })
 })

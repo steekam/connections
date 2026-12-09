@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers'
 import { scheduled } from './alerts/run'
 import { makeApp } from './app'
+import { deleteExpiredFormLinks } from './handlers/forms'
 
 export { TreeSync } from './tree-sync'
 
@@ -9,5 +10,8 @@ const app = makeApp(env)
 
 export default {
   fetch: (request, _env, ctx) => app.fetch(request, ctx),
-  scheduled: (controller, workerEnv, ctx) => ctx.waitUntil(scheduled(controller, workerEnv)),
+  scheduled: (controller, workerEnv, ctx) => {
+    ctx.waitUntil(deleteExpiredFormLinks(workerEnv))
+    ctx.waitUntil(scheduled(controller, workerEnv))
+  },
 } satisfies ExportedHandler<Cloudflare.Env>

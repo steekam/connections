@@ -1,4 +1,4 @@
-/** "Ask for their side": making a link about one person, and collecting what relatives send back. */
+/** "Ask for their side": making and cancelling links, and collecting what relatives send back. */
 import type { FormLinkId, TreeId as ApiTreeId } from '@tawi/api-contract'
 import { createFormLink, init, openFormAnswer } from '@tawi/crypto'
 import { newId, type PersonId } from '@tawi/domain'
@@ -29,6 +29,13 @@ export const askTheirSide = async (anchorId: PersonId): Promise<string> => {
     formLinks: [...(currentDevice()!.formLinks ?? []), { id, secret, treeId, anchorId, expiresAt }],
   })
   return `${window.location.origin}/f#${fragment}`
+}
+
+/** Stops the link and deletes what was sent to it. */
+export const cancelFormLink = async (id: string): Promise<void> => {
+  await ensureSession()
+  await api((c) => c.forms.cancel({ params: { linkId: id as unknown as FormLinkId } }))
+  updateDevice({ formLinks: currentDevice()!.formLinks!.filter((link) => link.id !== id) })
 }
 
 /** The names relatives typed on the answers waiting for the open family. */

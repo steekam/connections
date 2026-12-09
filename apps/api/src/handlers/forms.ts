@@ -8,6 +8,7 @@ import {
   maxFormAnswerBodyBytes,
   NotFound,
   PayloadTooLarge,
+  RateLimited,
   type FormLinkId,
   type TreeId,
 } from '@tawi/api-contract'
@@ -15,7 +16,8 @@ import { Effect, Schema } from 'effect'
 import { HttpServerRequest, HttpServerResponse } from 'effect/http'
 import { HttpApiBuilder } from 'effect/http-api'
 import { bytes, sha256 } from '../auth/hash'
-import { WorkerEnv } from '../env'
+import { WorkerEnv, type Env } from '../env'
+import { logEvent } from '../log'
 import { randomId } from '../recovery'
 import { TreeAccess } from '../tree-access'
 
@@ -48,6 +50,10 @@ const readUpTo = async (body: ReadableStream<Uint8Array>, max: number) => {
     text += decoder.decode(value, { stream: true })
   }
 }
+
+/** Run by the cron. The answers go with their link (`ON DELETE CASCADE`). */
+export const deleteExpiredFormLinks = (env: Env) =>
+  env.DB.prepare('DELETE FROM form_links WHERE expires_at <= ?').bind(Date.now()).run()
 
 export const FormsHandlers = HttpApiBuilder.group(Api, 'forms', (handlers) =>
   Effect.gen(function* () {
@@ -100,6 +106,16 @@ export const FormsHandlers = HttpApiBuilder.group(Api, 'forms', (handlers) =>
           }))
         }),
       )
+      .handle('cancel', ({ params }) =>
+        Effect.gen(function* () {
+          const { accountId } = yield* CurrentSession
+          yield* Effect.promise(() =>
+            env.DB.prepare('DELETE FROM form_links WHERE id = ? AND created_by = ?')
+              .bind(params.linkId, accountId)
+              .run(),
+          )
+        }),
+      )
       .handleRaw('submit', ({ request }) =>
         Effect.gen(function* () {
           const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie)
@@ -114,6 +130,14 @@ export const FormsHandlers = HttpApiBuilder.group(Api, 'forms', (handlers) =>
             return yield* notAnAnswer
           }
           const tokenHash = yield* Effect.promise(() => sha256(token))
+          // Counted before the lookup, so that a dead token is throttled like a live one.
+          const { success } = yield* Effect.promise(() =>
+            env.AUTH_LIMIT.limit({ key: `FORM_TOKEN:${btoa(String.fromCharCode(...tokenHash))}` }),
+          )
+          if (!success) {
+            yield* logEvent({ event: 'rate-limited', errorCode: 'form-token' })
+            return yield* new RateLimited()
+          }
           const now = Date.now()
           const link = yield* Effect.promise(() =>
             env.DB.prepare('SELECT id FROM form_links WHERE token_hash = ? AND expires_at > ?')
