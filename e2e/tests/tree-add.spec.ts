@@ -33,7 +33,11 @@ const open = async (page: Page, path = '/family/tree') => {
   await expect(page.locator('.chart-card').first()).toBeVisible()
 }
 
+/** The form takes focus once it listens: a name typed sooner is dropped (slow WebKit). */
+const ready = (page: Page) => expect(panel(page).locator(':focus')).toBeAttached()
+
 const save = async (page: Page, name: string) => {
+  await ready(page)
   await page.getByRole('textbox', { name: 'First name' }).fill(name)
   await button(page, 'Save').click()
   await expect(named(page, name)).toBeVisible()
@@ -191,6 +195,7 @@ test('a long name wraps to a second line', async ({ page }) => {
   await open(page)
   await card(page, 'otieno').click()
   await button(page, 'Add a child of Otieno').click()
+  await ready(page)
   await page.getByRole('textbox', { name: 'First name' }).fill('Nyaboke Moraa Kerubo')
   await button(page, 'Save').click()
   const lines = named(page, 'Nyaboke').locator('.chart-name')
