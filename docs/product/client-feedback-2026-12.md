@@ -18,7 +18,7 @@ Order I would take: 6 (small), 8 (principle, applies to all), 1, then 4 (a view 
 Update, 2026-12-09: items 4 and 7 are built on the tree. The canvas prototypes, with the research note,
 are kept in the local tags `archive/canvas-v2` and `archive/canvas-editing`.
 
-Update, 2026-12-10: items 2 and 3 are built for one person's side, behind `TAWI_ASK_THEIR_SIDE`
+Update, 2026-12-10: items 2 and 3 are built for one person's side
 until the release. A keeper sends a link about a person, the relative answers with no account, and
 the answers are sealed on the relative's phone before they are sent. Item 8's rule holds: answers
 arrive as suggestions, and a typed name never links to an existing person automatically.

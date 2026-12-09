@@ -35,7 +35,7 @@ Cross-tree discovery, groups and print are the differentiators, and they are Sta
 
 | Item | Why it waits |
 |---|---|
-| "See and suggest changes" role and Review suggestions screen | Built for the keeper, behind `TAWI_ASK_THEIR_SIDE`: a keeper asks a relative for their side and reviews the answers on Review suggestions. Not built: the viewer "suggest changes" role, so a viewer still cannot suggest changes. MVP can use Edit or See. Voice suggestions later use the same review step |
+| "See and suggest changes" role and Review suggestions screen | Built for the keeper: a keeper asks a relative for their side and reviews the answers on Review suggestions. Not built: the viewer "suggest changes" role, so a viewer still cannot suggest changes. MVP can use Edit or See. Voice suggestions later use the same review step |
 | Same-person review, private link, and two-sided approval (brief decision 9) | Prerequisite for the cross-tree finder; needs the proposal message channel |
 | Cross-tree match suggestions (on device) | Differentiator; depends on the item above |
 | Print: one wall chart and one flipbook template | Strong for funerals and reunions; rendering is self-contained work |

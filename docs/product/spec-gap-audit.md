@@ -49,8 +49,8 @@ find how they are related), and defer everything else until about three months o
 | # | Idea | Status | Evidence |
 |---|---|---|---|
 | 1 | One accepted value per fact, with sources | Missing | `validate.ts` flags conflicts; nothing stores sources or an accepted value |
-| 2 | Templates/forms that collect data from relatives | Built (one person's side, behind `TAWI_ASK_THEIR_SIDE`) | `their-side.tsx` (the relative's form, sealed on their phone), `review-suggestions.tsx` (keeper review), `apps/api/src/handlers/forms.ts` |
-| 3 | "Send a form about this person" link | Built (behind `TAWI_ASK_THEIR_SIDE`) | `apps/app/src/screens/sharing/ask-their-side.tsx`, linked from the person page; the link carries only a public key and first name after `#` |
+| 2 | Templates/forms that collect data from relatives | Built (one person's side) | `their-side.tsx` (the relative's form, sealed on their phone), `review-suggestions.tsx` (keeper review), `apps/api/src/handlers/forms.ts` |
+| 3 | "Send a form about this person" link | Built | `apps/app/src/screens/sharing/ask-their-side.tsx`, linked from the person page; the link carries only a public key and first name after `#` |
 | 4 | View a sub-tree (focus on one branch) | Partial | Tree opens around a focus person and has "Show the whole tree" (`tree-screen.tsx:243`). No descendants-only, ancestors-only or house filter |
 | 5 | Paste text, extract people, propose additions | Missing | No route or code |
 | 6 | Validation: child older than parent or ancestor | Partial | `packages/domain/src/validate.ts` has `parent-too-young` (10 years), `ancestor-cycle`, `death-before-birth`; shown after saving on `/family/check` (`family.spec` "a 'please check' card appears"). No warning before save, no grandparent or ancestor age check, step links not covered |
