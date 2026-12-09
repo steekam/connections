@@ -6,13 +6,15 @@ import {
   proposeSuggestion,
   reviewSuggestion,
   suggestionFromAnswer,
+  addPerson,
   type AccountId,
   type MemberRole,
+  type PersonId,
   type Suggestion,
   type SuggestionId,
   type TreeState,
 } from '../src/index'
-import { at, by, ids, tree, unwrap } from './helpers'
+import { at, by, ids, person, tree, unwrap } from './helpers'
 
 const viewer = ids.next('account')
 const roles = new Map<AccountId, MemberRole>([
@@ -22,8 +24,15 @@ const roles = new Map<AccountId, MemberRole>([
 const roleAt = (account: AccountId) => roles.get(account)
 const id = '07000000000000000000000007' as SuggestionId
 
-const collect = (answer: unknown) =>
-  suggestionFromAnswer(answer, { id, proposedBy: by, proposerRole: 'owner', createdAt: at })
+const joseph = person('Joseph')
+const asKeeper = {
+  id,
+  proposedBy: by,
+  proposerRole: 'owner' as const,
+  createdAt: at,
+  anchorId: joseph.id,
+}
+const collect = (answer: unknown) => suggestionFromAnswer(answer, asKeeper)
 
 const signed = (...suggestions: Suggestion[]) =>
   suggestions.map((item) => ({ item, signer: item.proposedBy }))
@@ -105,10 +114,124 @@ describe('what source “form” may do', () => {
     expect(
       suggestionFromAnswer(
         { from: 'Njeri Kamau' },
-        { id, proposedBy: viewer, proposerRole: 'viewer', createdAt: at },
+        { ...asKeeper, proposedBy: viewer, proposerRole: 'viewer' },
       ),
     ).toMatchObject({ _tag: 'Failure', failure: { code: 'not-allowed' } })
     const posted = { ...unwrap(collect({ from: 'Njeri Kamau' })), proposedBy: viewer }
     expect(foldInbox(signed(posted), roleAt).size).toBe(0)
+  })
+})
+
+// Joseph is the person the link was made for. He had two wives; Grace and Peter are Wanjiru's.
+const household = {
+  from: 'Njeri Kamau',
+  people: [
+    { key: 'p1', name: 'Wanjiru', sex: 'female' },
+    { key: 'p2', name: 'Mary Wairimu', sex: 'female' },
+    { key: 'p3', name: 'Grace' },
+    { key: 'p4', name: 'Peter' },
+  ],
+  unions: [
+    { partners: ['anchor', 'p1'], rank: 1 },
+    { partners: ['anchor', 'p2'], rank: 2 },
+  ],
+  children: [
+    { child: 'p3', parents: ['anchor', 'p1'] },
+    { child: 'p4', parents: ['anchor', 'p1'] },
+  ],
+}
+
+/** Accepts everything in the household's answer except adding the people named. */
+const acceptWithout = (...left: string[]) => {
+  const suggestion = unwrap(collect(household))
+  const before = unwrap(addPerson(tree(), joseph))
+  const view = foldInbox(signed(suggestion), roleAt).get(suggestion.id)
+  if (!view) throw new Error('no view')
+  const accept = suggestion.changes.flatMap((change, index) => {
+    if (change.op !== 'addPerson') return [index]
+    const name = displayName({ ...change.draft, createdBy: by, createdAt: at })
+    return left.includes(name) ? [] : [index]
+  })
+  return unwrap(reviewSuggestion(before, view, { reviewer: by, reviewerRole: 'owner', at, accept }))
+}
+
+const nameIn = (state: TreeState, personId: PersonId) => displayName(state.persons[personId]!)
+
+const marriages = (state: TreeState) =>
+  Object.values(state.unions)
+    .map((u) => `${nameIn(state, u.partnerA)} + ${nameIn(state, u.partnerB)}, wife ${u.rankForA}`)
+    .sort()
+
+/** Each parent link, with the wife whose house it puts the child in. */
+const parentage = (state: TreeState) =>
+  Object.values(state.parentLinks)
+    .map((link) => {
+      const house = nameIn(state, state.unions[link.unionId!]!.partnerB)
+      return `${nameIn(state, link.childId)} of ${nameIn(state, link.parentId)}, in ${house}’s house`
+    })
+    .sort()
+
+describe('a household with two wives', () => {
+  test('accepted whole, lands with each wife in order and the children in Wanjiru’s house', () => {
+    const { state, review, failed } = acceptWithout()
+    expect(people(state).sort()).toEqual(['Grace', 'Joseph', 'Mary Wairimu', 'Peter', 'Wanjiru'])
+    expect(marriages(state)).toEqual(['Joseph + Mary Wairimu, wife 2', 'Joseph + Wanjiru, wife 1'])
+    expect(parentage(state)).toEqual([
+      'Grace of Joseph, in Wanjiru’s house',
+      'Grace of Wanjiru, in Wanjiru’s house',
+      'Peter of Joseph, in Wanjiru’s house',
+      'Peter of Wanjiru, in Wanjiru’s house',
+    ])
+    expect(failed).toEqual([])
+    expect(review.outcome).toBe('applied')
+  })
+
+  test('without Wanjiru, her children are held back with her', () => {
+    const { state, review, failed } = acceptWithout('Wanjiru')
+    expect(people(state).sort()).toEqual(['Joseph', 'Mary Wairimu'])
+    expect(marriages(state)).toEqual(['Joseph + Mary Wairimu, wife 2'])
+    expect(parentage(state)).toEqual([])
+    expect(failed).toEqual([])
+    expect(review.outcome).toBe('partly-applied')
+  })
+
+  test('without Grace, her mother and brother still come in', () => {
+    const { state, failed } = acceptWithout('Grace')
+    expect(people(state).sort()).toEqual(['Joseph', 'Mary Wairimu', 'Peter', 'Wanjiru'])
+    expect(parentage(state)).toEqual([
+      'Peter of Joseph, in Wanjiru’s house',
+      'Peter of Wanjiru, in Wanjiru’s house',
+    ])
+    expect(failed).toEqual([])
+  })
+
+  const crowd = (count: number) => ({
+    from: 'Njeri Kamau',
+    people: Array.from({ length: count }, (_, i) => ({ key: `p${i}`, name: `Child ${i}` })),
+  })
+
+  test('30 people are taken', () => {
+    expect(unwrap(collect(crowd(30))).changes).toHaveLength(30)
+  })
+
+  test.each([
+    ['31 people', crowd(31)],
+    ['a key used twice', { ...crowd(1), people: [...crowd(1).people, ...crowd(1).people] }],
+    [
+      'someone calling themselves the anchor',
+      { ...crowd(0), people: [{ key: 'anchor', name: 'X' }] },
+    ],
+    ['a marriage to nobody listed', { ...crowd(1), unions: [{ partners: ['anchor', 'p9'] }] }],
+    ['a marriage to oneself', { ...crowd(1), unions: [{ partners: ['p0', 'p0'] }] }],
+    [
+      'a child of someone’s id in the tree',
+      { ...crowd(1), children: [{ child: 'p0', parents: [joseph.id] }] },
+    ],
+    [
+      'a child with three parents',
+      { ...crowd(3), children: [{ child: 'p0', parents: ['anchor', 'p1', 'p2'] }] },
+    ],
+  ])('with %s is refused', (_, answer) => {
+    expect(collect(answer)).toMatchObject({ _tag: 'Failure', failure: { code: 'bad-answer' } })
   })
 })

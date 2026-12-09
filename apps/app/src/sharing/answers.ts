@@ -73,6 +73,7 @@ const fromDropBox = async (known: ReadonlyMap<SuggestionId, unknown>): Promise<S
         proposedBy: me(),
         proposerRole: membership.current().view.member(me())?.role,
         createdAt: new Date().toISOString(),
+        anchorId: link.anchorId,
       })
       if (Result.isSuccess(made)) return [made.success]
       console.warn(made.failure)
@@ -121,10 +122,13 @@ export const collectAnswers = async (): Promise<Answers> => {
   return { waiting, locked }
 }
 
-/** Yes adds everything to the family as one change, with one Undo. The answer is posted too. */
+/**
+ * Adds the accepted changes to the family as one change, with one Undo; `false` turns the whole
+ * suggestion down. The review is posted either way.
+ */
 export const answerSuggestion = async (
   view: SuggestionView,
-  accept: boolean,
+  accept: readonly number[] | false,
   message: string,
 ): Promise<'done' | 'refused'> => {
   const running = await engine()
@@ -134,7 +138,7 @@ export const answerSuggestion = async (
     reviewer: me(),
     reviewerRole: member.role,
     at: new Date().toISOString(),
-    accept: accept ? view.suggestion.changes.map((_, index) => index) : [],
+    accept: accept || [],
   }
   const checked = reviewSuggestion(currentState(), view, decision)
   if (Result.isFailure(checked)) return 'refused'

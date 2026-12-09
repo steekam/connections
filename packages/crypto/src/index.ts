@@ -290,7 +290,6 @@ export {
 } from './same-as-ref'
 export {
   type CreatedFormLink,
-  type FormAnswer,
   type FormLink,
   createFormLink,
   formSuggestionId,

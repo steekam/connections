@@ -7,6 +7,9 @@ import {
   parseFormLink,
   sealFormAnswer,
 } from '../src/form-link'
+import { Writer } from '../src/codec'
+import { padToBucket } from '../src/padding'
+import { seal } from '../src/primitives'
 import { init } from '../src/sodium'
 import { errorCode, expectEveryBitFlipRejected } from './helpers'
 
@@ -30,6 +33,24 @@ describe('form links', () => {
 
     expect(openFormAnswer(mine.secret, sealed)).toEqual({ from: 'Njeri Kamau' })
     expect(errorCode(() => openFormAnswer(other.secret, sealed))).toBe('decrypt-failed')
+  })
+
+  test('an answer describing a family arrives as it was sent', async () => {
+    const { fragment, secret } = await createFormLink('Joseph')
+    const answer = {
+      from: 'Njeri Kamau',
+      people: [{ key: 'p1', name: 'Wanjirũ', sex: 'female' }],
+      unions: [{ partners: ['anchor', 'p1'], rank: 1 }],
+    }
+    expect(openFormAnswer(secret, sealFormAnswer(parseFormLink(fragment), answer))).toEqual(answer)
+  })
+
+  test('an answer sent before families could be described still opens', async () => {
+    const { fragment, secret } = await createFormLink('Wanjiru')
+    // Version 1: `14 01 | from str`.
+    const old = new Writer().u8(0x14).u8(1).str('Njeri Kamau').finish()
+    const sealed = seal(padToBucket(old), parseFormLink(fragment).publicKey)
+    expect(openFormAnswer(secret, sealed)).toEqual({ from: 'Njeri Kamau' })
   })
 
   test('a changed answer is refused', async () => {

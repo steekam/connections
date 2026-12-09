@@ -139,6 +139,12 @@
   display: none;
 }
 
+/* A relative's page: larger type than the app's own. */
+.their-side,
+.their-side .field-input {
+  font-size: var(--text-lg);
+}
+
 .date-fields {
   display: flex;
   flex-direction: column;

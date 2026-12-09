@@ -348,11 +348,14 @@ and the owner's phone then asks for the helper's safety code before it seals any
 ### Form answer (`14`)
 
 ```
-answer = sealed(pad(14 01 | from str (≤ 256)), link pk)
+answer = sealed(pad(14 02 | len u32 (≤ 32000) | UTF-8 JSON), link pk)
+old    = sealed(pad(14 01 | from str (≤ 256)), link pk)        still opened, never written
 ```
 
 What a relative with no account sends back through a form link (§6). `pad` is the bucket padding of
-§5; the prefix is inside the box. Only the phone that made the link holds the secret key.
+§5; the prefix is inside the box. Only the phone that made the link holds the secret key. The JSON
+is the relative's name and the family they describe, with people named by keys local to the answer;
+`packages/domain/src/form-answer.ts` validates it after opening.
 
 ### Form link record (`15`)
 

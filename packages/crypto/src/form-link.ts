@@ -4,7 +4,7 @@
 // SHA-256(token) and the sealed answer.
 import { Reader, Writer, concat, fromBase64Url, toBase64Url, utf8 } from './codec'
 import { fail } from './errors'
-import { Format, label, readPrefix, writePrefix } from './formats'
+import { Format, label } from './formats'
 import { padToBucket, unpadBucket } from './padding'
 import {
   KEY_BYTES,
@@ -20,6 +20,8 @@ import { randomBytes } from './random'
 
 const FRAGMENT_VERSION = '1'
 const MAX_NAME_BYTES = 256
+const MAX_ANSWER_BYTES = 32_000
+const ANSWER_VERSION = 2
 
 export interface CreatedFormLink {
   // Goes after '#' in https://<app>/f#<fragment>.
@@ -35,11 +37,6 @@ export interface FormLink {
   token: Uint8Array
   publicKey: Uint8Array
   firstName: string
-}
-
-export interface FormAnswer {
-  // The name the relative typed for themselves.
-  from: string
 }
 
 export async function createFormLink(firstName: string): Promise<CreatedFormLink> {
@@ -70,21 +67,34 @@ export function parseFormLink(fragment: string): FormLink {
   return { token, publicKey, firstName: new TextDecoder().decode(fromBase64Url(nameText)) }
 }
 
-export function sealFormAnswer(link: FormLink, answer: FormAnswer): Uint8Array {
-  const plaintext = writePrefix(new Writer(), Format.formAnswer)
-    .str(answer.from, MAX_NAME_BYTES)
-    .finish()
+// What the answer may say is checked by whoever opens it (`suggestionFromAnswer` in @tawi/domain).
+export function sealFormAnswer(link: FormLink, answer: object): Uint8Array {
+  const json = utf8(JSON.stringify(answer))
+  if (json.length > MAX_ANSWER_BYTES) fail('invalid-argument', 'answer too long')
+  const plaintext = new Writer().u8(Format.formAnswer).u8(ANSWER_VERSION).bytes32(json).finish()
   return seal(padToBucket(plaintext), link.publicKey)
 }
 
-export function openFormAnswer(secret: string, sealed: Uint8Array): FormAnswer {
+export function openFormAnswer(secret: string, sealed: Uint8Array): unknown {
   const secretKey = fromBase64Url(secret)
   try {
     const reader = new Reader(unpadBucket(openSealed(sealed, boxPublicKey(secretKey), secretKey)))
-    readPrefix(reader, Format.formAnswer)
-    const from = reader.str(MAX_NAME_BYTES)
+    if (reader.u8() !== Format.formAnswer) fail('unsupported-format')
+    const version = reader.u8()
+    // Version 1 held only the relative's name.
+    if (version === 1) {
+      const from = reader.str(MAX_NAME_BYTES)
+      reader.end()
+      return { from }
+    }
+    if (version !== ANSWER_VERSION) fail('unsupported-format')
+    const json = reader.bytes32(MAX_ANSWER_BYTES)
     reader.end()
-    return { from }
+    try {
+      return JSON.parse(new TextDecoder().decode(json))
+    } catch {
+      return fail('malformed', 'form answer')
+    }
   } finally {
     zero(secretKey)
   }

@@ -278,6 +278,49 @@ export const applyChange = (
   }
 }
 
+/**
+ * The people who cannot come in because a parent suggested along with them is left out, each with
+ * that parent. Adding them alone would put them in the tree outside their house.
+ */
+export const heldBack = (
+  changes: readonly Change[],
+  leftOut: ReadonlySet<PersonId>,
+): Map<PersonId, PersonId> => {
+  const suggested = new Set(
+    changes.flatMap((change) => (change.op === 'addPerson' ? [change.draft.id] : [])),
+  )
+  const held = new Map<PersonId, PersonId>()
+  const out = (id: PersonId) => leftOut.has(id) || held.has(id)
+  let before: number
+  do {
+    before = held.size
+    for (const change of changes) {
+      if (change.op !== 'addParentLink') continue
+      const { childId, parentId } = change.draft
+      if (suggested.has(childId) && !out(childId) && out(parentId)) held.set(childId, parentId)
+    }
+  } while (held.size > before)
+  return held
+}
+
+const peopleIn = (change: Change): PersonId[] => {
+  if (change.op === 'addPerson') return [change.draft.id]
+  if (change.op === 'addUnion') return [change.draft.partnerA, change.draft.partnerB]
+  if (change.op === 'addParentLink') return [change.draft.childId, change.draft.parentId]
+  return []
+}
+
+/** The accepted changes of a form answer, less everything about a person who is not coming in. */
+const whole = (changes: readonly Change[], accepted: readonly number[]): number[] => {
+  const leftOut = new Set(
+    changes.flatMap((change, index) =>
+      change.op === 'addPerson' && !accepted.includes(index) ? [change.draft.id] : [],
+    ),
+  )
+  const out = new Set([...leftOut, ...heldBack(changes, leftOut).keys()])
+  return accepted.filter((index) => !peopleIn(changes[index]!).some((id) => out.has(id)))
+}
+
 export interface ReviewDecision {
   reviewer: AccountId
   reviewerRole: MemberRole | undefined
@@ -299,7 +342,8 @@ export interface AppliedReview {
 /**
  * Steps 2 and 3, Review and Apply. The editor's client runs the accepted changes in order as
  * ordinary commands, so the document update is the editor's. A change that breaks a hard rule
- * is skipped and reported, and the outcome becomes 'partly-applied'.
+ * is skipped and reported, and the outcome becomes 'partly-applied'. In a form answer, leaving a
+ * person out also leaves out their links and the children suggested under them.
  */
 export const reviewSuggestion = (
   state: TreeState,
@@ -319,7 +363,7 @@ export const reviewSuggestion = (
   let current = state
   const applied: number[] = []
   const failed: AppliedReview['failed'] = []
-  for (const index of accepted) {
+  for (const index of view.suggestion.source === 'form' ? whole(changes, accepted) : accepted) {
     const change = decision.edits?.[index] ?? changes[index]
     if (!change) continue
     const result = applyChange(current, change, { by: decision.reviewer, at: decision.at })
