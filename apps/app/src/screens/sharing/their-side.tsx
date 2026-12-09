@@ -6,6 +6,7 @@
 import { init, parseFormLink, sealFormAnswer, type FormLink } from '@tawi/crypto'
 import {
   ANCHOR_KEY,
+  MAX_ANSWER_DATE,
   MAX_ANSWER_NAME,
   MAX_ANSWER_PEOPLE,
   type FormAnswer,
@@ -29,30 +30,53 @@ const explain = (error: unknown): string => {
   return 'Tawi could not send that. Check your internet and try again.'
 }
 
-/** One box for a name. */
-const nameBox = () => {
+/** The boxes for one person: a name, and dates if the relative knows them. */
+const personBox = () => {
   const [name, setName] = createSignal('')
-  return { name, setName }
+  const [born, setBorn] = createSignal('')
+  const [died, setDied] = createSignal('')
+  return { name, setName, born, setBorn, died, setDied }
 }
-type NameBox = ReturnType<typeof nameBox>
+type PersonBox = ReturnType<typeof personBox>
+
+const PersonFields = (props: { label: string; hint?: string; box: PersonBox }) => (
+  <div class="task-form" role="group" aria-label={props.label}>
+    <TextField
+      label={props.label}
+      hint={props.hint}
+      value={props.box.name()}
+      onValueChange={props.box.setName}
+    />
+    <TextField
+      label="Born"
+      autocomplete="off"
+      value={props.box.born()}
+      onValueChange={props.box.setBorn}
+    />
+    <TextField
+      label="Died"
+      autocomplete="off"
+      value={props.box.died()}
+      onValueChange={props.box.setDied}
+    />
+  </div>
+)
 
 const childList = () => {
-  const [boxes, setBoxes] = createSignal<NameBox[]>([])
-  return { boxes, add: () => setBoxes((before) => [...before, nameBox()]) }
+  const [boxes, setBoxes] = createSignal<PersonBox[]>([])
+  return { boxes, add: () => setBoxes((before) => [...before, personBox()]) }
 }
 type ChildList = ReturnType<typeof childList>
 
 /** A wife or husband, and the children had with them. */
-const house = () => ({ ...nameBox(), children: childList() })
+const house = () => ({ ...personBox(), children: childList() })
 type House = ReturnType<typeof house>
 
 const Children = (props: { title: string; list: ChildList; full: boolean }) => (
   <section class="section" aria-label={props.title}>
     <h2>{props.title}</h2>
     <For each={props.list.boxes()}>
-      {(box, index) => (
-        <TextField label={`Child ${index() + 1}`} value={box.name()} onValueChange={box.setName} />
-      )}
+      {(box, index) => <PersonFields label={`Child ${index() + 1}`} box={box} />}
     </For>
     <Button variant="secondary" block type="button" disabled={props.full} onClick={props.list.add}>
       Add a child
@@ -85,13 +109,21 @@ const Questions = (props: {
     spouse.name().trim() || (married() === 'husband' ? 'the husband' : `wife ${index + 1}`)
 
   const answer = (): FormAnswer => {
-    const people: { key: string; name: string; sex?: Sex }[] = []
-    /** An empty box adds nobody. */
-    const add = (box: NameBox, sex?: Sex): string | undefined => {
+    const people: NonNullable<FormAnswer['people']>[number][] = []
+    /** A box with no name adds nobody. */
+    const add = (box: PersonBox, sex?: Sex): string | undefined => {
       const name = box.name().trim().slice(0, MAX_ANSWER_NAME).trim()
       if (!name) return undefined
       const key = `p${people.length + 1}`
-      people.push({ key, name, ...(sex ? { sex } : {}) })
+      const born = box.born().trim().slice(0, MAX_ANSWER_DATE)
+      const died = box.died().trim().slice(0, MAX_ANSWER_DATE)
+      people.push({
+        key,
+        name,
+        ...(sex ? { sex } : {}),
+        ...(born ? { born } : {}),
+        ...(died ? { died } : {}),
+      })
       return key
     }
     const spouses = houses().map((each) => ({
@@ -125,6 +157,9 @@ const Questions = (props: {
     >
       <TextField label="Your name" value={from()} onValueChange={setFrom} />
       <p>Answer what you know. You can skip anything.</p>
+      <p>
+        Write dates your own way, like “about 1975”. Leave “Died” empty for anyone still living.
+      </p>
       <ChoiceGroup
         legend={`Did ${props.firstName} marry?`}
         value={married()}
@@ -139,11 +174,10 @@ const Questions = (props: {
         <For each={wives()}>
           {(wife, index) => (
             <>
-              <TextField
+              <PersonFields
                 label={`Wife ${index() + 1}`}
                 hint={index() === 0 ? 'Start with the first wife.' : undefined}
-                value={wife.name()}
-                onValueChange={wife.setName}
+                box={wife}
               />
               <Children
                 title={`Children of ${spouseName(wife, index())}`}
@@ -164,7 +198,7 @@ const Questions = (props: {
         </Button>
       </Show>
       <Show when={married() === 'husband'}>
-        <TextField label="Husband’s name" value={husband.name()} onValueChange={husband.setName} />
+        <PersonFields label="Husband’s name" box={husband} />
         <Children
           title={`Children of ${spouseName(husband, 0)}`}
           list={husband.children}

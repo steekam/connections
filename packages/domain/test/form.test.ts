@@ -7,6 +7,8 @@ import {
   reviewSuggestion,
   suggestionFromAnswer,
   addPerson,
+  birthDate,
+  deathDate,
   type AccountId,
   type MemberRole,
   type PersonId,
@@ -233,5 +235,71 @@ describe('a household with two wives', () => {
     ],
   ])('with %s is refused', (_, answer) => {
     expect(collect(answer)).toMatchObject({ _tag: 'Failure', failure: { code: 'bad-answer' } })
+  })
+})
+
+describe('dates typed in the relative’s own words', () => {
+  /** The person Grace as accepted into the tree, with what was typed in her date boxes. */
+  const grace = (typed: { born?: string; died?: string }) => {
+    const suggestion = unwrap(
+      collect({ from: 'Njeri Kamau', people: [{ key: 'p1', name: 'Grace', ...typed }] }),
+    )
+    return Object.values(review(suggestion, [0]).state.persons)[0]!
+  }
+
+  test.each([
+    ['about 1975', { kind: 'about', start: { y: 1975 }, calendar: 'gregorian' }],
+    ['1948', { kind: 'exact', start: { y: 1948 }, calendar: 'gregorian' }],
+    ['March 1960', { kind: 'exact', start: { y: 1960, m: 3 }, calendar: 'gregorian' }],
+    [
+      'the year of the locusts',
+      { kind: 'unknown', calendar: 'gregorian', text: 'the year of the locusts' },
+    ],
+  ])('born “%s”', (born, expected) => {
+    expect(birthDate(grace({ born }))).toEqual(expected)
+  })
+
+  test.each([
+    [' Around 1975 ', { kind: 'about', start: { y: 1975 }, calendar: 'gregorian' }],
+    ['c.1975', { kind: 'about', start: { y: 1975 }, calendar: 'gregorian' }],
+    ['12th March, 1960', { kind: 'exact', start: { y: 1960, m: 3, d: 12 }, calendar: 'gregorian' }],
+    ['Sept 12 1960', { kind: 'exact', start: { y: 1960, m: 9, d: 12 }, calendar: 'gregorian' }],
+    ['about May 1960', { kind: 'about', start: { y: 1960, m: 5 }, calendar: 'gregorian' }],
+  ])('also reads “%s”', (born, expected) => {
+    expect(birthDate(grace({ born }))).toEqual(expected)
+  })
+
+  // A guess would be worse than the words: each of these stays as typed.
+  test.each(['31 February 1960', '03/04/1960', 'Marching 1960', '75', 'before the war'])(
+    'keeps “%s” as typed',
+    (born) => {
+      expect(birthDate(grace({ born }))).toEqual({
+        kind: 'unknown',
+        calendar: 'gregorian',
+        text: born,
+      })
+    },
+  )
+
+  test('a death date records that the person has died', () => {
+    const died = grace({ born: '1948', died: 'March 1960' })
+    expect(deathDate(died)).toEqual({
+      kind: 'exact',
+      start: { y: 1960, m: 3 },
+      calendar: 'gregorian',
+    })
+    expect(died.lifeStatus).toBe('deceased')
+  })
+
+  test('boxes left blank record nothing', () => {
+    const blank = grace({ born: '  ', died: '' })
+    expect(blank.events).toEqual({})
+    expect(blank.lifeStatus).toBe('unknown')
+  })
+
+  test('a date of 61 letters is refused', () => {
+    expect(
+      collect({ from: 'Njeri', people: [{ key: 'p1', name: 'Grace', born: 'x'.repeat(61) }] }),
+    ).toMatchObject({ _tag: 'Failure', failure: { code: 'bad-answer' } })
   })
 })

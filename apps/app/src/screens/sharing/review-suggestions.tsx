@@ -1,6 +1,16 @@
 /** What relatives sent through "Ask for their side": an owner or editor adds it, or not. */
-import { displayName, heldBack, type PersonId, type Suggestion, type TreeState } from '@tawi/domain'
+import {
+  birthDate,
+  deathDate,
+  displayName,
+  heldBack,
+  type FuzzyDate,
+  type PersonId,
+  type Suggestion,
+  type TreeState,
+} from '@tawi/domain'
 import { createSignal, For, onSettled, Show } from 'solid-js'
+import { momentLine } from '../../data/format'
 import { nameOf, possessive } from '../../data/words'
 import { answerSuggestion, collectAnswers, type Answers } from '../../sharing/answers'
 import { Screen } from '../../shell/screen'
@@ -15,6 +25,16 @@ import { explainSharing } from './explain'
 
 const listed = new Intl.ListFormat('en-GB')
 
+/** "Born about 1975", or the relative's own words when they are not a date Tawi can read. */
+const dated = (verb: 'Born' | 'Died', date: FuzzyDate | undefined) => {
+  if (!date) return []
+  const unread = date.kind === 'unknown'
+  const text = unread
+    ? `${verb}: “${date.text}”. Tawi could not read this as a date.`
+    : momentLine(verb, { date })
+  return [{ text, unread }]
+}
+
 /**
  * The people a suggestion would add, each with what it says about them in plain sentences:
  * "Aunt Mary says Joseph’s partner is Wanjiru". A parent link goes with the child, a partnership
@@ -27,7 +47,8 @@ const suggested = (state: TreeState, { proposedBy, createdAt, changes, evidence 
       if (change.op !== 'addPerson') return []
       const person = { ...change.draft, createdBy: proposedBy, createdAt }
       const name = displayName(person, state.meta.settings.nameOrder)
-      return [[person.id, { id: person.id, name, says: [] as string[] }] as const]
+      const dates = [...dated('Born', birthDate(person)), ...dated('Died', deathDate(person))]
+      return [[person.id, { id: person.id, name, dates, says: [] as string[] }] as const]
     }),
   )
   const named = (id: PersonId) => people.get(id)?.name ?? nameOf(state, id)
@@ -103,6 +124,13 @@ const AnswerCard = (props: {
                 />
                 <span>
                   <span class="row-title">{person.name}</span>
+                  <For each={person.dates}>
+                    {(date) => (
+                      <span class={date.unread ? 'row-detail unread-date' : 'row-detail'}>
+                        {date.text}
+                      </span>
+                    )}
+                  </For>
                   <For each={person.says}>
                     {(sentence) => <span class="row-detail">{sentence}</span>}
                   </For>

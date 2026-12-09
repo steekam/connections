@@ -186,6 +186,11 @@
   display: block;
 }
 
+.check-card .unread-date {
+  color: var(--color-danger);
+  font-weight: var(--weight-strong);
+}
+
 .check-message {
   display: flex;
   gap: var(--space-3);

@@ -4,6 +4,7 @@ import { createUnion, parentLink } from './commands'
 import { randomIds, type IdSource, type PersonId, type UnionId } from './ids'
 import { personName } from './names'
 import { createPerson } from './person'
+import { readDate } from './read-date'
 import { Sex } from './records'
 import {
   proposeSuggestion,
@@ -16,6 +17,7 @@ import {
 /** As much as the relative's page sends. */
 export const MAX_ANSWER_NAME = 60
 export const MAX_ANSWER_PEOPLE = 30
+export const MAX_ANSWER_DATE = 60
 
 /** In an answer, the person the link was made for. The relative's page never learns their id. */
 export const ANCHOR_KEY = 'anchor'
@@ -23,15 +25,23 @@ export const ANCHOR_KEY = 'anchor'
 const Name = Schema.Trim.check(Schema.isNonEmpty(), Schema.isMaxLength(MAX_ANSWER_NAME))
 /** Names one person within one answer. */
 const Key = Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(16))
+/** A date as the relative wrote it: "about 1975". */
+const Written = Schema.String.check(Schema.isMaxLength(MAX_ANSWER_DATE))
 const atMost = Schema.isMaxLength(MAX_ANSWER_PEOPLE)
 
 const Answer = Schema.Struct({
   /** The name the relative typed for themselves. */
   from: Name,
   people: Schema.optionalKey(
-    Schema.Array(Schema.Struct({ key: Key, name: Name, sex: Schema.optionalKey(Sex) })).check(
-      atMost,
-    ),
+    Schema.Array(
+      Schema.Struct({
+        key: Key,
+        name: Name,
+        sex: Schema.optionalKey(Sex),
+        born: Schema.optionalKey(Written),
+        died: Schema.optionalKey(Written),
+      }),
+    ).check(atMost),
   ),
   unions: Schema.optionalKey(
     Schema.Array(
@@ -75,14 +85,17 @@ const hangsTogether = ({ people = [], unions = [], children = [] }: FormAnswer):
 }
 
 /** The last word is taken as the family name. */
+type AnswerPerson = NonNullable<FormAnswer['people']>[number]
+
 const draftPerson = (
-  name: string,
-  sex: Sex | undefined,
+  { name, sex, born = '', died = '' }: Omit<AnswerPerson, 'key'>,
   input: Pick<ProposeInput, 'proposedBy' | 'createdAt'>,
   ids: IdSource,
 ) => {
   const words = name.split(/\s+/)
   const family = words.length > 1 ? words.pop() : undefined
+  const birth = readDate(born)
+  const death = readDate(died)
   const {
     createdBy: _by,
     createdAt: _at,
@@ -91,6 +104,8 @@ const draftPerson = (
     {
       names: [personName({ given: words.join(' '), family })],
       ...(sex ? { sex } : {}),
+      ...(birth ? { birth } : {}),
+      ...(death ? { death } : {}),
       createdBy: input.proposedBy,
       createdAt: input.createdAt,
     },
@@ -120,8 +135,8 @@ export const suggestionFromAnswer = (
   const { anchorId, ...proposal } = input
   const idOf = new Map<string, PersonId>([[ANCHOR_KEY, anchorId]])
   const changes: Change[] = (people.length > 0 ? people : [{ key: '', name: from }]).map(
-    (person: { key: string; name: string; sex?: Sex }) => {
-      const draft = draftPerson(person.name, person.sex, input, ids)
+    (person: AnswerPerson) => {
+      const draft = draftPerson(person, input, ids)
       idOf.set(person.key, draft.id)
       return { op: 'addPerson', draft }
     },
