@@ -6,6 +6,7 @@ import './ui/components.css'
 import './shell/shell.css'
 import './screens/screens.css'
 import { App } from './app'
+import { ASK_THEIR_SIDE } from './config'
 import { watchInstallPrompt } from './pwa/install'
 import { registerServiceWorker } from './pwa/register'
 import { initFamily } from './state/family'
@@ -19,4 +20,5 @@ watchErrors()
 watchInstallPrompt()
 void initFamily().then(() => timing('start_to_interactive', performance.now()))
 render(() => <App />, root)
-void registerServiceWorker()
+// A relative answering "Ask for their side" is only visiting: nothing is installed in their browser.
+if (!(ASK_THEIR_SIDE && window.location.pathname === '/f')) void registerServiceWorker()

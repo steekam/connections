@@ -28,6 +28,7 @@ import {
   DeviceId,
   Digest,
   Epoch,
+  FormLinkId,
   GroupId,
   InviteId,
   KdfMemlimit,
@@ -853,6 +854,43 @@ export class InvitesApi extends HttpApiGroup.make('invites')
   )
   .prefix('/api/invites') {}
 
+// ---------------------------------------------------------------- forms
+/** The largest body a relative may send: one sealed answer and the link's token. */
+export const maxFormAnswerBodyBytes = 96 * 1024
+
+/**
+ * "Ask for their side": a keeper makes a link, a relative with no account leaves a sealed answer,
+ * and the keeper collects it. The server never learns which person a link is about.
+ */
+export class FormsApi extends HttpApiGroup.make('forms')
+  .add(
+    // Owners and editors of the tree. The link works for 14 days.
+    HttpApiEndpoint.post('create', '/', {
+      payload: Schema.Struct({ id: FormLinkId, treeId: TreeId, tokenHash: Digest }),
+      success: Created(Schema.Struct({ expiresAt: Timestamp })),
+      error: [Forbidden, NotFound, Conflict],
+    }).middleware(Authentication),
+    // Answers to the caller's own links, in trees the caller may still change.
+    HttpApiEndpoint.get('collect', '/answers', {
+      success: Schema.Array(
+        Schema.Struct({
+          id: Schema.String,
+          linkId: FormLinkId,
+          sealed: Ciphertext,
+          receivedAt: Timestamp,
+        }),
+      ),
+    }).middleware(Authentication),
+    // Public. An unknown and an expired link look the same; `Conflict` means the link is full. The
+    // Worker counts the body as it reads it, up to `maxFormAnswerBodyBytes`.
+    HttpApiEndpoint.post('submit', '/answers', {
+      payload: Schema.Struct({ token: Digest, sealed: Ciphertext }),
+      success: HttpApiSchema.NoContent,
+      error: [BadRequest, NotFound, Conflict, PayloadTooLarge],
+    }).middleware(AuthRateLimit),
+  )
+  .prefix('/api/forms') {}
+
 // ---------------------------------------------------------------- groups (later)
 export class GroupsApi extends HttpApiGroup.make('groups')
   .add(
@@ -927,6 +965,7 @@ export class Api extends HttpApi.make('tawi')
   .add(TreesApi)
   .add(VaultApi)
   .add(InvitesApi)
+  .add(FormsApi)
   .add(GroupsApi)
   .add(BlobsApi)
   .add(TelemetryApi)

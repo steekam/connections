@@ -288,3 +288,12 @@ export {
   type RefKeys,
   type RemoteRef,
 } from './same-as-ref'
+export {
+  type CreatedFormLink,
+  type FormAnswer,
+  type FormLink,
+  createFormLink,
+  openFormAnswer,
+  parseFormLink,
+  sealFormAnswer,
+} from './form-link'

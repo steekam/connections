@@ -45,6 +45,7 @@ formats carried in a sealed box (`02`, `0c`, `0d`), the prefix is inside the box
 | | | `11` | account vault |
 | | | `12` | recovery approval |
 | | | `13` | helper note |
+| | | `14` | form answer |
 
 **Labels and signatures.** `label(name)` is the bytes `tawi:<name>:v1` then `0x00`. A signature
 always covers `label(purpose) ‖ payload`, so a signature for one purpose never verifies for
@@ -344,6 +345,15 @@ link key is `kdf(effective secret, 1, "invlink_")` as for invites, §6). It tell
 who is asking and gives it the owner's keys from the link (the helper still types the owner's safety code before accepting a share). The helper's keys are bound to the link with the invite binding MAC (`0b` section),
 and the owner's phone then asks for the helper's safety code before it seals anything (§8).
 
+### Form answer (`14`)
+
+```
+answer = sealed(pad(14 01 | from str (≤ 256)), link pk)
+```
+
+What a relative with no account sends back through a form link (§6). `pad` is the bucket padding of
+§5; the prefix is inside the box. Only the phone that made the link holds the secret key.
+
 ### Device link (`0d`)
 
 ```
@@ -489,6 +499,10 @@ K_bind = kdf(e, 3, "invbind_")
 binding = crypto_auth(label("invite-binding") ‖ inviteId id | accountId id
                       | sign pk[32] | box pk[32], K_bind)
 ```
+
+**Form link fragment.** `1.<base64url(token)>.<base64url(link pk)>.<base64url(UTF-8 first name)>`,
+after `#` in `/f`. `token` is 32 random bytes; the relative's browser posts it with the answer and the
+server stores only SHA-256(token). `link pk` is the X25519 key answers are sealed to.
 
 ## 7. Values people compare
 

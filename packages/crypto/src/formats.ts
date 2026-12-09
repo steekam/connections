@@ -23,6 +23,7 @@ export const Format = {
   accountVault: 0x11,
   recoveryApproval: 0x12,
   helperNote: 0x13,
+  formAnswer: 0x14,
 } as const
 
 export type FormatId = (typeof Format)[keyof typeof Format]

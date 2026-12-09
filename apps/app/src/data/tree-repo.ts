@@ -32,6 +32,8 @@ export type DeviceRecord = {
   vaultVersion?: number
   /** Invites this phone made and has not decided. Only this phone can check who answers them. */
   invites?: PendingInvite[]
+  /** "Ask for their side" links this phone made. Only this phone can open their answers. */
+  formLinks?: FormLinkRecord[]
   /** An invite being joined: waiting for an owner to say yes. */
   join?: PendingJoin
   /** Other families this phone can read, besides the open one (cross-family links). */
@@ -101,6 +103,16 @@ export type PendingJoin = {
   treeId: string
   head: { seq: number; hash: number[] }
   inviter: { accountId: string; signPublicKey: number[] }
+}
+
+export type FormLinkRecord = {
+  id: string
+  /** Opens the answers (`createFormLink` in @tawi/crypto). Never sent. */
+  secret: string
+  treeId: TreeId
+  /** The person the link asks about. The server is never told. */
+  anchorId: PersonId
+  expiresAt: number
 }
 
 export type PendingInvite = {

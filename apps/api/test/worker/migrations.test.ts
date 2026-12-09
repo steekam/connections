@@ -14,6 +14,8 @@ const expectedTables = [
   'device_pairings',
   'devices',
   'feedback',
+  'form_answers',
+  'form_links',
   'group_key_wraps',
   'group_members',
   'groups',

@@ -2,7 +2,7 @@ import { createRouter, useLocation, useNavigate, type RouteDefinition } from '@s
 import { createEffect, Errored, lazy, Loading, Show, type ParentProps } from 'solid-js'
 import { AddUnlinked, FirstPerson } from './screens/add-person'
 import { AddSomeone } from './screens/add-someone'
-import { TRUSTED_RECOVERY } from './config'
+import { ASK_THEIR_SIDE, TRUSTED_RECOVERY } from './config'
 import { Check } from './screens/check'
 import { Connections } from './screens/connections'
 import { EditPerson } from './screens/edit-person'
@@ -56,6 +56,9 @@ const NEEDS_ACCOUNT = /^\/($|family|search|connections|first-person)/
 /** The ways back in: a locked phone may open these, and they never read the family. */
 const OPEN_WHEN_LOCKED = /^\/(recover(\/page)?|link-phone)$/
 
+/** An "Ask for their side" link: for a relative, whatever this browser holds. */
+const isPublic = (pathname: string) => ASK_THEIR_SIDE && pathname === '/f'
+
 const person = '/family/person/:personId'
 const addRelative = () => import('./screens/add-relative')
 const signIn = () => import('./screens/account/sign-in')
@@ -91,6 +94,9 @@ const routes: RouteDefinition[] = [
           component: lazyScreen(() => helping().then((m) => ({ default: m.HelpRequest }))),
         },
       ]
+    : []),
+  ...(ASK_THEIR_SIDE
+    ? [{ path: '/f', component: lazyScreen(() => import('./screens/sharing/their-side')) }]
     : []),
   { path: '/', component: Home },
   { path: '/sign-up', component: lazyScreen(() => import('./screens/account/sign-up')) },
@@ -230,12 +236,16 @@ const Root = (props: ParentProps) => {
   )
   return (
     <>
-      <Show when={status() !== 'loading'}>
-        <Show when={status() !== 'failed'} fallback={<CannotOpen />}>
+      <Show when={status() !== 'loading' || isPublic(location.pathname)}>
+        <Show when={status() !== 'failed' || isPublic(location.pathname)} fallback={<CannotOpen />}>
           <Errored fallback={() => <CannotLoad />}>
             <Loading>
               <Show
-                when={status() !== 'locked' || OPEN_WHEN_LOCKED.test(location.pathname)}
+                when={
+                  status() !== 'locked' ||
+                  OPEN_WHEN_LOCKED.test(location.pathname) ||
+                  isPublic(location.pathname)
+                }
                 fallback={<Unlock />}
               >
                 <Show when={TRUSTED_RECOVERY && status() === 'ready' && worthAsking()}>

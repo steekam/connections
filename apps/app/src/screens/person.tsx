@@ -1,6 +1,7 @@
 import { useNavigate } from '@solidjs/router'
 import { personDetails, removeRecord, tombstone, type PersonId } from '@tawi/domain'
-import { createMemo, For, lazy, onSettled, Show } from 'solid-js'
+import { createMemo, Errored, For, lazy, Loading, onSettled, Show } from 'solid-js'
+import { ASK_THEIR_SIDE } from '../config'
 import { tieToMe } from '../finder/client'
 import { momentLine } from '../data/format'
 import { openIssues, peopleInIssue, relativeGroups } from '../data/relatives'
@@ -17,6 +18,7 @@ import { AddRelativeButton } from './relative-choices'
 import { ReviewCard } from './review-card'
 
 const OtherFamilies = lazy(() => import('./cross/person-links'))
+const AskTheirSide = lazy(() => import('./sharing/ask-their-side'))
 
 const facts = (family: Family, id: PersonId): string[] => {
   const person = family.state.persons[id]!
@@ -135,6 +137,14 @@ const PersonScreen = (props: { id: PersonId; family: Family }) => {
           </section>
         )}
       </For>
+
+      <Show when={ASK_THEIR_SIDE && mayChange()}>
+        <Errored fallback={() => null}>
+          <Loading>
+            <AskTheirSide id={props.id} name={name()} />
+          </Loading>
+        </Errored>
+      </Show>
 
       <OtherFamilies id={props.id} />
 

@@ -1,0 +1,138 @@
+// "Ask for their side": the drop box for relatives who have no account. The server keeps the hash
+// of a link's token and answers sealed to a key it never sees.
+import {
+  Api,
+  BadRequest,
+  Conflict,
+  CurrentSession,
+  maxFormAnswerBodyBytes,
+  NotFound,
+  PayloadTooLarge,
+  type FormLinkId,
+  type TreeId,
+} from '@tawi/api-contract'
+import { Effect, Schema } from 'effect'
+import { HttpServerRequest, HttpServerResponse } from 'effect/http'
+import { HttpApiBuilder } from 'effect/http-api'
+import { bytes, sha256 } from '../auth/hash'
+import { WorkerEnv } from '../env'
+import { randomId } from '../recovery'
+import { TreeAccess } from '../tree-access'
+
+export const FORM_LINK_MS = 14 * 24 * 60 * 60 * 1000
+export const ANSWERS_PER_LINK = 5
+
+const notAnAnswer = new BadRequest({ errors: [{ path: ['payload'] }] })
+
+const Answer = Schema.fromJsonString(
+  Schema.Struct({
+    token: Schema.Uint8ArrayFromBase64Url,
+    sealed: Schema.Uint8ArrayFromBase64Url,
+  }),
+)
+
+/** The body as text, or undefined once it passes `max` bytes. `Content-Length` is only a claim. */
+const readUpTo = async (body: ReadableStream<Uint8Array>, max: number) => {
+  const decoder = new TextDecoder()
+  const reader = body.getReader()
+  let text = ''
+  let length = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) return text + decoder.decode()
+    length += value.length
+    if (length > max) {
+      await reader.cancel()
+      return undefined
+    }
+    text += decoder.decode(value, { stream: true })
+  }
+}
+
+export const FormsHandlers = HttpApiBuilder.group(Api, 'forms', (handlers) =>
+  Effect.gen(function* () {
+    const env = yield* WorkerEnv
+    const access = yield* TreeAccess
+
+    return handlers
+      .handle('create', ({ payload }) =>
+        Effect.gen(function* () {
+          const { accountId } = yield* CurrentSession
+          yield* access.require(payload.treeId as TreeId, accountId, 'editor')
+          const now = Date.now()
+          const expiresAt = now + FORM_LINK_MS
+          const created = yield* Effect.promise(() =>
+            env.DB.prepare(
+              `INSERT OR IGNORE INTO form_links (id, tree_id, created_by, token_hash, expires_at,
+               created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+            )
+              .bind(payload.id, payload.treeId, accountId, payload.tokenHash, expiresAt, now)
+              .run(),
+          )
+          if (created.meta.changes !== 1) return yield* new Conflict()
+          return { expiresAt }
+        }),
+      )
+      .handle('collect', () =>
+        Effect.gen(function* () {
+          const { accountId } = yield* CurrentSession
+          const { results } = yield* Effect.promise(() =>
+            env.DB.prepare(
+              `SELECT a.id, a.link_id, a.sealed_payload, a.created_at FROM form_answers a
+               JOIN form_links l ON l.id = a.link_id
+               JOIN tree_members m ON m.tree_id = l.tree_id AND m.account_id = l.created_by
+               WHERE l.created_by = ? AND m.role IN ('owner', 'editor')
+               ORDER BY a.created_at`,
+            )
+              .bind(accountId)
+              .all<{
+                id: string
+                link_id: string
+                sealed_payload: ArrayBuffer
+                created_at: number
+              }>(),
+          )
+          return results.map((row) => ({
+            id: row.id,
+            linkId: row.link_id as FormLinkId,
+            sealed: bytes(row.sealed_payload),
+            receivedAt: row.created_at,
+          }))
+        }),
+      )
+      .handleRaw('submit', ({ request }) =>
+        Effect.gen(function* () {
+          const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie)
+          if (web.body === null) return yield* notAnAnswer
+          const body = web.body
+          const text = yield* Effect.promise(() => readUpTo(body, maxFormAnswerBodyBytes))
+          if (text === undefined) return yield* new PayloadTooLarge()
+          const { token, sealed } = yield* Schema.decodeUnknownEffect(Answer)(text).pipe(
+            Effect.mapError(() => notAnAnswer),
+          )
+          if (token.length !== 32 || sealed.length === 0 || sealed.length > 64 * 1024) {
+            return yield* notAnAnswer
+          }
+          const tokenHash = yield* Effect.promise(() => sha256(token))
+          const now = Date.now()
+          const link = yield* Effect.promise(() =>
+            env.DB.prepare('SELECT id FROM form_links WHERE token_hash = ? AND expires_at > ?')
+              .bind(tokenHash, now)
+              .first<{ id: string }>(),
+          )
+          if (!link) return yield* new NotFound()
+          // Counted in the same statement, so that answers sent at once cannot pass the cap.
+          const taken = yield* Effect.promise(() =>
+            env.DB.prepare(
+              `INSERT INTO form_answers (id, link_id, sealed_payload, created_at)
+               SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM form_answers WHERE link_id = ?) < ?`,
+            )
+              .bind(randomId(), link.id, sealed, now, link.id, ANSWERS_PER_LINK)
+              .run(),
+          )
+          if (taken.meta.changes !== 1) return yield* new Conflict()
+          return HttpServerResponse.empty({ status: 204 })
+        }),
+      )
+  }),
+)

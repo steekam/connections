@@ -23,6 +23,7 @@ import { WorkerEnv, type Env } from './env'
 import { AccountsHandlers } from './handlers/accounts'
 import { BlobsHandlers } from './handlers/blobs'
 import { DevicesHandlers } from './handlers/devices'
+import { FormsHandlers } from './handlers/forms'
 import { InvitesHandlers } from './handlers/invites'
 import { TreesHandlers } from './handlers/trees'
 import { HelperInvitesHandlers, SocialRecoveryHandlers } from './handlers/trusted'
@@ -148,6 +149,7 @@ export const makeApp = (env: Env, options: AppOptions = {}) => {
       TreesHandlers,
       VaultHandlers,
       InvitesHandlers,
+      FormsHandlers,
       AccountsHandlers,
       SessionsHandlers,
       DevicesHandlers,

@@ -14,7 +14,7 @@ import { SearchField } from '../ui/search-field'
 import { WithFamily } from './guards'
 import { ListScreen, startingPerson } from './list'
 import { familyMenu } from './family-menu'
-import { ViewOnlyNote, WaitingNotice } from './home-sharing'
+import { AnswersWaiting, ViewOnlyNote, WaitingNotice } from './home-sharing'
 
 const actions = [
   { href: '/family', title: 'See the family', detail: 'Houses and generations' },
@@ -101,6 +101,7 @@ const Dashboard = (props: { family: Family }) => {
       <div class="home-columns">
         <div class="home-column">
           <WaitingNotice />
+          <AnswersWaiting />
           <SearchField
             label="Find a relative"
             onSearch={(query) => navigate(`/search?q=${encodeURIComponent(query)}`)}
