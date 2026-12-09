@@ -279,15 +279,25 @@ export const applyChange = (
 }
 
 /**
+ * Suggested people the reviewer says are already in the tree: the suggested id, then the id of the
+ * person there. Only a reviewer can say so; a name that matches never does.
+ */
+export type SamePeople = ReadonlyMap<PersonId, PersonId>
+
+/**
  * The people who cannot come in because a parent suggested along with them is left out, each with
- * that parent. Adding them alone would put them in the tree outside their house.
+ * that parent. Adding them alone would put them in the tree outside their house. Someone who is in
+ * the tree already is never held back.
  */
 export const heldBack = (
   changes: readonly Change[],
   leftOut: ReadonlySet<PersonId>,
+  same: SamePeople = new Map(),
 ): Map<PersonId, PersonId> => {
   const suggested = new Set(
-    changes.flatMap((change) => (change.op === 'addPerson' ? [change.draft.id] : [])),
+    changes.flatMap((change) =>
+      change.op === 'addPerson' && !same.has(change.draft.id) ? [change.draft.id] : [],
+    ),
   )
   const held = new Map<PersonId, PersonId>()
   const out = (id: PersonId) => leftOut.has(id) || held.has(id)
@@ -311,14 +321,67 @@ const peopleIn = (change: Change): PersonId[] => {
 }
 
 /** The accepted changes of a form answer, less everything about a person who is not coming in. */
-const whole = (changes: readonly Change[], accepted: readonly number[]): number[] => {
+const whole = (
+  changes: readonly Change[],
+  accepted: readonly number[],
+  same: SamePeople | undefined,
+): number[] => {
   const leftOut = new Set(
     changes.flatMap((change, index) =>
       change.op === 'addPerson' && !accepted.includes(index) ? [change.draft.id] : [],
     ),
   )
-  const out = new Set([...leftOut, ...heldBack(changes, leftOut).keys()])
+  const out = new Set([...leftOut, ...heldBack(changes, leftOut, same).keys()])
   return accepted.filter((index) => !peopleIn(changes[index]!).some((id) => out.has(id)))
+}
+
+/**
+ * A change rewritten to be about the people already in the tree, or nothing when the tree already
+ * holds what it would add. `houses` collects each suggested union that turns out to exist, so the
+ * children suggested in it join the existing one.
+ */
+const aboutExisting = (
+  state: TreeState,
+  change: Change,
+  same: SamePeople,
+  houses: Map<UnionId, UnionId>,
+): Change | undefined => {
+  const now = (id: PersonId) => same.get(id) ?? id
+  if (change.op === 'addPerson') return same.has(change.draft.id) ? undefined : change
+  if (change.op === 'addUnion') {
+    const draft = {
+      ...change.draft,
+      partnerA: now(change.draft.partnerA),
+      partnerB: now(change.draft.partnerB),
+    }
+    const there = Object.values(state.unions).find(
+      (union) =>
+        !union.removed &&
+        ((union.partnerA === draft.partnerA && union.partnerB === draft.partnerB) ||
+          (union.partnerA === draft.partnerB && union.partnerB === draft.partnerA)),
+    )
+    if (!there) return { ...change, draft }
+    houses.set(draft.id, there.id)
+    return undefined
+  }
+  if (change.op === 'addParentLink') {
+    const { unionId } = change.draft
+    const draft = {
+      ...change.draft,
+      childId: now(change.draft.childId),
+      parentId: now(change.draft.parentId),
+      ...(unionId ? { unionId: houses.get(unionId) ?? unionId } : {}),
+    }
+    const there = Object.values(state.parentLinks).some(
+      (link) =>
+        !link.removed &&
+        link.childId === draft.childId &&
+        link.parentId === draft.parentId &&
+        link.type === draft.type,
+    )
+    return there ? undefined : { ...change, draft }
+  }
+  return change
 }
 
 export interface ReviewDecision {
@@ -329,6 +392,11 @@ export interface ReviewDecision {
   accept: readonly number[]
   /** "Edit then accept": the editor's corrected version of an accepted change, by index. */
   edits?: Readonly<Record<number, Change>>
+  /**
+   * "Is this the same person?" answered yes. They are not added again; their unions and parent
+   * links go to the person already there, less any the tree already has.
+   */
+  same?: SamePeople
   comment?: string
 }
 
@@ -343,7 +411,8 @@ export interface AppliedReview {
  * Steps 2 and 3, Review and Apply. The editor's client runs the accepted changes in order as
  * ordinary commands, so the document update is the editor's. A change that breaks a hard rule
  * is skipped and reported, and the outcome becomes 'partly-applied'. In a form answer, leaving a
- * person out also leaves out their links and the children suggested under them.
+ * person out also leaves out their links and the children suggested under them. An accepted
+ * change the tree already holds, because of `same`, counts as applied.
  */
 export const reviewSuggestion = (
   state: TreeState,
@@ -363,9 +432,19 @@ export const reviewSuggestion = (
   let current = state
   const applied: number[] = []
   const failed: AppliedReview['failed'] = []
-  for (const index of view.suggestion.source === 'form' ? whole(changes, accepted) : accepted) {
-    const change = decision.edits?.[index] ?? changes[index]
+  const houses = new Map<UnionId, UnionId>()
+  const wanted =
+    view.suggestion.source === 'form' ? whole(changes, accepted, decision.same) : accepted
+  for (const index of wanted) {
+    let change = decision.edits?.[index] ?? changes[index]
     if (!change) continue
+    if (decision.same?.size) {
+      change = aboutExisting(current, change, decision.same, houses)
+      if (!change) {
+        applied.push(index)
+        continue
+      }
+    }
     const result = applyChange(current, change, { by: decision.reviewer, at: decision.at })
     if (Result.isSuccess(result)) {
       current = result.success
