@@ -27,3 +27,4 @@ When a step fails, write down what you saw instead, and send it with **Send feed
 10. [Send us feedback](10-send-feedback.md): Tell us what is wrong, ask a question or share an idea, from inside Tawi.
 11. [Link the same person across families](11-link-the-same-person-across-families.md): When a person is in two families you can read, say so. Both families must agree before the link counts for everyone.
 12. [Ways back in](12-ways-back-in.md): See how you can get back into your family if you lose your phone, and what to do next.
+13. [Ask a relative about their side of the family](13-ask-a-relative.md): Send a link to a relative. They answer in any browser, with no account, and you choose what to add.

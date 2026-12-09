@@ -38,7 +38,7 @@ find how they are related), and defer everything else until about three months o
 
 | Item | Status | Evidence |
 |---|---|---|
-| "See and suggest changes" role + Review suggestions screen | Missing | Roles are `owner`/`editor`/`viewer` only (`packages/api-contract/src/schemas.ts:60`). `packages/domain/src/suggestions.ts` has types, no screen |
+| "See and suggest changes" role + Review suggestions screen | Built (keeper review only; viewer "suggest changes" role Missing) | A keeper reviews a relative's answer on `apps/app/src/screens/sharing/review-suggestions.tsx`; the relative's form is `their-side.tsx`, the API is `apps/api/src/handlers/forms.ts`. Behind `TAWI_ASK_THEIR_SIDE`. Roles are still `owner`/`editor`/`viewer` only (`packages/api-contract/src/schemas.ts:60`), so a viewer cannot suggest changes |
 | Same-person review, private link, two-sided approval | Built | `screens/cross/approvals.tsx`, `links.tsx`; `cross-family.spec` "propose, approve in the other family, then ask across both" |
 | Cross-tree match suggestions on the phone | Built | `screens/cross/matches.tsx`, `compare.tsx`, `cross/heavy.ts` |
 | Print: wall chart and flipbook | Missing | `packages/print-templates/src/index.ts` is a `hello` stub; no screen |
@@ -49,8 +49,8 @@ find how they are related), and defer everything else until about three months o
 | # | Idea | Status | Evidence |
 |---|---|---|---|
 | 1 | One accepted value per fact, with sources | Missing | `validate.ts` flags conflicts; nothing stores sources or an accepted value |
-| 2 | Templates/forms that collect data from relatives | Missing | No route or code |
-| 3 | "Send a form about this person" link | Missing | No route or code |
+| 2 | Templates/forms that collect data from relatives | Built (one person's side, behind `TAWI_ASK_THEIR_SIDE`) | `their-side.tsx` (the relative's form, sealed on their phone), `review-suggestions.tsx` (keeper review), `apps/api/src/handlers/forms.ts` |
+| 3 | "Send a form about this person" link | Built (behind `TAWI_ASK_THEIR_SIDE`) | `apps/app/src/screens/sharing/ask-their-side.tsx`, linked from the person page; the link carries only a public key and first name after `#` |
 | 4 | View a sub-tree (focus on one branch) | Partial | Tree opens around a focus person and has "Show the whole tree" (`tree-screen.tsx:243`). No descendants-only, ancestors-only or house filter |
 | 5 | Paste text, extract people, propose additions | Missing | No route or code |
 | 6 | Validation: child older than parent or ancestor | Partial | `packages/domain/src/validate.ts` has `parent-too-young` (10 years), `ancestor-cycle`, `death-before-birth`; shown after saving on `/family/check` (`family.spec` "a 'please check' card appears"). No warning before save, no grandparent or ancestor age check, step links not covered |
@@ -113,9 +113,10 @@ first week.
 
 - **Sources and an accepted value per fact (feedback 1).** Matters when facts come from several
   people; until forms exist, the keeper types everything and notes cover the source. Revisit with 2 and 3.
-- **Forms for relatives and "send a form about this person" (feedback 2 and 3), and the "suggest
-  changes" role with a review inbox.** One shared review pipeline, L. Until then, trusted relatives
-  get Edit and the rest get "Only look". Build it once pilot families show who wants to contribute.
+- **The viewer "suggest changes" role with a review inbox.** Forms for relatives and the keeper's
+  Review suggestions screen are built (section 1, feedback 2 and 3). The viewer role reuses that
+  review pipeline, L. Until then, trusted relatives get Edit and the rest get "Only look". Build it
+  once pilot families show who wants to contribute.
 - **Paste text to extract people (feedback 5).** Needs the review pipeline and on-phone parsing; L.
 - **Print: wall chart and flipbook.** Strong for funerals and reunions, but self-contained; L. Wait
   until families ask for it.

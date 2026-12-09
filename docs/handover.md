@@ -92,6 +92,26 @@ finder, cross-family matching, adding relatives on the tree, a hint line for a f
 Pindo design. Trusted-people recovery is built but switched off. Alerts send nothing until
 `CF_API_TOKEN` and `CF_ACCOUNT_ID` are set (see `docs/delivery/playbooks.md`).
 
+## Built, behind a flag: asking a relative about their side
+
+A keeper taps **Ask for their side** on a person's page and sends the link. The relative opens it in
+any browser, with no account, and answers about the husband or wives, children, parents and siblings.
+The answers are sealed on the relative's phone before they are sent. The keeper reviews them on
+**Review suggestions**, ticks who to add and taps **Add to the family**. Nothing joins the tree until
+then. Build flag `TAWI_ASK_THEIR_SIDE` (`apps/app/src/config.ts`, `apps/app/vite.config.ts`): off until
+a build is made with `TAWI_ASK_THEIR_SIDE=1`, which the release turns on. The guide is
+`apps/site/src/guides/ask-a-relative.md`.
+
+Known limits:
+
+- A link holds at most 5 WAITING answers. It frees a place when the keeper's phone collects one.
+- An answer waits 30 days from when it was sent. A link lasts 14 days.
+- A link made on one phone cannot yet be seen or cancelled from the keeper's second phone.
+- Typing text in the "Died" box marks the new person deceased, even if the text is not a date. The
+  review card shows a flag before the keeper accepts.
+- Choosing "Same person" at review discards any dates typed for that person.
+- The cleanup cron that deletes expired links runs only in production.
+
 ## What the proof run proved
 
 Driven live at phone width in desktop Chrome, with an invented family and two browser sessions
@@ -118,7 +138,7 @@ Full pass/fail detail and screenshots: `docs/delivery/proof/2026-11-29/REPORT.md
 
 ## Guides (done)
 
-Twelve guides live in `apps/site/src/guides/*.md`. `mise run guides` builds them into the Help pages
+Thirteen guides live in `apps/site/src/guides/*.md`. `mise run guides` builds them into the Help pages
 on the landing site and into the tester copies in `docs/guides/`. Edit the sources, never the copies.
 
 ## Bigger gaps, in order of what the product promised
