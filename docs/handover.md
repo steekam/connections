@@ -1,7 +1,26 @@
-# Handover, 2026-11-30 (updated 2026-12-05)
+# Handover, 2026-11-30 (updated 2026-12-09)
 
 Where Tawi stands after the live proof run, and what is left. Start with `docs/brief.md` for the
 decisions; this page is the short version.
+
+## Update, 2026-12-09 (UX audit fixes)
+
+The nine "Fix before this release" findings of `docs/design/ux-audit-2026-12.md` are fixed on
+`main`, not pushed or deployed. Screenshots are in `docs/design/ux-audit-2026-12/fixed/`.
+
+- A new family opens on the tree with the person's own card chosen and one hint line that can be
+  dismissed. Simple mode opens the person page instead, with no hint.
+- The recovery page keeps the same 24 words until it is saved. The draft is sealed in the device
+  record, as the saved page already is.
+- "I cannot get in" on a locked phone reopens the family on that phone with the recovery page or
+  another phone. Deleting the copy is offered only when the server had everything it held.
+- Home tells the person who sent an invite that a relative is waiting (in the app only), and a
+  relative who is let in is asked which person they are.
+
+Trusted people stays switched off (`TAWI_TRUSTED_RECOVERY`); its guide is parked in
+`apps/site/src/guides-off/`. The repo has only `main`. The paused Google Drive backup and the two
+canvas prototypes are kept as local tags: `archive/backup-google-drive`, `archive/canvas-v2` and
+`archive/canvas-editing`. No GitHub jobs run on a schedule.
 
 ## Update, 2026-12-05 (every family on the server)
 
@@ -97,7 +116,7 @@ Full pass/fail detail and screenshots: `docs/delivery/proof/2026-11-29/REPORT.md
 
 ## Guides (done)
 
-Ten guides live in `apps/site/src/guides/*.md`. `mise run guides` builds them into the Help pages
+Twelve guides live in `apps/site/src/guides/*.md`. `mise run guides` builds them into the Help pages
 on the landing site and into the tester copies in `docs/guides/`. Edit the sources, never the copies.
 
 ## Bigger gaps, in order of what the product promised
@@ -105,14 +124,11 @@ on the landing site and into the tester copies in `docs/guides/`. Edit the sourc
 1. **Printing and flipbooks are not built.** Print is in the MVP brief (item 7) and
    `@tawi/print-templates` is a stub; the placeholder page and its menu entry are gone, so nothing
    in the app offers it. This is the largest missing piece of the original idea.
-2. **Cross-tree matching is not built.** Separate trees, groups, possible matches, same-person
-   links and "shared with me" have no screens. The finder works inside one tree; it has not been
-   tested across two trees on one account.
+2. **Groups are not built.** Possible matches and same-person links across families are.
 3. **Second phone linking needs a real-phone test.** A headless browser cannot scan the QR. The
    same applies to a completed recovery and to install on a real iPhone and Android.
 4. **Known package B limits:** only the inviting phone can approve; a very large first publish may
-   not fit; a phone that signs in without an old phone (password, passkey, recovery page) does not
-   open shared trees.
+   not fit.
 
 ## Housekeeping
 

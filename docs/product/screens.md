@@ -23,7 +23,7 @@ These come from the brief's elder-friendly requirement and from Nielsen's heuris
                         ▼
                  Recovery kit (must finish or "remind me")
                         ▼
-                 First person: "Who are you?" ──► Add parents/children wizard
+                 First person: "Add your name" ──► Tree, with a hint line
                         ▼
 ┌──────────────────── HOME (bottom bar) ────────────────────┐
 │ Family        Search        Connections        Me         │
@@ -68,7 +68,7 @@ Format: **Purpose** · **Key elements** · **Primary action** · **Empty / error
 - **Key elements:** Illustration of a family; "Keep your family's story. Only the people you choose can see it, not even us." The family is kept safely on our servers, locked, so a lost phone does not lose it; "Install on this phone" hint (PWA install prompt, platform-specific instructions for iOS Share → Add to Home Screen).
 - **Primary:** "Start my family". Secondary: "I already have an account".
 - **Empty/error:** Unsupported browser → "This phone's browser is too old. Try Chrome or Safari." with a link that copies the URL.
-- **Elder:** Question on second screen: "Are you setting this up for yourself, or helping someone?" Helping → offers Simple mode and larger text for the person helped.
+- **Elder:** "Add your name" offers Simple mode: "Will someone older use this phone?"
 
 ### 2. Sign up
 - **Purpose:** Create an account and the encryption keys.
@@ -81,21 +81,23 @@ Format: **Purpose** · **Key elements** · **Primary action** · **Empty / error
 - **Purpose:** Make sure the account can be recovered without the server holding keys.
 - **Key elements:** Plain explanation: "If you lose your phone, sign in on a new one and your family comes back. If you also lose your passkey, your password and this page, nobody can open it. Not even us." Three options, at least one required: Print or save PDF kit (QR + 24 words); Choose 2–3 trusted relatives (social recovery, later phase); Add another device. Checkbox "I've put it somewhere safe".
 - **Primary:** "Save my recovery kit".
-- **Empty/error:** "Remind me later" is allowed once; Home shows a persistent yellow card until done. Print fails → "Save as PDF" and "Show words on screen".
+- **Empty/error:** "Remind me later" keeps the same words for next time; Home shows a persistent yellow card until done. Print fails → "Save as PDF" and "Show words on screen".
 - **Elder:** Kit PDF prints large, with a box "Keep with your important papers (title deed, ID)". Helper can print it for the elder.
 
 ### 4. Home
 - **Purpose:** Get back to the family fast and see what needs attention.
 - **Key elements:** "Your family" card (tree name, people count, last change); "Continue where you left off"; up to three cards: "Recovery kit not saved", "3 suggestions from Brian to review", "Possible match in Esther's tree", "Mercy asks you to approve a link"; big buttons "Add someone" and "How are we related?".
 - **Primary:** Open the family.
-- **Empty:** No tree yet → "Who are you?" first-person prompt.
+- **Also:** A card says "Mercy wants to join" while an invited relative waits. A member who may only look reads "You can look" and who can make changes.
+- **Empty:** No tree yet → "Add your name".
 - **Elder:** In Simple mode, Home is the simple list itself.
 
 ### 5. Tree view (graph)
 - **Purpose:** See the shape of the family.
 - **Key elements:** Pan/zoom canvas centred on a focus person; person cards (photo, name, years); partnership connectors showing each partnership as its own joining bar, children hanging from the bar of their two parents, or from a single parent if there is no partnership; line style per parent type (solid biological, dashed adopted/step/foster, dotted unknown); "Centre on me" button; generation depth control (± generations); toggle to "List".
-- **Primary:** Tap a person → they are selected, with labelled add buttons around the card (parent, partner, sibling, child, or "Child with <partner>" for each of several partners) and a panel: "Open page", "Edit", "Focus on this branch". Wide windows keep the panel at the right, with "Add a relative" and the add form in it; a phone uses a bar and a sheet, and the chart shows where the new person will land.
-- **Also:** Tap a marriage diamond → "Add a child" of that couple. "Focus on this branch" shows two generations up and three down, with "Show everyone" to leave. With a person selected, cards that are not their parents, partners, children, brothers or sisters are drawn quietly, and a generation name that would be cut or lie under an add button is left out. The Undo message sits at the top of the tree screen, clear of the add buttons and panel. A member who may only look sees no add or change controls here, in the list or on a person's page. Keys: Enter selects, P, C, S and R add, Escape lets go.
+- **Primary:** Tap a person → they are selected, with labelled add buttons around the card (parent, partner, sibling, child) and a panel: "Open page", "Edit", "Focus on this branch". Wide windows keep the panel at the right, with "Add a relative" and the add form in it; a phone uses a bar and a sheet, and the chart shows where the new person will land. A button with no room around the card is in the phone’s bar instead. A person with several partners is asked "Who is the other parent?" in the form; wide windows also list "Child with <partner>" in the panel.
+- **Also:** Tap a marriage diamond → "Add a child" of that couple. "Focus on this branch" shows two generations up and three down, with "Show everyone" to leave. With a person selected, cards that are not their parents, partners, children, brothers or sisters are drawn quietly. A generation name that would be cut or lie under an add button is left out. The Undo message sits at the top of the tree screen, clear of the add buttons and panel. A member who may only look sees no add or change controls here, in the list or on a person's page. Keys: Enter selects, P, C, S and R add, Escape lets go.
+- **First family:** The tree opens with the person’s own card chosen and one hint line (parents, then the father’s wives, then children per mother) with "Not now".
 - **Empty:** One person → ghost cards "Add mother", "Add father", "Add partner", "Add child" around them.
 - **Error:** Tree too big to draw on this phone → draws 3 generations around focus with "Show more" at edges.
 - **Elder:** Never the default in Simple mode. Plus/minus buttons for zoom besides pinch.

@@ -14,3 +14,6 @@ Notes from the client who will use Tawi with his own family. Status is against t
 | 8 | Entity resolution, so nodes cannot be duplicated, merged wrongly or "poisoned" | Cross-family matching built (approval in both trees, disputed state, "not the same person" memory). Duplicates inside one tree are flagged for review | Make it a rule for everything above: data from forms or pasted text arrives as proposals with a source, is matched against existing people first, merges are reversible, and nothing writes itself into the tree |
 
 Order I would take: 6 (small), 8 (principle, applies to all), 1, then 4 (a view filter, small), then 2 and 3 together, then 5; 7 after its research.
+
+Update, 2026-12-09: items 4 and 7 are built on the tree. The canvas prototypes, with the research note,
+are kept in the local tags `archive/canvas-v2` and `archive/canvas-editing`.

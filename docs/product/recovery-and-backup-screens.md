@@ -2,12 +2,16 @@
 
 The source of truth for the shape of these screens. Where a worker brief differs, this wins.
 
+**In the current build (2026-12-09):** trusted people is switched off, so Ways back in has two rows
+and recovery offers the recovery page or another phone. "How I sign in", the readable copy and the
+offline opener are not built.
+
 ## Principles
 
 - **Three ways back, no more on screen.** Recovery page, saved everywhere with a synced passkey, people I trust. Everything else lives where it belongs or is cut.
 - **One next step at a time.** Never a list of tasks.
 - **Fixed defaults.** 2 of 3 trusted people, a 24-hour delay on a recovery request. No settings screen for either.
-- **No cloud targets in this version.** The adapter interface exists; Google Drive, Dropbox and OneDrive are not built.
+- **No cloud targets in this version.** Google Drive, Dropbox and OneDrive are not built; the paused Google Drive work is in the local tag `archive/backup-google-drive`.
 
 ## Sign-up
 
@@ -51,6 +55,12 @@ A small standalone page, published with every release, opens a locked copy offli
 ## Me > How I sign in
 
 Change a password, add or remove a passkey. Not part of Ways back in.
+
+## On a locked phone, "I cannot get in"
+
+The same recovery page or other phone reopens the family already on the phone. "Delete this phone's
+copy and sign in again" is offered only when the server had everything the phone held, and asks to
+confirm.
 
 ## On a new phone, "I can't sign in"
 

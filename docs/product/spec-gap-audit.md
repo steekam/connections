@@ -5,6 +5,9 @@ Compares what `main` (`7371eac`) builds against `docs/brief.md`, `mvp-scope.md`,
 Evidence is code in `apps/` and `packages/` and the Playwright tests in `e2e/tests/`. Work that sits
 on an unmerged branch counts as **not built**.
 
+Note, 2026-12-09: the branches named below are gone. Their last state is kept in the local tags
+`archive/backup-google-drive`, `archive/canvas-editing` and `archive/canvas-v2`.
+
 Goal of this audit: ship the core product (a keeper builds and edits the family, relatives see it and
 find how they are related), and defer everything else until about three months of real use.
 
