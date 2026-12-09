@@ -70,6 +70,8 @@ const keeper = async (page: Page, first: string) => {
 /** The keeper invites a second keeper and lets them in; returns the newcomer's page. */
 const letIn = async (owner: Page, guest: Page, name: string, fresh: boolean) => {
   await go(owner, '/family/share')
+  // The member list arrives a moment later and moves the button.
+  await expect(owner.getByRole('list', { name: 'Members' })).toBeVisible({ timeout: 30_000 })
   await owner.getByLabel('Their name').fill(name)
   await owner.getByRole('button', { name: 'Make an invite' }).click()
   const link = (await owner.getByTestId('invite-link').textContent({ timeout: 30_000 }))!.trim()
@@ -140,8 +142,11 @@ const proposeBaraka = async (wanjiru: Page) => {
     await go(wanjiru, '/connections/matches')
     await expect(match).toBeVisible({ timeout: 5_000 })
   }).toPass({ timeout: 120_000, intervals: [2_000] })
-  await match.click()
-  await heading(wanjiru, 'Same person?')
+  // The matches are worked out again as families change, which can swallow a click.
+  await expect(async () => {
+    if (await match.isVisible()) await match.click()
+    await expect(wanjiru.getByRole('heading', { level: 1, name: 'Same person?' })).toBeVisible()
+  }).toPass({ timeout: 30_000 })
 }
 
 test('propose, approve in the other family, then ask across both @multi', async ({

@@ -15,6 +15,8 @@ test('invite, approve, sync both ways, then remove @multi', async ({ page, brows
   // The first invite can only be for a second keeper.
   await go(page, '/family/share')
   await expect(page.getByRole('heading', { name: 'First, choose a second keeper' })).toBeVisible()
+  // The member list arrives a moment later and moves the button.
+  await expect(page.getByRole('list', { name: 'Members' })).toBeVisible({ timeout: 30_000 })
   await page.getByLabel('Their name').fill('Wanjiru')
   await page.getByRole('button', { name: 'Make an invite' }).click()
   const link = (await page.getByTestId('invite-link').textContent({ timeout: 30_000 }))!.trim()
