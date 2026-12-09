@@ -19,7 +19,10 @@ const targets = {
   site: { sources: [...shared, 'apps/site'], stampFile: 'apps/site/dist/.source-stamp' },
 }
 
-const isTest = (file) => /(^|\/)test\/|\.(test|spec)\.[cm]?[jt]sx?$|\.md$/.test(file)
+// Markdown is documentation everywhere but in the site, where the Help guides are pages.
+const isUnbuilt = (file) =>
+  /(^|\/)test\/|\.(test|spec)\.[cm]?[jt]sx?$/.test(file) ||
+  (file.endsWith('.md') && !file.startsWith('apps/site/src/'))
 
 export const head = () => git(['rev-parse', 'HEAD'])
 
@@ -40,7 +43,7 @@ export const sourceStamp = (target) => {
     { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
   )
     .split('\0')
-    .filter((file) => file && !isTest(file) && existsSync(file))
+    .filter((file) => file && !isUnbuilt(file) && existsSync(file))
     .toSorted()
   const hash = createHash('sha256')
   for (const file of listed) hash.update(`${file}\0`).update(readFileSync(file)).update('\0')
