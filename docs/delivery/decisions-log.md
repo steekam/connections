@@ -438,3 +438,29 @@ Removed `uptime.yml`, `nightly-webkit.yml` and `perf.yml`. Testing before a rele
 now. What is no longer covered: nothing reports an outage, and timing suites run only by hand
 (`mise run test:perf`). Both browser engines stay: `@multi` tests, which WebKit skipped before a
 release, now run there too.
+
+## 2026-12-10: relatives describe their side of the family (spec #1)
+
+Decided in the spec before building. None of the form is built yet.
+
+1. **One branching walkthrough from one person**: husband or wives, children under each wife,
+   parents, siblings. Every branch can be skipped, at most 30 people per answer. No template
+   picker and no message from the keeper on the page. An optional note travels in `Evidence.text`.
+2. **The server never touches the tree.** It stores a hashed token, the sealed answer and the expiry
+   (14 days by default, 30 at most), and nothing about the person the link is about. The link's
+   public key and the person's first name travel after the `#`, which is never sent to the server.
+   Answers are sealed with `seal()` from `packages/crypto/src/primitives.ts`.
+3. **The link's secret key, tree and person stay sealed on the keeper's phone.** Second-phone support
+   will use a blob on the drop-box row, sealed with the vault key under its own format. The account
+   vault format gets no new field: its decoder rejects trailing bytes, so an old phone could not
+   open it.
+4. **An answer only creates new people.** "Same as someone already in the tree?" is asked at review,
+   not stored in the suggestion. Changes are ordered people, then unions, then parent links.
+5. **A `'form'` suggestion is proposed by the keeper's account**, with the typed name in `Evidence`.
+   Only `addPerson`, `addUnion` and `addParentLink` are accepted from it. The keeper's phone derives
+   the suggestion id from the link secret and the answer id.
+6. **Form suggestions go to the `details-inbox`**, never the main inbox, which viewers can read.
+   Only owners and editors may ask, collect or review; viewers see no controls.
+7. **Undo does not change**: the review record is posted on accept, and after Undo the people sit in
+   "Recently removed".
+8. **The feature stays behind a build flag** until cancel, expiry and rate limits are in.

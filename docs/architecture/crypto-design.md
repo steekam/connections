@@ -223,7 +223,7 @@ Further rules the sync package keeps:
 - A closed-epoch envelope refused with `unauthorised` names its author (`CryptoError.accountId`). If that person is still a member (`view.member`), warn; never skip it silently.
 - `openTreeEnvelope` can throw after the guard has advanced (a client-id refusal): persist the `ReplayGuard` then too, and show the owner the refusal naming the editor (review 3, L3).
 - After applying, every Yjs struct of an update must carry a client id the envelope listed (this needs Yjs, so it is WP-06's check). Delete sets may refer to anyone's items and are attributed to the signer.
-- Inbox items: `proposedBy` and `by` equal the signer's account; only editors and owners may review; only the proposer may withdraw.
+- Inbox items: the sync package records the signer's account with each item but does not read the body. `foldInbox` in `@tawi/domain` ignores an item that does not decode or whose `proposedBy` or `by` is not that account, counts reviews only from editors and owners, and lets only the proposer withdraw.
 - Give `openTreeEnvelope` the ids each update starts (`startingClientIds`): ids whose structs begin at clock 0 in the update and about which the document held nothing. Use a fresh Yjs client id for every session.
 - Persist the `ReplayGuard`, the `ClientIdRegistry` and the log head, and the chain position of every stream this device writes.
 

@@ -16,16 +16,17 @@ import {
   removeProposal,
   sameAsLinkFor,
   type AccountId,
-  type InboxItem,
   type PersonRef,
   type SameAsProposal,
   type Side,
+  type SignedInboxItem,
   type SuggestionId,
   type SuggestionView,
   type TreeId,
 } from '@tawi/domain'
 import type { MatchCandidate } from '@tawi/search'
 import { readTree } from '@tawi/sync'
+import type { InboxEntry } from '@tawi/sync/engine'
 import { Result } from 'effect'
 import { signer } from '../account/account'
 import type { HeldFamily } from '../data/tree-repo'
@@ -57,18 +58,18 @@ export const roleInOpenFamily = async (): Promise<Role> => {
   return running.membership.current().view.member(me())?.role ?? 'viewer'
 }
 
-const decodeInbox = (bodies: readonly Uint8Array[]): InboxItem[] =>
-  bodies.flatMap((body) => {
+const decodeInbox = (entries: readonly InboxEntry[]): SignedInboxItem[] =>
+  entries.flatMap(({ body, accountId }) => {
     try {
-      return [decodeRecord<InboxItem>(body)]
+      return [{ item: decodeRecord<unknown>(body), signer: accountId }]
     } catch {
       return []
     }
   })
 
-const inboxOf = async (treeId: string): Promise<InboxItem[]> => {
+const inboxOf = async (treeId: string): Promise<SignedInboxItem[]> => {
   const stored = await createSyncStore(db, familyVault(), treeId).load()
-  return decodeInbox(stored.inbox.filter((e) => !e.details).map((e) => e.body))
+  return decodeInbox(stored.inbox.filter((e) => !e.details))
 }
 
 /** Remembers the open family as last seen, so it can be read from another family's phone view. */
@@ -128,7 +129,7 @@ const withRole = (treeId: string, account: string): Role | undefined =>
 
 /** What each of my proposals did in `treeId`, read from that family's inbox. */
 const learnOutcomes = async (
-  items: InboxItem[],
+  items: SignedInboxItem[],
   roleAt: (account: string) => Role | undefined,
 ): Promise<void> => {
   const views = foldInbox(items, (account) => roleAt(account))

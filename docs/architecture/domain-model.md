@@ -158,22 +158,36 @@ One path for every change an editor did not make directly (BRIEF 11).
 **`Suggestion`** (aggregate, stored in the tree's **inbox**, not in the tree document; see `data-schema.md` §2.5)
 ```
 Suggestion = {
-  suggestionId
-  treeId
-  source: 'viewer-edit' | 'same-as' | 'import' | 'match' | 'voice'   // 'voice' reserved, unused in MVP
-  proposedBy: AccountId                                            // verified by signature
+  type: 'suggestion'
+  id: SuggestionId
+  source: 'relative' | 'match' | 'same-as' | 'import' | 'voice'    // 'voice' reserved, unused in MVP
+  proposedBy: AccountId                                            // must be the account that signed the item
+  createdAt
   changes: Change[]                                                // typed commands from §3.3, with draft ids
-  evidence?: { text?, mediaRefs?, sourceDraft? }
-  status: 'pending' | 'applied' | 'partly-applied' | 'rejected' | 'withdrawn' | 'superseded'
-  review?: { by: AccountId, at, appliedChangeIndexes: number[], comment? }
+  evidence?: { text?, mediaIds? }
+  supersedes?: SuggestionId
 }
+
+ReviewRecord = {
+  type: 'review'
+  suggestionId
+  by: AccountId                                                    // must be the signer
+  at
+  outcome: 'applied' | 'partly-applied' | 'rejected'
+  appliedChangeIndexes: number[]
+  comment?
+}
+
+WithdrawRecord = { type: 'withdraw', suggestionId, by: AccountId, at }   // `by` must be the signer
 ```
+The inbox holds these three kinds of item. A suggestion's status (`pending`, `applied`, `partly-applied`, `rejected`, `withdrawn`, `superseded`) is not stored: `foldInbox` derives it from the items in order, and the first valid review or withdrawal decides. `foldInbox` ignores an item that does not decode, or whose `proposedBy` or `by` is not the account that signed it.
+
 Lifecycle:
 1. **Propose**: anyone with at least `viewer` role writes a signed, encrypted Suggestion to the tree inbox. Viewers cannot write to the tree document itself (server enforces).
 2. **Review**: an editor sees one card per suggestion, in plain words ("Wanjiru suggests: Kamau was born about 1931, not 1913"). The editor can accept all, accept some changes, edit then accept, or reject.
 3. **Apply**: the editor's client runs the accepted changes as ordinary commands (same hard rules), so the resulting document update is signed by the editor. It then writes a `review` record to the inbox.
 
-Invariants: only `owner` or `editor` may set `status` to `applied | partly-applied | rejected`; only the proposer may set `withdrawn`; a Suggestion's `changes` are immutable after creation (edits make a new one and mark the old `superseded`).
+Invariants: only a review by an `owner` or `editor` counts; only the proposer may withdraw; a Suggestion's `changes` are immutable after creation (edits make a new one that `supersedes` the old).
 
 ## 5. Discovery & Matching
 

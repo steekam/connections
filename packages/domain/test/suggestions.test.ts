@@ -26,6 +26,9 @@ const roles = new Map<AccountId, MemberRole>([
 ])
 const roleAt = (account: AccountId) => roles.get(account)
 
+const signed = (...items: InboxItem[]) =>
+  items.map((item) => ({ item, signer: item.type === 'suggestion' ? item.proposedBy : item.by }))
+
 const parent = person('Brian')
 const base = unwrap(addPerson(tree(), parent))
 const daughter = person('Imani', { birth: exactDate(2024) })
@@ -51,7 +54,7 @@ const propose = (changes = addDaughter, source: SuggestionSource = 'relative') =
 describe('Suggestion → Review → Apply', () => {
   test('a viewer proposes; an editor applies all changes as ordinary commands', () => {
     const suggestion = unwrap(propose())
-    const view = foldInbox([suggestion], roleAt).get(suggestion.id)
+    const view = foldInbox(signed(suggestion), roleAt).get(suggestion.id)
     if (!view) throw new Error('no view')
     expect(view.status).toBe('pending')
     const result = unwrap(
@@ -65,7 +68,7 @@ describe('Suggestion → Review → Apply', () => {
     expect(result.review.outcome).toBe('applied')
     expect(result.state.persons[daughter.id]?.createdBy).toBe(editor)
     expect(Object.keys(result.state.parentLinks)).toHaveLength(1)
-    const folded = foldInbox([suggestion, result.review], roleAt).get(suggestion.id)
+    const folded = foldInbox(signed(suggestion, result.review), roleAt).get(suggestion.id)
     expect(folded?.status).toBe('applied')
   })
 
@@ -121,7 +124,7 @@ describe('Suggestion → Review → Apply', () => {
       outcome: 'applied',
       appliedChangeIndexes: [0, 1],
     }
-    expect(foldInbox([suggestion, forged], roleAt).get(suggestion.id)?.status).toBe('pending')
+    expect(foldInbox(signed(suggestion, forged), roleAt).get(suggestion.id)?.status).toBe('pending')
   })
 
   test('the first answer decides', () => {
@@ -142,7 +145,7 @@ describe('Suggestion → Review → Apply', () => {
       outcome: 'applied',
       appliedChangeIndexes: [0, 1],
     }
-    const view = foldInbox([suggestion, first, second], roleAt).get(suggestion.id)
+    const view = foldInbox(signed(suggestion, first, second), roleAt).get(suggestion.id)
     expect(view?.status).toBe('rejected')
     if (!view) throw new Error('no view')
     expect(
@@ -158,9 +161,11 @@ describe('Suggestion → Review → Apply', () => {
       failure: { code: 'not-allowed' },
     })
     const withdraw = unwrap(withdrawSuggestion(view, viewer, at))
-    expect(foldInbox([suggestion, withdraw], roleAt).get(suggestion.id)?.status).toBe('withdrawn')
+    expect(foldInbox(signed(suggestion, withdraw), roleAt).get(suggestion.id)?.status).toBe(
+      'withdrawn',
+    )
     const fake: InboxItem = { ...withdraw, by: editor }
-    expect(foldInbox([suggestion, fake], roleAt).get(suggestion.id)?.status).toBe('pending')
+    expect(foldInbox(signed(suggestion, fake), roleAt).get(suggestion.id)?.status).toBe('pending')
   })
 
   test('editing a suggestion means a new one that supersedes the old', () => {
@@ -176,7 +181,7 @@ describe('Suggestion → Review → Apply', () => {
         supersedes: old.id,
       }),
     )
-    const views = foldInbox([old, replacement], roleAt)
+    const views = foldInbox(signed(old, replacement), roleAt)
     expect(views.get(old.id)?.status).toBe('superseded')
     expect(views.get(replacement.id)?.status).toBe('pending')
   })
@@ -233,7 +238,7 @@ describe('Suggestion → Review → Apply', () => {
 
   test('"edit then accept" applies the editor\'s version of a change', () => {
     const suggestion = unwrap(propose())
-    const view = foldInbox([suggestion], roleAt).get(suggestion.id)
+    const view = foldInbox(signed(suggestion), roleAt).get(suggestion.id)
     if (!view) throw new Error('no view')
     const result = unwrap(
       reviewSuggestion(base, view, {

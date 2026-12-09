@@ -165,17 +165,31 @@ export interface SuggestionView {
   review?: ReviewRecord
 }
 
+/** An inbox item as it arrived: not yet decoded, with the account whose device signed it. */
+export interface SignedInboxItem {
+  item: unknown
+  signer: string
+}
+
+const decodeInboxItem = Schema.decodeUnknownResult(InboxItem)
+
 /**
  * Derives every suggestion's status from the inbox stream, in stream order. The first valid
  * review or withdrawal decides (brief 13); later ones are ignored. `roleAt` answers whether the
  * author of a review held owner or editor rights, so forged reviews by viewers do not count.
+ * An item that does not decode, or that names an account other than its signer in `proposedBy`
+ * or `by`, is ignored.
  */
 export const foldInbox = (
-  items: InboxItem[],
+  entries: readonly SignedInboxItem[],
   roleAt: (account: AccountId, at: IsoInstant) => MemberRole | undefined,
 ): Map<SuggestionId, SuggestionView> => {
   const views = new Map<SuggestionId, SuggestionView>()
-  for (const item of items) {
+  for (const entry of entries) {
+    const decoded = decodeInboxItem(entry.item)
+    if (Result.isFailure(decoded)) continue
+    const item = decoded.success
+    if ((item.type === 'suggestion' ? item.proposedBy : item.by) !== entry.signer) continue
     if (item.type === 'suggestion') {
       if (!views.has(item.id)) views.set(item.id, { suggestion: item, status: 'pending' })
       continue
