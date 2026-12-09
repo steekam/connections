@@ -111,6 +111,13 @@ const AnswerCard = (props: {
 
   return (
     <li class="check-card">
+      <Show when={props.suggestion.evidence?.text}>
+        {(note) => (
+          <p class="plain-note">
+            {props.suggestion.evidence?.name ?? 'A relative'} wrote: “{note()}”
+          </p>
+        )}
+      </Show>
       <ul class="check-actions">
         <For each={people()}>
           {(person) => (
