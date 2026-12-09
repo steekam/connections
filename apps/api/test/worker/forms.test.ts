@@ -232,7 +232,7 @@ describe('cancelling a link', () => {
 })
 
 describe('expiry', () => {
-  test('the cleanup deletes an expired link’s answers and keeps a live link’s', async () => {
+  test('an answer waits 30 days for its keeper, even after its link has expired', async () => {
     const { keeper, treeId } = await family()
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-03-01T12:00:00Z'))
@@ -248,8 +248,14 @@ describe('expiry', () => {
 
     await runCron()
 
+    expect((await collect(keeper)).map((answer) => answer.sealed)).toEqual([sealed(1), sealed(2)])
+    expect((await submit(early.token, sealed(3))).status).toBe(404)
+
+    // The first answer is now 32 days old, the second 23.
+    vi.setSystemTime(new Date('2026-04-02T12:00:00Z'))
+    await runCron()
+
     expect((await collect(keeper)).map((answer) => answer.sealed)).toEqual([sealed(2)])
-    expect((await submit(late.token, sealed(3))).status).toBe(204)
   })
 })
 

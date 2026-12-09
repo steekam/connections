@@ -52,8 +52,21 @@ const readUpTo = async (body: ReadableStream<Uint8Array>, max: number) => {
 }
 
 /** Run by the cron. The answers go with their link (`ON DELETE CASCADE`). */
-export const deleteExpiredFormLinks = (env: Env) =>
-  env.DB.prepare('DELETE FROM form_links WHERE expires_at <= ?').bind(Date.now()).run()
+/** An answer waits for its keeper 30 days from when it was sent, even after its link has expired. */
+export const FORM_ANSWER_MS = 30 * 24 * 60 * 60 * 1000
+
+export const deleteExpiredFormLinks = async (env: Env) => {
+  const now = Date.now()
+  await env.DB.prepare('DELETE FROM form_answers WHERE created_at <= ?')
+    .bind(now - FORM_ANSWER_MS)
+    .run()
+  await env.DB.prepare(
+    `DELETE FROM form_links WHERE expires_at <= ?
+     AND NOT EXISTS (SELECT 1 FROM form_answers WHERE link_id = form_links.id)`,
+  )
+    .bind(now)
+    .run()
+}
 
 export const FormsHandlers = HttpApiBuilder.group(Api, 'forms', (handlers) =>
   Effect.gen(function* () {
