@@ -58,7 +58,7 @@ export const roleInOpenFamily = async (): Promise<Role> => {
   return running.membership.current().view.member(me())?.role ?? 'viewer'
 }
 
-const decodeInbox = (entries: readonly InboxEntry[]): SignedInboxItem[] =>
+export const decodeInbox = (entries: readonly InboxEntry[]): SignedInboxItem[] =>
   entries.flatMap(({ body, accountId }) => {
     try {
       return [{ item: decodeRecord<unknown>(body), signer: accountId }]

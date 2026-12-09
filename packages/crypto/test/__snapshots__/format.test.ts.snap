@@ -58,6 +58,7 @@ exports[`package surface > runtime exports 1`] = `
   "envelopeHash",
   "envelopeScope",
   "exportConfirmedIdentity",
+  "formSuggestionId",
   "generateBlobKey",
   "generateDetailsKey",
   "generateDeviceKey",

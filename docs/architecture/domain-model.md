@@ -160,11 +160,13 @@ One path for every change an editor did not make directly (BRIEF 11).
 Suggestion = {
   type: 'suggestion'
   id: SuggestionId
-  source: 'relative' | 'match' | 'same-as' | 'import' | 'voice'    // 'voice' reserved, unused in MVP
+  source: 'relative' | 'match' | 'same-as' | 'import' | 'form' | 'voice'  // 'voice' reserved, unused in MVP
+  // 'form': a relative's answer to a keeper's link. Only owners and editors propose it, to the
+  // details inbox, and it may only addPerson, addUnion and addParentLink.
   proposedBy: AccountId                                            // must be the account that signed the item
   createdAt
   changes: Change[]                                                // typed commands from §3.3, with draft ids
-  evidence?: { text?, mediaIds? }
+  evidence?: { name?, text?, mediaIds? }                           // name: what the relative typed
   supersedes?: SuggestionId
 }
 

@@ -186,9 +186,20 @@ describe('Suggestion → Review → Apply', () => {
     expect(views.get(replacement.id)?.status).toBe('pending')
   })
 
-  test('sources: relative, match, same-as and import work; voice is reserved', () => {
+  test('sources: relative, match, same-as, import and form work; voice is reserved', () => {
     for (const source of ['relative', 'match', 'same-as', 'import'] as const)
       expect(Result.isSuccess(propose(addDaughter, source))).toBe(true)
+    // Only owners and editors collect answers, so only they propose from a form.
+    expect(
+      proposeSuggestion({
+        id: ids.next('suggestion'),
+        source: 'form',
+        proposedBy: editor,
+        proposerRole: 'editor',
+        createdAt: at,
+        changes: addDaughter,
+      }),
+    ).toMatchObject({ _tag: 'Success' })
     expect(propose(addDaughter, 'voice')).toMatchObject({
       _tag: 'Failure',
       failure: { code: 'source-not-enabled' },

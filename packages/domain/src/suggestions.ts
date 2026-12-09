@@ -37,9 +37,17 @@ import type { RuleViolation } from './rules'
 /**
  * Where a suggestion came from (brief 11). 'relative' is any member's suggested edit (a viewer's
  * correction, a relative adding a branch). 'match' comes from on-device matching, 'same-as' from
- * a same-person proposal, 'import' from a file. 'voice' is reserved and refused in the MVP.
+ * a same-person proposal, 'import' from a file. 'form' is a relative with no account answering a
+ * keeper's link; the keeper proposes it. 'voice' is reserved and refused in the MVP.
  */
-export const SuggestionSource = Schema.Literals(['relative', 'match', 'same-as', 'import', 'voice'])
+export const SuggestionSource = Schema.Literals([
+  'relative',
+  'match',
+  'same-as',
+  'import',
+  'form',
+  'voice',
+])
 export type SuggestionSource = typeof SuggestionSource.Type
 
 export const ENABLED_SUGGESTION_SOURCES: ReadonlySet<SuggestionSource> = new Set([
@@ -47,7 +55,11 @@ export const ENABLED_SUGGESTION_SOURCES: ReadonlySet<SuggestionSource> = new Set
   'match',
   'same-as',
   'import',
+  'form',
 ])
+
+/** An answer to a form is written by anyone holding the link, so it may only add. */
+const FORM_OPS: ReadonlySet<Change['op']> = new Set(['addPerson', 'addUnion', 'addParentLink'])
 
 const PersonDraft = Person.mapFields(Struct.omit(['createdBy', 'createdAt']))
 /** One typed command inside a suggestion. Drafts carry their final ids. */
@@ -67,6 +79,8 @@ export const Change = Schema.Union([
 export type Change = typeof Change.Type
 
 export const Evidence = Schema.Struct({
+  /** The name a relative typed for themselves on a form. Nothing checks who they are. */
+  name: Schema.optionalKey(Schema.String),
   text: Schema.optionalKey(Schema.String),
   mediaIds: Schema.optionalKey(Schema.Array(MediaId)),
 })
@@ -122,6 +136,8 @@ export type SuggestionStatus =
 export type SuggestionError =
   | { code: 'source-not-enabled'; source: SuggestionSource }
   | { code: 'no-changes' }
+  | { code: 'change-not-allowed'; op: Change['op'] }
+  | { code: 'bad-answer' }
   | { code: 'not-allowed'; reason: 'needs-editor' | 'needs-proposer' | 'not-a-member' }
   | { code: 'already-decided'; status: SuggestionStatus }
   | { code: 'bad-change-index'; index: number }
@@ -137,7 +153,12 @@ export interface ProposeInput {
   supersedes?: SuggestionId
 }
 
-/** Step 1, Propose: any member (viewer or above) may post a suggestion to the inbox. */
+const mayKeep = (role: MemberRole | undefined) => role === 'owner' || role === 'editor'
+
+/**
+ * Step 1, Propose: any member (viewer or above) may post a suggestion to the inbox. One from a
+ * form needs an owner or editor.
+ */
 export const proposeSuggestion = (
   input: ProposeInput,
 ): Result.Result<Suggestion, SuggestionError> => {
@@ -147,6 +168,12 @@ export const proposeSuggestion = (
   if (input.proposerRole === undefined)
     return Result.fail({ code: 'not-allowed', reason: 'not-a-member' })
   if (input.changes.length === 0) return Result.fail({ code: 'no-changes' })
+  if (input.source === 'form') {
+    if (!mayKeep(input.proposerRole))
+      return Result.fail({ code: 'not-allowed', reason: 'needs-editor' })
+    const refused = input.changes.find((change) => !FORM_OPS.has(change.op))
+    if (refused) return Result.fail({ code: 'change-not-allowed', op: refused.op })
+  }
   return Result.succeed({
     type: 'suggestion',
     id: input.id,
@@ -178,7 +205,7 @@ const decodeInboxItem = Schema.decodeUnknownResult(InboxItem)
  * review or withdrawal decides (brief 13); later ones are ignored. `roleAt` answers whether the
  * author of a review held owner or editor rights, so forged reviews by viewers do not count.
  * An item that does not decode, or that names an account other than its signer in `proposedBy`
- * or `by`, is ignored.
+ * or `by`, is ignored. So is a 'form' suggestion by a viewer, or one that does more than add.
  */
 export const foldInbox = (
   entries: readonly SignedInboxItem[],
@@ -191,6 +218,12 @@ export const foldInbox = (
     const item = decoded.success
     if ((item.type === 'suggestion' ? item.proposedBy : item.by) !== entry.signer) continue
     if (item.type === 'suggestion') {
+      if (
+        item.source === 'form' &&
+        (!mayKeep(roleAt(item.proposedBy, item.createdAt)) ||
+          item.changes.some((change) => !FORM_OPS.has(change.op)))
+      )
+        continue
       if (!views.has(item.id)) views.set(item.id, { suggestion: item, status: 'pending' })
       continue
     }

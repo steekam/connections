@@ -1,6 +1,6 @@
-/** "Ask for their side": making and cancelling links, and collecting what relatives send back. */
+/** "Ask for their side": making and cancelling links. What comes back is in `answers.ts`. */
 import type { FormLinkId, TreeId as ApiTreeId } from '@tawi/api-contract'
-import { createFormLink, init, openFormAnswer } from '@tawi/crypto'
+import { createFormLink, init } from '@tawi/crypto'
 import { newId, type PersonId } from '@tawi/domain'
 import { ensureSession } from '../account/account'
 import { api } from '../account/api'
@@ -36,29 +36,4 @@ export const cancelFormLink = async (id: string): Promise<void> => {
   await ensureSession()
   await api((c) => c.forms.cancel({ params: { linkId: id as unknown as FormLinkId } }))
   updateDevice({ formLinks: currentDevice()!.formLinks!.filter((link) => link.id !== id) })
-}
-
-/** The names relatives typed on the answers waiting for the open family. */
-export const waitingAnswers = async (): Promise<string[]> => {
-  const device = currentDevice()!
-  const links = new Map(
-    (device.formLinks ?? [])
-      .filter((link) => link.treeId === device.treeId)
-      .map((link) => [link.id, link]),
-  )
-  if (links.size === 0) return []
-  await init()
-  await ensureSession()
-  const answers = await api((c) => c.forms.collect())
-  return answers.flatMap(({ linkId, sealed }) => {
-    const link = links.get(linkId)
-    if (!link) return []
-    try {
-      return [openFormAnswer(link.secret, sealed).from]
-    } catch (error) {
-      // Anyone holding the link can send bytes that do not open. One of those hides nothing else.
-      console.warn(error)
-      return []
-    }
-  })
 }

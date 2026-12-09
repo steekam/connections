@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto'
 import { beforeAll, describe, expect, test } from 'vitest'
-import { createFormLink, openFormAnswer, parseFormLink, sealFormAnswer } from '../src/form-link'
+import {
+  createFormLink,
+  formSuggestionId,
+  openFormAnswer,
+  parseFormLink,
+  sealFormAnswer,
+} from '../src/form-link'
 import { init } from '../src/sodium'
 import { errorCode, expectEveryBitFlipRejected } from './helpers'
 
@@ -30,6 +36,17 @@ describe('form links', () => {
     const { fragment, secret } = await createFormLink('Wanjiru')
     const sealed = sealFormAnswer(parseFormLink(fragment), { from: 'Njeri' })
     expectEveryBitFlipRejected(sealed, (tampered) => openFormAnswer(secret, tampered))
+  })
+
+  test('an answer gets the same suggestion id every time it is collected, and only it does', async () => {
+    const mine = await createFormLink('Wanjiru')
+    const other = await createFormLink('Wanjiru')
+    const first = formSuggestionId(mine.secret, 'answer-1')
+
+    expect(first).toHaveLength(16)
+    expect(formSuggestionId(mine.secret, 'answer-1')).toEqual(first)
+    expect(formSuggestionId(mine.secret, 'answer-2')).not.toEqual(first)
+    expect(formSuggestionId(other.secret, 'answer-1')).not.toEqual(first)
   })
 
   test('the length of the name does not show in the size of the answer', async () => {

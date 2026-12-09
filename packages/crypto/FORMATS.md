@@ -504,6 +504,10 @@ binding = crypto_auth(label("invite-binding") ‖ inviteId id | accountId id
 after `#` in `/f`. `token` is 32 random bytes; the relative's browser posts it with the answer and the
 server stores only SHA-256(token). `link pk` is the X25519 key answers are sealed to.
 
+**Form suggestion id.** `H_k(label("form-suggestion-id") ‖ UTF-8 answer id)`, 16 bytes, with `k` the
+link's secret key. The keeper's phone names the suggestion with it, so an answer collected twice is
+listed once.
+
 ## 7. Values people compare
 
 | Value | Derivation | Strength |

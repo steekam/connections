@@ -293,6 +293,7 @@ export {
   type FormAnswer,
   type FormLink,
   createFormLink,
+  formSuggestionId,
   openFormAnswer,
   parseFormLink,
   sealFormAnswer,

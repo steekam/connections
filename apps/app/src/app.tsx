@@ -96,7 +96,13 @@ const routes: RouteDefinition[] = [
       ]
     : []),
   ...(ASK_THEIR_SIDE
-    ? [{ path: '/f', component: lazyScreen(() => import('./screens/sharing/their-side')) }]
+    ? [
+        { path: '/f', component: lazyScreen(() => import('./screens/sharing/their-side')) },
+        {
+          path: '/family/suggestions',
+          component: lazyScreen(() => import('./screens/sharing/review-suggestions')),
+        },
+      ]
     : []),
   { path: '/', component: Home },
   { path: '/sign-up', component: lazyScreen(() => import('./screens/account/sign-up')) },

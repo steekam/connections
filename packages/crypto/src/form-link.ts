@@ -2,14 +2,15 @@
 // carries a token that lets the holder leave one answer in the server's drop box, the public key
 // the answer is sealed to, and the first name of the person asked about. The server gets only
 // SHA-256(token) and the sealed answer.
-import { Reader, Writer, fromBase64Url, toBase64Url, utf8 } from './codec'
+import { Reader, Writer, concat, fromBase64Url, toBase64Url, utf8 } from './codec'
 import { fail } from './errors'
-import { Format, readPrefix, writePrefix } from './formats'
+import { Format, label, readPrefix, writePrefix } from './formats'
 import { padToBucket, unpadBucket } from './padding'
 import {
   KEY_BYTES,
   PUBLIC_KEY_BYTES,
   boxPublicKey,
+  hash,
   openSealed,
   seal,
   sha256,
@@ -84,6 +85,17 @@ export function openFormAnswer(secret: string, sealed: Uint8Array): FormAnswer {
     const from = reader.str(MAX_NAME_BYTES)
     reader.end()
     return { from }
+  } finally {
+    zero(secretKey)
+  }
+}
+
+// 16 bytes naming the suggestion made from one answer. Collecting the answer again gives the same
+// name, and the server, which knows the answer id, cannot work it out.
+export function formSuggestionId(secret: string, answerId: string): Uint8Array {
+  const secretKey = fromBase64Url(secret)
+  try {
+    return hash(16, concat(label('form-suggestion-id'), utf8(answerId)), secretKey)
   } finally {
     zero(secretKey)
   }

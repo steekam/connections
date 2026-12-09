@@ -261,6 +261,22 @@ describe('other kinds of envelope', () => {
     await expect(viewer.replica.sendInbox(new Uint8Array(), true)).rejects.toThrow('not allowed')
   })
 
+  test('a form answer in the details inbox reaches editors and never a viewer', async () => {
+    const world = await setUp()
+    const { server, owner } = world
+    const editor = await join(world, 'editor')
+    const viewer = await join(world, 'viewer')
+    await sync(server, owner, editor, viewer)
+    const answer = new TextEncoder().encode('{"type":"suggestion","source":"form"}')
+    await owner.replica.sendInbox(answer, true)
+    await sync(server, owner, editor, viewer)
+    const kept = { accountId: owner.who.accountId, details: true, body: answer }
+    // The sender's own copy coming back is how its phone knows the answer arrived.
+    expect((await owner.store.load()).inbox).toMatchObject([kept])
+    expect((await editor.store.load()).inbox).toMatchObject([kept])
+    expect((await viewer.store.load()).inbox).toEqual([])
+  })
+
   test('a viewer’s own edit is not sent', async () => {
     const world = await setUp()
     const { server, owner } = world

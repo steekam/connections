@@ -23,9 +23,9 @@ export const WaitingNotice = () => {
   )
 }
 
-/** Only for those who may change the family, and only once this phone has made a link. */
+/** Only for those who may change the family. A link made on any keeper's phone may be answered. */
 export const AnswersWaiting = () => (
-  <Show when={ASK_THEIR_SIDE && mayChange() && deviceRecord()?.formLinks?.length}>
+  <Show when={ASK_THEIR_SIDE && mayChange() && deviceRecord()?.shared}>
     <Errored fallback={() => null}>
       <Loading>
         <Answers />
