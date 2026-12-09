@@ -71,10 +71,18 @@ export type AddPanel = {
   Shell: (props: FormShellProps) => JSX.Element
   /** The other parent of a child, already answered by where the keeper tapped. */
   otherParent?: PersonId
-  onAdded: (added: PersonId) => void
+  onAdded: (added: PersonId, otherParent?: PersonId) => void
 }
 
-type Props = { id: PersonId; family: Family; panel?: AddPanel }
+type Props = {
+  id: PersonId
+  family: Family
+  panel?: AddPanel
+  /** The other parent chosen for the last child, offered again after "Save and add another". */
+  chosen?: PersonId
+  /** On a page of its own: saved, and the same form is wanted again, empty. */
+  onAnother?: (otherParent?: PersonId) => void
+}
 
 const ChooserScreen = (props: Props) => {
   const base = () => `/family/person/${props.id}`
@@ -103,8 +111,10 @@ const useNewRelative = (props: Props, initial: Partial<PersonDraft> = {}) => {
   const [errors, setErrors] = createSignal<DraftErrors>({})
   const [problem, setProblem] = createSignal('')
   const ages = useChecks()
+  const wanted = { another: false }
 
   return {
+    wanted,
     draft,
     setDraft,
     errors,
@@ -112,13 +122,14 @@ const useNewRelative = (props: Props, initial: Partial<PersonDraft> = {}) => {
     problem,
     setProblem,
     /** Runs the steps as one change, then goes back to where the person started. */
-    finish(message: string, steps: Step[], added: PersonId) {
+    finish(message: string, steps: Step[], added: PersonId, otherParent?: PersonId) {
       const before = currentState()
       const step = (state: TreeState) => chain(state, steps)
       ages.guard(step, () => {
         const result = change(message, step)
         if (Result.isFailure(result)) setProblem(explain(before, result.failure))
-        else if (props.panel) props.panel.onAdded(added)
+        else if (props.panel) props.panel.onAdded(added, otherParent)
+        else if (wanted.another) props.onAnother!(otherParent)
         else done(`/family/person/${props.id}`)
       })
     },
@@ -126,7 +137,10 @@ const useNewRelative = (props: Props, initial: Partial<PersonDraft> = {}) => {
   }
 }
 
-const FormShell = (props: Props & FormShellProps) => (
+/** Which of the two buttons sent the form, on a page of its own. */
+type Wanted = { wanted: { another: boolean } }
+
+const FormShell = (props: Props & FormShellProps & Wanted) => (
   <Show
     when={props.panel}
     fallback={
@@ -136,9 +150,25 @@ const FormShell = (props: Props & FormShellProps) => (
         parent={`/family/person/${props.id}/add-relative`}
         tab="family"
         actions={
-          <Button block type="submit" form={FORM_ID}>
-            Save
-          </Button>
+          <>
+            <Button
+              block
+              type="submit"
+              form={FORM_ID}
+              onClick={() => (props.wanted.another = false)}
+            >
+              Save
+            </Button>
+            <Button
+              variant="quiet"
+              onClick={() => {
+                props.wanted.another = true
+                ;(document.getElementById(FORM_ID) as HTMLFormElement).requestSubmit()
+              }}
+            >
+              Save and add another
+            </Button>
+          </>
         }
       >
         <TaskForm onSave={props.onSave} problem={props.problem} notice={props.notice}>
@@ -194,7 +224,9 @@ const ChildForm = (props: Props) => {
   const tapped = props.panel?.otherParent
   const only = tapped ?? (partners.length === 1 ? partners[0]!.id : undefined)
   // With several partners nobody is guessed: the person has to say whose child it is.
-  const [other, setOther] = createSignal<string>(only ?? (partners.length === 0 ? UNKNOWN : ''))
+  const [other, setOther] = createSignal<string>(
+    only ?? props.chosen ?? (partners.length === 0 ? UNKNOWN : ''),
+  )
   const [otherName, setOtherName] = createSignal('')
   const [type, setType] = createSignal<ParentLinkType>('biological')
   const [otherError, setOtherError] = createSignal('')
@@ -246,12 +278,14 @@ const ChildForm = (props: Props) => {
         ...entry.success.details,
       ],
       entry.success.person.id,
+      otherParentId,
     )
   }
 
   return (
     <FormShell
       {...props}
+      wanted={form.wanted}
       title={
         tapped ? `Add a child of ${name} and ${shortName(state, tapped)}` : `Add a child of ${name}`
       }
@@ -349,6 +383,7 @@ const PartnerForm = (props: Props) => {
   return (
     <FormShell
       {...props}
+      wanted={form.wanted}
       title={title()}
       onSave={save}
       problem={form.problem()}
@@ -455,6 +490,7 @@ const ParentForm = (props: Props) => {
   return (
     <FormShell
       {...props}
+      wanted={form.wanted}
       title={`Add ${possessive(name)} ${word()}`}
       onSave={save}
       problem={form.problem()}
@@ -542,6 +578,7 @@ const SiblingForm = (props: Props) => {
   return (
     <FormShell
       {...props}
+      wanted={form.wanted}
       title={`Add a brother or sister of ${name}`}
       onSave={save}
       problem={form.problem()}
@@ -583,34 +620,42 @@ const SiblingForm = (props: Props) => {
 export const RelativeForm = (props: Props & { relative: string; fallback?: JSX.Element }) => (
   <Switch fallback={props.fallback}>
     <Match when={props.relative === 'child'}>
-      <ChildForm id={props.id} family={props.family} panel={props.panel} />
+      <ChildForm {...props} />
     </Match>
     <Match when={props.relative === 'partner'}>
-      <PartnerForm id={props.id} family={props.family} panel={props.panel} />
+      <PartnerForm {...props} />
     </Match>
     <Match when={props.relative === 'parent'}>
-      <ParentForm id={props.id} family={props.family} panel={props.panel} />
+      <ParentForm {...props} />
     </Match>
     <Match when={props.relative === 'sibling'}>
-      <SiblingForm id={props.id} family={props.family} panel={props.panel} />
+      <SiblingForm {...props} />
     </Match>
   </Switch>
 )
 
 export const AddRelative = () => {
   const params = useParams()
+  /** A new object for each "Save and add another", so that the form starts empty. */
+  const [round, setRound] = createSignal<{ chosen?: PersonId }>({})
 
   return (
     <WithPerson>
       {(id, family) => (
         <Show when={params.relative as string} keyed>
           {(relative) => (
-            <RelativeForm
-              id={id}
-              family={family()}
-              relative={relative}
-              fallback={<ChooserScreen id={id} family={family()} />}
-            />
+            <Show when={round()} keyed>
+              {(again) => (
+                <RelativeForm
+                  id={id}
+                  family={family()}
+                  relative={relative}
+                  chosen={again.chosen}
+                  onAnother={(chosen) => setRound({ chosen })}
+                  fallback={<ChooserScreen id={id} family={family()} />}
+                />
+              )}
+            </Show>
           )}
         </Show>
       )}

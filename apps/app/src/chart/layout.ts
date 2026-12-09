@@ -452,7 +452,6 @@ export const layoutChart = (model: ChartModel, metrics: Metrics): Scene => {
       title: family.title ?? '',
       label: family.house ?? family.title ?? '',
       mother: (mother && people.get(mother)?.given) || '',
-      note: family.guessed ? 'order not known' : '',
       band: size.band,
       x: left,
       y: top,

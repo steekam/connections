@@ -210,6 +210,9 @@ test('one person is offered places to add relatives', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Wanjiru' })).toBeVisible()
   await written(page)
   await openApp(page, '/family/tree')
+  // A first family opens with its own card selected, under a hint: both can be put away.
+  await page.getByRole('button', { name: 'Not now' }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
   for (const name of ['Add a parent', 'Add a partner', 'Add a child']) {
     await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible()
   }

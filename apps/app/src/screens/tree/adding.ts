@@ -24,6 +24,8 @@ export type Adding = {
   id: PersonId
   /** Set when the tap already said whose child: a marriage, or "Child with Akoth". */
   otherParent?: PersonId
+  /** The other parent of the last child saved, offered again in the next form. */
+  chosen?: PersonId
 }
 
 const NEW: Record<Relative, string> = {
@@ -73,7 +75,10 @@ export const draft = (family: Family, adding: Adding): Draft | undefined => {
     sex,
     ...stamp(),
   })
-  const other = adding.otherParent ?? (partners.length === 1 ? partners[0] : undefined)
+  const other =
+    adding.otherParent ?? adding.chosen ?? (partners.length === 1 ? partners[0] : undefined)
+  // With several partners the form asks; until then there is no one place to show.
+  if (relative === 'child' && !other && partners.length > 1) return undefined
   const tried =
     relative === 'child'
       ? addChildOf(

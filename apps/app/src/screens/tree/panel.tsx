@@ -17,6 +17,7 @@ import { CloseIcon, PlusIcon } from '../../ui/icons'
 import { retryImport } from '../../support/retry-import'
 import type { FormShellProps } from '../add-relative'
 import { partnersOf, type Adding } from './adding'
+import type { Point } from './points'
 import type { Inset } from './viewport'
 
 export type Couple = { a: PersonId; b: PersonId; married: boolean; children: number }
@@ -82,10 +83,31 @@ type Common = {
   family: Family
   wide: boolean
   mayAdd: boolean
+  /** The add buttons the chart had no clear room for. A wide panel lists them all anyway. */
+  crowded: Point[]
   onInset: (inset: Inset) => void
   onClose: () => void
   onAdd: (adding: Adding) => void
 }
+
+const Crowded = (props: Pick<Common, 'wide' | 'crowded' | 'onAdd'>) => (
+  <Show when={!props.wide && props.crowded.length > 0}>
+    <div class="tree-panel-actions" role="group" aria-label="Add a relative">
+      <For each={props.crowded}>
+        {(point) => (
+          <Button
+            variant="secondary"
+            icon={<PlusIcon />}
+            aria-label={point.label}
+            onClick={() => props.onAdd(point.adding)}
+          >
+            {point.caption}
+          </Button>
+        )}
+      </For>
+    </div>
+  </Show>
+)
 
 export const PersonPanel = (
   props: Common & {
@@ -133,6 +155,7 @@ export const PersonPanel = (
       onEscape={props.onClose}
     >
       <Head title={nameOf(state(), props.id)} line={line()} onClose={props.onClose} />
+      <Crowded wide={props.wide} crowded={props.crowded} onAdd={props.onAdd} />
       <div class="tree-panel-actions">
         <Button variant="secondary" href={`/family/person/${props.id}`}>
           Open page
@@ -187,6 +210,7 @@ export const CouplePanel = (props: Common & { couple: Couple }) => {
       onEscape={props.onClose}
     >
       <Head title={names()} line={line()} onClose={props.onClose} />
+      <Crowded wide={props.wide} crowded={props.crowded} onAdd={props.onAdd} />
       <Show when={props.wide && props.mayAdd}>
         <Button
           block
@@ -209,7 +233,7 @@ export const AddPanel = (props: {
   adding: Adding
   onInset: (inset: Inset) => void
   onCancel: () => void
-  onAdded: (added: PersonId, another: boolean) => void
+  onAdded: (added: PersonId, another: boolean, otherParent?: PersonId) => void
 }) => {
   let another = false
 
@@ -264,10 +288,11 @@ export const AddPanel = (props: {
         id={props.adding.id}
         family={props.family}
         relative={props.adding.relative}
+        chosen={props.adding.chosen}
         panel={{
           Shell,
           ...(props.adding.otherParent ? { otherParent: props.adding.otherParent } : {}),
-          onAdded: (added) => props.onAdded(added, another),
+          onAdded: (added, otherParent) => props.onAdded(added, another, otherParent),
         }}
       />
     </Frame>

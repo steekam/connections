@@ -19,8 +19,11 @@ import {
   stamp,
   startFamily,
   status,
+  updateDevice,
 } from '../state/family'
+import { settings, updateSettings } from '../state/settings'
 import { Button } from '../ui/button'
+import { SettingSwitch } from '../ui/switch'
 
 const NewPersonScreen = (props: { me: boolean }) => {
   const navigate = useNavigate()
@@ -54,7 +57,10 @@ const NewPersonScreen = (props: { me: boolean }) => {
       if (Result.isFailure(result)) return setProblem(explain(currentState(), result.failure))
       if (!props.me) return done(`/family/person/${person.id}`)
       setMe(person.id)
-      navigate(`/family/person/${person.id}`, { replace: true })
+      updateDevice({ guide: true })
+      // Simple mode has no tree: its person page has the big button to add a relative.
+      const next = settings().simpleMode ? `/family/person/${person.id}` : '/family/tree'
+      navigate(next, { replace: true })
     }
     // Your own name starts the family: there is nobody to compare with yet.
     if (props.me) write()
@@ -80,6 +86,17 @@ const NewPersonScreen = (props: { me: boolean }) => {
       <TaskForm onSave={save} problem={problem()} notice={checks.card()}>
         <PersonFields draft={draft()} onChange={setDraft} errors={errors()} self={props.me} />
       </TaskForm>
+      <Show when={props.me}>
+        <section class="notice" aria-labelledby="simple-title">
+          <h2 id="simple-title">Will someone older use this phone?</h2>
+          <SettingSwitch
+            label="Simple mode"
+            hint="Larger writing and buttons, words under every button, and your family as a list. You can change it later in Me."
+            checked={settings().simpleMode}
+            onCheckedChange={(simpleMode) => updateSettings({ simpleMode })}
+          />
+        </section>
+      </Show>
     </Screen>
   )
 }

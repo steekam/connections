@@ -39,6 +39,31 @@ const wrap = (text: string, width: number, weight: number, size: number, rows: n
   return rest ? [...lines, fit(rest, width, weight, size)] : lines
 }
 
+/** The house label's words, the mother's name cut to stay inside the house, and their width. */
+const houseWords = ({ label, mother, width }: SceneHousehold, scale: number) => {
+  const size = 16 * scale
+  pen.font = `600 ${size}px ${getComputedStyle(document.body).fontFamily}`
+  // With the 0.06em between the label's letters.
+  const title = pen.measureText(label.toUpperCase()).width + label.length * size * 0.06
+  if (!mother) return { mother: '', width: title }
+  const cut = fit(mother, width - 20 - title - 10 * scale, 400, size)
+  return { mother: cut, width: title + 10 * scale + pen.measureText(cut).width }
+}
+
+/**
+ * Where the house label is written. It starts at the left of the household. In a household wider
+ * than the screen it slides along to stay in view, so it always says whose it is.
+ */
+const labelX = ({ x, width }: SceneHousehold, scale: number, left: number) =>
+  Math.max(x + 10, Math.min(left + 12, x + width - 230 * scale))
+
+export const houseLabelBox = (house: SceneHousehold, scale: number, left: number): Box => ({
+  x: labelX(house, scale, left),
+  y: house.y + house.band * 0.55 - 8 * scale,
+  width: houseWords(house, scale).width,
+  height: 16 * scale,
+})
+
 export const Household = (props: {
   household: SceneHousehold
   scale: number
@@ -46,34 +71,20 @@ export const Household = (props: {
   seen: { left: number; right: number }
 }) => {
   const h = () => props.household
-  /**
-   * The house label starts at the left of the household. In a household wider than the screen it
-   * slides along to stay in view, with the mother's name after it, so it always says whose it is.
-   */
-  const labelX = () => {
-    const { x, width } = h()
-    const room = 230 * props.scale
-    return Math.max(x + 10, Math.min(props.seen.left + 12, x + width - room))
-  }
   return (
     <g aria-hidden="true">
       <rect class="chart-household" x={h().x} y={h().y} width={h().width} height={h().height} />
       <path class="chart-rule" d={`M ${h().x} ${h().y + h().band} H ${h().x + h().width}`} />
       <text
         class="chart-house"
-        x={labelX()}
+        x={labelX(h(), props.scale, props.seen.left)}
         y={h().y + h().band * 0.55}
         font-size={`${16 * props.scale}px`}
       >
         <tspan class="chart-house-label">{h().label.toUpperCase()}</tspan>
         <Show when={h().mother}>
           <tspan class="chart-house-mother" dx={`${10 * props.scale}px`}>
-            {h().mother}
-          </tspan>
-        </Show>
-        <Show when={h().note}>
-          <tspan class="chart-house-note" dx={`${10 * props.scale}px`}>
-            {h().note}
+            {houseWords(h(), props.scale).mother}
           </tspan>
         </Show>
       </text>
@@ -152,8 +163,6 @@ export type PersonCardProps = {
   /** The one card Tab reaches; the arrow keys move from it. */
   active: boolean
   selected: boolean
-  /** Under an add button: faded, and it takes no taps. */
-  covered: boolean
   /** False for someone who is not a close relative of the selected person: drawn quietly. */
   near?: boolean
   onSelect: () => void
@@ -197,7 +206,6 @@ export const PersonCard = (props: PersonCardProps) => {
   return (
     <g
       class={{
-        'chart-covered': props.covered,
         'chart-near': props.near === true,
         'chart-far': props.near === false,
       }}

@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto'
 import type { Browser, Page } from 'flashwright/test'
 import { addRelative, go } from './family-data'
 import { expect, test } from './fixtures'
+import { notInIt } from './shared-family'
 
 const PASSWORD = 'mango tree by the river'
 
@@ -53,7 +54,7 @@ const keeper = async (page: Page, first: string) => {
   await page.getByRole('textbox', { name: 'Family name' }).fill('Otieno')
   await page.getByRole('radio', { name: 'Female' }).click()
   await save(page)
-  await heading(page, new RegExp(first))
+  await page.getByRole('link', { name: 'Open page' }).click()
   await addRelative(page, 'A parent')
   await page.getByRole('textbox', { name: 'First name' }).fill('Baraka')
   await page.getByRole('textbox', { name: 'Family name' }).fill('Otieno')
@@ -97,6 +98,7 @@ const letIn = async (owner: Page, guest: Page, name: string, fresh: boolean) => 
   await expect(owner.getByRole('list', { name: 'Members' })).toContainText(name, {
     timeout: 30_000,
   })
+  await notInIt(guest)
 }
 
 /** Amina and Bob share a family each; Wanjiru joins Amina's, then Bob's, which stays open. */

@@ -22,12 +22,16 @@ const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: tru
 const typeFirstName = (page: Page, name: string) =>
   page.getByRole('textbox', { name: 'First name' }).fill(name)
 
+/** The first name opens the tree with that person selected. */
+const openOwnPage = (page: Page) => page.getByRole('link', { name: 'Open page' }).click()
+
 const addFirstPerson = async (page: Page, name: string, sex: string) => {
   await seedAccount(page)
   await page.getByRole('link', { name: 'Add my name' }).click()
   await typeFirstName(page, name)
   await page.getByRole('radio', { name: sex, exact: true }).click()
   await save(page)
+  await openOwnPage(page)
   await expect(heading(page, name)).toBeVisible()
   await written(page)
 }
@@ -299,6 +303,8 @@ test('a family can be built with the keyboard alone', async ({ page, browserName
   await expect(heading(page, 'Add your name')).toBeVisible()
   await tabTo(page.getByRole('textbox', { name: 'First name' }))
   await page.keyboard.type('Nyokabi')
+  await page.keyboard.press('Enter')
+  await tabTo(page.getByRole('link', { name: 'Open page' }))
   await page.keyboard.press('Enter')
   await expect(heading(page, 'Nyokabi')).toBeVisible()
 

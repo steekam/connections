@@ -86,8 +86,6 @@ export type SceneHousehold = Box & {
   label: string
   /** The mother's name, written after the label. */
   mother: string
-  /** Said after the name when the children's order is only a guess. */
-  note: string
   /** The height of the band that carries the label. */
   band: number
 }

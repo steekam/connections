@@ -65,17 +65,6 @@
   text-anchor: start;
 }
 
-/* Under an add button: seen, but it must not take the tap meant for the button. */
-.chart-covered {
-  opacity: 0.2;
-  pointer-events: none;
-}
-
-/* A close relative under a button keeps their full strength. */
-.chart-covered.chart-near {
-  opacity: 1;
-}
-
 .chart-ring {
   fill: none;
   stroke: color-mix(in srgb, var(--pd-ochre) 55%, transparent);
@@ -256,11 +245,6 @@
 
 .chart-house-mother {
   fill: var(--color-text);
-}
-
-.chart-house-note {
-  fill: var(--color-text-muted);
-  font-style: italic;
 }
 
 .chart-gen {
@@ -491,26 +475,17 @@
   translate: -50% 0;
 }
 
-.tree-point-left .tree-point-caption,
-.tree-point-edge-right .tree-point-caption {
+.tree-point-left .tree-point-caption {
   top: 50%;
   right: calc(50% + 20px);
   translate: 0 -50%;
 }
 
 .tree-point-right .tree-point-caption,
-.tree-point-edge-left .tree-point-caption {
+.tree-point-beside .tree-point-caption {
   top: 50%;
   left: calc(50% + 20px);
   translate: 0 -50%;
-}
-
-.tree-point-edge-right .tree-point-caption::after {
-  content: ' →';
-}
-
-.tree-point-edge-left .tree-point-caption::before {
-  content: '← ';
 }
 
 /* On a phone the side captions go under their dots, so they never run off the screen. */
@@ -560,6 +535,22 @@
 
 .tree-panel-side.tree-panel-form {
   padding-bottom: 0;
+}
+
+.tree-guide {
+  position: absolute;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--gutter);
+  border-top: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+}
+
+.tree-guide p {
+  flex: 1;
 }
 
 .tree-panel-head {

@@ -3,7 +3,15 @@ import axe from 'axe-core'
 import type { Page } from 'flashwright/test'
 import { go, openApp, sample, seedFamily } from './family-data'
 import { expect, test } from './fixtures'
-import { heading, makeAccount, PASSWORD, phone, shareWith, startFamily } from './shared-family'
+import {
+  heading,
+  makeAccount,
+  notInIt,
+  PASSWORD,
+  phone,
+  shareWith,
+  startFamily,
+} from './shared-family'
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -57,23 +65,45 @@ test('a plus-point adds a child, the child is selected, and Undo removes it', as
   await expect(panel(page)).toHaveCount(0)
 })
 
-test('a man with three wives gets a Child point for each, all within reach', async ({ page }) => {
-  await open(page, `/family/tree/${id('ochieng')}`)
-  await card(page, 'ochieng').click()
-  await expect(button(page, 'Add a child of Ochieng')).toHaveCount(0)
-  for (const wife of ['Akoth', 'Anyango', 'Awino']) {
-    const point = button(page, `Add a child of Ochieng and ${wife}`)
-    await expect(point).toBeInViewport({ ratio: 1 })
-    // Nothing lies over it: the click would reach it.
-    await point.click({ trial: true })
-  }
-  await button(page, 'Add a child of Ochieng and Awino').click()
-  await save(page, 'Zawadi')
-  await button(page, 'Open page')
-    .or(page.getByRole('link', { name: 'Open page' }))
-    .click()
-  await expect(page.getByRole('region', { name: /^Parents/ })).toContainText('Awino')
-})
+/** Add buttons lying on another card's name or on a house label. */
+const onWords = (page: Page) =>
+  overlapping(page, AROUND, '.chart-card:not([aria-pressed=true]) .chart-name, .chart-house')
+
+for (const [width, height] of [
+  [390, 844],
+  [1280, 800],
+] as const) {
+  test(`a man with three wives has clear add buttons at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await open(page, `/family/tree/${id('ochieng')}`)
+    await card(page, 'ochieng').click()
+    await expect(button(page, /^Add a child of Ochieng and /)).toHaveCount(0)
+    await expect(button(page, 'Add a child of Ochieng')).toBeInViewport({ ratio: 1 })
+    await expect.poll(() => onWords(page)).toBe(0)
+    await button(page, 'Add a child of Ochieng').click()
+    // With several wives the form asks whose child it is, and the next one keeps the answer.
+    await page.getByRole('textbox', { name: 'First name' }).fill('Zawadi')
+    await page.getByRole('radio', { name: /Awino/ }).click()
+    await button(page, 'Save and add another').click()
+    await expect(page.getByRole('textbox', { name: 'First name' })).toHaveValue('')
+    await expect(page.getByRole('radio', { name: /Awino/ })).toBeChecked()
+    await save(page, 'Baraka')
+    await page.getByRole('link', { name: 'Open page' }).click()
+    await expect(page.getByRole('region', { name: /^Parents/ })).toContainText('Awino')
+  })
+
+  test(`a child’s add buttons keep off names and house labels at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await open(page)
+    for (const label of ['otieno', 'atieno', 'akoth']) {
+      // The chart has moved to the last selection, so this card may be off the screen.
+      await card(page, label).dispatchEvent('click')
+      await expect(card(page, label)).toHaveAttribute('aria-pressed', 'true')
+      await expect.poll(() => onWords(page)).toBe(0)
+      await button(page, 'Close').click()
+    }
+  })
+}
 
 test('a marriage diamond offers a child of that couple', async ({ page }) => {
   await open(page)
@@ -157,17 +187,6 @@ test('the age and duplicate questions are asked on the tree too', async ({ page 
   await expect(named(page, 'Kamau')).toBeVisible()
 })
 
-test('a card under an add button is faded and takes no tap', async ({ page }) => {
-  await open(page)
-  await card(page, 'otieno').click()
-  // Akoth sits above her son, under the "Parent" button.
-  const under = page.locator('.chart-covered', { has: card(page, 'akoth') })
-  await expect(under).toHaveCSS('pointer-events', 'none')
-  const box = (await card(page, 'akoth').boundingBox())!
-  await page.mouse.click(box.x + 8, box.y + box.height - 8)
-  await expect(card(page, 'akoth')).toHaveAttribute('aria-pressed', 'false')
-})
-
 test('a long name wraps to a second line', async ({ page }) => {
   await open(page)
   await card(page, 'otieno').click()
@@ -249,7 +268,15 @@ test('a member who may only look sees no way to add @multi', async ({ page, brow
   const code = (await viewer.getByTestId('safety-code').textContent({ timeout: 30_000 }))!.trim()
   await expect(page.getByTestId('safety-code')).toHaveText(code, { timeout: 30_000 })
   await page.getByRole('button', { name: 'The numbers match, let them in' }).click()
+  await notInIt(viewer)
   await heading(viewer, /Amina/)
+  await expect(viewer.getByText(/^You can look\. .*Amina.* can make changes\.$/)).toBeVisible({
+    timeout: 30_000,
+  })
+  await expect(viewer.getByRole('link', { name: /^Share with a relative/ })).toHaveCount(0)
+  await viewer.getByRole('button', { name: 'Menu' }).click()
+  await expect(viewer.getByRole('menuitem', { name: 'Share this tree' })).toHaveCount(0)
+  await viewer.keyboard.press('Escape')
 
   await go(viewer, '/family/tree')
   const amina = viewer.getByRole('button', { name: /^Amina/ })

@@ -4,7 +4,16 @@
  * Over the chart sit the buttons that add relatives: around the selected card, and on the
  * marriage diamonds.
  */
-import { createMemo, createSignal, createUniqueId, For, onSettled, Show } from 'solid-js'
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  onSettled,
+  Show,
+  untrack,
+} from 'solid-js'
 import { neighbour, type Direction } from '../../chart/keys'
 import type { Box, ChartModel, Scene, SceneCard } from '../../chart/types'
 import { PlusIcon } from '../../ui/icons'
@@ -12,6 +21,7 @@ import type { Adding } from './adding'
 import {
   GhostCard,
   Household,
+  houseLabelBox,
   Knot,
   Line,
   NewCard,
@@ -20,7 +30,7 @@ import {
   PersonCard,
   UnknownCard,
 } from './cards'
-import { coveredBoxes, overlap, pointsAround, type Point } from './points'
+import { coveredBoxes, overlap, place, pointsAround, type Point } from './points'
 import { hull, reveal, zoomAt, type Inset, type Size, type View } from './viewport'
 
 export type CanvasProps = {
@@ -40,7 +50,8 @@ export type CanvasProps = {
   narrow: boolean
   mayAdd: boolean
   adding: boolean
-  marriagesOf: (id: string) => { partner: Adding['id']; name: string }[]
+  /** The add buttons with no clear place on the chart, for the panel to offer. */
+  onCrowded: (points: Point[]) => void
   onView: (change: (view: View) => View) => void
   onSize: (size: Size) => void
   /** A card was tapped, or the background (`undefined`). */
@@ -102,53 +113,71 @@ export const Canvas = (props: CanvasProps) => {
       .map((id) => people().get(id)?.given)
       .join(' and ')
 
-  const points = createMemo((): Point[] => {
+  /** What a button must not lie on: the other cards and the house labels. */
+  const occupied = (): Box[] => {
+    const seen = -props.view.x / props.view.k
+    const edge = 8 * props.scale
+    return [
+      ...props.scene.cards
+        .filter((card) => card.id !== props.selected || !card.id)
+        // A card's own margin may be touched, never what is written on it.
+        .map((card) => ({
+          x: card.x + edge,
+          y: card.y + edge,
+          width: card.width - 2 * edge,
+          height: card.height - 2 * edge,
+        })),
+      ...props.scene.cards.flatMap((card) => card.moreBox ?? []),
+      ...props.scene.households.map((house) => houseLabelBox(house, props.scale, seen)),
+    ].map(screen)
+  }
+
+  const wanted = (): Point[] => {
     if (!buttons()) return []
     const id = props.selected
     const card = id && props.scene.cards.find((c) => c.id === id)
     if (card) {
       const foot = screen(card.moreBox ?? card)
-      const marriages = props.marriagesOf(card.id).map(({ partner, name }) => {
-        const family = props.model.families.find(
-          (f) => f.parents.includes(card.id) && f.parents.includes(partner),
-        )
-        const knot = family && props.scene.knots.find((k) => k.familyId === family.id)
-        return { partner, name, ...(knot ? { at: at(knot) } : {}) }
-      })
+      // The empty places drawn around the person in focus already add those relatives.
+      const ghosts =
+        card.id === props.model.focusId
+          ? props.scene.cards.flatMap((other) => other.ghost ?? [])
+          : []
       return pointsAround(
-        { card: screen(card), foot: foot.y + foot.height, window: clear() },
+        screen(card),
+        foot.y + foot.height,
         card.id as Adding['id'],
         people().get(card.id)?.given ?? '',
-        marriages,
-        props.narrow,
-      )
+      ).filter((point) => !(ghosts as string[]).includes(point.key))
     }
     const knot = props.scene.knots.find((k) => k.familyId === props.knot)
     if (!knot) return []
     const [a, b] = parentsOf(knot.familyId) as Adding['id'][]
-    const place = at(knot)
+    const spot = at(knot)
     return [
       {
         key: 'couple-child',
         adding: { relative: 'child', id: a!, otherParent: b! },
-        x: place.x,
-        y: place.y + 36,
+        x: spot.x,
+        y: spot.y + 36,
         side: 'bottom',
         caption: 'Child',
         label: `Add a child of ${couple(knot.familyId)}`,
       },
     ]
-  })
+  }
+  const placed = createMemo(() => place(wanted(), occupied(), props.narrow))
+  const points = () => placed().drawn
 
-  const covered = createMemo(() => {
-    const under = points().flatMap((point) => coveredBoxes(point, props.narrow))
-    return new Set(
-      props.scene.cards
-        .filter((card) => card.id && card.id !== props.selected)
-        .filter((card) => under.some((box) => overlap(box, screen(card))))
-        .map((card) => card.id),
-    )
-  })
+  createEffect(
+    () =>
+      placed()
+        .crowded.map((point) => point.label)
+        .join('|'),
+    () => {
+      props.onCrowded(untrack(() => placed().crowded))
+    },
+  )
 
   /** The buttons, and the selected card with the room up to those above and below it. */
   const taken = createMemo((): Box[] => {
@@ -434,7 +463,6 @@ export const Canvas = (props: CanvasProps) => {
                       scale={props.scale}
                       active={active() === card().id}
                       selected={props.selected === card().id}
-                      covered={covered().has(card().id)}
                       near={kin()?.has(card().id)}
                       onSelect={() => props.onSelect(card().id)}
                       onExpand={() => {
@@ -479,7 +507,7 @@ export const Canvas = (props: CanvasProps) => {
         {(point) => (
           <button
             type="button"
-            class={`tree-point tree-point-${point().side}`}
+            class={`tree-point tree-point-${point().beside ? 'beside' : point().side}`}
             style={{ left: `${point().x}px`, top: `${point().y}px` }}
             aria-label={point().label}
             onClick={() => props.onAdd(point().adding)}
