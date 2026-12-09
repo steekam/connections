@@ -194,6 +194,14 @@ const run = async (): Promise<void> => {
   let settled = false
   let stopped = false
 
+  let marked: boolean | undefined
+  /** For the locked phone, which offers to delete its copy only when the server has it all. */
+  const mark = (savedEverywhere: boolean): void => {
+    if (savedEverywhere === marked) return
+    marked = savedEverywhere
+    void db.account.update('local', { savedEverywhere })
+  }
+
   const update = (): void => {
     const mine = membership.current().view.member(me.accountId)
     removed ||= mine === undefined
@@ -212,6 +220,7 @@ const run = async (): Promise<void> => {
       sendingSince = undefined
     }
     setSaveStatus(next)
+    mark(next === 'everywhere')
     // Once: stopping reports a status, which comes back here.
     if (removed && !stopped) {
       stopped = true
@@ -282,6 +291,7 @@ const run = async (): Promise<void> => {
     }
     if (event.type === 'local') {
       sendingSince ??= performance.now()
+      mark(false)
       setSaveStatus(status === 'offline' ? 'offline' : 'sending')
     } else queueMicrotask(update)
   })

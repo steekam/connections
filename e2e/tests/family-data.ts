@@ -198,7 +198,7 @@ const write = async (page: Page, family: boolean): Promise<void> => {
   const { docs, device, emptyDevice, registration, ...account } = await sealedAccount()
   await page.goto('/')
   // The first screen shows only once the database is open.
-  await expect(page.getByRole('heading', { level: 1, name: 'Your family' })).toBeVisible()
+  await expect(page).toHaveURL(/\/welcome$/)
   // A new address each time: making accounts is limited per address.
   const made = await page.request.post('/api/accounts', {
     headers: { 'x-tawi-request': '1', 'cf-connecting-ip': newId() },

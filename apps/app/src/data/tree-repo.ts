@@ -16,10 +16,14 @@ export type DeviceRecord = {
   hidden: string[]
   /** The account holder's name. */
   name?: string
+  /** The hint line on the tree for a first family, until it is dismissed. */
+  guide?: boolean
   /** Whether the recovery page has been saved. */
   kitSaved?: boolean
   /** The recovery page's own code, kept so that a backup needs no typing. */
   kit?: string
+  /** A page shown but not yet saved, so that "Remind me later" does not change its words. */
+  kitDraft?: string
   /** The open tree is kept in step with the server. */
   shared?: boolean
   /** Set by the first upload until the engine has queued the whole tree to be sent. */

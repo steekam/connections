@@ -8,6 +8,7 @@ import {
   trustedPeople,
   type SetStatus,
 } from '../../account/trusted'
+import { accountRow } from '../../account/account'
 import { TRUSTED_RECOVERY } from '../../config'
 import { Screen } from '../../shell/screen'
 import { deviceRecord, family } from '../../state/family'
@@ -61,9 +62,17 @@ const WaysBackIn = () => {
   const accepted = () => set()?.trustees.filter((t) => t.accepted).length ?? 0
   const offered = () =>
     TRUSTED_RECOVERY && (trusted().length > 0 || peopleInFamily() >= A_FEW_PEOPLE)
-  const passkey = () => deviceRecord() !== undefined && saveStatus() === 'everywhere'
+  /** The ways the server knows, so a new phone can use them. */
+  const [signIn, setSignIn] = createSignal('')
 
   onSettled(() => {
+    void accountRow().then((row) => {
+      const ways = [
+        ...(row?.passkey?.onServer ? ['passkey'] : []),
+        ...(row?.password?.onServer ? ['password'] : []),
+      ]
+      setSignIn(ways.length > 0 ? ` with your ${ways.join(' or ')}` : '')
+    })
     if (saved()) countOnce('recovery-page')
     if (everywhere()) countOnce('locked-copy')
     if (!TRUSTED_RECOVERY) return
@@ -126,9 +135,7 @@ const WaysBackIn = () => {
           done={everywhere()}
           detail={
             everywhere()
-              ? passkey() && deviceRecord()
-                ? 'A locked copy is on our servers. On a new phone you sign in with your passkey and your family returns.'
-                : 'A locked copy is on our servers. On a new phone you sign in and your family returns.'
+              ? `A locked copy is on our servers. On a new phone you sign in${signIn()} and your family returns.`
               : 'It is saved on this phone. The locked copy goes online when you have internet.'
           }
         />

@@ -1,4 +1,4 @@
-import { createRouter, useLocation, type RouteDefinition } from '@solidjs/router'
+import { createRouter, useLocation, useNavigate, type RouteDefinition } from '@solidjs/router'
 import { createEffect, Errored, lazy, Loading, Show, type ParentProps } from 'solid-js'
 import { AddUnlinked, FirstPerson } from './screens/add-person'
 import { AddSomeone } from './screens/add-someone'
@@ -49,6 +49,12 @@ const worthAsking = () => {
     Object.keys(trusted?.owners ?? {}).length > 0
   )
 }
+
+/** Screens about a family: a visitor with no account is sent to the welcome page instead. */
+const NEEDS_ACCOUNT = /^\/($|family|search|connections|first-person)/
+
+/** The ways back in: a locked phone may open these, and they never read the family. */
+const OPEN_WHEN_LOCKED = /^\/(recover(\/page)?|link-phone)$/
 
 const person = '/family/person/:personId'
 const addRelative = () => import('./screens/add-relative')
@@ -208,6 +214,13 @@ const CannotLoad = () => (
 const Root = (props: ParentProps) => {
   trackNavigation()
   const location = useLocation()
+  const navigate = useNavigate()
+  createEffect(
+    () => status() === 'new' && NEEDS_ACCOUNT.test(location.pathname),
+    (visitor) => {
+      if (visitor) navigate('/welcome', { replace: true })
+    },
+  )
   createEffect(
     () => location.pathname,
     (pathname) => {
@@ -221,7 +234,10 @@ const Root = (props: ParentProps) => {
         <Show when={status() !== 'failed'} fallback={<CannotOpen />}>
           <Errored fallback={() => <CannotLoad />}>
             <Loading>
-              <Show when={status() !== 'locked'} fallback={<Unlock />}>
+              <Show
+                when={status() !== 'locked' || OPEN_WHEN_LOCKED.test(location.pathname)}
+                fallback={<Unlock />}
+              >
                 <Show when={TRUSTED_RECOVERY && status() === 'ready' && worthAsking()}>
                   <Errored fallback={() => null}>
                     <Loading>

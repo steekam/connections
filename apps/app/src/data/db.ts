@@ -31,6 +31,8 @@ export type AccountRow = {
     onServer: boolean
   }
   passkey?: { credentialId: Uint8Array; wrappedUmk: Uint8Array; onServer: boolean }
+  /** Whether the server had everything when last heard. Read while locked, so it is not sealed. */
+  savedEverywhere?: boolean
 }
 
 export class TawiDb extends Dexie {

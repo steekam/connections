@@ -20,7 +20,7 @@ const LinkPhone = () => {
   const [arrival, setArrival] = createSignal<Arrival>()
   const [problem, setProblem] = createSignal('')
   const [openFailed, setOpenFailed] = createSignal(false)
-  const hadAccount = status() !== 'new'
+  const hadAccount = status() === 'ready'
   let stopped = false
   let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -82,7 +82,7 @@ const LinkPhone = () => {
 
   const finish = async (lock: { passkey: true } | { password: string }) => {
     const { trees = [] } = arrival()!
-    await finishArrival(arrival()!, lock)
+    if (await finishArrival(arrival()!, lock)) return navigate('/', { replace: true })
     let opened = false
     if (trees.length > 0) {
       try {

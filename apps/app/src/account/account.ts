@@ -49,7 +49,14 @@ import type { AccountId, DeviceId, FreshProof } from '@tawi/api-contract'
 import { newId } from '@tawi/domain'
 import type { AccountRow } from '../data/db'
 import { loadMembership } from '../data/membership'
-import { db, deviceRecord, familyVault, openFamily, updateDevice } from '../state/family'
+import {
+  currentDevice,
+  db,
+  deviceRecord,
+  familyVault,
+  openFamily,
+  updateDevice,
+} from '../state/family'
 import { action, timing } from '../support/telemetry'
 import { api, refusal } from './api'
 import { createLocalVault } from './local-vault'
@@ -312,12 +319,45 @@ export type Arrival = {
   trees?: LinkedTree[]
 }
 
-/** Registers this phone and keeps the account on it. */
+/** A locked phone never takes in another account over the one it holds. */
+const refuseOtherAccount = async (accountId: string): Promise<void> => {
+  const here = await accountRow()
+  if (!here || here.accountId === accountId) return
+  await api((client) => client.sessions.signOut())
+  throw new Error('other-account')
+}
+
+/** Back into the copy this phone already holds, with a new way to open it. */
+const reopen = async (
+  here: AccountRow,
+  { accountId, umk, name = '', kit }: Arrival,
+  lock: LockChoice | { wraps: Wraps },
+): Promise<void> => {
+  const localKey = unwrapLocalKey(umk, here.wrappedLocalKey, here.deviceId)
+  const deviceKey = unwrapDeviceKey(localKey, here.wrappedDeviceKey, here.deviceId)
+  const wraps = 'wraps' in lock ? lock.wraps : await localWraps(umk, accountId, name, lock)
+  const row = { ...here, ...wraps }
+  await db.account.put(row)
+  unlocked = { row, umk, localKey, deviceKey }
+  await openFamily(createLocalVault(localKey), accountId)
+  if (kit) updateDevice({ kit, kitSaved: true, kitDraft: undefined })
+}
+
+/**
+ * Registers this phone and keeps the account on it. True when the phone already held the account,
+ * locked: then nothing is brought over, and its own copy is open again.
+ */
 export const finishArrival = async (
   arrival: Arrival,
   lock: LockChoice | { wraps: Wraps },
-): Promise<void> => {
+): Promise<boolean> => {
   const { accountId, umk, keyBundle, name = '', kit } = arrival
+  await refuseOtherAccount(accountId)
+  const here = await accountRow()
+  if (here) {
+    await reopen(here, arrival, lock)
+    return true
+  }
   const wraps = 'wraps' in lock ? lock.wraps : await localWraps(umk, accountId, name, lock)
   const { identity } = openKeyBundle(umk, keyBundle, accountId)
   const device = newDevice(accountId, identity)
@@ -337,6 +377,7 @@ export const finishArrival = async (
     ...(kit ? { kit } : {}),
     kitSaved: me.hasRecoveryKit,
   })
+  return false
 }
 
 export const signInWithPassword = (login: string, password: string): Promise<void> =>
@@ -392,6 +433,7 @@ const kitSignIn = async (kit: RecoveryKit): Promise<Arrival> => {
   await init()
   const { kitId, authKey, unlockKey } = recoveryKitKeys(kit)
   const session = await api((client) => client.recovery.kit({ payload: { kitId, authKey } }))
+  await refuseOtherAccount(session.accountId)
   return {
     accountId: session.accountId,
     umk: unwrapUserMasterKey(unlockKey, session.wrappedUmk, session.accountId),
@@ -402,10 +444,17 @@ const kitSignIn = async (kit: RecoveryKit): Promise<Arrival> => {
 
 // --- The recovery page -----------------------------------------------------------------------
 
-export const newRecoveryPage = async () => {
+/**
+ * A page to save: the one already shown, if it was never saved, unless a fresh one is asked for.
+ * It is kept in the device record, sealed like everything else on this phone.
+ */
+export const newRecoveryPage = async (afresh = false) => {
   await init()
-  const kit = generateRecoveryKit()
-  return { kit, words: await recoveryKitWords(kit), qrText: recoveryKitQrText(kit) }
+  const draft = afresh ? undefined : currentDevice()?.kitDraft
+  const kit = draft ? recoveryKitFromQrText(draft) : generateRecoveryKit()
+  const qrText = recoveryKitQrText(kit)
+  if (!draft) updateDevice({ kitDraft: qrText })
+  return { kit, words: await recoveryKitWords(kit), qrText }
 }
 
 /** The page this phone saved, to show again. Undefined when this phone does not hold it. */
@@ -448,7 +497,7 @@ export const saveRecoveryPage = async (kit: RecoveryKit, password?: string): Pro
       payload: { kitId, authKey, wrappedUmk, ...(proof ? { proof } : {}) },
     }),
   )
-  updateDevice({ kit: recoveryKitQrText(kit), kitSaved: true })
+  updateDevice({ kit: recoveryKitQrText(kit), kitSaved: true, kitDraft: undefined })
 }
 
 /** Whether a fresh proof will ask for the password: no saved page, and a password opens this phone. */

@@ -54,9 +54,12 @@ const RecoveryPage = () => {
     navigate(joining ? '/j' : helping ? '/h' : family() ? '/' : '/first-person', { replace: true })
   }
 
+  /** True once a fresh page was asked for: any copy of an earlier one is useless. */
+  const [afresh, setAfresh] = createSignal(false)
+
   const load = () =>
     task.run(async () => {
-      setPage(showing() ? await savedRecoveryPage() : await newRecoveryPage())
+      setPage(showing() ? await savedRecoveryPage() : await newRecoveryPage(afresh()))
       const row = await accountRow()
       setNeedsPassword(replacing && !deviceRecord()?.kit && !!row?.password?.onServer)
     })
@@ -104,7 +107,11 @@ const RecoveryPage = () => {
         your passkey, your password and this page, nobody can open it. Not even us.
       </p>
       <Show when={replacing && !showing()}>
-        <p class="warning-text">A new page stops your old page from working.</p>
+        <p class="warning-text">
+          {afresh()
+            ? 'This is a new page. Once you press Done, throw away any earlier one.'
+            : 'A new page stops your old page from working.'}
+        </p>
       </Show>
       <Show when={TRUSTED_RECOVERY}>
         <p>
@@ -161,6 +168,7 @@ const RecoveryPage = () => {
         <Button
           variant="quiet"
           onClick={() => {
+            setAfresh(true)
             setShowing(false)
             setPage(undefined)
             void load()

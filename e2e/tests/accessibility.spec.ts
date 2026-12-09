@@ -90,7 +90,7 @@ for (const look of looks) {
 }
 
 test('the writing size is kept after closing the app', async ({ page }) => {
-  await openApp(page, '/')
+  await openApp(page, '/me')
   await chooseFromMenu(page, 'Writing size')
   await page.getByRole('radio', { name: 'Biggest' }).click()
   await page.getByRole('button', { name: 'Done' }).click()

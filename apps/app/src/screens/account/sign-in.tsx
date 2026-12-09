@@ -8,8 +8,9 @@ import {
   recoveryKitFromWords,
   type RecoveryKit,
 } from '@tawi/crypto'
-import { createSignal, Show } from 'solid-js'
+import { createSignal, onSettled, Show } from 'solid-js'
 import {
+  accountRow,
   finishArrival,
   signInWithKit,
   signInWithPasskey,
@@ -18,8 +19,9 @@ import {
 } from '../../account/account'
 import { TRUSTED_RECOVERY } from '../../config'
 import { Screen } from '../../shell/screen'
-import { status } from '../../state/family'
+import { db, status } from '../../state/family'
 import { Button } from '../../ui/button'
+import { Sheet, SheetClose } from '../../ui/dialog'
 import { List, ListRow } from '../../ui/list'
 import { TextArea } from '../../ui/text-area'
 import { TextField } from '../../ui/text-field'
@@ -115,18 +117,67 @@ const SignIn = () => {
 
 export default SignIn
 
-export const Recover = () => (
-  <Screen title="Get back in" parent="/sign-in">
-    <p>We cannot reset this for you, because we never have your key. Choose a way back.</p>
-    <List label="Ways back">
-      <ListRow href="/recover/page" title="Use my recovery page" />
-      <Show when={TRUSTED_RECOVERY}>
-        <ListRow href="/recover/people" title="Ask my trusted people" />
+/** The last resort on a locked phone, offered only when the server has everything it held. */
+const DeleteCopy = () => {
+  const [everywhere, setEverywhere] = createSignal<boolean>()
+  const [asking, setAsking] = createSignal(false)
+  onSettled(() => {
+    void accountRow().then((row) => setEverywhere(row?.savedEverywhere === true))
+  })
+
+  const startAgain = async () => {
+    await db.delete()
+    window.location.assign('/sign-in')
+  }
+
+  return (
+    <>
+      <Show when={everywhere() === false}>
+        <p class="note">
+          This phone may hold changes that are nowhere else, so Tawi does not offer to delete them.
+        </p>
       </Show>
-      <ListRow href="/link-phone" title="Use my other phone" />
-    </List>
-  </Screen>
-)
+      <Show when={everywhere()}>
+        <Button variant="quiet" onClick={() => setAsking(true)}>
+          Delete this phone’s copy and sign in again
+        </Button>
+      </Show>
+      <Sheet
+        open={asking()}
+        onOpenChange={setAsking}
+        title="Delete the copy on this phone?"
+        description="Your family is also on our servers, locked, and comes back when you sign in again. Do this only if you can sign in with your passkey or password, or have your recovery page or another phone."
+      >
+        <Button variant="danger" onClick={startAgain}>
+          Delete and sign in again
+        </Button>
+        <SheetClose>Keep everything</SheetClose>
+      </Sheet>
+    </>
+  )
+}
+
+export const Recover = () => {
+  const locked = status() === 'locked'
+  return (
+    <Screen title="Get back in" parent={locked ? '/' : '/sign-in'}>
+      <p>We cannot reset this for you, because we never have your key. Choose a way back.</p>
+      <Show when={locked}>
+        <p>Your family stays on this phone while you do. Both ways need internet.</p>
+      </Show>
+      <List label="Ways back">
+        <ListRow href="/recover/page" title="Use my recovery page" />
+        <Show when={TRUSTED_RECOVERY && !locked}>
+          <ListRow href="/recover/people" title="Ask my trusted people" />
+        </Show>
+        <ListRow href="/link-phone" title="Use my other phone" />
+      </List>
+      <Show when={locked}>
+        <DeleteCopy />
+      </Show>
+    </Screen>
+  )
+}
 
 export const RecoverWithPage = () => {
   const arrived = useArrived()
@@ -134,7 +185,8 @@ export const RecoverWithPage = () => {
   const [scanning, setScanning] = createSignal(false)
   const [arrival, setArrival] = createSignal<Arrival>()
   const task = useTask()
-  const hadAccount = status() !== 'new'
+  const navigate = useNavigate()
+  const hadAccount = status() === 'ready'
 
   const open = (kit: () => Promise<RecoveryKit>) =>
     task.run(async () => {
@@ -170,7 +222,7 @@ export const RecoverWithPage = () => {
   }
 
   const finish = async (lock: { passkey: true } | { password: string }) => {
-    await finishArrival(arrival()!, lock)
+    if (await finishArrival(arrival()!, lock)) return navigate('/', { replace: true })
     await arrived()
   }
 

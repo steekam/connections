@@ -7,6 +7,7 @@ import type { MenuAction } from '../ui/menu'
 import { HeaderMenu } from './header-menu'
 import { hasNavigated, useBack } from './history'
 import { SaveStatusButton } from './save-status'
+import { status } from '../state/family'
 import { TabBar, type TabId } from './tab-bar'
 
 export type ScreenProps = ParentProps<{
@@ -80,7 +81,9 @@ export const Screen = (props: ScreenProps) => {
                 />
               </Show>
               <div class="appbar-tools">
-                <SaveStatusButton />
+                <Show when={status() === 'ready'}>
+                  <SaveStatusButton />
+                </Show>
                 <HeaderMenu extra={props.menu} />
               </div>
             </div>
@@ -107,7 +110,9 @@ export const Screen = (props: ScreenProps) => {
             <div class="screen-actions-inner">{props.actions}</div>
           </div>
         </Show>
-        <TabBar current={props.tab} />
+        <Show when={status() === 'ready'}>
+          <TabBar current={props.tab} />
+        </Show>
       </footer>
     </div>
   )

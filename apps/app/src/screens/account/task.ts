@@ -16,6 +16,9 @@ export const explainFailure = (error: unknown): string => {
   if ((error as Error)?.message === 'passkey-cannot-unlock') {
     return 'This fingerprint or face cannot open your family here. Use your password or recovery page.'
   }
+  if ((error as Error)?.message === 'other-account') {
+    return 'That is for a different account. This phone keeps yours.'
+  }
   if (code === 'expired') return 'That code is too old. Show a new one on the other phone.'
   if (code !== undefined) return 'That does not match. Check it and try again.'
   if (tag === undefined || tag.includes('Error')) {
