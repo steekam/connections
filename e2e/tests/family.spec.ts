@@ -110,11 +110,18 @@ test('saying whose child it is cannot be skipped when there are several wives', 
   await expect(heading(page, 'Add a child of Ochieng')).toBeVisible()
 })
 
+/** Just after a load the page is drawn again, and slow WebKit can lose the first tap. */
+const changeDetails = (page: Page) =>
+  expect(async () => {
+    await page.getByRole('link', { name: 'Change details' }).click({ timeout: 2000 })
+    await expect(page.getByRole('textbox', { name: 'Year born' })).toBeVisible({ timeout: 3000 })
+  }).toPass()
+
 test('a date is changed to "about 1940", and the change can be undone', async ({ page }) => {
   await seedFamily(page)
   await openApp(page, personPath('awino'))
   await expect(page.getByText('Born April 1938', { exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'Change details' }).click()
+  await changeDetails(page)
   await page.getByRole('textbox', { name: 'Year born' }).fill('1940')
   await page.getByRole('checkbox', { name: 'Approximate' }).check()
   // The month and day are already open, because April is recorded.
@@ -125,7 +132,7 @@ test('a date is changed to "about 1940", and the change can be undone', async ({
   await reloadApp(page)
   await expect(page.getByText('Born about 1940', { exact: true })).toBeVisible()
 
-  await page.getByRole('link', { name: 'Change details' }).click()
+  await changeDetails(page)
   await page.getByRole('textbox', { name: 'Year born' }).fill('1941')
   await save(page)
   await expect(page.getByText('Born about 1941', { exact: true })).toBeVisible()

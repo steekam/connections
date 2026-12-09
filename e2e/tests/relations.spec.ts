@@ -1,5 +1,5 @@
 import type { Page } from 'flashwright/test'
-import { openApp, personPath, sample, seedFamily } from './family-data'
+import { openApp, personPath, sample, seedFamily, written } from './family-data'
 import { expect, test } from './fixtures'
 
 // Offline use is pwa.spec's subject (see tree.spec.ts).
@@ -28,6 +28,7 @@ test('search waits for two letters, then finds Ndũta by typing "nduta"', async 
   await page.getByRole('radio', { name: 'Female' }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: /Ndũta/ })).toBeVisible()
+  await written(page)
 
   await openApp(page, '/search')
   const box = page.getByRole('searchbox', { name: 'Find a relative' })

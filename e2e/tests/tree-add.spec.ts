@@ -160,6 +160,7 @@ test('“Save and add another” starts an empty form for the same person', asyn
   await card(page, 'otieno').click()
   await button(page, 'Add a child of Otieno').click()
   const first = page.getByRole('textbox', { name: 'First name' })
+  await ready(page)
   await first.fill('Zawadi')
   await button(page, 'Save and add another').click()
   await expect(named(page, 'Zawadi')).toBeAttached()
