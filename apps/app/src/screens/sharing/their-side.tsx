@@ -1,13 +1,15 @@
 /**
- * An "Ask for their side" link, opened: no account. The relative says who the person married and
- * the children in each house, skipping what they like. The answer is sealed on this phone and
- * sent. The link stays in the address until the answer has gone, so that a reload does not lose it.
+ * An "Ask for their side" link, opened: no account. The relative says who the person married, the
+ * children in each house, the parents, brothers and sisters, skipping what they like, and checks
+ * it. The answer is sealed on this phone and sent. The link stays in the address until the answer
+ * has gone, so that a reload does not lose it.
  */
 import { init, parseFormLink, sealFormAnswer, type FormLink } from '@tawi/crypto'
 import {
   ANCHOR_KEY,
   MAX_ANSWER_DATE,
   MAX_ANSWER_NAME,
+  MAX_ANSWER_NOTE,
   MAX_ANSWER_PEOPLE,
   type FormAnswer,
   type Sex,
@@ -18,9 +20,11 @@ import { possessive } from '../../data/words'
 import { Screen } from '../../shell/screen'
 import { Button } from '../../ui/button'
 import { ChoiceGroup } from '../../ui/choice-group'
+import { TextArea } from '../../ui/text-area'
 import { TextField } from '../../ui/text-field'
 import { Problem, Working } from '../account/parts'
 import { useTask } from '../account/task'
+import { IsThisRight } from './is-this-right'
 
 const explain = (error: unknown): string => {
   const tag = refusal(error)
@@ -72,14 +76,25 @@ type ChildList = ReturnType<typeof childList>
 const house = () => ({ ...personBox(), children: childList() })
 type House = ReturnType<typeof house>
 
-const Children = (props: { title: string; list: ChildList; full: boolean }) => (
+const Children = (props: {
+  title: string
+  list: ChildList
+  full: boolean
+  /** These are the person's brothers and sisters, not their children. */
+  siblings?: boolean
+}) => (
   <section class="section" aria-label={props.title}>
     <h2>{props.title}</h2>
     <For each={props.list.boxes()}>
-      {(box, index) => <PersonFields label={`Child ${index() + 1}`} box={box} />}
+      {(box, index) => (
+        <PersonFields
+          label={`${props.siblings ? 'Brother or sister' : 'Child'} ${index() + 1}`}
+          box={box}
+        />
+      )}
     </For>
     <Button variant="secondary" block type="button" disabled={props.full} onClick={props.list.add}>
-      Add a child
+      {props.siblings ? 'Add a brother or sister' : 'Add a child'}
     </Button>
   </section>
 )
@@ -90,20 +105,37 @@ const Questions = (props: {
   firstName: string
   busy: boolean
   onSend: (answer: FormAnswer) => void
-  onNoName: () => void
+  /** Says what stops the answer being checked; '' when nothing does. */
+  onProblem: (problem: string) => void
 }) => {
   const [from, setFrom] = createSignal('')
   const [married, setMarried] = createSignal<Married>('skip')
   const [wives, setWives] = createSignal<House[]>([house()])
   const husband = house()
   const others = childList()
+  const [knowsParents, setKnowsParents] = createSignal<'yes' | 'skip'>('skip')
+  const father = personBox()
+  const mother = personBox()
+  const mothersChildren = childList()
+  const [fathersWives, setFathersWives] = createSignal<House[]>([])
+  const fathersChildren = childList()
+  const [note, setNote] = createSignal('')
+  /** What is on the "Is this right?" screen, when it is showing. */
+  const [checking, setChecking] = createSignal<FormAnswer>()
+
+  const fatherNamed = () => knowsParents() === 'yes' && !!father.name().trim()
+  const motherNamed = () => knowsParents() === 'yes' && !!mother.name().trim()
 
   const houses = () => (married() === 'wives' ? wives() : married() === 'husband' ? [husband] : [])
+  const inHouses = (list: House[]) =>
+    list.reduce((count, each) => count + 1 + each.children.boxes().length, 0)
   const full = () =>
-    houses().reduce(
-      (count, each) => count + 1 + each.children.boxes().length,
-      others.boxes().length,
-    ) >= MAX_ANSWER_PEOPLE
+    inHouses(houses()) +
+      others.boxes().length +
+      (knowsParents() === 'yes' ? 2 : 0) +
+      (motherNamed() ? mothersChildren.boxes().length : 0) +
+      (fatherNamed() ? inHouses(fathersWives()) + fathersChildren.boxes().length : 0) >=
+    MAX_ANSWER_PEOPLE
 
   const spouseName = (spouse: House, index: number) =>
     spouse.name().trim() || (married() === 'husband' ? 'the husband' : `wife ${index + 1}`)
@@ -135,92 +167,206 @@ const Questions = (props: {
       partners: [ANCHOR_KEY, key] as const,
       ...(named.length > 1 ? { rank: index + 1 } : {}),
     }))
+    const childrenOf = (list: ChildList, parents: string[]) =>
+      list.boxes().flatMap((box) => {
+        const child = add(box)
+        return child ? [{ child, parents }] : []
+      })
     const children = [...spouses, { key: undefined, children: others }].flatMap(
-      ({ key, children: list }) =>
-        list.boxes().flatMap((box) => {
-          const child = add(box)
-          return child ? [{ child, parents: key ? [ANCHOR_KEY, key] : [ANCHOR_KEY] }] : []
-        }),
+      ({ key, children: list }) => childrenOf(list, key ? [ANCHOR_KEY, key] : [ANCHOR_KEY]),
     )
-    return { from: from().trim().slice(0, MAX_ANSWER_NAME), people, unions, children }
+    const marriages: NonNullable<FormAnswer['unions']>[number][] = [...unions]
+    const dad = fatherNamed() ? add(father, 'male') : undefined
+    const mum = motherNamed() ? add(mother, 'female') : undefined
+    const parents = [dad, mum].filter((key) => key !== undefined)
+    if (dad && mum) marriages.push({ partners: [dad, mum] })
+    if (parents.length) children.push({ child: ANCHOR_KEY, parents })
+    if (mum) children.push(...childrenOf(mothersChildren, parents))
+    if (dad) {
+      for (const wife of fathersWives()) {
+        const key = add(wife, 'female')
+        if (key) marriages.push({ partners: [dad, key] })
+        children.push(...childrenOf(wife.children, key ? [dad, key] : [dad]))
+      }
+      children.push(...childrenOf(fathersChildren, [dad]))
+    }
+    const said = note().trim()
+    return {
+      from: from().trim().slice(0, MAX_ANSWER_NAME),
+      ...(said ? { note: said } : {}),
+      people,
+      unions: marriages,
+      children,
+    }
+  }
+
+  const noteTooLong = () => note().trim().length > MAX_ANSWER_NOTE
+
+  const check = () => {
+    if (!from().trim()) return props.onProblem('Type your name first.')
+    if (noteTooLong()) return props.onProblem('Make your note shorter.')
+    const ready = answer()
+    if (ready.people!.length > MAX_ANSWER_PEOPLE) {
+      return props.onProblem(`That is more than ${MAX_ANSWER_PEOPLE} people. Take some names out.`)
+    }
+    props.onProblem('')
+    setChecking(ready)
   }
 
   return (
-    <form
-      class="task-form their-side"
-      novalidate
-      onSubmit={(event: Event) => {
-        event.preventDefault()
-        if (from().trim()) props.onSend(answer())
-        else props.onNoName()
-      }}
-    >
-      <TextField label="Your name" value={from()} onValueChange={setFrom} />
-      <p>Answer what you know. You can skip anything.</p>
-      <p>
-        Write dates your own way, like “about 1975”. Leave “Died” empty for anyone still living.
-      </p>
-      <ChoiceGroup
-        legend={`Did ${props.firstName} marry?`}
-        value={married()}
-        onValueChange={setMarried}
-        choices={[
-          { value: 'wives', label: 'A wife, or wives' },
-          { value: 'husband', label: 'A husband' },
-          { value: 'skip', label: 'Skip this' },
-        ]}
-      />
-      <Show when={married() === 'wives'}>
-        <For each={wives()}>
-          {(wife, index) => (
-            <>
-              <PersonFields
-                label={`Wife ${index() + 1}`}
-                hint={index() === 0 ? 'Start with the first wife.' : undefined}
-                box={wife}
-              />
-              <Children
-                title={`Children of ${spouseName(wife, index())}`}
-                list={wife.children}
-                full={full()}
-              />
-            </>
-          )}
-        </For>
-        <Button
-          variant="secondary"
-          block
-          type="button"
-          disabled={full()}
-          onClick={() => setWives((before) => [...before, house()])}
+    <Show
+      when={checking()}
+      fallback={
+        <form
+          class="task-form their-side"
+          novalidate
+          onSubmit={(event: Event) => {
+            event.preventDefault()
+            check()
+          }}
         >
-          Add another wife
-        </Button>
-      </Show>
-      <Show when={married() === 'husband'}>
-        <PersonFields label="Husband’s name" box={husband} />
-        <Children
-          title={`Children of ${spouseName(husband, 0)}`}
-          list={husband.children}
-          full={full()}
+          <TextField label="Your name" value={from()} onValueChange={setFrom} />
+          <p>Answer what you know. You can skip anything.</p>
+          <p>
+            Write dates your own way, like “about 1975”. Leave “Died” empty for anyone still living.
+          </p>
+          <ChoiceGroup
+            legend={`Did ${props.firstName} marry?`}
+            value={married()}
+            onValueChange={setMarried}
+            choices={[
+              { value: 'wives', label: 'A wife, or wives' },
+              { value: 'husband', label: 'A husband' },
+              { value: 'skip', label: 'Skip this' },
+            ]}
+          />
+          <Show when={married() === 'wives'}>
+            <For each={wives()}>
+              {(wife, index) => (
+                <>
+                  <PersonFields
+                    label={`Wife ${index() + 1}`}
+                    hint={index() === 0 ? 'Start with the first wife.' : undefined}
+                    box={wife}
+                  />
+                  <Children
+                    title={`Children of ${spouseName(wife, index())}`}
+                    list={wife.children}
+                    full={full()}
+                  />
+                </>
+              )}
+            </For>
+            <Button
+              variant="secondary"
+              block
+              type="button"
+              disabled={full()}
+              onClick={() => setWives((before) => [...before, house()])}
+            >
+              Add another wife
+            </Button>
+          </Show>
+          <Show when={married() === 'husband'}>
+            <PersonFields label="Husband’s name" box={husband} />
+            <Children
+              title={`Children of ${spouseName(husband, 0)}`}
+              list={husband.children}
+              full={full()}
+            />
+          </Show>
+          <Children
+            title={
+              married() === 'skip'
+                ? `${possessive(props.firstName)} children`
+                : `Other children of ${props.firstName}`
+            }
+            list={others}
+            full={full()}
+          />
+          <ChoiceGroup
+            legend={`Do you know ${possessive(props.firstName)} parents?`}
+            value={knowsParents()}
+            onValueChange={setKnowsParents}
+            choices={[
+              { value: 'yes', label: 'Yes, one or both' },
+              { value: 'skip', label: 'Skip this' },
+            ]}
+          />
+          <Show when={knowsParents() === 'yes'}>
+            <PersonFields label={`${possessive(props.firstName)} father`} box={father} />
+            <PersonFields label={`${possessive(props.firstName)} mother`} box={mother} />
+            <Show when={!fatherNamed() && !motherNamed()}>
+              <p>Name a parent to add brothers and sisters.</p>
+            </Show>
+          </Show>
+          <Show when={motherNamed()}>
+            <Children
+              title={`Other children of ${mother.name().trim()}`}
+              list={mothersChildren}
+              full={full()}
+              siblings
+            />
+          </Show>
+          <Show when={fatherNamed()}>
+            <For each={fathersWives()}>
+              {(wife, index) => (
+                <>
+                  <PersonFields
+                    label={`Another wife of ${father.name().trim()} ${index() + 1}`}
+                    box={wife}
+                  />
+                  <Children
+                    title={`Children of ${wife.name().trim() || `other wife ${index() + 1}`}`}
+                    list={wife.children}
+                    full={full()}
+                    siblings
+                  />
+                </>
+              )}
+            </For>
+            <Button
+              variant="secondary"
+              block
+              type="button"
+              disabled={full()}
+              onClick={() => setFathersWives((before) => [...before, house()])}
+            >
+              Add another wife of {father.name().trim()}
+            </Button>
+            <Children
+              title={`Children of ${father.name().trim()}, mother not known`}
+              list={fathersChildren}
+              full={full()}
+              siblings
+            />
+          </Show>
+          <Show when={full()}>
+            <p role="status">That is {MAX_ANSWER_PEOPLE} people, the most one answer can hold.</p>
+          </Show>
+          <TextArea
+            label="Anything else? (optional)"
+            hint={`A note for the relative who asked, up to ${MAX_ANSWER_NOTE} letters.`}
+            error={noteTooLong() ? `Make this ${MAX_ANSWER_NOTE} letters or fewer.` : undefined}
+            defaultValue={note()}
+            onValueChange={setNote}
+          />
+          <Button block type="submit">
+            Next
+          </Button>
+        </form>
+      }
+    >
+      {(ready) => (
+        <IsThisRight
+          firstName={props.firstName}
+          answer={ready()}
+          busy={props.busy}
+          onSend={() => props.onSend(ready())}
+          onChange={() => setChecking(undefined)}
         />
-      </Show>
-      <Children
-        title={
-          married() === 'skip'
-            ? `${possessive(props.firstName)} children`
-            : `Other children of ${props.firstName}`
-        }
-        list={others}
-        full={full()}
-      />
-      <Show when={full()}>
-        <p role="status">That is {MAX_ANSWER_PEOPLE} people, the most one answer can hold.</p>
-      </Show>
-      <Button block type="submit" disabled={props.busy}>
-        Send
-      </Button>
-    </form>
+      )}
+    </Show>
   )
 }
 
@@ -272,7 +418,7 @@ const TheirSide = () => {
               firstName={opened().firstName}
               busy={task.busy()}
               onSend={(answer) => void send(answer)}
-              onNoName={() => task.setProblem('Type your name first.')}
+              onProblem={task.setProblem}
             />
           </Show>
         )}

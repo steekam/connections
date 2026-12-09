@@ -303,3 +303,70 @@ describe('dates typed in the relative’s own words', () => {
     ).toMatchObject({ _tag: 'Failure', failure: { code: 'bad-answer' } })
   })
 })
+
+describe('a note with an answer', () => {
+  const noted = (note: string) => collect({ from: 'Njeri Kamau', note })
+
+  test('reaches the suggestion the keeper reviews', () => {
+    const suggestion = unwrap(noted(' Grandfather came from Murang’a.\n<b>Ask Aunt Mary.</b> '))
+    expect(foldInbox(signed(suggestion), roleAt).get(id)?.suggestion.evidence).toEqual({
+      name: 'Njeri Kamau',
+      text: 'Grandfather came from Murang’a.\n<b>Ask Aunt Mary.</b>',
+    })
+  })
+
+  test('left blank, is not carried', () => {
+    expect(unwrap(noted('  \n ')).evidence).toEqual({ name: 'Njeri Kamau' })
+  })
+
+  test('of 500 letters is taken, of 501 refused', () => {
+    expect(unwrap(noted('n'.repeat(500))).evidence?.text).toHaveLength(500)
+    expect(noted('n'.repeat(501))).toMatchObject({
+      _tag: 'Failure',
+      failure: { code: 'bad-answer' },
+    })
+  })
+})
+
+describe('parents, brothers and sisters', () => {
+  // Joseph's parents are Kamau and Wambui; Peter is Wambui's too. Kamau had Grace with Njoki.
+  const answer = {
+    from: 'Njeri Kamau',
+    people: [
+      { key: 'p1', name: 'Kamau', sex: 'male' },
+      { key: 'p2', name: 'Wambui', sex: 'female' },
+      { key: 'p3', name: 'Njoki', sex: 'female' },
+      { key: 'p4', name: 'Peter' },
+      { key: 'p5', name: 'Grace' },
+    ],
+    unions: [{ partners: ['p1', 'p2'] }, { partners: ['p1', 'p3'] }],
+    children: [
+      { child: 'anchor', parents: ['p1', 'p2'] },
+      { child: 'p4', parents: ['p1', 'p2'] },
+      { child: 'p5', parents: ['p1', 'p3'] },
+    ],
+  }
+
+  test('accepted, put Joseph under his parents beside his brother and half-sister', () => {
+    const suggestion = unwrap(collect(answer))
+    const view = foldInbox(signed(suggestion), roleAt).get(suggestion.id)!
+    const { state, failed } = unwrap(
+      reviewSuggestion(unwrap(addPerson(tree(), joseph)), view, {
+        reviewer: by,
+        reviewerRole: 'owner',
+        at,
+        accept: suggestion.changes.map((_, index) => index),
+      }),
+    )
+    expect(failed).toEqual([])
+    expect(people(state).sort()).toEqual(['Grace', 'Joseph', 'Kamau', 'Njoki', 'Peter', 'Wambui'])
+    expect(parentage(state)).toEqual([
+      'Grace of Kamau, in Njoki’s house',
+      'Grace of Njoki, in Njoki’s house',
+      'Joseph of Kamau, in Wambui’s house',
+      'Joseph of Wambui, in Wambui’s house',
+      'Peter of Kamau, in Wambui’s house',
+      'Peter of Wambui, in Wambui’s house',
+    ])
+  })
+})

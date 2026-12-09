@@ -18,6 +18,7 @@ import {
 export const MAX_ANSWER_NAME = 60
 export const MAX_ANSWER_PEOPLE = 30
 export const MAX_ANSWER_DATE = 60
+export const MAX_ANSWER_NOTE = 500
 
 /** In an answer, the person the link was made for. The relative's page never learns their id. */
 export const ANCHOR_KEY = 'anchor'
@@ -32,6 +33,8 @@ const atMost = Schema.isMaxLength(MAX_ANSWER_PEOPLE)
 const Answer = Schema.Struct({
   /** The name the relative typed for themselves. */
   from: Name,
+  /** Anything else the relative wants to say. Plain text. */
+  note: Schema.optionalKey(Schema.Trim.check(Schema.isMaxLength(MAX_ANSWER_NOTE))),
   people: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({
@@ -131,7 +134,7 @@ export const suggestionFromAnswer = (
   if (Result.isFailure(decoded) || !hangsTogether(decoded.success)) {
     return Result.fail({ code: 'bad-answer' })
   }
-  const { from, people = [], unions = [], children = [] } = decoded.success
+  const { from, note, people = [], unions = [], children = [] } = decoded.success
   const { anchorId, ...proposal } = input
   const idOf = new Map<string, PersonId>([[ANCHOR_KEY, anchorId]])
   const changes: Change[] = (people.length > 0 ? people : [{ key: '', name: from }]).map(
@@ -165,5 +168,10 @@ export const suggestionFromAnswer = (
       })
     }
   }
-  return proposeSuggestion({ ...proposal, source: 'form', changes, evidence: { name: from } })
+  return proposeSuggestion({
+    ...proposal,
+    source: 'form',
+    changes,
+    evidence: { name: from, ...(note ? { text: note } : {}) },
+  })
 }
