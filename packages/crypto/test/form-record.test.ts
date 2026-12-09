@@ -42,9 +42,9 @@ describe('the record of a form link, kept for the keeper’s other phones', () =
     expect(errorCode(() => openFormLinkRecord(vaultKeyOf(2), 'link-1', sealed))).toBe(
       'decrypt-failed',
     )
-    expect(
-      errorCode(() => openFormLinkRecord(vaultKeyOf(1, 'account-2'), 'link-1', sealed)),
-    ).toBe('wrong-context')
+    expect(errorCode(() => openFormLinkRecord(vaultKeyOf(1, 'account-2'), 'link-1', sealed))).toBe(
+      'wrong-context',
+    )
   })
 
   test('the server cannot show one link’s record under another link', () => {

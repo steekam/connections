@@ -83,9 +83,17 @@ export const FormsHandlers = HttpApiBuilder.group(Api, 'forms', (handlers) =>
           const created = yield* Effect.promise(() =>
             env.DB.prepare(
               `INSERT OR IGNORE INTO form_links (id, tree_id, created_by, token_hash, expires_at,
-               created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+               created_at, sealed_record) VALUES (?, ?, ?, ?, ?, ?, ?)`,
             )
-              .bind(payload.id, payload.treeId, accountId, payload.tokenHash, expiresAt, now)
+              .bind(
+                payload.id,
+                payload.treeId,
+                accountId,
+                payload.tokenHash,
+                expiresAt,
+                now,
+                payload.record,
+              )
               .run(),
           )
           if (created.meta.changes !== 1) return yield* new Conflict()
@@ -97,7 +105,8 @@ export const FormsHandlers = HttpApiBuilder.group(Api, 'forms', (handlers) =>
           const { accountId } = yield* CurrentSession
           const { results } = yield* Effect.promise(() =>
             env.DB.prepare(
-              `SELECT a.id, a.link_id, a.sealed_payload, a.created_at FROM form_answers a
+              `SELECT a.id, a.link_id, a.sealed_payload, a.created_at, l.sealed_record
+               FROM form_answers a
                JOIN form_links l ON l.id = a.link_id
                JOIN tree_members m ON m.tree_id = l.tree_id AND m.account_id = l.created_by
                WHERE l.created_by = ? AND m.role IN ('owner', 'editor')
@@ -109,6 +118,7 @@ export const FormsHandlers = HttpApiBuilder.group(Api, 'forms', (handlers) =>
                 link_id: string
                 sealed_payload: ArrayBuffer
                 created_at: number
+                sealed_record: ArrayBuffer | null
               }>(),
           )
           return results.map((row) => ({
@@ -116,7 +126,22 @@ export const FormsHandlers = HttpApiBuilder.group(Api, 'forms', (handlers) =>
             linkId: row.link_id as FormLinkId,
             sealed: bytes(row.sealed_payload),
             receivedAt: row.created_at,
+            record: row.sealed_record && bytes(row.sealed_record),
           }))
+        }),
+      )
+      .handle('deleteAnswer', ({ params }) =>
+        Effect.gen(function* () {
+          const { accountId } = yield* CurrentSession
+          const deleted = yield* Effect.promise(() =>
+            env.DB.prepare(
+              `DELETE FROM form_answers WHERE id = ?
+               AND link_id IN (SELECT id FROM form_links WHERE created_by = ?)`,
+            )
+              .bind(params.answerId, accountId)
+              .run(),
+          )
+          if (deleted.meta.changes !== 1) return yield* new NotFound()
         }),
       )
       .handle('cancel', ({ params }) =>

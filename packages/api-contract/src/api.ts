@@ -866,7 +866,14 @@ export class FormsApi extends HttpApiGroup.make('forms')
   .add(
     // Owners and editors of the tree. The link works for 14 days.
     HttpApiEndpoint.post('create', '/', {
-      payload: Schema.Struct({ id: FormLinkId, treeId: TreeId, tokenHash: Digest }),
+      // `record` is what the keeper's phones need to use the answers, sealed so that the server
+      // cannot read it.
+      payload: Schema.Struct({
+        id: FormLinkId,
+        treeId: TreeId,
+        tokenHash: Digest,
+        record: Bytes(1, 512),
+      }),
       success: Created(Schema.Struct({ expiresAt: Timestamp })),
       error: [Forbidden, NotFound, Conflict],
     }).middleware(Authentication),
@@ -878,6 +885,7 @@ export class FormsApi extends HttpApiGroup.make('forms')
           linkId: FormLinkId,
           sealed: Ciphertext,
           receivedAt: Timestamp,
+          record: Schema.NullOr(Ciphertext),
         }),
       ),
     }).middleware(Authentication),
@@ -889,6 +897,13 @@ export class FormsApi extends HttpApiGroup.make('forms')
       success: HttpApiSchema.NoContent,
       error: [BadRequest, NotFound, Conflict, PayloadTooLarge, RateLimited],
     }).middleware(AuthRateLimit),
+    // Whoever made the link, once the answer is safely in the family's inbox. `NotFound` for
+    // anyone else, and for an answer already deleted.
+    HttpApiEndpoint.delete('deleteAnswer', '/answers/:answerId', {
+      params: { answerId: Schema.String },
+      success: HttpApiSchema.NoContent,
+      error: [NotFound],
+    }).middleware(Authentication),
     // Whoever made the link. Its answers are deleted with it. Succeeds if there is nothing to cancel.
     HttpApiEndpoint.delete('cancel', '/:linkId', {
       params: { linkId: FormLinkId },

@@ -1,4 +1,4 @@
-import type { AccountId, PersonId, TreeId } from '@tawi/domain'
+import type { AccountId, PersonId, Suggestion, TreeId } from '@tawi/domain'
 import { compactUpdates, mergeIntoDoc, openTreeDocs, type DocName, type TreeDocs } from '@tawi/sync'
 import type { TawiDb } from './db'
 import { createLocalStore } from './local-store'
@@ -32,8 +32,10 @@ export type DeviceRecord = {
   vaultVersion?: number
   /** Invites this phone made and has not decided. Only this phone can check who answers them. */
   invites?: PendingInvite[]
-  /** "Ask for their side" links this phone made. Only this phone can open their answers. */
+  /** "Ask for their side" links this phone made. */
   formLinks?: FormLinkRecord[]
+  /** Answers collected here that the family's inbox has not confirmed yet. */
+  formAnswers?: CollectedAnswer[]
   /** An invite being joined: waiting for an owner to say yes. */
   join?: PendingJoin
   /** Other families this phone can read, besides the open one (cross-family links). */
@@ -113,6 +115,13 @@ export type FormLinkRecord = {
   /** The person the link asks about. The server is never told. */
   anchorId: PersonId
   expiresAt: number
+}
+
+export type CollectedAnswer = {
+  treeId: TreeId
+  suggestion: Suggestion
+  /** Accepted or turned down here. */
+  reviewed?: boolean
 }
 
 export type PendingInvite = {

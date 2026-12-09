@@ -10,7 +10,6 @@ import {
   reviewSuggestion,
   suggestionFromAnswer,
   type AccountId,
-  type Suggestion,
   type SuggestionId,
   type SuggestionView,
 } from '@tawi/domain'
@@ -21,10 +20,11 @@ import { decodeInbox } from '../cross/actions'
 import { encodeRecord } from '../data/sync-codec'
 import { createSyncStore } from '../data/sync-store'
 import { change, currentDevice, currentState, db, familyVault } from '../state/family'
+import { collected, keep, linksFor, markReviewed, release } from './drop-box'
 import { engine } from './live'
 
 export type Answers = {
-  /** In the family's inbox, for this phone to accept or not. */
+  /** In the family's inbox or on its way there, for this phone to accept or not. */
   waiting: SuggestionView[]
   /** Who sent the answers this account cannot post, because it may not see family details. */
   locked: string[]
@@ -47,26 +47,25 @@ const inInbox = async (): Promise<Map<SuggestionId, SuggestionView>> => {
   return new Map([...views].filter(([, view]) => view.suggestion.source === 'form'))
 }
 
-/** The answers in the server's drop box that are not in the inbox yet, opened. */
-const fromDropBox = async (known: ReadonlyMap<SuggestionId, unknown>): Promise<Suggestion[]> => {
-  const device = currentDevice()!
-  const links = new Map(
-    (device.formLinks ?? [])
-      .filter((link) => link.treeId === device.treeId)
-      .map((link) => [link.id, link]),
-  )
-  if (links.size === 0) return []
+/**
+ * What the server's drop box holds: which suggestion each answer is, and, opened, those not
+ * `known` yet.
+ */
+const fromDropBox = async (known: ReadonlySet<SuggestionId>) => {
   const { membership } = await engine()
   await init()
   await ensureSession()
   const answers = await api((c) => c.forms.collect())
-  return answers.flatMap(({ id: answerId, linkId, sealed }) => {
+  const links = linksFor(answers)
+  const onServer: { answerId: string; suggestionId: SuggestionId }[] = []
+  const fresh = answers.flatMap(({ id: answerId, linkId, sealed }) => {
     const link = links.get(linkId)
     if (!link) return []
     // Anyone holding the link can send bytes that do not open, or an answer that is not one.
     // Such an answer is left out, and hides nothing else.
     try {
       const id = asId('suggestion', encodeId(formSuggestionId(link.secret, answerId)))
+      onServer.push({ answerId, suggestionId: id })
       if (known.has(id)) return []
       const made = suggestionFromAnswer(openFormAnswer(link.secret, sealed), {
         id,
@@ -82,6 +81,7 @@ const fromDropBox = async (known: ReadonlyMap<SuggestionId, unknown>): Promise<S
     }
     return []
   })
+  return { onServer, fresh }
 }
 
 /** Waits a few seconds for the server to send back what was just posted. */
@@ -94,30 +94,48 @@ const arrival = async (ids: SuggestionId[]) => {
   return views
 }
 
-/** Moves new answers into the inbox, and says what is waiting there. */
+/** Moves new answers into the inbox, and says what is waiting there or on its way. */
 export const collectAnswers = async (): Promise<Answers> => {
   const running = await engine()
   const member = () => running.membership.current().view.member(me())
   let views = await inInbox()
   let locked: string[] = []
+  let onServer: { answerId: string; suggestionId: SuggestionId }[] = []
   try {
-    const fresh = await fromDropBox(views)
-    if (!member()?.details) {
-      locked = fresh.map((suggestion) => suggestion.evidence!.name!)
-    } else if (fresh.length > 0) {
-      for (const suggestion of fresh) {
-        if (posted.has(suggestion.id)) continue
-        await running.replica.sendInbox(encodeRecord(suggestion), true)
-        posted.add(suggestion.id)
-      }
-      views = await arrival(fresh.map((suggestion) => suggestion.id))
-    }
+    const dropped = await fromDropBox(
+      new Set([...views.keys(), ...collected().map((answer) => answer.suggestion.id)]),
+    )
+    onServer = dropped.onServer
+    if (member()?.details) keep(dropped.fresh)
+    else locked = dropped.fresh.map((suggestion) => suggestion.evidence!.name!)
   } catch (error) {
-    // Offline, or signed out: what is already in the inbox can still be looked at.
+    // Offline, or signed out: what was collected before can still be looked at.
     console.warn(error)
   }
-  const waiting = [...views.values()].filter(
-    (view) => view.status === 'pending' && !answered.has(view.suggestion.id),
+  try {
+    const unsent = collected()
+      .filter(({ reviewed }) => !reviewed)
+      .map(({ suggestion }) => suggestion)
+      .filter(({ id }) => !views.has(id) && !posted.has(id))
+    for (const suggestion of unsent) {
+      await running.replica.sendInbox(encodeRecord(suggestion), true)
+      posted.add(suggestion.id)
+    }
+    if (unsent.length > 0) views = await arrival(unsent.map((suggestion) => suggestion.id))
+    await release(views, onServer)
+  } catch (error) {
+    console.warn(error)
+  }
+  const here = collected()
+  const reviewed = new Set(
+    here.filter((answer) => answer.reviewed).map((answer) => answer.suggestion.id),
+  )
+  const onTheWay: SuggestionView[] = here
+    .filter(({ suggestion }) => !views.has(suggestion.id))
+    .map(({ suggestion }) => ({ suggestion, status: 'pending' }))
+  const waiting = [...views.values(), ...onTheWay].filter(
+    ({ suggestion: { id }, status }) =>
+      status === 'pending' && !answered.has(id) && !reviewed.has(id),
   )
   return { waiting, locked }
 }
@@ -152,5 +170,6 @@ export const answerSuggestion = async (
   }
   await running.replica.sendInbox(encodeRecord(checked.success.review), true)
   answered.add(view.suggestion.id)
+  markReviewed(view.suggestion.id)
   return 'done'
 }

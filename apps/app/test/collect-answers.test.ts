@@ -1,0 +1,206 @@
+// A keeper's phones collecting what a relative sent. The phones sync through the engine's fake
+// server; the drop box is a stand-in that keeps what the Worker keeps.
+import {
+  deriveVaultKey,
+  generateUserMasterKey,
+  init,
+  parseFormLink,
+  sealFormAnswer,
+  type UserMasterKey,
+} from '@tawi/crypto'
+import type { PersonId } from '@tawi/domain'
+import { createDevice, createFakeServer, createFamily, sync, type Device } from '@tawi/sync/testing'
+import { beforeAll, beforeEach, expect, test, vi } from 'vitest'
+import type { DeviceRecord } from '../src/data/tree-repo'
+
+type Answer = { id: string; linkId: string; sealed: Uint8Array }
+
+const dropBox = vi.hoisted(() => ({
+  online: true,
+  records: new Map<string, Uint8Array>(),
+  answers: [] as { id: string; linkId: string; sealed: Uint8Array }[],
+}))
+/** The phone in the keeper's hand: its sync engine, and what it has stored about itself. */
+const phone = vi.hoisted(() => ({
+  sync: undefined as unknown,
+  record: undefined as unknown,
+  umk: undefined as unknown,
+}))
+
+const engineOf = () => phone.sync as Device
+const recordOf = () => phone.record as DeviceRecord
+
+// One copy of the crypto module however often the app is reopened: its key handles belong to it.
+const cryptoModule = vi.hoisted(() => ({ loaded: undefined as unknown }))
+vi.mock('@tawi/crypto', async (original) => (cryptoModule.loaded ??= await original()))
+vi.mock('../src/account/api', () => ({
+  refusal: (error: { _tag?: string }) => error._tag,
+  api: async (call: (client: unknown) => Promise<unknown>) => {
+    if (!dropBox.online) throw new Error('offline')
+    return call({
+      forms: {
+        create: async ({ payload }: { payload: { id: string; record: Uint8Array } }) => {
+          dropBox.records.set(payload.id, payload.record)
+          return { expiresAt: Date.now() + 1_000_000 }
+        },
+        collect: async () =>
+          dropBox.answers.map((answer: Answer) => ({
+            ...answer,
+            receivedAt: 0,
+            record: dropBox.records.get(answer.linkId) ?? null,
+          })),
+        deleteAnswer: async ({ params }: { params: { answerId: string } }) => {
+          dropBox.answers = dropBox.answers.filter((answer) => answer.id !== params.answerId)
+        },
+      },
+    })
+  },
+}))
+vi.mock('../src/account/account', () => ({
+  ensureSession: async () => {},
+  signer: () => ({ accountId: engineOf().who.accountId }),
+  vaultKey: () => deriveVaultKey(phone.umk as UserMasterKey, engineOf().who.accountId),
+}))
+vi.mock('../src/state/family', () => ({
+  db: {},
+  familyVault: () => ({}),
+  currentDevice: recordOf,
+  deviceRecord: recordOf,
+  currentState: () => engineOf().state(),
+  updateDevice: (patch: Partial<DeviceRecord>) => {
+    // As the phone stores it: a copy that survives the app being closed.
+    phone.record = JSON.parse(JSON.stringify({ ...recordOf(), ...patch }))
+  },
+  change: () => {
+    throw new Error('not used')
+  },
+}))
+vi.mock('../src/sharing/live', () => ({
+  engine: async () => ({ replica: engineOf().replica, membership: engineOf().membership }),
+}))
+vi.mock('../src/data/sync-store', () => ({ createSyncStore: () => engineOf().store }))
+vi.mock('../src/sharing/invites', () => ({ publishFamily: async () => {} }))
+
+const TREE = '00000000000000000000000TRE'
+const ANCHOR = '01JQ7ANCH0R000000000000000' as PersonId
+
+/** The app freshly opened: nothing held in memory. */
+const openApp = async () => {
+  vi.resetModules()
+  return {
+    ...(await import('../src/sharing/answers')),
+    ...(await import('../src/sharing/forms')),
+  }
+}
+
+const family = async () => {
+  const server = createFakeServer(TREE)
+  const members = await createFamily(server, TREE)
+  const newPhone = async () => {
+    const device = await createDevice(server, members, members.owner)
+    return {
+      device,
+      record: { accountId: members.owner.accountId, treeId: TREE, recent: [], hidden: [] },
+    }
+  }
+  return { server, newPhone }
+}
+
+const pickUp = (held: { device: Device; record: object }) => {
+  phone.sync = held.device
+  phone.record = held.record
+}
+
+/** The relative, who has only the link. */
+const answer = (url: string, said: object) => {
+  const [linkId] = [...dropBox.records.keys()]
+  const link = parseFormLink(url.slice(url.indexOf('#')))
+  dropBox.answers.push({ id: 'answer-1', linkId: linkId!, sealed: sealFormAnswer(link, said) })
+}
+
+const joseph = {
+  from: 'Njeri Kamau',
+  people: [{ key: 'a', name: 'Joseph Kamau' }],
+  unions: [{ partners: ['anchor', 'a'] }],
+}
+
+beforeAll(async () => {
+  await init()
+  vi.stubGlobal('window', { location: { origin: 'https://tawi.test' } })
+})
+beforeEach(() => {
+  dropBox.online = true
+  dropBox.records.clear()
+  dropBox.answers = []
+  phone.umk = generateUserMasterKey()
+})
+
+test('a second phone collects, and the answer hangs from the person the link was about', async () => {
+  const { newPhone } = await family()
+  pickUp(await newPhone())
+  const url = await (await openApp()).askTheirSide(ANCHOR)
+  answer(url, joseph)
+
+  // The keeper's other phone, which never saw the link being made.
+  pickUp(await newPhone())
+  const { waiting } = await (await openApp()).collectAnswers()
+
+  expect(waiting).toHaveLength(1)
+  const union = waiting[0]!.suggestion.changes.find((change) => change.op === 'addUnion')!
+  expect([union.draft.partnerA, union.draft.partnerB]).toContain(ANCHOR)
+}, 20_000)
+
+test('stopping before the inbox has the suggestion loses nothing and makes no second one', async () => {
+  const { server, newPhone } = await family()
+  const mine = await newPhone()
+  pickUp(mine)
+  const url = await (await openApp()).askTheirSide(ANCHOR)
+  answer(url, joseph)
+
+  // Collected and queued, but the phone has not reached the family's sync server.
+  const first = await (await openApp()).collectAnswers()
+  expect(first.waiting).toHaveLength(1)
+  expect(dropBox.answers.map((a) => a.id)).toEqual(['answer-1'])
+
+  // The app is closed there and opened again.
+  const second = await (await openApp()).collectAnswers()
+  expect(second.waiting.map((view) => view.suggestion)).toEqual([first.waiting[0]!.suggestion])
+  expect(dropBox.answers.map((a) => a.id)).toEqual(['answer-1'])
+
+  await sync(server, mine.device)
+  const third = await (await openApp()).collectAnswers()
+
+  expect(third.waiting.map((view) => view.suggestion.id)).toEqual([first.waiting[0]!.suggestion.id])
+  expect(dropBox.answers).toEqual([])
+  // Gone from the drop box, it is still there to review.
+  expect((await (await openApp()).collectAnswers()).waiting).toHaveLength(1)
+}, 30_000)
+
+test('what was collected still shows with no connection at all', async () => {
+  const { newPhone } = await family()
+  pickUp(await newPhone())
+  const url = await (await openApp()).askTheirSide(ANCHOR)
+  answer(url, joseph)
+  await (await openApp()).collectAnswers()
+
+  dropBox.online = false
+  const { waiting } = await (await openApp()).collectAnswers()
+
+  expect(waiting.map((view) => view.suggestion.evidence?.name)).toEqual(['Njeri Kamau'])
+}, 20_000)
+
+test('an answer turned down before the inbox confirmed it is not offered again', async () => {
+  const { server, newPhone } = await family()
+  const mine = await newPhone()
+  pickUp(mine)
+  const url = await (await openApp()).askTheirSide(ANCHOR)
+  answer(url, joseph)
+  const app = await openApp()
+  const [view] = (await app.collectAnswers()).waiting
+  expect(await app.answerSuggestion(view!, false, '')).toBe('done')
+
+  expect((await (await openApp()).collectAnswers()).waiting).toEqual([])
+  await sync(server, mine.device)
+  expect((await (await openApp()).collectAnswers()).waiting).toEqual([])
+  expect(dropBox.answers).toEqual([])
+}, 30_000)

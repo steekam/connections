@@ -29,11 +29,19 @@ const app = (session: Session) => appFor(session, { AUTH_LIMIT: unlimited })
 const newToken = () => crypto.getRandomValues(new Uint8Array(32))
 const sealed = (fill: number) => b64url(new Uint8Array(560).fill(fill))
 
-const createLink = async (keeper: Session, treeId: string, token = newToken()) => {
+/** The link's record as the keeper's phone sealed it: bytes the server cannot read. */
+const linkRecord = (fill: number) => b64url(new Uint8Array(120).fill(fill))
+
+const createLink = async (
+  keeper: Session,
+  treeId: string,
+  token = newToken(),
+  record = linkRecord(9),
+) => {
   const id = newId()
   const tokenHash = new Uint8Array(await crypto.subtle.digest('SHA-256', token))
   const response = await app(keeper).fetch(
-    new Request(url('/api/forms'), json({ id, treeId, tokenHash: b64url(tokenHash) })),
+    new Request(url('/api/forms'), json({ id, treeId, tokenHash: b64url(tokenHash), record })),
   )
   return { id, token, response }
 }
@@ -45,6 +53,11 @@ const submit = async (token: Uint8Array, answer: string) => {
     new Request(url('/api/forms/answers'), json({ token: b64url(token), sealed: answer })),
   )
 }
+
+const deleteAnswer = (session: Session, answerId: string) =>
+  app(session).fetch(
+    new Request(url(`/api/forms/answers/${answerId}`), { method: 'DELETE', headers: authHeaders }),
+  )
 
 const cancel = (session: Session, id: string) =>
   app(session).fetch(
@@ -71,7 +84,12 @@ const collect = async (session: Session) => {
     new Request(url('/api/forms/answers'), { headers: authHeaders }),
   )
   expect(response.status).toBe(200)
-  return (await response.json()) as { linkId: string; sealed: string }[]
+  return (await response.json()) as {
+    id: string
+    linkId: string
+    sealed: string
+    record: string | null
+  }[]
 }
 
 afterEach(() => {
@@ -201,6 +219,55 @@ describe('the drop box', () => {
       app(keeper).fetch(new Request(url('/api/forms/answers'), { ...json({}), body }))
     expect((await post('not json')).status).toBe(400)
     expect((await post('{"sealed":"AQID"}')).status).toBe(400)
+  })
+})
+
+describe('a keeper’s other phone', () => {
+  test('is given each answer with the record stored for its link', async () => {
+    const { keeper, treeId } = await family()
+    const first = await createLink(keeper, treeId, newToken(), linkRecord(0xa1))
+    const second = await createLink(keeper, treeId, newToken(), linkRecord(0xb2))
+    await submit(first.token, sealed(1))
+    await submit(second.token, sealed(2))
+
+    const got = (await collect(keeper)).map((answer) => [answer.sealed, answer.record])
+
+    expect(got).toHaveLength(2)
+    expect(got).toContainEqual([sealed(1), linkRecord(0xa1)])
+    expect(got).toContainEqual([sealed(2), linkRecord(0xb2)])
+  })
+})
+
+describe('deleting a collected answer', () => {
+  test('removes that answer only, and the link still takes more', async () => {
+    const { keeper, treeId } = await family()
+    const { token } = await createLink(keeper, treeId)
+    await submit(token, sealed(1))
+    await submit(token, sealed(2))
+    const first = (await collect(keeper)).find((answer) => answer.sealed === sealed(1))!
+
+    expect((await deleteAnswer(keeper, first.id)).status).toBe(204)
+
+    expect((await collect(keeper)).map((answer) => answer.sealed)).toEqual([sealed(2)])
+    expect((await submit(token, sealed(3))).status).toBe(204)
+  })
+
+  test('is refused to anyone but the link’s keeper', async () => {
+    const { keeper, treeId } = await family()
+    const { token } = await createLink(keeper, treeId)
+    await submit(token, sealed(4))
+    const [answer] = await collect(keeper)
+
+    for (const other of [
+      await member(treeId, 'owner'),
+      await member(treeId, 'editor'),
+      await member(treeId, 'viewer'),
+      (await family()).keeper,
+    ]) {
+      expect((await deleteAnswer(other, answer!.id)).status).toBe(404)
+    }
+
+    expect((await collect(keeper)).map((kept) => kept.sealed)).toEqual([sealed(4)])
   })
 })
 
