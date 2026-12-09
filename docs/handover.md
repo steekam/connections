@@ -92,14 +92,14 @@ finder, cross-family matching, adding relatives on the tree, a hint line for a f
 Pindo design. Trusted-people recovery is built but switched off. Alerts send nothing until
 `CF_API_TOKEN` and `CF_ACCOUNT_ID` are set (see `docs/delivery/playbooks.md`).
 
-## Built, behind a flag: asking a relative about their side
+## Asking a relative about their side
 
 A keeper taps **Ask for their side** on a person's page and sends the link. The relative opens it in
 any browser, with no account, and answers about the husband or wives, children, parents and siblings.
 The answers are sealed on the relative's phone before they are sent. The keeper reviews them on
 **Review suggestions**, ticks who to add and taps **Add to the family**. Nothing joins the tree until
-then. Build flag `TAWI_ASK_THEIR_SIDE` (`apps/app/src/config.ts`, `apps/app/vite.config.ts`): off until
-a build is made with `TAWI_ASK_THEIR_SIDE=1`, which the release turns on. The guide is
+then. Build flag `TAWI_ASK_THEIR_SIDE` (`apps/app/src/config.ts`, `apps/app/vite.config.ts`): on by
+default; a build made with `TAWI_ASK_THEIR_SIDE=0` hides it. The guide is
 `apps/site/src/guides/ask-a-relative.md`.
 
 Known limits:

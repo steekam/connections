@@ -17,8 +17,8 @@ export default defineConfig(({ command }) => ({
     __APP_VERSION__: JSON.stringify(pkg.version),
     // Trusted-relative recovery is hidden unless a build asks for it: `TAWI_TRUSTED_RECOVERY=1`.
     __TRUSTED_RECOVERY__: JSON.stringify(process.env['TAWI_TRUSTED_RECOVERY'] === '1'),
-    // "Ask for their side" is hidden unless a build asks for it: `TAWI_ASK_THEIR_SIDE=1`.
-    __ASK_THEIR_SIDE__: JSON.stringify(process.env['TAWI_ASK_THEIR_SIDE'] === '1'),
+    // "Ask for their side" is shown unless a build hides it: `TAWI_ASK_THEIR_SIDE=0`.
+    __ASK_THEIR_SIDE__: JSON.stringify(process.env['TAWI_ASK_THEIR_SIDE'] !== '0'),
     __APP_BUILD__: JSON.stringify(commit()),
     // Only for the email offered when the app cannot send feedback itself. It is public.
     __SUPPORT_EMAIL__: JSON.stringify('kamauwanyee+tawi-support@gmail.com'),

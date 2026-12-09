@@ -10,7 +10,7 @@ export const TRUSTED_RECOVERY = typeof __TRUSTED_RECOVERY__ === 'boolean' && __T
 declare const __ASK_THEIR_SIDE__: boolean | undefined
 
 /**
- * "Ask for their side": a link a relative answers with no account. Off until cancelling, expiry and
- * rate limits are in place. `TAWI_ASK_THEIR_SIDE=1 vite build` turns it on.
+ * "Ask for their side": a link a relative answers with no account. On by default.
+ * `TAWI_ASK_THEIR_SIDE=0 vite build` turns it off.
  */
-export const ASK_THEIR_SIDE = typeof __ASK_THEIR_SIDE__ === 'boolean' && __ASK_THEIR_SIDE__
+export const ASK_THEIR_SIDE = typeof __ASK_THEIR_SIDE__ !== 'boolean' || __ASK_THEIR_SIDE__
