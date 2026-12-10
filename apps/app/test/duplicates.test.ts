@@ -1,10 +1,15 @@
 import {
   addChildOf,
+  addParentLink,
+  addPartner,
   addPerson,
   aboutDate,
   createPerson,
+  createUnion,
+  displayName,
   emptyTree,
   exactDate,
+  parentLink,
   personName,
   randomIds,
   suggestionFromAnswer,
@@ -138,4 +143,93 @@ test('a relative’s Joseph Kamau born 1940 is offered against the one in the fa
   expect(await findSuggestedTwins(before, suggestion, searcher(before))).toEqual([
     { newId: first.draft.id, existingId: joseph.id },
   ])
+})
+
+/** What a relative's answer about `anchor` would be asked about, as [submitted name, existing id]. */
+const asked = async (
+  before: TreeState,
+  anchor: Person,
+  answer: Record<string, unknown>,
+): Promise<[string, PersonId][]> => {
+  const suggestion = unwrap(
+    suggestionFromAnswer(
+      { from: 'Mary', ...answer },
+      {
+        id: '07000000000000000000000007' as SuggestionId,
+        proposedBy: FIXTURE_ACCOUNT,
+        proposerRole: 'owner',
+        createdAt: FIXTURE_INSTANT,
+        anchorId: anchor.id,
+      },
+    ),
+  )
+  const twins = await findSuggestedTwins(before, suggestion, searcher(before))
+  return twins.map(({ newId, existingId }) => {
+    const change = suggestion.changes.find((c) => c.op === 'addPerson' && c.draft.id === newId)
+    if (change?.op !== 'addPerson') throw new Error('every question is about a submitted person')
+    return [
+      displayName({ ...change.draft, createdBy: FIXTURE_ACCOUNT, createdAt: FIXTURE_INSTANT }),
+      existingId,
+    ]
+  })
+}
+
+test('an undated wife who is already the wife is asked about', async () => {
+  const kamau = named('Kamau', 'Mwangi', { sex: 'male' })
+  const wanjiru = named('Wanjiru', 'Mwangi', { sex: 'female' })
+  const before = unwrap(
+    addPartner(
+      familyOf(kamau),
+      wanjiru,
+      createUnion(kamau.id, wanjiru.id, { id: randomIds.next('union') }),
+    ),
+  )
+  expect(
+    await asked(before, kamau, {
+      people: [{ key: 'w', name: 'Wanjiru Mwangi' }],
+      unions: [{ partners: ['anchor', 'w'] }],
+    }),
+  ).toEqual([['Wanjiru Mwangi', wanjiru.id]])
+})
+
+test('undated parents are asked about, then the sister they share', async () => {
+  const mary = named('Mary')
+  const peter = named('Peter', undefined, { sex: 'male' })
+  const grace = named('Grace', undefined, { sex: 'female' })
+  const ann = named('Ann', undefined, { sex: 'female' })
+  let before = familyOf(peter, grace)
+  for (const child of [mary, ann]) {
+    before = adding(before, child, peter.id)
+    before = unwrap(
+      addParentLink(before, parentLink(child.id, grace.id, { id: randomIds.next('parentLink') })),
+    )
+  }
+  expect(
+    await asked(before, mary, {
+      people: [
+        { key: 'a', name: 'Ann' },
+        { key: 'p', name: 'Peter' },
+        { key: 'g', name: 'Grace' },
+      ],
+      children: [
+        { child: 'anchor', parents: ['p', 'g'] },
+        { child: 'a', parents: ['p', 'g'] },
+      ],
+    }),
+  ).toEqual([
+    ['Peter', peter.id],
+    ['Grace', grace.id],
+    ['Ann', ann.id],
+  ])
+})
+
+test('an undated namesake who is no relation is not asked about', async () => {
+  const kamau = named('Kamau', 'Mwangi', { sex: 'male' })
+  const before = familyOf(kamau, named('Wanjiru', 'Mwangi', { sex: 'female' }))
+  expect(
+    await asked(before, kamau, {
+      people: [{ key: 'w', name: 'Wanjiru Mwangi' }],
+      unions: [{ partners: ['anchor', 'w'] }],
+    }),
+  ).toEqual([])
 })

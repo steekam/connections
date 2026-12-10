@@ -94,6 +94,8 @@ const suggested = (state: TreeState, { proposedBy, createdAt, changes, evidence 
  */
 const SamePerson = (props: {
   name: string
+  /** The relative who sent the answer. */
+  from: string
   existingId: PersonId
   same: boolean | undefined
   busy: boolean
@@ -124,6 +126,7 @@ const SamePerson = (props: {
           <p>{years()}</p>
         </Show>
         <p>Someone with this name is already in the family.</p>
+        <p>Dates {props.from.split(' ')[0]} gave will not be added.</p>
         <Button variant="secondary" block disabled={props.busy} onClick={() => props.onSay(true)}>
           Same person
         </Button>
@@ -235,6 +238,7 @@ const AnswerCard = (props: {
                 {(twin) => (
                   <SamePerson
                     name={person.name}
+                    from={props.suggestion.evidence!.name!}
                     existingId={twin().existingId}
                     same={said().get(person.id)}
                     busy={props.busy}

@@ -10,6 +10,7 @@ import {
   type Person,
   type PersonId,
   type Suggestion,
+  type TreeIndex,
   type TreeState,
 } from '@tawi/domain'
 import type { SearchHit } from '@tawi/search'
@@ -53,10 +54,32 @@ const yearsOverlap = (state: TreeState, a: Person, b: Person): boolean => {
   return x !== undefined && y !== undefined && !certainlyBefore(x, y) && !certainlyBefore(y, x)
 }
 
+/** The people in `before` with a similar name, who could be `person` as far as the name goes. */
+const namesakes = async (known: TreeIndex, person: Person, search: NameSearch) => {
+  const given = wordsOf(person, 'given')
+  if (!given) return []
+  const family = fold(wordsOf(person, 'family'))
+  return (await search(given)).flatMap((hit) => {
+    const other = known.person(hit.personId)
+    if (!other || !isMatchCandidate(other) || hit.partial) return []
+    if (hit.matched.some((word) => word.field !== 'name' || word.match === 'prefix')) return []
+    const otherFamily = fold(wordsOf(other, 'family'))
+    if (family && otherFamily && family !== otherFamily) return []
+    if (person.sex !== 'unknown' && other.sex !== 'unknown' && person.sex !== other.sex) return []
+    return [other]
+  })
+}
+
+const partnersOf = (index: TreeIndex, id: PersonId): PersonId[] =>
+  index.unionsOf(id).map((union) => (union.partnerA === id ? union.partnerB : union.partnerA))
+
+const childrenOf = (index: TreeIndex, id: PersonId): PersonId[] =>
+  index.linksOfParent(id).map((link) => link.childId)
+
 /**
  * The people in `before` that a person added by the change may be. A similar name is not enough:
- * their years of birth must overlap, or they must share a parent. Nobody is offered when the
- * years are unknown on either side and no parent is shared.
+ * their years of birth must overlap, they must share a parent, or they must already be the same
+ * person's partner or parent. A match counts as that relative when looking at the others.
  */
 export const findTwins = async (
   before: TreeState,
@@ -64,27 +87,35 @@ export const findTwins = async (
   search: NameSearch,
 ): Promise<Twin[]> => {
   const known = indexTree(before)
-  const twins: Twin[] = []
-  for (const { person, parents } of addedPeople(before, after)) {
-    const given = wordsOf(person, 'given')
-    if (!given) continue
-    const family = fold(wordsOf(person, 'family'))
-    for (const hit of await search(given)) {
-      const other = known.person(hit.personId)
-      if (!other || !isMatchCandidate(other) || hit.partial) continue
-      if (hit.matched.some((word) => word.field !== 'name' || word.match === 'prefix')) continue
-      const otherFamily = fold(wordsOf(other, 'family'))
-      if (family && otherFamily && family !== otherFamily) continue
-      if (person.sex !== 'unknown' && other.sex !== 'unknown' && person.sex !== other.sex) continue
-      if (parents.includes(other.id)) continue
-      const shared = known.linksOfChild(other.id).some((link) => parents.includes(link.parentId))
-      if (shared || yearsOverlap(after, person, other)) {
-        twins.push({ newId: person.id, existingId: other.id })
-        break
-      }
+  const index = indexTree(after)
+  const waiting = await Promise.all(
+    addedPeople(before, after).map(async (added) => ({
+      ...added,
+      others: await namesakes(known, added.person, search),
+    })),
+  )
+  const found = new Map<PersonId, PersonId>()
+  const resolve = (id: PersonId) => found.get(id) ?? id
+  let size: number
+  do {
+    size = found.size
+    for (const { person, parents, others } of waiting) {
+      if (found.has(person.id)) continue
+      const theirParents = parents.map(resolve)
+      const partners = partnersOf(index, person.id).map(resolve)
+      const children = childrenOf(index, person.id).map(resolve)
+      const twin = others.find(
+        (other) =>
+          !theirParents.includes(other.id) &&
+          (known.linksOfChild(other.id).some((link) => theirParents.includes(link.parentId)) ||
+            partnersOf(known, other.id).some((id) => partners.includes(id)) ||
+            childrenOf(known, other.id).some((id) => children.includes(id)) ||
+            yearsOverlap(after, person, other)),
+      )
+      if (twin) found.set(person.id, twin.id)
     }
-  }
-  return twins
+  } while (found.size > size)
+  return [...found].map(([newId, existingId]) => ({ newId, existingId }))
 }
 
 /** The people already in the family that someone in a suggestion may be, to ask at review. */
@@ -97,5 +128,11 @@ export const findSuggestedTwins = (
     const result = applyChange(tried, change, { by: proposedBy, at: createdAt })
     return Result.isSuccess(result) ? result.success : tried
   }, state)
-  return findTwins(state, after, search)
+  // A link the family refuses, such as a third parent, still says who someone is meant to be.
+  const claimed = { ...after, unions: { ...after.unions }, parentLinks: { ...after.parentLinks } }
+  for (const change of changes) {
+    if (change.op === 'addUnion') claimed.unions[change.draft.id] = change.draft
+    if (change.op === 'addParentLink') claimed.parentLinks[change.draft.id] = change.draft
+  }
+  return findTwins(state, claimed, search)
 }
