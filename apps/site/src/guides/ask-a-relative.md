@@ -31,7 +31,7 @@ The link is a secret, so send it only to the person meant.
 
 ## Not built yet
 
-- A link takes up to five answers. When five are waiting, make a new link. A place frees up when your phone collects an answer, which happens when you open **Review suggestions**.
+- A link holds up to five waiting answers, not five in total. When five are waiting, make a new link. A place frees up when your phone collects an answer, which happens when you open **Review suggestions**.
 - Answers wait for you for 30 days after they are sent. A link lasts 14 days.
 - A link made on one phone cannot yet be seen or cancelled from your second phone.
-- If the relative types any text in **Died**, the person is marked as having died, even if the text is not a date. The review card shows a flag before you add them, so check it.
+- Only a date in **Died** marks someone as having died. Other words, such as "still alive", go in the note and the person stays living.
