@@ -288,6 +288,7 @@ const ReviewSuggestions = () => (
             : 'Added to your family.'
           const result = await answerSuggestion(view, accept, message, same)
           if (result === 'refused') showToast('That could not be added. Nothing was changed.')
+          else if (result !== 'done') showToast(`${result.reason} Nothing was changed.`)
           else if (!accept) showToast('Not added. Your family is as it was.')
           await reload()
         })

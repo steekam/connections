@@ -8,8 +8,19 @@ import {
   sealFormAnswer,
   type UserMasterKey,
 } from '@tawi/crypto'
-import type { PersonId } from '@tawi/domain'
+import {
+  addParentLink,
+  addPerson,
+  createPerson,
+  parentLink,
+  personName,
+  randomIds,
+  type AccountId,
+  type PersonId,
+  type Step,
+} from '@tawi/domain'
 import { createDevice, createFakeServer, createFamily, sync, type Device } from '@tawi/sync/testing'
+import { Result } from 'effect'
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import type { DeviceRecord } from '../src/data/tree-repo'
 
@@ -71,8 +82,10 @@ vi.mock('../src/state/family', () => ({
     // As the phone stores it: a copy that survives the app being closed.
     phone.record = JSON.parse(JSON.stringify({ ...recordOf(), ...patch }))
   },
-  change: () => {
-    throw new Error('not used')
+  change: (_message: string, step: Step) => {
+    const result = step(engineOf().state())
+    if (Result.isSuccess(result)) engineOf().edit(() => result)
+    return result
   },
 }))
 vi.mock('../src/sharing/live', () => ({
@@ -203,4 +216,51 @@ test('an answer turned down before the inbox confirmed it is not offered again',
   await sync(server, mine.device)
   expect((await (await openApp()).collectAnswers()).waiting).toEqual([])
   expect(dropBox.answers).toEqual([])
+}, 30_000)
+
+/** Mary, and Joseph with his parents Peter and Grace and his sister Ann. */
+const addJosephsFamily = (device: Device): PersonId => {
+  const [joseph, peter, grace] = ['Joseph', 'Peter', 'Grace', 'Mary', 'Ann'].map((given) => {
+    const person = createPerson({
+      names: [personName({ given, family: 'Kamau' })],
+      createdBy: device.who.accountId as AccountId,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    })
+    device.edit((state) => addPerson(state, person))
+    return person.id
+  })
+  for (const parent of [peter!, grace!]) {
+    const link = parentLink(joseph!, parent, { id: randomIds.next('parentLink') })
+    device.edit((state) => addParentLink(state, link))
+  }
+  return joseph!
+}
+
+test('an answer giving someone a third and fourth parent changes nothing and says why', async () => {
+  const { newPhone } = await family()
+  const mine = await newPhone()
+  pickUp(mine)
+  const josephId = addJosephsFamily(mine.device)
+  const url = await (await openApp()).askTheirSide(josephId)
+  answer(url, {
+    from: 'Mary Kamau',
+    people: [
+      { key: 's', name: 'Samuel Kamau' },
+      { key: 'r', name: 'Ruth Kamau' },
+      { key: 'z', name: 'Zed Kamau' },
+    ],
+    children: [
+      { child: 'anchor', parents: ['s', 'r'] },
+      { child: 'z', parents: ['anchor'] },
+    ],
+  })
+  const app = await openApp()
+  const [view] = (await app.collectAnswers()).waiting
+  const everyChange = view!.suggestion.changes.map((_, index) => index)
+
+  expect(await app.answerSuggestion(view!, everyChange, 'Added.')).toEqual({
+    reason: 'Joseph already has two parents.',
+  })
+  expect(Object.keys(mine.device.state().persons)).toHaveLength(5)
+  expect((await app.collectAnswers()).waiting).toHaveLength(1)
 }, 30_000)

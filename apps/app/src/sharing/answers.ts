@@ -20,6 +20,7 @@ import { api } from '../account/api'
 import { decodeInbox } from '../cross/actions'
 import { encodeRecord } from '../data/sync-codec'
 import { createSyncStore } from '../data/sync-store'
+import { explain, shortName } from '../data/words'
 import { change, currentDevice, currentState, db, familyVault } from '../state/family'
 import { collected, keep, linksFor, markReviewed, release } from './drop-box'
 import { engine } from './live'
@@ -144,14 +145,15 @@ export const collectAnswers = async (): Promise<Answers> => {
 /**
  * Adds the accepted changes to the family as one change, with one Undo; `false` turns the whole
  * suggestion down. The review is posted either way. `same` is who the reviewer says is in the
- * family already.
+ * family already. If any accepted link breaks a rule, nothing changes, the suggestion stays
+ * pending, and `reason` says why.
  */
 export const answerSuggestion = async (
   view: SuggestionView,
   accept: readonly number[] | false,
   message: string,
   same: SamePeople = new Map(),
-): Promise<'done' | 'refused'> => {
+): Promise<'done' | 'refused' | { reason: string }> => {
   const running = await engine()
   const member = running.membership.current().view.member(me())
   if (!member?.details) return 'refused'
@@ -165,6 +167,18 @@ export const answerSuggestion = async (
   const checked = reviewSuggestion(currentState(), view, decision)
   if (Result.isFailure(checked)) return 'refused'
   if (accept) {
+    const [failed] = checked.success.failed
+    if (failed) {
+      const [first] = failed.violations
+      // The child may be someone the answer adds, so is only named in the state after it.
+      const { state } = checked.success
+      return {
+        reason:
+          first?.code === 'too-many-biological-parents'
+            ? `${shortName(state, first.childId)} already has two parents.`
+            : explain(state, failed.violations),
+      }
+    }
     if (checked.success.review.outcome === 'rejected') return 'refused'
     const written = change(message, (state) => {
       const applied = reviewSuggestion(state, view, decision)
