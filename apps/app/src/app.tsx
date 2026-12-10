@@ -1,6 +1,7 @@
 import { createRouter, useLocation, useNavigate, type RouteDefinition } from '@solidjs/router'
 import { createEffect, Errored, lazy, Loading, Show, type ParentProps } from 'solid-js'
 import { ASK_THEIR_SIDE, TRUSTED_RECOVERY } from './config'
+import { Me } from './screens/me'
 import { NotFound } from './screens/not-found'
 import { trackNavigation } from './shell/history'
 import { deviceRecord, status } from './state/family'
@@ -59,7 +60,6 @@ const Home = lazyScreen(() => import('./screens/home').then((m) => ({ default: m
 const PersonPage = lazyScreen(() =>
   import('./screens/person').then((m) => ({ default: m.PersonPage })),
 )
-const Me = lazyScreen(() => import('./screens/me').then((m) => ({ default: m.Me })))
 const Welcome = lazyScreen(() => import('./screens/welcome').then((m) => ({ default: m.Welcome })))
 const AddUnlinked = lazyScreen(() =>
   import('./screens/add-person').then((m) => ({ default: m.AddUnlinked })),
