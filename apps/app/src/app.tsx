@@ -1,24 +1,7 @@
 import { createRouter, useLocation, useNavigate, type RouteDefinition } from '@solidjs/router'
 import { createEffect, Errored, lazy, Loading, Show, type ParentProps } from 'solid-js'
-import { AddUnlinked, FirstPerson } from './screens/add-person'
-import { AddSomeone } from './screens/add-someone'
 import { ASK_THEIR_SIDE, TRUSTED_RECOVERY } from './config'
-import { Check } from './screens/check'
-import { Connections } from './screens/connections'
-import { EditPerson } from './screens/edit-person'
-import { FamilyTab, TreeScreen } from './screens/family'
-import { Home } from './screens/home'
-import { LinkExisting } from './screens/link-existing'
-import { LinkEdit, Links } from './screens/links'
-import { SimpleList } from './screens/list'
 import { NotFound } from './screens/not-found'
-import { NotePage } from './screens/note'
-import { PersonPage } from './screens/person'
-import { Removed } from './screens/removed'
-import { Search } from './screens/search'
-import { Welcome } from './screens/welcome'
-import { Me } from './screens/me'
-import { WritingSettings } from './screens/writing-settings'
 import { trackNavigation } from './shell/history'
 import { deviceRecord, status } from './state/family'
 import { saveStatus } from './state/save-status'
@@ -69,6 +52,38 @@ const RecoveryNotice = lazyScreen(() => import('./screens/account/recovery-notic
 const people = () => import('./screens/account/people')
 const helping = () => import('./screens/account/helping')
 const recoverPeople = () => import('./screens/account/recover-people')
+const family = () => import('./screens/family')
+const FamilyTab = lazyScreen(() => family().then((m) => ({ default: m.FamilyTab })))
+const TreeScreen = lazyScreen(() => family().then((m) => ({ default: m.TreeScreen })))
+const Home = lazyScreen(() => import('./screens/home').then((m) => ({ default: m.Home })))
+const PersonPage = lazyScreen(() =>
+  import('./screens/person').then((m) => ({ default: m.PersonPage })),
+)
+const Me = lazyScreen(() => import('./screens/me').then((m) => ({ default: m.Me })))
+const Welcome = lazyScreen(() => import('./screens/welcome').then((m) => ({ default: m.Welcome })))
+const AddUnlinked = lazyScreen(() =>
+  import('./screens/add-person').then((m) => ({ default: m.AddUnlinked })),
+)
+const FirstPerson = lazyScreen(() =>
+  import('./screens/add-person').then((m) => ({ default: m.FirstPerson })),
+)
+const AddSomeone = lazyScreen(() =>
+  import('./screens/add-someone').then((m) => ({ default: m.AddSomeone })),
+)
+const LinkExisting = lazyScreen(() =>
+  import('./screens/link-existing').then((m) => ({ default: m.LinkExisting })),
+)
+const LinkEdit = lazyScreen(() => import('./screens/links').then((m) => ({ default: m.LinkEdit })))
+const Links = lazyScreen(() => import('./screens/links').then((m) => ({ default: m.Links })))
+const SimpleList = lazyScreen(() =>
+  import('./screens/list').then((m) => ({ default: m.SimpleList })),
+)
+const NotePage = lazyScreen(() => import('./screens/note').then((m) => ({ default: m.NotePage })))
+const Removed = lazyScreen(() => import('./screens/removed').then((m) => ({ default: m.Removed })))
+const Search = lazyScreen(() => import('./screens/search').then((m) => ({ default: m.Search })))
+const WritingSettings = lazyScreen(() =>
+  import('./screens/writing-settings').then((m) => ({ default: m.WritingSettings })),
+)
 
 const routes: RouteDefinition[] = [
   // Trusted-relative recovery: not offered unless the build turns it on (config.ts).
@@ -139,9 +154,17 @@ const routes: RouteDefinition[] = [
   { path: '/family/tree/:personId', component: TreeScreen },
   { path: '/family/add', component: AddSomeone },
   { path: '/family/add/new', component: AddUnlinked },
-  { path: '/family/check', component: Check },
+  {
+    path: '/family/check',
+    component: lazyScreen(() => import('./screens/check').then((m) => ({ default: m.Check }))),
+  },
   { path: person, component: PersonPage },
-  { path: `${person}/edit`, component: EditPerson },
+  {
+    path: `${person}/edit`,
+    component: lazyScreen(() =>
+      import('./screens/edit-person').then((m) => ({ default: m.EditPerson })),
+    ),
+  },
   {
     path: `${person}/add-relative`,
     component: lazyScreen(() => addRelative().then((m) => ({ default: m.AddRelativeChooser }))),
@@ -156,7 +179,12 @@ const routes: RouteDefinition[] = [
   { path: `${person}/note`, component: NotePage },
   { path: `${person}/note/:noteId`, component: NotePage },
   { path: '/search', component: Search },
-  { path: '/connections', component: Connections },
+  {
+    path: '/connections',
+    component: lazyScreen(() =>
+      import('./screens/connections').then((m) => ({ default: m.Connections })),
+    ),
+  },
   {
     path: '/connections/finder',
     component: lazyScreen(() => import('./screens/relations/finder')),
