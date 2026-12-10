@@ -211,6 +211,12 @@ export class TreeSync extends DurableObject<Env> {
           'INSERT INTO tree_members (tree_id, account_id, role, added_at) VALUES (?, ?, ?, ?)',
         ).bind(treeId, accountId, member.role, now),
       ),
+      // Only a link's maker can open its answers, so a maker who may no longer change the tree
+      // takes both with them (answers cascade).
+      this.env.DB.prepare(
+        `DELETE FROM form_links WHERE tree_id = ? AND created_by NOT IN
+         (SELECT account_id FROM tree_members WHERE tree_id = ? AND role IN ('owner', 'editor'))`,
+      ).bind(treeId, treeId),
     ])
   }
 

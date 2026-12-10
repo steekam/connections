@@ -625,7 +625,7 @@ CREATE INDEX form_answers_link ON form_answers(link_id);
 - Submitting needs no account. It is limited to 10 tries a minute per address and per token. An unknown, a cancelled and an expired link get the same `NotFound`.
 - A link holds at most 5 answers at a time; a sixth gets `Conflict`. Deleting a collected answer frees its place.
 - The keeper's phone deletes an answer once its suggestion is in the family inbox. Otherwise the answer is kept **30 days from when it was sent**, even if its link has expired, and then deleted.
-- An expired link is deleted once it has no answers. Cancelling deletes the link and its answers at once. Both deletions on age run on the Worker's 30-minute cron.
+- An expired link is deleted once it has no answers. Cancelling deletes the link and its answers at once, and so does removing its maker from the tree or making them a viewer. Both deletions on age run on the Worker's 30-minute cron.
 
 ### 3.2 Durable Object storage (SQLite inside each DO)
 

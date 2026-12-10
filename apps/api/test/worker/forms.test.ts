@@ -20,6 +20,8 @@ import {
   seedTree,
   url,
 } from './helpers'
+import { random } from './soft-client'
+import { commitments, join, newTree, user, wraps, type Tree, type User } from './tree-client'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -398,6 +400,108 @@ describe('cancelling a link', () => {
 
     expect(await collect(keeper)).toHaveLength(1)
     expect((await submit(token, sealed(9))).status).toBe(204)
+  })
+})
+
+describe('a maker who may no longer change the family', () => {
+  /** A removal or demotion, which both come with a new key. */
+  const takeAway = async (owner: User, tree: Tree, maker: User, change: 'removed' | 'viewer') => {
+    const first = await tree.entry(
+      owner,
+      change === 'removed'
+        ? { type: 'member-removed', accountId: maker.accountId }
+        : { type: 'role-changed', accountId: maker.accountId, role: 'viewer', details: false },
+    )
+    tree.entries.push(first)
+    const rotated = await tree.entry(owner, {
+      type: 'key-rotated',
+      epoch: 2,
+      ...commitments,
+      cutoffs: [],
+    })
+    tree.entries.push(rotated)
+    const { body: members } = await owner.phone.call('GET', `/api/trees/${tree.treeId}/members`)
+    const response = await owner.phone.call('POST', `/api/trees/${tree.treeId}/epochs`, {
+      seenSeq: 0,
+      dropped: [],
+      logEntries: [first, rotated].map(b64url),
+      keyWraps: (members as { accountId: string; role: TreeRole }[])
+        .filter((m) => change === 'viewer' || m.accountId !== maker.accountId)
+        .flatMap((m) =>
+          wraps(
+            { accountId: m.accountId } as User,
+            m.accountId !== maker.accountId && m.role !== 'viewer',
+          ),
+        ),
+      sealedKeyrings: { main: b64url(random(80)), details: b64url(random(80)) },
+    })
+    expect(response.status).toBe(204)
+  }
+
+  const askingFamily = async () => {
+    const owner = await user()
+    const tree = await newTree(owner)
+    await join(owner, tree, await user(), 'owner')
+    const maker = await user()
+    await join(owner, tree, maker, 'editor')
+    const other = await user()
+    await join(owner, tree, other, 'editor')
+    const answered = await createLink(maker, tree.treeId)
+    const unanswered = await createLink(maker, tree.treeId)
+    await submit(answered.token, sealed(1))
+    const others = await createLink(other, tree.treeId)
+    await submit(others.token, sealed(2))
+    return { owner, tree, maker, other, links: [answered, unanswered], others }
+  }
+
+  const expectClosed = async (links: { token: Uint8Array }[]) => {
+    for (const { token } of links) expect((await check(token)).status).toBe(404)
+  }
+
+  const answersStored = async (linkId: string) =>
+    (await env.DB.prepare('SELECT 1 FROM form_answers WHERE link_id = ?').bind(linkId).all())
+      .results.length
+
+  test('removed: their links and answers go, and coming back does not restore them', async () => {
+    const { owner, tree, maker, other, links, others } = await askingFamily()
+
+    await takeAway(owner, tree, maker, 'removed')
+
+    await expectClosed(links)
+    expect(await answersStored(links[0]!.id)).toBe(0)
+    expect((await check(others.token)).status).toBe(204)
+    expect((await collect(other)).map((answer) => answer.sealed)).toEqual([sealed(2)])
+
+    await join(owner, tree, maker, 'editor', 2)
+
+    await expectClosed(links)
+    expect(await collect(maker)).toEqual([])
+  })
+
+  test('made a viewer: their links and answers go, and a promotion does not restore them', async () => {
+    const { owner, tree, maker, other, links, others } = await askingFamily()
+
+    await takeAway(owner, tree, maker, 'viewer')
+
+    await expectClosed(links)
+    expect(await answersStored(links[0]!.id)).toBe(0)
+    expect((await check(others.token)).status).toBe(204)
+    expect((await collect(other)).map((answer) => answer.sealed)).toEqual([sealed(2)])
+
+    const promotion = await tree.entry(owner, {
+      type: 'role-changed',
+      accountId: maker.accountId,
+      role: 'editor',
+      details: true,
+    })
+    const promoted = await owner.phone.call('POST', `/api/trees/${tree.treeId}/membership-log`, {
+      logEntry: b64url(promotion),
+      keyWraps: wraps(maker),
+    })
+    expect(promoted.status).toBe(204)
+
+    await expectClosed(links)
+    expect(await collect(maker)).toEqual([])
   })
 })
 

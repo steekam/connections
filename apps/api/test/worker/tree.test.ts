@@ -3,17 +3,10 @@
 import { Writer } from '../../../../packages/crypto/src/codec'
 import { Format, writePrefix } from '../../../../packages/crypto/src/formats'
 import {
-  encodeLogBody,
-  logSigningMessage,
-  type LogEvent,
-} from '../../../../packages/crypto/src/log-wire'
-import {
   CHAIN_START,
   ENVELOPE_KIND_CODES,
-  GENESIS_PREV_HASH,
   envelopeDigest,
   envelopeSigningMessage,
-  logEntryHash,
   parseLogEntry,
   type ChainPosition,
   type Cutoff,
@@ -30,175 +23,22 @@ import { env } from 'cloudflare:workers'
 import { Result } from 'effect'
 import { describe, expect, test } from 'vitest'
 import { makeApp } from '../../src/app'
-import { b64url, newId, url } from './helpers'
+import { b64url, url } from './helpers'
+import { concat, fromB64url, random } from './soft-client'
 import {
-  browser,
-  certificate,
-  concat,
-  fromB64url,
-  passwordLogin,
-  random,
-  signingKey,
-} from './soft-client'
+  approval,
+  commitments,
+  family,
+  invite,
+  join,
+  newTree,
+  redeem,
+  user,
+  wraps,
+  type User,
+} from './tree-client'
 
 const app = makeApp(env)
-
-const user = async () => {
-  const accountId = newId()
-  const deviceId = newId()
-  const identity = await signingKey()
-  const device = await signingKey()
-  const boxPk = random(32)
-  const cert = await certificate(identity, accountId, deviceId, device.publicKey)
-  const phone = browser()
-  const created = await phone.call('POST', '/api/accounts', {
-    id: accountId,
-    signPk: b64url(identity.publicKey),
-    boxPk: b64url(boxPk),
-    keyBundle: b64url(random(120)),
-    device: { id: deviceId, signPk: b64url(device.publicKey), certificate: b64url(cert) },
-    password: passwordLogin(`${accountId}@example.org`),
-  })
-  expect(created.status).toBe(201)
-  return {
-    accountId,
-    deviceId,
-    identity,
-    device,
-    boxPk,
-    cert,
-    phone,
-    chains: new Map<EnvelopeKind, ChainPosition>(),
-  }
-}
-type User = Awaited<ReturnType<typeof user>>
-
-// --- The membership log ------------------------------------------------------------------------
-
-const commitments = {
-  commitment: new Uint8Array(32).fill(1),
-  detailsCommitment: new Uint8Array(32).fill(2),
-}
-
-const subject = (who: User) => ({
-  accountId: who.accountId,
-  signPublicKey: who.identity.publicKey,
-  boxPublicKey: who.boxPk,
-})
-
-const wraps = (who: User, details = true) =>
-  (details ? ['main', 'details'] : ['main']).map((scope) => ({
-    recipientKind: 'account',
-    recipientId: who.accountId,
-    scope,
-    wrappedKey: b64url(random(80)),
-  }))
-
-const newTree = async (owner: User) => {
-  const treeId = newId()
-  const entries: Uint8Array[] = []
-  const entry = async (signer: User, event: LogEvent): Promise<Uint8Array> => {
-    const last = entries.at(-1)
-    const body = encodeLogBody({
-      treeId,
-      seq: entries.length,
-      prevHash: last ? await logEntryHash(last) : GENESIS_PREV_HASH,
-      at: Date.now(),
-      certificate: signer.cert,
-      event,
-    })
-    return concat(body, await signer.device.sign(logSigningMessage(body)))
-  }
-  const genesis = await entry(owner, { type: 'tree-created', ...subject(owner), ...commitments })
-  const created = await owner.phone.call('POST', '/api/trees', {
-    id: treeId,
-    keyWraps: wraps(owner),
-    logEntry: b64url(genesis),
-  })
-  expect(created.status).toBe(201)
-  entries.push(genesis)
-  return { treeId, entries, entry }
-}
-type Tree = Awaited<ReturnType<typeof newTree>>
-
-// --- Invites -----------------------------------------------------------------------------------
-
-const invite = async (
-  owner: User,
-  tree: Tree,
-  role: string,
-  expiresAt = Date.now() + 86_400_000,
-) => {
-  const id = newId()
-  const proof = random(32)
-  const proofHash = new Uint8Array(await crypto.subtle.digest('SHA-256', proof))
-  const response = await owner.phone.call('POST', '/api/invites', {
-    id,
-    targetKind: 'tree',
-    targetId: tree.treeId,
-    role,
-    proofHash: b64url(proofHash),
-    sealedPayload: b64url(random(200)),
-    mode: 'join',
-    expiresAt,
-  })
-  return { id, proof: b64url(proof), status: response.status }
-}
-
-const redeem = (who: User, made: { id: string; proof: string }) =>
-  who.phone.call('POST', `/api/invites/${made.id}/redemptions`, {
-    proof: made.proof,
-    bindingMac: b64url(random(32)),
-  })
-
-const approval = async (
-  owner: User,
-  tree: Tree,
-  who: User,
-  role: 'owner' | 'editor' | 'viewer',
-) => {
-  const details = role !== 'viewer'
-  const logEntry = await tree.entry(owner, {
-    type: 'member-added',
-    ...subject(who),
-    ...commitments,
-    role,
-    details,
-    epoch: 1,
-  })
-  return {
-    logEntry,
-    body: { decision: 'approved', logEntry: b64url(logEntry), keyWraps: wraps(who, details) },
-  }
-}
-
-const join = async (owner: User, tree: Tree, who: User, role: 'owner' | 'editor' | 'viewer') => {
-  const made = await invite(owner, tree, role)
-  expect(made.status).toBe(201)
-  expect((await redeem(who, made)).body).toEqual({ status: 'pending' })
-  const { logEntry, body } = await approval(owner, tree, who, role)
-  const decided = await owner.phone.call(
-    'POST',
-    `/api/invites/${made.id}/redemptions/${who.accountId}`,
-    body,
-  )
-  expect(decided.status).toBe(204)
-  tree.entries.push(logEntry)
-  return made
-}
-
-/** An owner, a second owner, and an editor and a viewer without details access. */
-const family = async () => {
-  const owner = await user()
-  const tree = await newTree(owner)
-  const second = await user()
-  await join(owner, tree, second, 'owner')
-  const editor = await user()
-  await join(owner, tree, editor, 'editor')
-  const viewer = await user()
-  await join(owner, tree, viewer, 'viewer')
-  return { owner, second, editor, viewer, tree }
-}
 
 // --- Sockets and envelopes ----------------------------------------------------------------------
 

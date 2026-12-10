@@ -149,7 +149,7 @@ A keeper sends a link about one person; a relative with no account answers it in
 
 **The server never learns:** which person the link is about, the first name in the link, the link's keys, the relative's name, or anything else in an answer. It never writes to the tree.
 
-**Kept for:** an answer is deleted once the keeper's phone has its suggestion in the family inbox, and otherwise 30 days after it was sent, even if its link has expired. Cancelling a link deletes it and its answers at once.
+**Kept for:** an answer is deleted once the keeper's phone has its suggestion in the family inbox, and otherwise 30 days after it was sent, even if its link has expired. Cancelling a link deletes it and its answers at once, as does removing its maker from the family or making them a viewer.
 
 | Threat | Mitigation | Not covered |
 |---|---|---|
