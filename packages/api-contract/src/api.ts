@@ -708,9 +708,8 @@ export class TreesApi extends HttpApiGroup.make('trees')
       ),
       error: [NotFound, NotImplemented],
     }),
-    // For owners: who used a link to this tree and waits, whoever made the link. The keys count for
-    // nothing until the safety code the newcomer reads out is typed in, and `role` is the server's
-    // word, so it is shown before anyone is let in.
+    // For owners: who used a link to this tree and waits, whoever made the link. None of it counts
+    // until it agrees with the invite record in the tree's inbox (crypto-design §7).
     HttpApiEndpoint.get('newcomers', '/:treeId/newcomers', {
       params: { treeId: TreeId },
       success: Schema.Array(
@@ -720,6 +719,8 @@ export class TreesApi extends HttpApiGroup.make('trees')
           signPk: PublicKey,
           boxPk: PublicKey,
           role: TreeRole,
+          /** Null from an app too old to sign. */
+          signature: Schema.NullOr(Signature),
         }),
       ),
       error: [Forbidden, NotFound, NotImplemented],
@@ -834,7 +835,12 @@ export class InvitesApi extends HttpApiGroup.make('invites')
     }).middleware(AuthRateLimit),
     HttpApiEndpoint.post('redeem', '/:inviteId/redemptions', {
       params: { inviteId: InviteId },
-      payload: Schema.Struct({ proof: Digest, bindingMac: Digest }),
+      payload: Schema.Struct({
+        proof: Digest,
+        bindingMac: Digest,
+        /** `signRedemption` in @tawi/crypto. Older apps leave it out. */
+        signature: Schema.optionalKey(Signature),
+      }),
       success: Created(
         Schema.Struct({ status: Schema.Literals(['pending', 'approved', 'declined']) }),
       ),

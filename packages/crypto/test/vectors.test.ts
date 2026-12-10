@@ -39,10 +39,13 @@ import {
 import {
   createInvite,
   inviteBindingMac,
+  inviteSignPublicKey,
   openInvitePayload,
   parseInviteFragment,
+  signRedemption,
   unlockInvite,
 } from '../src/invite'
+import { isSignedRedemption } from '../src/invite-signature'
 import {
   generateRecoveryKit,
   recoveryKitFromQrText,
@@ -316,6 +319,8 @@ async function build() {
           proofHash: hex(join.proofHash),
           sealedPayload: hex(join.sealedPayload),
           bindingMac: hex(inviteBindingMac(join.keys, invitee)),
+          signPublicKey: hex(inviteSignPublicKey(join.keys)),
+          redemptionSignature: hex(signRedemption(join.keys, invitee)),
         },
         view: {
           fragment: view.fragment,
@@ -693,6 +698,13 @@ describe('committed bytes still decode', () => {
       const keys = await unlockInvite(parseInviteFragment(invite.fragment))
       expect(openInvitePayload(keys, unhex(invite.sealedPayload)).inviterName).toBe('Wanjiru')
     }
+    const { join } = v.invites
+    const signed = {
+      inviteId: 'invite-join',
+      invitePublicKey: unhex(join.signPublicKey),
+      signature: unhex(join.redemptionSignature),
+    }
+    expect(isSignedRedemption(built.handles.invitee, signed)).toBe(true)
     const spoken = v.invites.spokenCode
     const keys = await unlockInvite(parseInviteFragment(spoken.fragment), spoken.spokenCode)
     expect(openInvitePayload(keys, unhex(spoken.sealedPayload)).role).toBe('viewer')

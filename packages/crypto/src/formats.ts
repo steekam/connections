@@ -63,6 +63,7 @@ export const KdfContext = {
   inviteLink: 'invlink_',
   inviteProof: 'invproof',
   inviteBind: 'invbind_',
+  inviteSign: 'invsign_',
 } as const
 
 // Ed25519 signatures always cover `tawi:<purpose>:v1` || 0x00 || payload, so a signature made for
@@ -86,6 +87,8 @@ export const ReservedSignPurpose = {
   // Signed with the trustee's identity key, and with the owner's.
   recoveryApproval: 'recovery-approval',
   recoveryOwnerApproval: 'recovery-owner-ok',
+  // Signed with the key an invite link gives.
+  inviteRedemption: 'invite-redemption',
 } as const
 
 // Labels for BLAKE2b and MAC inputs, same shape as signing messages.

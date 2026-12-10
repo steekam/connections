@@ -5,10 +5,13 @@ import { reveal } from '../src/handles'
 import { generateIdentity, safetyCode } from '../src/identity'
 import {
   type CreateInviteOptions,
+  type CreatedInvite,
   createInvite,
   inviteBindingMac,
+  inviteSignPublicKey,
   openInvitePayload,
   parseInviteFragment,
+  signRedemption,
   unlockInvite,
   verifyInviteBinding,
 } from '../src/invite'
@@ -132,15 +135,56 @@ describe('join mode', () => {
 })
 
 describe('a newcomer let in by the code they read out', () => {
+  let created: CreatedInvite
+  beforeAll(async () => {
+    created = await createInvite(options())
+  })
+  /** What another owner has: the key from the invite record, and the signature from the server. */
+  const signedBy = (who: ReturnType<typeof invitee>, keys = created.keys) => ({
+    inviteId: created.keys.inviteId,
+    invitePublicKey: inviteSignPublicKey(created.keys),
+    signature: signRedemption(keys, who),
+  })
+
+  test('holds the link: no other key, account, invite or link passes', async () => {
+    const newcomer = invitee()
+    const attacker = invitee()
+    const heard = safetyCode(newcomer.signPublicKey, newcomer.boxPublicKey)
+    const refused = (who = newcomer, signed = signedBy(newcomer)) =>
+      errorCode(() => verifyNewcomerCode(who, 'tree-1', signed, heard))
+    // Signed on the newcomer's own phone, from the link alone.
+    const keys = await redeem(created.fragment)
+    expect(refused(newcomer, signedBy(newcomer, keys))).toBe('accepted')
+
+    expect(refused({ ...newcomer, accountId: 'account-3' })).toBe('bad-signature')
+    expect(refused({ ...newcomer, signPublicKey: attacker.signPublicKey })).toBe('bad-signature')
+    expect(refused({ ...newcomer, boxPublicKey: attacker.boxPublicKey })).toBe('bad-signature')
+    const other = await createInvite(options())
+    expect(refused(newcomer, signedBy(newcomer, other.keys))).toBe('bad-signature')
+    expect(refused(newcomer, { ...signedBy(newcomer), inviteId: 'invite-2' })).toBe('bad-signature')
+    const { signature } = signedBy(newcomer)
+    for (let bit = 0; bit < signature.length * 8; bit++) {
+      const tampered = { ...signedBy(newcomer), signature: flipBit(signature, bit) }
+      expect(refused(newcomer, tampered)).toBe('bad-signature')
+    }
+  })
+
+  test('needs the spoken code too, when the invite has one', async () => {
+    const spoken = await createInvite(options({ withSpokenCode: true }))
+    const wrong = spoken.spokenCode === '000000' ? '000001' : '000000'
+    const guessed = await redeem(spoken.fragment, wrong)
+    expect(inviteSignPublicKey(guessed)).not.toEqual(inviteSignPublicKey(spoken.keys))
+  })
+
   test('is the holder of those keys, in that tree only', () => {
     const newcomer = invitee()
     const heard = safetyCode(newcomer.signPublicKey, newcomer.boxPublicKey)
     for (const typed of [heard, heard.replaceAll(' ', ''), ` ${heard.replaceAll(' ', '  ')} `]) {
-      const identity = verifyNewcomerCode(newcomer, 'tree-1', typed)
+      const identity = verifyNewcomerCode(newcomer, 'tree-1', signedBy(newcomer), typed)
       expect(identity.accountId).toBe('account-2')
       expect(identity.sameKeys(newcomer)).toBe(true)
     }
-    const identity = verifyNewcomerCode(newcomer, 'tree-1', heard)
+    const identity = verifyNewcomerCode(newcomer, 'tree-1', signedBy(newcomer), heard)
     expect(errorCode(() => wrapTreeKey(generateTreeKey('tree-2'), identity))).toBe('wrong-context')
   })
 
@@ -148,7 +192,7 @@ describe('a newcomer let in by the code they read out', () => {
     const newcomer = invitee()
     const heard = safetyCode(newcomer.signPublicKey, newcomer.boxPublicKey).replaceAll(' ', '')
     const refused = (typed: string) =>
-      errorCode(() => verifyNewcomerCode(newcomer, 'tree-1', typed))
+      errorCode(() => verifyNewcomerCode(newcomer, 'tree-1', signedBy(newcomer), typed))
     for (let i = 0; i < heard.length; i++) {
       const wrong = (Number(heard[i]) + 1) % 10
       expect(refused(heard.slice(0, i) + wrong + heard.slice(i + 1))).toBe('mismatch')
@@ -167,14 +211,16 @@ describe('a newcomer let in by the code they read out', () => {
       { ...newcomer, boxPublicKey: attacker.boxPublicKey },
       { ...attacker, accountId: newcomer.accountId },
     ]) {
-      expect(errorCode(() => verifyNewcomerCode(swapped, 'tree-1', heard))).toBe('mismatch')
+      // Even one who holds the link, and so can sign them.
+      const signed = signedBy(swapped)
+      expect(errorCode(() => verifyNewcomerCode(swapped, 'tree-1', signed, heard))).toBe('mismatch')
     }
   })
 
   test('typing the code again does not make it a confirmed identity', () => {
     const newcomer = invitee()
     const heard = safetyCode(newcomer.signPublicKey, newcomer.boxPublicKey)
-    const admitted = verifyNewcomerCode(newcomer, 'tree-1', heard)
+    const admitted = verifyNewcomerCode(newcomer, 'tree-1', signedBy(newcomer), heard)
     expect(errorCode(() => confirmSafetyCode(admitted, heard))).toBe('unconfirmed-identity')
   })
 })

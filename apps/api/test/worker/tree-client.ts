@@ -117,10 +117,11 @@ export const invite = async (
   return { id, proof: b64url(proof), status: response.status }
 }
 
-export const redeem = (who: User, made: { id: string; proof: string }) =>
+export const redeem = (who: User, made: { id: string; proof: string }, signature?: string) =>
   who.phone.call('POST', `/api/invites/${made.id}/redemptions`, {
     proof: made.proof,
     bindingMac: b64url(random(32)),
+    ...(signature ? { signature } : {}),
   })
 
 export const approval = async (

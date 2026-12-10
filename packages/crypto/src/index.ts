@@ -258,15 +258,18 @@ export {
   type InviteMode,
   type InvitePayload,
   type InviteRole,
-  type InviteeKeys,
   createInvite,
   inviteBindingMac,
   inviteProofHash,
+  inviteSignPublicKey,
   openInvitePayload,
   parseInviteFragment,
+  signRedemption,
   unlockInvite,
   verifyInviteBinding,
 } from './invite'
+
+export { type InviteeKeys, type SignedRedemption, isSignedRedemption } from './invite-signature'
 
 export {
   type InviteAttestation,

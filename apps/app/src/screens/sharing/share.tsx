@@ -28,6 +28,7 @@ import {
   type Member,
 } from '../../sharing/live'
 import type { PendingInvite } from '../../data/tree-repo'
+import type { InviteRecord } from '../../sharing/invite-record'
 import { Button } from '../../ui/button'
 import { ChoiceGroup } from '../../ui/choice-group'
 import { SettingSwitch } from '../../ui/switch'
@@ -123,8 +124,22 @@ const Waiting = (props: { newcomer: Newcomer; done: () => void }) => {
   )
 }
 
+/** Someone waiting on a link from another phone, who cannot be let in from this one. */
+const Unknown = () => (
+  <section class="notice" aria-label="Someone wants to join">
+    <h2>Someone wants to join</h2>
+    <p>
+      This phone cannot tell who they are. Only the phone that made their invite can let them in.
+    </p>
+  </section>
+)
+
 /** Someone waiting on another phone's link: the code they read out is typed here, never shown. */
-const WaitingOnOthers = (props: { newcomer: OthersNewcomer; done: () => void }) => {
+const WaitingOnOthers = (props: {
+  newcomer: OthersNewcomer
+  invited: InviteRecord
+  done: () => void
+}) => {
   const [heard, setHeard] = createSignal('')
   const task = useTask(explainSharing)
   const letIn = (event: Event) => {
@@ -136,17 +151,17 @@ const WaitingOnOthers = (props: { newcomer: OthersNewcomer; done: () => void }) 
   }
 
   return (
-    <section class="notice" aria-label="Someone wants to join">
-      <h2>Someone wants to join</h2>
+    <section class="notice" aria-label={`${props.invited.name} wants to join`}>
+      <h2>{props.invited.name} wants to join</h2>
       <p>
-        They used an invite made on another phone. First ask the keeper who invited them who it is.
-        Then call that person on a number you already know, and ask them to read the safety numbers
-        on their phone. If you cannot tell who it is, do not let them in.
+        An invite for {props.invited.name} was used. Call {props.invited.name} on a number you
+        already know, and ask them to read the safety numbers on their phone. If it was not them, do
+        not let them in.
       </p>
       <p>
-        What they may do: <strong>{roleWords[props.newcomer.role]}</strong>
+        What they may do: <strong>{roleWords[props.invited.role]}</strong>
       </p>
-      <Show when={props.newcomer.role === 'owner'}>
+      <Show when={props.invited.role === 'owner'}>
         <p class="warning-text">A keeper can take anyone out, you too.</p>
       </Show>
       <form class="task-form" novalidate onSubmit={letIn}>
@@ -307,7 +322,7 @@ const Sharing = () => {
   const needsSecondKeeper = () => members().filter((m) => m.role === 'owner').length < 2
   const invites = () => (deviceRecord()?.invites ?? []).filter((i) => i.expiresAt > Date.now())
 
-  const keyOf = (n: OthersNewcomer) => [n.inviteId, n.keys.accountId, n.role].join('/')
+  const keyOf = (n: OthersNewcomer) => [n.inviteId, n.keys.accountId, n.invited?.name].join('/')
   const lookForOthers = async () => {
     if (myRole() !== 'owner') return
     try {
@@ -369,7 +384,17 @@ const Sharing = () => {
           {(newcomer) => <Waiting newcomer={newcomer} done={() => void look()} />}
         </For>
         <For each={others()}>
-          {(newcomer) => <WaitingOnOthers newcomer={newcomer} done={() => void lookForOthers()} />}
+          {(newcomer) =>
+            newcomer.invited ? (
+              <WaitingOnOthers
+                newcomer={newcomer}
+                invited={newcomer.invited}
+                done={() => void lookForOthers()}
+              />
+            ) : (
+              <Unknown />
+            )
+          }
         </For>
         <For each={invites()}>{(pending) => <Invitation invite={pending} />}</For>
         <Show when={members().length > 0}>

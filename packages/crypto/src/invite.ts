@@ -7,6 +7,7 @@ import { fail } from './errors'
 import { Format, KdfContext, label, readPrefix, writePrefix } from './formats'
 import { INTERNAL, SecretHandle, reveal } from './handles'
 import type { Identity } from './identity'
+import { type InviteeKeys, inviteeFields, redemptionMessage } from './invite-signature'
 import type { LogHead } from './membership'
 import { padToBucket, unpadBucket } from './padding'
 import {
@@ -19,6 +20,8 @@ import {
   kdf,
   mac,
   sha256,
+  signDetached,
+  signKeyPairFromSeed,
   verifyMac,
   zero,
 } from './primitives'
@@ -79,8 +82,9 @@ export class InviteKeys extends SecretHandle {
     proof: Uint8Array,
     linkKey: Uint8Array,
     bindKey: Uint8Array,
+    signSeed: Uint8Array,
   ) {
-    super(token, [linkKey, bindKey, proof])
+    super(token, [linkKey, bindKey, proof, signSeed])
     this.#proof = proof
   }
 
@@ -139,6 +143,7 @@ export async function unlockInvite(link: InviteLink, spokenCode?: string): Promi
     kdf(effective, 2, KdfContext.inviteProof),
     kdf(effective, 1, KdfContext.inviteLink),
     kdf(effective, 3, KdfContext.inviteBind),
+    kdf(effective, 4, KdfContext.inviteSign),
   )
   zero(secret, effective)
   return keys
@@ -345,27 +350,28 @@ export function openInvitePayload(keys: InviteKeys, sealedPayload: Uint8Array): 
   }
 }
 
-export interface InviteeKeys {
-  accountId: string
-  signPublicKey: Uint8Array
-  boxPublicKey: Uint8Array
-}
-
 function bindingMessage(inviteId: string, invitee: InviteeKeys): Uint8Array {
-  assertBytes(invitee.signPublicKey, PUBLIC_KEY_BYTES, 'signPublicKey')
-  assertBytes(invitee.boxPublicKey, PUBLIC_KEY_BYTES, 'boxPublicKey')
-  return new Writer()
-    .raw(label('invite-binding'))
-    .id(inviteId, 'inviteId')
-    .id(invitee.accountId, 'accountId')
-    .fixed(invitee.signPublicKey, PUBLIC_KEY_BYTES)
-    .fixed(invitee.boxPublicKey, PUBLIC_KEY_BYTES)
-    .finish()
+  return inviteeFields(new Writer().raw(label('invite-binding')), inviteId, invitee).finish()
 }
 
 // Invitee: MAC over their own public keys, posted with the redemption.
 export function inviteBindingMac(keys: InviteKeys, invitee: InviteeKeys): Uint8Array {
   return mac(bindingMessage(keys.inviteId, invitee), reveal(keys, 1))
+}
+
+// Inviter: posted in the invite record, for the tree's other owners.
+export function inviteSignPublicKey(keys: InviteKeys): Uint8Array {
+  const { publicKey, secretKey } = signKeyPairFromSeed(reveal(keys, 3))
+  zero(secretKey)
+  return publicKey
+}
+
+// Invitee: posted with the redemption, for the owners who do not hold the link.
+export function signRedemption(keys: InviteKeys, invitee: InviteeKeys): Uint8Array {
+  const { secretKey } = signKeyPairFromSeed(reveal(keys, 3))
+  const signature = signDetached(redemptionMessage(keys.inviteId, invitee), secretKey)
+  zero(secretKey)
+  return signature
 }
 
 // Inviter: a server that swapped the invitee's keys cannot produce a valid MAC. The result is the

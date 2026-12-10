@@ -54,6 +54,8 @@ export type InboxEntry = {
   details: boolean
   accountId: string
   body: Uint8Array
+  /** What it was signed with, to check that it still speaks for the account. Older rows lack it. */
+  signed?: { epoch: number; deviceId: string; devicePublicKey: Uint8Array }
 }
 
 export type ChainState = { counter: number; hash: Uint8Array }

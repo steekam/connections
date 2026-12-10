@@ -386,7 +386,8 @@ describe('invites', () => {
     const { owner, second, editor, viewer, tree } = await family()
     const made = await invite(owner, tree, 'viewer')
     const guest = await user()
-    await redeem(guest, made)
+    const signature = b64url(random(64))
+    await redeem(guest, made, signature)
     const path = `/api/trees/${tree.treeId}/newcomers`
     const row = {
       inviteId: made.id,
@@ -394,6 +395,7 @@ describe('invites', () => {
       signPk: b64url(guest.identity.publicKey),
       boxPk: b64url(guest.boxPk),
       role: 'viewer',
+      signature,
     }
     for (const one of [owner, second]) {
       expect((await one.phone.call('GET', path)).body).toEqual([row])
@@ -411,6 +413,12 @@ describe('invites', () => {
     ).toEqual([])
     await owner.phone.call('DELETE', `/api/invites/${made.id}`)
     expect((await second.phone.call('GET', path)).body).toEqual([])
+
+    // From an app too old to sign.
+    await redeem(await user(), await invite(owner, tree, 'editor'))
+    expect((await second.phone.call('GET', path)).body).toMatchObject([
+      { role: 'editor', signature: null },
+    ])
   })
 
   test('a late decline does not overwrite an approval', async () => {

@@ -5,15 +5,19 @@ import {
   createLogEntry,
   init,
   inviteBindingMac,
+  inviteSignPublicKey,
   openInvitePayload,
   parseInviteFragment,
   planRotation,
   safetyCode,
+  signRedemption,
   unlockInvite,
   verifyInviteBinding,
   verifyNewcomerCode,
   wrapTreeKey,
+  type InviteeKeys,
   type LinkedTree,
+  type MembershipView,
   type VerifiedIdentity,
 } from '@tawi/crypto'
 import type { StreamName } from '@tawi/crypto/wire'
@@ -27,6 +31,7 @@ import {
   saveMembership,
 } from '../data/membership'
 import { action } from '../support/telemetry'
+import { encodeRecord } from '../data/sync-codec'
 import type { PendingInvite, PendingJoin } from '../data/tree-repo'
 import {
   currentDevice,
@@ -37,7 +42,16 @@ import {
   saved,
   updateDevice,
 } from '../state/family'
-import { caughtUp, engine, fetchMembership, setMemberName, startSync, stopSync } from './live'
+import { inviteOf, type InviteClosed, type InviteRecord, type Redemption } from './invite-record'
+import {
+  caughtUp,
+  engine,
+  fetchMembership,
+  members,
+  setMemberName,
+  startSync,
+  stopSync,
+} from './live'
 
 export type Role = PendingInvite['role']
 
@@ -104,6 +118,38 @@ const upload = async (): Promise<void> => {
   await startSync()
 }
 
+/** How long a link waits for the other owners' phones to be able to learn of it. */
+const SEND_MS = 60_000
+
+/**
+ * Posts to the other owners, and resolves once the server has it. Under the details key, which
+ * every owner holds: those who may only look are not told who was invited.
+ */
+const tellOwners = async (record: InviteRecord): Promise<void> => {
+  const body = encodeRecord(record)
+  await (await engine()).replica.sendInbox(body, true)
+  const until = Date.now() + SEND_MS
+  for (;;) {
+    // Asked for each time: a replica that closes leaves its outbox to the next one.
+    const { replica } = await engine()
+    const waits = replica
+      .outbox()
+      .some(
+        (entry) =>
+          entry.kind === 'details-inbox' && entry.body.every((byte, i) => byte === body[i]),
+      )
+    if (!waits) return
+    if (Date.now() > until) throw new Error('sync-timeout')
+    await new Promise((resolve) => setTimeout(resolve, 250))
+  }
+}
+
+/** The other owners' phones stop offering whoever used this invite. Sent when there is internet. */
+const closeInvite = async (inviteId: string): Promise<void> => {
+  const closed: InviteClosed = { type: 'invite-closed', inviteId }
+  await (await engine()).replica.sendInbox(encodeRecord(closed), true)
+}
+
 export type Invitation = { link: string; spokenCode?: string }
 
 export const invitationOf = (invite: PendingInvite): Invitation => ({
@@ -151,6 +197,16 @@ export const invite = async (input: {
       },
     }),
   )
+  const record: InviteRecord = {
+    type: 'invite',
+    inviteId: id,
+    role: input.role,
+    name: input.name,
+    expiresAt,
+    publicKey: inviteSignPublicKey(created.keys),
+  }
+  created.keys.dispose()
+  await tellOwners(record)
   const pending: PendingInvite = {
     id,
     fragment: created.fragment,
@@ -169,6 +225,7 @@ const forget = (id: string): void =>
 export const cancelInvite = async (id: string): Promise<void> => {
   await ensureSession()
   await api((c) => c.invites.revoke({ params: { inviteId: apiInvite(id) } }))
+  await closeInvite(id)
   forget(id)
 }
 
@@ -192,6 +249,8 @@ export const newcomers = async (): Promise<Newcomer[]> => {
     if (redemptions.length === 0) continue
     const keys = await unlockInvite(parseInviteFragment(entry.fragment), entry.spokenCode)
     for (const redemption of redemptions) {
+      // Let in through another invite, say.
+      if (members().some((member) => member.accountId === redemption.accountId)) continue
       const invitee = {
         accountId: redemption.accountId,
         signPublicKey: redemption.signPk,
@@ -215,36 +274,48 @@ export const newcomers = async (): Promise<Newcomer[]> => {
 }
 
 /**
- * Someone waiting on a link that another phone made. This phone cannot check their keys itself, so
- * `keys` are only what the server says until the owner types the code they read out.
+ * Someone waiting on a link that another phone made. `invited` is the owner's own record of that
+ * invite; without it this phone cannot tell who they are and must not let them in.
  */
-export type OthersNewcomer = {
-  inviteId: string
-  role: Role
-  keys: { accountId: string; signPublicKey: Uint8Array; boxPublicKey: Uint8Array }
-}
+export type OthersNewcomer = Redemption & { invited: InviteRecord | undefined }
 
 export const othersNewcomers = async (): Promise<OthersNewcomer[]> => {
   const { treeId, shared, invites = [] } = deviceRecord()!
   if (!treeId || !shared) return []
+  await init()
   await ensureSession()
   const waiting = await api((c) => c.trees.newcomers({ params: { treeId: apiTree(treeId) } }))
   // This phone's own links are checked with the link secret, and only with it (`newcomers`).
   const mine = new Set(invites.map((i) => i.id))
-  return waiting
-    .filter((row) => !mine.has(row.inviteId))
-    .map((row) => ({
-      inviteId: row.inviteId,
-      role: row.role,
-      keys: { accountId: row.accountId, signPublicKey: row.signPk, boxPublicKey: row.boxPk },
-    }))
+  const rows = waiting.filter((row) => !mine.has(row.inviteId))
+  if (rows.length === 0) return []
+  const { replica, membership } = await engine()
+  const { view } = membership.current()
+  return rows.flatMap(({ inviteId, accountId, signPk, boxPk, role, signature }) => {
+    const keys = { accountId, signPublicKey: signPk, boxPublicKey: boxPk }
+    if (isMember(view, keys)) return []
+    const redemption = { inviteId, role, keys, signature }
+    return [{ ...redemption, invited: inviteOf(redemption, replica.inbox(), view) }]
+  })
 }
 
 /** Lets them in if `heard`, the code they read out, is the one for their keys. Throws if not. */
 export const approveByCode = async (newcomer: OthersNewcomer, heard: string): Promise<void> => {
   await init()
-  const identity = verifyNewcomerCode(newcomer.keys, deviceRecord()!.treeId!, heard)
-  await admit(newcomer.inviteId, newcomer.role, identity)
+  await ensureSession()
+  const { replica, membership } = await engine()
+  // Checked again: the invite may have been cancelled since the card appeared.
+  const { view } = await membership.refresh()
+  const invited = inviteOf(newcomer, replica.inbox(), view)
+  if (!invited) throw new Error('not-invited')
+  const signed = {
+    inviteId: invited.inviteId,
+    invitePublicKey: invited.publicKey,
+    signature: newcomer.signature!,
+  }
+  const identity = verifyNewcomerCode(newcomer.keys, view.treeId, signed, heard)
+  await admit(invited.inviteId, invited.role, identity)
+  setMemberName(identity.accountId, invited.name)
 }
 
 export const approve = async ({ invite: entry, identity }: Newcomer): Promise<void> => {
@@ -253,16 +324,19 @@ export const approve = async ({ invite: entry, identity }: Newcomer): Promise<vo
   forget(entry.id)
 }
 
+/** The same keys under a second account would go on reading after the person is removed. */
+const isMember = (view: MembershipView, keys: InviteeKeys): boolean =>
+  view
+    .members()
+    .some((member) => member.accountId === keys.accountId || member.identity.sameKeys(keys))
+
 const admit = async (inviteId: string, role: Role, identity: VerifiedIdentity): Promise<void> => {
   await ensureSession()
   const { membership } = await engine()
   const me = signer()
   const details = role !== 'viewer'
   const { view, keys, detailsKeys } = await membership.refresh()
-  // The same keys under a second account would go on reading after the person is removed.
-  if (view.members().some((member) => member.identity.sameKeys(identity))) {
-    throw new Error('already-a-member')
-  }
+  if (isMember(view, identity)) throw new Error('already-a-member')
   const logEntry = createLogEntry({
     treeId: view.treeId,
     after: view.head,
@@ -299,10 +373,13 @@ const admit = async (inviteId: string, role: Role, identity: VerifiedIdentity): 
     }),
   )
   await membership.refresh()
+  // They are in already, whatever becomes of this.
+  await closeInvite(inviteId).catch((error: unknown) => console.warn(error))
 }
 
 export const decline = async ({ invite: entry, identity }: Newcomer): Promise<void> => {
   await ensureSession()
+  await closeInvite(entry.id)
   await api((c) =>
     c.invites.decide({
       params: { inviteId: apiInvite(entry.id), accountId: apiAccount(identity.accountId) },
@@ -417,16 +494,18 @@ export const askToJoin = async (join: PendingJoin): Promise<'pending' | 'decline
   const keys = await unlockInvite(link, join.spokenCode)
   const me = signer()
   const identity = myIdentity()
+  const invitee = {
+    accountId: me.accountId,
+    signPublicKey: identity.signPublicKey,
+    boxPublicKey: identity.boxPublicKey,
+  }
   const { status } = await api((c) =>
     c.invites.redeem({
       params: { inviteId: apiInvite(link.inviteId) },
       payload: {
         proof: keys.proof,
-        bindingMac: inviteBindingMac(keys, {
-          accountId: me.accountId,
-          signPublicKey: identity.signPublicKey,
-          boxPublicKey: identity.boxPublicKey,
-        }),
+        bindingMac: inviteBindingMac(keys, invitee),
+        signature: signRedemption(keys, invitee),
       },
     }),
   )

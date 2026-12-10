@@ -178,10 +178,16 @@ export const InvitesHandlers = HttpApiBuilder.group(Api, 'invites', (handlers) =
           if (taken.meta.changes !== 1) return yield* new Conflict()
           yield* Effect.promise(() =>
             env.DB.prepare(
-              `INSERT INTO invite_redemptions (invite_id, account_id, binding_mac, status, created_at)
-               VALUES (?, ?, ?, 'pending', ?)`,
+              `INSERT INTO invite_redemptions (invite_id, account_id, binding_mac, signature, status, created_at)
+               VALUES (?, ?, ?, ?, 'pending', ?)`,
             )
-              .bind(params.inviteId, accountId, payload.bindingMac, Date.now())
+              .bind(
+                params.inviteId,
+                accountId,
+                payload.bindingMac,
+                payload.signature ?? null,
+                Date.now(),
+              )
               .run(),
           )
           return { status: 'pending' as const }

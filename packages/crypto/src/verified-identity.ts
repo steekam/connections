@@ -18,6 +18,7 @@ import {
 import { fail } from './errors'
 import { INTERNAL } from './handles'
 import { type PublicIdentity, identityFingerprint, safetyCode } from './identity'
+import { type SignedRedemption, isSignedRedemption } from './invite-signature'
 import { PUBLIC_KEY_BYTES, equalBytes } from './primitives'
 import { IDENTITY_CHECK_PREFIX, IDENTITY_QR_PREFIX, qrPayload } from './qr'
 import { checkRecoveryWords } from './recovery-kit'
@@ -28,8 +29,8 @@ export type IdentitySource =
   | 'invite'
   | 'qr'
   | 'safety-code'
-  // A newcomer's keys from the server, checked by the code they read out. The account id is the
-  // server's word, so this does not count as a confirmed identity.
+  // A newcomer's keys from the server, checked by the code they read out. The account id is only
+  // the word of whoever held the link, so this does not count as a confirmed identity.
   | 'newcomer-code'
   // The account's own new keys, while it records them.
   | 'own'
@@ -96,7 +97,7 @@ function assertHeard(keys: PublicIdentity, heard: string): void {
 // their own profile and this one is typed in. There is no "they match" button to tap.
 export function confirmSafetyCode(identity: VerifiedIdentity, heard: string): VerifiedIdentity {
   assertVerified(identity)
-  // Its account id is still the server's word, which typing the code again does not change.
+  // The code says nothing about its account id, so typing it again changes nothing.
   if (identity.source === 'newcomer-code') fail('unconfirmed-identity')
   assertHeard(identity, heard)
   return new VerifiedIdentity(
@@ -109,13 +110,16 @@ export function confirmSafetyCode(identity: VerifiedIdentity, heard: string): Ve
 }
 
 // For an owner without the link secret, who cannot check the newcomer's binding MAC: the keys come
-// from the server and count only if they give the code the newcomer reads out. Never show that
-// owner the code of the server's keys; they type what they hear.
+// from the server and count only if the holder of the invite's link signed them and they give the
+// code the newcomer reads out. Never show that owner the code of the server's keys; they type what
+// they hear.
 export function verifyNewcomerCode(
   newcomer: { accountId: string } & PublicIdentity,
   treeId: string,
+  signed: SignedRedemption,
   heard: string,
 ): VerifiedIdentity {
+  if (!isSignedRedemption(newcomer, signed)) fail('bad-signature', 'invite redemption')
   assertHeard(newcomer, heard)
   return new VerifiedIdentity(
     INTERNAL,

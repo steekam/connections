@@ -174,7 +174,7 @@ export const TreesHandlers = HttpApiBuilder.group(Api, 'trees', (handlers) =>
           yield* owner(params.treeId)
           const { results } = yield* Effect.promise(() =>
             env.DB.prepare(
-              `SELECT r.invite_id, r.account_id, a.sign_pk, a.box_pk, i.role
+              `SELECT r.invite_id, r.account_id, a.sign_pk, a.box_pk, i.role, r.signature
                FROM invite_redemptions r
                JOIN invites i ON i.id = r.invite_id
                JOIN accounts a ON a.id = r.account_id
@@ -188,6 +188,7 @@ export const TreesHandlers = HttpApiBuilder.group(Api, 'trees', (handlers) =>
                 sign_pk: ArrayBuffer
                 box_pk: ArrayBuffer
                 role: 'owner' | 'editor' | 'viewer'
+                signature: ArrayBuffer | null
               }>(),
           )
           return results.map((row) => ({
@@ -196,6 +197,7 @@ export const TreesHandlers = HttpApiBuilder.group(Api, 'trees', (handlers) =>
             signPk: bytes(row.sign_pk),
             boxPk: bytes(row.box_pk),
             role: row.role,
+            signature: row.signature && bytes(row.signature),
           }))
         }),
       )

@@ -52,8 +52,8 @@ answer (`14`) is now written as version `2`.
 **Labels and signatures.** `label(name)` is the bytes `tawi:<name>:v1` then `0x00`. A signature
 always covers `label(purpose) ‖ payload`, so a signature for one purpose never verifies for
 another. `sign()` accepts purposes matching `[a-z0-9-]{1,32}` except the reserved `envelope`,
-`device-cert`, `membership`, `recovery-share`, `recovery-approval`, `recovery-owner-ok` and
-`master-key-rotation`.
+`device-cert`, `membership`, `recovery-share`, `recovery-approval`, `recovery-owner-ok`,
+`master-key-rotation` and `invite-redemption`.
 
 In the layouts below, `header` means every byte before the nonce unless stated otherwise, and
 `nonce ‖ ct` is the AEAD nonce then ciphertext and tag.
@@ -527,7 +527,15 @@ proof  = kdf(e, 2, "invproof")       invitee posts this; server stores SHA-256(p
 K_bind = kdf(e, 3, "invbind_")
 binding = crypto_auth(label("invite-binding") ‖ inviteId id | accountId id
                       | sign pk[32] | box pk[32], K_bind)
+invite key pair = Ed25519 from seed kdf(e, 4, "invsign_")
+redemption      = sig_invite(label("invite-redemption") ‖ inviteId id | accountId id
+                             | sign pk[32] | box pk[32])
 ```
+
+The invitee posts `binding` and `redemption` together. `binding` is for the inviter, who holds `s`.
+`redemption` is for the tree's other owners, who take the invite public key from the inviter's
+signed invite record (crypto-design §7) and never from the server. The vector is
+`invites.join.redemptionSignature`.
 
 **Form link fragment.** `1.<base64url(token)>.<base64url(link pk)>.<base64url(UTF-8 first name)>`,
 after `#` in `/f`. `token` is 32 random bytes; the relative's browser posts it with the answer and the
@@ -564,6 +572,7 @@ from the server; there is no public key directory. Its sources:
 |---|---|---|
 | `membership-log` | the replayed log | **that tree only** (it carries `treeId`) |
 | `invite` | a verified invite binding or attestation | any tree |
+| `newcomer-code` | `verifyNewcomerCode`: keys signed with an invite's key, and the newcomer's code, typed | **that tree only** |
 | `qr` | a live camera scan (`verifyScannedIdentity`) | anything, including trustees |
 | `safety-code` | `confirmSafetyCode`: the other person's code, typed | anything, including trustees |
 | `own` | the account's new identity while it records it | inside the package only |

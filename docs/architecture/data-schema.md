@@ -148,7 +148,10 @@ type InboxItem =
       evidence?: { name?: string; text?: string; mediaIds?: MediaId[] }; supersedes?: SuggestionId }
   | { type: 'review'; suggestionId: SuggestionId; by: AccountId; at: IsoInstant;
       outcome: 'applied' | 'partly-applied' | 'rejected'; appliedChangeIndexes: number[]; comment?: string }
-  | { type: 'withdraw'; suggestionId: SuggestionId; by: AccountId; at: IsoInstant };
+  | { type: 'withdraw'; suggestionId: SuggestionId; by: AccountId; at: IsoInstant }
+  | { type: 'invite'; inviteId: string; role: 'owner' | 'editor' | 'viewer'; name: string;
+      expiresAt: number; publicKey: Uint8Array }            // crypto-design §7
+  | { type: 'invite-closed'; inviteId: string };
 
 // ---------- Personal vault (per user) ----------
 interface SameAsProposal {
@@ -276,6 +279,8 @@ The server rules cannot stop a malicious server from leaving a stream out. Exist
 Same DO, separate table. Items are `InboxItem`s (§1) encrypted with the inbox subkey of the tree key, or of the details key for `details-inbox`. Status of a suggestion is derived by clients from the items (`suggestion` + later `review`/`withdraw`). The server sees only "account X posted an inbox item of bucket size S". Inbox items are not covered by snapshots, so the DO keeps them all; pruning them would show up as gaps.
 
 **Suggestions from form links** (`source: 'form'`, crypto-design §7.1) and their reviews are always posted to `details-inbox`, never the main inbox, which every member reads. The app gives the details key to owners and editors only, so viewers do not receive them. `proposedBy` is the account that made the link; `evidence.name` is the name the relative typed, which nothing checks, and `evidence.text` their note. Readers ignore a `'form'` suggestion proposed by a viewer, or one with any change other than `addPerson`, `addUnion` or `addParentLink`. A keeper without details access cannot post an answer; it stays on the server until an owner grants access or its 30 days end.
+
+**Invite records** (`invite`, `invite-closed`; crypto-design §7) go to `details-inbox` too, so viewers do not learn who was invited. They name no author: readers take the account whose device signed the envelope, and ignore the item unless that account is an owner now. Anyone with details access may post one. Apps from before these types ignore them, as they do any item they cannot decode.
 
 ### 2.6 Snapshots, compaction and retention
 
@@ -581,6 +586,7 @@ CREATE TABLE invite_redemptions (
   invite_id        TEXT NOT NULL REFERENCES invites(id) ON DELETE CASCADE,
   account_id       TEXT NOT NULL REFERENCES accounts(id),
   binding_mac      BLOB NOT NULL,               -- MAC over the invitee's public keys, keyed by the link secret
+  signature        BLOB,                        -- the invitee's, with the link's signing key; null from an app too old to sign
   status           TEXT NOT NULL CHECK (status IN ('pending','approved','declined')),
   created_at       INTEGER NOT NULL,
   decided_at       INTEGER,
@@ -713,6 +719,6 @@ The cryptography does not depend on these rules to keep keys secret, but the own
   Then one batch with compare-and-set on `key_bundle_ver`: new bundle, public keys, wraps; the replaced keys stay in `account_identities`; wraps not listed are deleted; other sessions end. Email the account afterwards. **The app shows a new identity QR or safety code only after this call has succeeded** (review 3, M2). `configureSocial` gets the same two checks when it returns.
 - **Devices and certificates** (review 3, M1): `enrol` and `certify` apply `checkDeviceRegistration` from `@tawi/crypto/wire`: the certificate names the **signed-in account**, and neither its device id nor its device key is registered to another account (or the key to another id). A unique index on `devices.sign_pk` settles races. The signature must verify under an identity in `account_identities` for that account; `certify` needs a registered, unrevoked device. A certificate is never deleted while its device exists.
 - **Log appends** (`checkLogAppend` from `@tawi/crypto/wire`, for tree creation, `appendMembershipLog`, invite approval and rotations; review 3, M3). It takes the stored entries and **all the entries of the request**, runs the same state machine as every reader (`log-state.ts`: tree, position, chain, owner, revocation, duplicate members, commitments, epochs, a rotation for every removal, no `identity changed` in the pilot), and returns the signatures the Worker must verify with WebCrypto. Verify them all, then store all the entries or none, with compare-and-set on the log position. The signer must be the session's account. `appendMembershipLog` refuses a `key rotated` entry, which only the Durable Object may apply. The certificate is checked against the identity the **log** records for the signer, not `accounts.sign_pk`: a device writes under the old identity until the member is removed and added again.
-- **Invites:** in the pilot only owners create them (`mayCreateInvite`), in join mode. Removing or demoting a member revokes their pending invites. `GET /invites/:id/redemptions` is for the invite's creator only; `GET /trees/:id/newcomers` shows every owner who is waiting, without the MACs. Any owner of the tree may decide. After the pilot: editors create join invites (role at most their own), owners create view links.
+- **Invites:** in the pilot only owners create them (`mayCreateInvite`), in join mode. Removing or demoting a member revokes their pending invites. `GET /invites/:id/redemptions` is for the invite's creator only; `GET /trees/:id/newcomers` shows every owner who is waiting, with the newcomer's signature and without the MACs. Any owner of the tree may decide. After the pilot: editors create join invites (role at most their own), owners create view links.
 - **Device pairing** (the QR flow, brief 28): a pairing record holds only the request id, `SHA-256(deviceLinkProof)` and the sealed box. The new phone creates it before it shows the code (an id is taken once). It accepts one answer, requires a full session of the account to write it, and is deleted after 2 minutes. The new phone's public key is never sent to the server. **Collecting needs the proof**, compared in constant time: the request id is in the QR code, so someone who photographed it must get nothing, least of all an enrolment session. Collecting returns the box, the key bundle and an enrolment session, so the phone can show whose account it is before using it. A successful pairing notifies every device and the account email.
 

@@ -118,9 +118,12 @@ test('another keeper lets a relative in by the numbers they read out @multi', as
   await chege.getByRole('button', { name: 'Ask to join' }).click()
   const code = (await chege.getByTestId('safety-code').textContent({ timeout: 30_000 }))!.trim()
 
-  await go(wanjiru, '/family/share')
-  const card = wanjiru.getByRole('region', { name: 'Someone wants to join' })
-  await expect(card).toContainText('Can only look', { timeout: 30_000 })
+  await go(wanjiru, '/')
+  const notice = wanjiru.getByRole('region', { name: 'Chege wants to join: can only look' })
+  await notice.getByRole('link', { name: 'Check and let them in' }).click({ timeout: 45_000 })
+  const card = wanjiru.getByRole('region', { name: 'Chege wants to join' })
+  await expect(card).toContainText('An invite for Chege was used.', { timeout: 30_000 })
+  await expect(card).toContainText('Can only look')
   await expect(wanjiru.locator('body')).not.toContainText(code)
 
   const numbers = card.getByLabel('The safety numbers they read to you')
@@ -134,6 +137,12 @@ test('another keeper lets a relative in by the numbers they read out @multi', as
   await numbers.fill(code.replaceAll(' ', ''))
   await card.getByRole('button', { name: 'Let them in' }).click()
   await expect(card).toBeHidden({ timeout: 30_000 })
+  await expect(
+    wanjiru
+      .getByRole('list', { name: 'Members' })
+      .getByRole('listitem')
+      .filter({ hasText: 'Chege' }),
+  ).toContainText('Can only look', { timeout: 30_000 })
   await notInIt(chege)
   await sees(chege, 'Baraka')
   await wanjiru.context().close()

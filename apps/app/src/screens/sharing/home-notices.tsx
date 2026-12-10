@@ -1,37 +1,65 @@
 /** What Home says about the people sharing a family: who is waiting, and who may change it. */
 import { createSignal, For, onSettled, Show } from 'solid-js'
-import { newcomers } from '../../sharing/invites'
+import { newcomers, othersNewcomers } from '../../sharing/invites'
 import { members } from '../../sharing/live'
 import { Button } from '../../ui/button'
 
 const LOOK_MS = 15_000
 
-export const Waiting = () => {
-  const [names, setNames] = createSignal<string[]>([])
-  const look = async () => {
-    try {
-      setNames((await newcomers()).map((newcomer) => newcomer.invite.name))
-    } catch (error) {
+/** Looks now, then every so often. */
+const keepLooking = (look: () => Promise<void>) => {
+  const again = () =>
+    look().catch((error: unknown) => {
       // Offline, or signed out: asked again shortly.
       console.warn(error)
-    }
-  }
+    })
   onSettled(() => {
-    void look()
-    const timer = setInterval(look, LOOK_MS)
+    void again()
+    const timer = setInterval(again, LOOK_MS)
     return () => clearInterval(timer)
   })
+}
 
+const Notice = (props: { title: string }) => (
+  <section class="notice" aria-label={props.title}>
+    <h2>{props.title}</h2>
+    <p>Call them and check the numbers.</p>
+    <Button href="/family/share">Check and let them in</Button>
+  </section>
+)
+
+const WaitingOnMine = () => {
+  const [titles, setTitles] = createSignal<string[]>([])
+  keepLooking(async () => {
+    setTitles((await newcomers()).map((newcomer) => `${newcomer.invite.name} wants to join`))
+  })
+  return <For each={titles()}>{(title) => <Notice title={title} />}</For>
+}
+
+const may = { owner: 'will be a keeper', editor: 'can add and change', viewer: 'can only look' }
+
+const WaitingOnOthers = () => {
+  const [titles, setTitles] = createSignal<string[]>([])
+  keepLooking(async () => {
+    const found = await othersNewcomers()
+    setTitles(
+      found.flatMap(({ invited }) =>
+        invited ? [`${invited.name} wants to join: ${may[invited.role]}`] : [],
+      ),
+    )
+  })
+  return <For each={titles()}>{(title) => <Notice title={title} />}</For>
+}
+
+export const Waiting = () => {
+  const owner = () => members().some((member) => member.me && member.role === 'owner')
   return (
-    <For each={names()}>
-      {(name) => (
-        <section class="notice" aria-label={`${name} wants to join`}>
-          <h2>{name} wants to join</h2>
-          <p>Call them and check the numbers.</p>
-          <Button href="/family/share">Check and let them in</Button>
-        </section>
-      )}
-    </For>
+    <>
+      <WaitingOnMine />
+      <Show when={owner()}>
+        <WaitingOnOthers />
+      </Show>
+    </>
   )
 }
 

@@ -9,6 +9,9 @@ export const explainSharing = (error: unknown): string => {
   if (tag === 'Conflict') return 'Something changed in the meantime. Try again.'
   if (tag === 'Forbidden') return 'Only a keeper can do this.'
   if (tag === 'NotFound') return 'That is no longer there. The invite may be old or used.'
+  if ((error as Error)?.message === 'not-invited') {
+    return 'This invite was cancelled or has run out. Do not let this person in.'
+  }
   if ((error as Error)?.message === 'already-a-member') {
     return 'Someone with these safety numbers is already in the family. Do not let them in again.'
   }

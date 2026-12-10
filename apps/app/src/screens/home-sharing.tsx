@@ -9,11 +9,10 @@ const ViewOnly = lazy(() => load().then((m) => ({ default: m.ViewOnly })))
 const Answers = lazy(() => import('./sharing/answers-notice'))
 
 export const WaitingNotice = () => {
-  const invited = createMemo(
-    () => deviceRecord()?.invites?.some((invite) => invite.expiresAt > Date.now()) ?? false,
-  )
+  // Any keeper may let in whoever used an invite, so it need not be one of this phone's.
+  const mayLetIn = createMemo(() => deviceRecord()?.shared === true && mayChange())
   return (
-    <Show when={invited()}>
+    <Show when={mayLetIn()}>
       <Errored fallback={() => null}>
         <Loading>
           <Waiting />

@@ -141,6 +141,7 @@ export const openReplica = async (options: ReplicaOptions) => {
   let outbox: OutboxEntry[] = stored.outbox
   const held = new Map<number, HeldEnvelope>(stored.held.map((h) => [h.seq, h]))
   const quarantine: Quarantined[] = stored.quarantine
+  const inbox: InboxEntry[] = stored.inbox
 
   const snapshot = (): SyncState => ({
     head,
@@ -516,9 +517,16 @@ export const openReplica = async (options: ReplicaOptions) => {
     if (verdict.status === 'hold') return { held: verdict.reason }
 
     const { envelope: opened, accountId, notMine, devicePublicKey } = verdict
-    const { kind } = opened.header
+    const { kind, deviceId, epoch } = opened.header
     if (kind === 'inbox' || kind === 'details-inbox') {
-      const entry = { seq, details: kind === 'details-inbox', accountId, body: opened.body }
+      const entry = {
+        seq,
+        details: kind === 'details-inbox',
+        accountId,
+        body: opened.body,
+        signed: { epoch, deviceId, devicePublicKey },
+      }
+      inbox.push(entry)
       ;(change.addInbox ??= []).push(entry)
       emit({ type: 'inbox', entry })
       return 'done'
@@ -807,6 +815,8 @@ export const openReplica = async (options: ReplicaOptions) => {
     outbox: (): readonly OutboxEntry[] => outbox,
     held: (): readonly HeldEnvelope[] => [...held.values()],
     quarantine: (): readonly Quarantined[] => quarantine,
+    /** Every inbox item received. This device's own come in when it next connects. */
+    inbox: (): readonly InboxEntry[] => inbox,
     warnings: (): Warning[] => [...warnings.values()],
     dismissWarning: (key: string): Promise<void> =>
       run(async () => {
