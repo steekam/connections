@@ -265,7 +265,7 @@ Created on 2026-11-29 in the Cloudflare account "Radical Base", with wrangler ru
 | Worker (app, API, `TreeSync` DO) | `tawi` | https://app.tawi.steekam.me |
 | Worker (landing page, static assets only) | `tawi-site` | https://tawi.steekam.me |
 | Secret | `LOG_HASH_KEY` on `tawi`, set with `wrangler secret put --env production` | value not recorded |
-| Secret | `AUTH_PEPPER` on `tawi`, **not yet set**: run `wrangler secret put AUTH_PEPPER --env production` before the next deploy | not set |
+| Secret | `AUTH_PEPPER` on `tawi`, set (seen 2026-12-10). Password sign-ins depend on it, and Cloudflare never shows it again, so keep a copy in a password manager | value not recorded |
 
 - **Routing:** both Workers use Cloudflare custom domains (set 2026-12-05); workers.dev is off and `preview_urls` is off. The landing page is its own Worker, not `/welcome` on the app Worker, because the app's single-page fallback would otherwise have to share one assets folder with the site.
 - **Config:** `apps/api/wrangler.jsonc` `env.production` names the Worker `tawi` and points at the resources above. The dev and preview sections keep their placeholders.
