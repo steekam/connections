@@ -20,7 +20,7 @@ The link is a secret, so send it only to the person meant.
    - See: A message says the answer was sent.
 5. On Home, a box says **1 answer waiting from** and a name. Tap **Review suggestions**.
    - See: A list of the people in the answer, each with a tick box and a line about what was said, such as **Born about 1975**.
-6. Tick each person you want to add.
+6. Everyone starts ticked. Untick anyone you do not want.
    - See: Each ticked person will be added to the family.
 7. If someone looks like a person already in the family, Tawi asks **Is this the same person as ...?** Tap **Same person** to keep the one you have, or **No, different person** to add a new one. Choosing **Same person** ignores any dates typed for that person.
    - See: The card says that person is already in the family and will not be added twice. Tap **Change** to choose again.

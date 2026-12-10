@@ -55,7 +55,7 @@ On Home, a box says **1 answer waiting from** and a name. Tap **Review suggestio
 
 ### Step 6
 
-Tick each person you want to add.
+Everyone starts ticked. Untick anyone you do not want.
 
 **Expected result:** Each ticked person will be added to the family.
 

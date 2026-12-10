@@ -104,11 +104,15 @@ default; a build made with `TAWI_ASK_THEIR_SIDE=0` hides it. The guide is
 
 Known limits:
 
-- A link holds at most 5 WAITING answers. It frees a place when the keeper's phone collects one.
+- A link holds up to 5 waiting answers, not 5 in total. It frees a place when the keeper's phone
+  collects one.
 - An answer waits 30 days from when it was sent. A link lasts 14 days.
 - A link made on one phone cannot yet be seen or cancelled from the keeper's second phone.
-- Typing text in the "Died" box marks the new person deceased, even if the text is not a date. The
-  review card shows a flag before the keeper accepts.
+- If the keeper's phone is offline at review, choosing "No, different person" can add a duplicate
+  of someone already in the family.
+- Text the relative typed is lost if their page reloads.
+- A dead link (expired or cancelled) shows the form until the relative sends.
+- Home checks for waiting answers every 15 seconds.
 - Choosing "Same person" at review discards any dates typed for that person.
 - The cleanup cron that deletes expired links runs only in production.
 

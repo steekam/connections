@@ -33,7 +33,7 @@ const Privacy = () => (
         phone has collected it, for 30 days at most. We can see that you made a link, and when
         answers arrive and roughly how big they are, but not whom the link is about. Anyone you or
         your relative pass the link to can send an answer too. Nothing joins your family until you
-        say yes.
+        say yes. If you choose not to add someone, the answer stays in your family's locked records.
       </p>
     </Show>
     <p>
