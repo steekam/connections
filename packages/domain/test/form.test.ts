@@ -9,6 +9,7 @@ import {
   addPerson,
   birthDate,
   deathDate,
+  isPresumedLiving,
   type AccountId,
   type MemberRole,
   type PersonId,
@@ -289,6 +290,20 @@ describe('dates typed in the relative’s own words', () => {
       calendar: 'gregorian',
     })
     expect(died.lifeStatus).toBe('deceased')
+  })
+
+  test('words in “Died” that are no date leave the person living, and reach the keeper', () => {
+    const suggestion = unwrap(
+      collect({
+        from: 'Njeri Kamau',
+        people: [{ key: 'p1', name: 'Grace', born: '1990', died: 'still alive' }],
+      }),
+    )
+    const alive = Object.values(review(suggestion, [0]).state.persons)[0]!
+    expect(deathDate(alive)).toBeUndefined()
+    expect(alive.lifeStatus).toBe('unknown')
+    expect(isPresumedLiving(alive, new Date('2026-12-10'))).toBe(true)
+    expect(suggestion.evidence?.text).toContain('Grace, died: “still alive”')
   })
 
   test('boxes left blank record nothing', () => {

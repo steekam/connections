@@ -87,18 +87,24 @@ const hangsTogether = ({ people = [], unions = [], children = [] }: FormAnswer):
   )
 }
 
-/** The last word is taken as the family name. */
 type AnswerPerson = NonNullable<FormAnswer['people']>[number]
 
+/** Only a date that can be read records a death: "still alive" must not. */
+const readDeath = (written = '') => {
+  const date = readDate(written)
+  return date?.kind === 'unknown' ? undefined : date
+}
+
+/** The last word is taken as the family name. */
 const draftPerson = (
-  { name, sex, born = '', died = '' }: Omit<AnswerPerson, 'key'>,
+  { name, sex, born = '', died }: Omit<AnswerPerson, 'key'>,
   input: Pick<ProposeInput, 'proposedBy' | 'createdAt'>,
   ids: IdSource,
 ) => {
   const words = name.split(/\s+/)
   const family = words.length > 1 ? words.pop() : undefined
   const birth = readDate(born)
-  const death = readDate(died)
+  const death = readDeath(died)
   const {
     createdBy: _by,
     createdAt: _at,
@@ -168,10 +174,18 @@ export const suggestionFromAnswer = (
       })
     }
   }
+  const text = [
+    note,
+    ...people.flatMap(({ name, died = '' }) =>
+      died.trim() && !readDeath(died) ? [`${name}, died: “${died.trim()}”`] : [],
+    ),
+  ]
+    .filter(Boolean)
+    .join('\n')
   return proposeSuggestion({
     ...proposal,
     source: 'form',
     changes,
-    evidence: { name: from, ...(note ? { text: note } : {}) },
+    evidence: { name: from, ...(text ? { text } : {}) },
   })
 }
