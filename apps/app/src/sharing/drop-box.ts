@@ -4,7 +4,7 @@
  * also keeps its own copy, so it can be reviewed with no connection.
  */
 import { openFormLinkRecord } from '@tawi/crypto'
-import type { PersonId, Suggestion, SuggestionId, SuggestionView } from '@tawi/domain'
+import type { PersonId, ReviewRecord, Suggestion, SuggestionId, SuggestionView } from '@tawi/domain'
 import { vaultKey } from '../account/account'
 import { api, refusal } from '../account/api'
 import type { CollectedAnswer } from '../data/tree-repo'
@@ -58,12 +58,20 @@ export const keep = (suggestions: readonly Suggestion[]): void => {
   })
 }
 
-export const markReviewed = (id: SuggestionId): void =>
+/**
+ * Records that the suggestion is decided, keeping a copy again if the inbox already had it: the
+ * review is not in the stored inbox until the server sends it back. `unsentReview` is left out
+ * once the review is queued.
+ */
+export const markReviewed = (suggestion: Suggestion, unsentReview?: ReviewRecord): void => {
+  const { treeId, formAnswers = [] } = currentDevice()!
   updateDevice({
-    formAnswers: (currentDevice()!.formAnswers ?? []).map((answer) =>
-      answer.suggestion.id === id ? { ...answer, reviewed: true } : answer,
-    ),
+    formAnswers: [
+      ...formAnswers.filter((answer) => answer.suggestion.id !== suggestion.id),
+      { treeId: treeId!, suggestion, reviewed: true, ...(unsentReview ? { unsentReview } : {}) },
+    ],
   })
+}
 
 /**
  * Drops what the inbox now holds: this phone's copy, then the server's. A copy that was reviewed

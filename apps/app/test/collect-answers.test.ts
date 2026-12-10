@@ -18,6 +18,7 @@ import {
   type AccountId,
   type PersonId,
   type Step,
+  type SuggestionView,
 } from '@tawi/domain'
 import { createDevice, createFakeServer, createFamily, sync, type Device } from '@tawi/sync/testing'
 import { Result } from 'effect'
@@ -263,4 +264,73 @@ test('an answer giving someone a third and fourth parent changes nothing and say
   })
   expect(Object.keys(mine.device.state().persons)).toHaveLength(5)
   expect((await app.collectAnswers()).waiting).toHaveLength(1)
+}, 30_000)
+
+const everyChange = (view: SuggestionView) => view.suggestion.changes.map((_, index) => index)
+
+test('an answer reviewed offline, after the inbox had it, is not offered again', async () => {
+  const { server, newPhone } = await family()
+  const mine = await newPhone()
+  pickUp(mine)
+  const url = await (await openApp()).askTheirSide(ANCHOR)
+  answer(url, joseph)
+  await (await openApp()).collectAnswers()
+  await sync(server, mine.device)
+  const app = await openApp()
+  const [view] = (await app.collectAnswers()).waiting
+
+  dropBox.online = false
+  expect(await app.answerSuggestion(view!, false, '')).toBe('done')
+
+  expect((await (await openApp()).collectAnswers()).waiting).toEqual([])
+}, 30_000)
+
+test('what one phone decided, the other cannot decide again', async () => {
+  const { server, newPhone } = await family()
+  const first = await newPhone()
+  const second = await newPhone()
+  pickUp(first)
+  const url = await (await openApp()).askTheirSide(ANCHOR)
+  answer(url, joseph)
+  await (await openApp()).collectAnswers()
+  await sync(server, first.device)
+  await sync(server, second.device)
+
+  // The second phone has the answer on screen while the first turns it down.
+  pickUp(second)
+  const onSecond = await openApp()
+  const [shown] = (await onSecond.collectAnswers()).waiting
+  const secondRecord = phone.record as object
+  pickUp(first)
+  const onFirst = await openApp()
+  const [view] = (await onFirst.collectAnswers()).waiting
+  expect(await onFirst.answerSuggestion(view!, false, '')).toBe('done')
+  await sync(server, first.device)
+  await sync(server, second.device)
+
+  pickUp({ device: second.device, record: secondRecord })
+  expect(await onSecond.answerSuggestion(shown!, everyChange(shown!), 'Added.')).toBe('refused')
+  expect(second.device.state().persons).toEqual({})
+}, 30_000)
+
+test('a review that could not be posted is not asked again, and reaches the other phone', async () => {
+  const { server, newPhone } = await family()
+  const mine = await newPhone()
+  const other = await newPhone()
+  pickUp(mine)
+  const url = await (await openApp()).askTheirSide(ANCHOR)
+  answer(url, joseph)
+  await (await openApp()).collectAnswers()
+  await sync(server, mine.device)
+  const app = await openApp()
+  const [view] = (await app.collectAnswers()).waiting
+
+  vi.spyOn(mine.device.replica, 'sendInbox').mockRejectedValueOnce(new Error('storage full'))
+  await expect(app.answerSuggestion(view!, false, '')).rejects.toThrow('storage full')
+
+  expect((await (await openApp()).collectAnswers()).waiting).toEqual([])
+  await sync(server, mine.device)
+  await sync(server, other.device)
+  pickUp(other)
+  expect((await (await openApp()).collectAnswers()).waiting).toEqual([])
 }, 30_000)

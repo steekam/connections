@@ -1,4 +1,4 @@
-import type { AccountId, PersonId, Suggestion, TreeId } from '@tawi/domain'
+import type { AccountId, PersonId, ReviewRecord, Suggestion, TreeId } from '@tawi/domain'
 import { compactUpdates, mergeIntoDoc, openTreeDocs, type DocName, type TreeDocs } from '@tawi/sync'
 import type { TawiDb } from './db'
 import { createLocalStore } from './local-store'
@@ -122,6 +122,8 @@ export type CollectedAnswer = {
   suggestion: Suggestion
   /** Accepted or turned down here. */
   reviewed?: boolean
+  /** The review, until it is queued for the inbox. */
+  unsentReview?: ReviewRecord
 }
 
 export type PendingInvite = {

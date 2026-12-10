@@ -10,7 +10,9 @@ import {
   reviewSuggestion,
   suggestionFromAnswer,
   type AccountId,
+  type ReviewRecord,
   type SamePeople,
+  type Suggestion,
   type SuggestionId,
   type SuggestionView,
 } from '@tawi/domain'
@@ -34,9 +36,8 @@ export type Answers = {
 
 const me = (): AccountId => signer().accountId as AccountId
 
-/** Posted or answered here, and not yet back from the server. */
+/** Posted here, and not yet back from the server. */
 const posted = new Set<SuggestionId>()
-const answered = new Set<SuggestionId>()
 
 /** The suggestions from forms in the inbox as this phone has stored it. */
 const inInbox = async (): Promise<Map<SuggestionId, SuggestionView>> => {
@@ -96,6 +97,11 @@ const arrival = async (ids: SuggestionId[]) => {
   return views
 }
 
+const postReview = async (suggestion: Suggestion, review: ReviewRecord) => {
+  await (await engine()).replica.sendInbox(encodeRecord(review), true)
+  markReviewed(suggestion)
+}
+
 /** Moves new answers into the inbox, and says what is waiting there or on its way. */
 export const collectAnswers = async (): Promise<Answers> => {
   const running = await engine()
@@ -124,6 +130,10 @@ export const collectAnswers = async (): Promise<Answers> => {
       posted.add(suggestion.id)
     }
     if (unsent.length > 0) views = await arrival(unsent.map((suggestion) => suggestion.id))
+    for (const { suggestion, unsentReview } of collected()) {
+      const status = views.get(suggestion.id)?.status ?? 'pending'
+      if (unsentReview && status === 'pending') await postReview(suggestion, unsentReview)
+    }
     await release(views, onServer)
   } catch (error) {
     console.warn(error)
@@ -136,8 +146,7 @@ export const collectAnswers = async (): Promise<Answers> => {
     .filter(({ suggestion }) => !views.has(suggestion.id))
     .map(({ suggestion }) => ({ suggestion, status: 'pending' }))
   const waiting = [...views.values(), ...onTheWay].filter(
-    ({ suggestion: { id }, status }) =>
-      status === 'pending' && !answered.has(id) && !reviewed.has(id),
+    ({ suggestion: { id }, status }) => status === 'pending' && !reviewed.has(id),
   )
   return { waiting, locked }
 }
@@ -157,6 +166,10 @@ export const answerSuggestion = async (
   const running = await engine()
   const member = running.membership.current().view.member(me())
   if (!member?.details) return 'refused'
+  const { id } = view.suggestion
+  if (collected().some((answer) => answer.suggestion.id === id && answer.reviewed)) return 'refused'
+  // `view` is what was on screen; another phone's review may have arrived since.
+  const latest = (await inInbox()).get(id) ?? view
   const decision = {
     reviewer: me(),
     reviewerRole: member.role,
@@ -164,7 +177,7 @@ export const answerSuggestion = async (
     accept: accept || [],
     same,
   }
-  const checked = reviewSuggestion(currentState(), view, decision)
+  const checked = reviewSuggestion(currentState(), latest, decision)
   if (Result.isFailure(checked)) return 'refused'
   if (accept) {
     const [failed] = checked.success.failed
@@ -181,13 +194,12 @@ export const answerSuggestion = async (
     }
     if (checked.success.review.outcome === 'rejected') return 'refused'
     const written = change(message, (state) => {
-      const applied = reviewSuggestion(state, view, decision)
+      const applied = reviewSuggestion(state, latest, decision)
       return Result.isSuccess(applied) ? Result.succeed(applied.success.state) : Result.fail([])
     })
     if (Result.isFailure(written)) return 'refused'
   }
-  await running.replica.sendInbox(encodeRecord(checked.success.review), true)
-  answered.add(view.suggestion.id)
-  markReviewed(view.suggestion.id)
+  markReviewed(view.suggestion, checked.success.review)
+  await postReview(view.suggestion, checked.success.review)
   return 'done'
 }
