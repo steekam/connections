@@ -477,8 +477,9 @@ const Questions = (props: {
   )
 }
 
-const TheirSide = () => {
-  const fragment = window.location.hash.slice(1)
+/** The page for the one link in the fragment. */
+const LinkPage = (props: { fragment: string }) => {
+  const fragment = props.fragment
   const [link, setLink] = createSignal<FormLink>()
   const [broken, setBroken] = createSignal(!fragment)
   const [sent, setSent] = createSignal(false)
@@ -518,8 +519,11 @@ const TheirSide = () => {
       await api((c) => c.forms.submit({ payload: { token: opened.token, sealed } }))
       clearDraft(opened.token)
       setSent(true)
-      // The link is a secret: keep it out of the browser's history.
-      window.history.replaceState(window.history.state, '', '/f')
+      // The link is a secret: keep it out of the browser's history. Another link opened while this
+      // one was sending stays.
+      if (window.location.hash.slice(1) === fragment) {
+        window.history.replaceState(window.history.state, '', '/f')
+      }
     })
 
   return (
@@ -564,6 +568,26 @@ const TheirSide = () => {
       <Working busy={loading() || task.busy()} />
       <Problem text={task.problem()} />
     </Screen>
+  )
+}
+
+const TheirSide = () => {
+  const [address, setAddress] = createSignal({ fragment: window.location.hash.slice(1) })
+
+  // Opening another link in this tab changes only the fragment, so nothing reloads.
+  onSettled(() => {
+    const follow = () => {
+      const fragment = window.location.hash.slice(1)
+      if (fragment) setAddress({ fragment })
+    }
+    window.addEventListener('hashchange', follow)
+    return () => window.removeEventListener('hashchange', follow)
+  })
+
+  return (
+    <Show when={address()} keyed>
+      {(current) => <LinkPage fragment={current.fragment} />}
+    </Show>
   )
 }
 

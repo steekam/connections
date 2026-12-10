@@ -53,7 +53,7 @@ const wanjiruAndJoseph = async (page: Page) => {
 }
 
 /** A browser that has never seen Tawi opens the link, answers and sends. */
-const answer = async (browser: Browser, link: string) => {
+const answer = async (browser: Browser, link: string, other: string) => {
   const relative = await phone(browser)
   const errors: string[] = []
   relative.on('pageerror', (error) => errors.push(String(error)))
@@ -96,6 +96,19 @@ const answer = async (browser: Browser, link: string) => {
   await expect(relative.getByRole('textbox', { name: 'Anything else? (optional)' })).toHaveValue(
     'Grace lives in Nakuru now.',
   )
+
+  // Another link opened in this tab gets its own form, and the first keeps its typing.
+  const name = relative.getByRole('textbox', { name: 'Your name' })
+  await relative.goto(other)
+  await expect(name).toHaveValue('')
+  await type(relative, 'Your name', 'Peter')
+  await relative.goto(link)
+  await expect(name).toHaveValue('Mary')
+  await expect(relative.getByRole('textbox', { name: 'Child 1' })).toHaveValue('Grace')
+  await relative.goto(other)
+  await expect(name).toHaveValue('Peter')
+  await relative.goto(link)
+  await expect(name).toHaveValue('Mary')
   await button(relative, 'Next').click()
 
   await expect(relative.getByRole('heading', { name: 'Is this right?' })).toBeFocused()
@@ -170,9 +183,14 @@ test('a relative answers a link with no account, and the keeper adds them @multi
   await startFamily(page, 'Amina', 'Baraka')
   const wanjiru = await wanjiruAndJoseph(page)
 
-  await button(page, 'Ask for their side').click()
-  const link = (await page.getByTestId('form-link').textContent({ timeout: 30_000 }))!.trim()
-  await answer(browser, link)
+  const newLink = async () => {
+    await button(page, 'Ask for their side').click()
+    return (await page.getByTestId('form-link').textContent({ timeout: 30_000 }))!.trim()
+  }
+  const link = await newLink()
+  await go(page, '/family')
+  await go(page, wanjiru)
+  await answer(browser, link, await newLink())
 
   await go(page, '/')
   await expect(page.getByRole('heading', { name: '1 answer waiting from Mary' })).toBeVisible({
