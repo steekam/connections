@@ -32,6 +32,8 @@ export type Answers = {
   waiting: SuggestionView[]
   /** Who sent the answers this account cannot post, because it may not see family details. */
   locked: string[]
+  /** The ids of every answer the drop box sent this time. Absent if it was not asked or reached. */
+  downloaded?: string[]
 }
 
 const me = (): AccountId => signer().accountId as AccountId
@@ -84,7 +86,7 @@ const fromDropBox = async (known: ReadonlySet<SuggestionId>) => {
     }
     return []
   })
-  return { onServer, fresh }
+  return { onServer, fresh, downloaded: answers.map((answer) => answer.id) }
 }
 
 /** Waits a few seconds for the server to send back what was just posted. */
@@ -102,23 +104,30 @@ const postReview = async (suggestion: Suggestion, review: ReviewRecord) => {
   markReviewed(suggestion)
 }
 
-/** Moves new answers into the inbox, and says what is waiting there or on its way. */
-export const collectAnswers = async (): Promise<Answers> => {
+/**
+ * Moves new answers into the inbox, and says what is waiting there or on its way. Without
+ * `download`, only from what this phone already has.
+ */
+export const collectAnswers = async (download = true): Promise<Answers> => {
   const running = await engine()
   const member = () => running.membership.current().view.member(me())
   let views = await inInbox()
   let locked: string[] = []
   let onServer: { answerId: string; suggestionId: SuggestionId }[] = []
-  try {
-    const dropped = await fromDropBox(
-      new Set([...views.keys(), ...collected().map((answer) => answer.suggestion.id)]),
-    )
-    onServer = dropped.onServer
-    if (member()?.details) keep(dropped.fresh)
-    else locked = dropped.fresh.map((suggestion) => suggestion.evidence!.name!)
-  } catch (error) {
-    // Offline, or signed out: what was collected before can still be looked at.
-    console.warn(error)
+  let downloaded: string[] | undefined
+  if (download) {
+    try {
+      const dropped = await fromDropBox(
+        new Set([...views.keys(), ...collected().map((answer) => answer.suggestion.id)]),
+      )
+      onServer = dropped.onServer
+      if (member()?.details) keep(dropped.fresh)
+      else locked = dropped.fresh.map((suggestion) => suggestion.evidence!.name!)
+      downloaded = dropped.downloaded
+    } catch (error) {
+      // Offline, or signed out: what was collected before can still be looked at.
+      console.warn(error)
+    }
   }
   try {
     const unsent = collected()
@@ -148,7 +157,7 @@ export const collectAnswers = async (): Promise<Answers> => {
   const waiting = [...views.values(), ...onTheWay].filter(
     ({ suggestion: { id }, status }) => status === 'pending' && !reviewed.has(id),
   )
-  return { waiting, locked }
+  return { waiting, locked, downloaded }
 }
 
 /**

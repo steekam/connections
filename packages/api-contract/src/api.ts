@@ -889,6 +889,10 @@ export class FormsApi extends HttpApiGroup.make('forms')
         }),
       ),
     }).middleware(Authentication),
+    // The ids of what `collect` would return, for asking often whether anything new has come.
+    HttpApiEndpoint.get('waiting', '/answers/waiting', {
+      success: Schema.Array(Schema.String),
+    }).middleware(Authentication),
     // Public. An unknown, a cancelled and an expired link look the same; `Conflict` means the link
     // is full. Limited per address and per token. The Worker counts the body as it reads it, up to
     // `maxFormAnswerBodyBytes`.

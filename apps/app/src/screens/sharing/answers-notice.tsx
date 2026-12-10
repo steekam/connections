@@ -1,6 +1,6 @@
 /** What Home says when relatives have answered "Ask for their side". */
 import { createSignal, onSettled, Show } from 'solid-js'
-import { collectAnswers } from '../../sharing/answers'
+import { lookForAnswers } from '../../sharing/watch-answers'
 import { Button } from '../../ui/button'
 
 const LOOK_MS = 15_000
@@ -12,7 +12,7 @@ const AnswersNotice = () => {
   const [locked, setLocked] = createSignal(false)
   const look = async () => {
     try {
-      const answers = await collectAnswers()
+      const answers = await lookForAnswers()
       setNames([
         ...answers.waiting.map((view) => view.suggestion.evidence?.name ?? 'a relative'),
         ...answers.locked,

@@ -68,6 +68,13 @@ export const deleteExpiredFormLinks = async (env: Env) => {
     .run()
 }
 
+/** The answers to one account's links, in trees it may still change. Binds the account's id. */
+const THEIR_ANSWERS = `FROM form_answers a
+  JOIN form_links l ON l.id = a.link_id
+  JOIN tree_members m ON m.tree_id = l.tree_id AND m.account_id = l.created_by
+  WHERE l.created_by = ? AND m.role IN ('owner', 'editor')
+  ORDER BY a.created_at`
+
 export const FormsHandlers = HttpApiBuilder.group(Api, 'forms', (handlers) =>
   Effect.gen(function* () {
     const env = yield* WorkerEnv
@@ -126,11 +133,7 @@ export const FormsHandlers = HttpApiBuilder.group(Api, 'forms', (handlers) =>
           const { results } = yield* Effect.promise(() =>
             env.DB.prepare(
               `SELECT a.id, a.link_id, a.sealed_payload, a.created_at, l.sealed_record
-               FROM form_answers a
-               JOIN form_links l ON l.id = a.link_id
-               JOIN tree_members m ON m.tree_id = l.tree_id AND m.account_id = l.created_by
-               WHERE l.created_by = ? AND m.role IN ('owner', 'editor')
-               ORDER BY a.created_at`,
+               ${THEIR_ANSWERS}`,
             )
               .bind(accountId)
               .all<{
@@ -148,6 +151,15 @@ export const FormsHandlers = HttpApiBuilder.group(Api, 'forms', (handlers) =>
             receivedAt: row.created_at,
             record: row.sealed_record && bytes(row.sealed_record),
           }))
+        }),
+      )
+      .handle('waiting', () =>
+        Effect.gen(function* () {
+          const { accountId } = yield* CurrentSession
+          const { results } = yield* Effect.promise(() =>
+            env.DB.prepare(`SELECT a.id ${THEIR_ANSWERS}`).bind(accountId).all<{ id: string }>(),
+          )
+          return results.map((row) => row.id)
         }),
       )
       .handle('deleteAnswer', ({ params }) =>

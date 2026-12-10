@@ -227,6 +227,48 @@ describe('the drop box', () => {
   })
 })
 
+describe('asking what is waiting', () => {
+  const waiting = async (session: Session) => {
+    const response = await app(session).fetch(
+      new Request(url('/api/forms/answers/waiting'), { headers: authHeaders }),
+    )
+    expect(response.status).toBe(200)
+    return (await response.json()) as string[]
+  }
+
+  test('gives the keeper the id of each answer they can collect, and nothing else', async () => {
+    const { keeper, treeId } = await family()
+    const { token } = await createLink(keeper, treeId)
+    expect(await waiting(keeper)).toEqual([])
+    await submit(token, sealed(1))
+    await submit(token, sealed(2))
+
+    const ids = (await collect(keeper)).map((answer) => answer.id)
+    expect(ids).toHaveLength(2)
+    expect((await waiting(keeper)).sort()).toEqual(ids.sort())
+    expect(await waiting(await member(treeId, 'owner'))).toEqual([])
+
+    await deleteAnswer(keeper, ids[0]!)
+    expect(await waiting(keeper)).toEqual([ids[1]])
+  })
+
+  test('tells someone no longer allowed to change the family nothing', async () => {
+    const { treeId } = await family()
+    const editor = await member(treeId, 'editor')
+    const { token } = await createLink(editor, treeId)
+    await submit(token, sealed(2))
+    expect(await waiting(editor)).toHaveLength(1)
+
+    await env.DB.prepare(
+      "UPDATE tree_members SET role = 'viewer' WHERE tree_id = ? AND account_id = ?",
+    )
+      .bind(treeId, editor.accountId)
+      .run()
+
+    expect(await waiting(editor)).toEqual([])
+  })
+})
+
 describe('checking a link before typing', () => {
   test('a live link passes until it is 14 days old, then looks like an unknown one', async () => {
     const { keeper, treeId } = await family()

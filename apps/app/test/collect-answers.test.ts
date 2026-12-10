@@ -29,6 +29,7 @@ type Answer = { id: string; linkId: string; sealed: Uint8Array }
 
 const dropBox = vi.hoisted(() => ({
   online: true,
+  downloads: 0,
   records: new Map<string, Uint8Array>(),
   answers: [] as { id: string; linkId: string; sealed: Uint8Array }[],
 }))
@@ -55,12 +56,15 @@ vi.mock('../src/account/api', () => ({
           dropBox.records.set(payload.id, payload.record)
           return { expiresAt: Date.now() + 1_000_000 }
         },
-        collect: async () =>
-          dropBox.answers.map((answer: Answer) => ({
+        collect: async () => {
+          dropBox.downloads++
+          return dropBox.answers.map((answer: Answer) => ({
             ...answer,
             receivedAt: 0,
             record: dropBox.records.get(answer.linkId) ?? null,
-          })),
+          }))
+        },
+        waiting: async () => dropBox.answers.map((answer: Answer) => answer.id),
         deleteAnswer: async ({ params }: { params: { answerId: string } }) => {
           dropBox.answers = dropBox.answers.filter((answer) => answer.id !== params.answerId)
         },
@@ -104,6 +108,7 @@ const openApp = async () => {
   return {
     ...(await import('../src/sharing/answers')),
     ...(await import('../src/sharing/forms')),
+    ...(await import('../src/sharing/watch-answers')),
   }
 }
 
@@ -144,6 +149,7 @@ beforeAll(async () => {
 })
 beforeEach(() => {
   dropBox.online = true
+  dropBox.downloads = 0
   dropBox.records.clear()
   dropBox.answers = []
   phone.umk = generateUserMasterKey()
@@ -333,4 +339,27 @@ test('a review that could not be posted is not asked again, and reaches the othe
   await sync(server, other.device)
   pickUp(other)
   expect((await (await openApp()).collectAnswers()).waiting).toEqual([])
+}, 30_000)
+
+test('Home downloads answers only when one has arrived since it last did', async () => {
+  const { newPhone } = await family()
+  pickUp(await newPhone())
+  const url = await (await openApp()).askTheirSide(ANCHOR)
+  answer(url, joseph)
+  const app = await openApp()
+  const names = async () =>
+    (await app.lookForAnswers()).waiting.map((view) => view.suggestion.evidence?.name).sort()
+
+  expect(await names()).toEqual(['Njeri Kamau'])
+  expect(await names()).toEqual(['Njeri Kamau'])
+  expect(dropBox.downloads).toBe(1)
+
+  const { linkId } = dropBox.answers[0]!
+  const link = parseFormLink(url.slice(url.indexOf('#')))
+  const sealed = sealFormAnswer(link, { ...joseph, from: 'Peter Kamau' })
+  dropBox.answers.push({ id: 'answer-2', linkId, sealed })
+
+  expect(await names()).toEqual(['Njeri Kamau', 'Peter Kamau'])
+  expect(await names()).toEqual(['Njeri Kamau', 'Peter Kamau'])
+  expect(dropBox.downloads).toBe(2)
 }, 30_000)
