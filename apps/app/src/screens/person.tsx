@@ -1,5 +1,11 @@
 import { useNavigate } from '@solidjs/router'
-import { personDetails, removeRecord, tombstone, type PersonId } from '@tawi/domain'
+import {
+  isPresumedLiving,
+  personDetails,
+  removeRecord,
+  tombstone,
+  type PersonId,
+} from '@tawi/domain'
 import { createMemo, Errored, For, lazy, Loading, onSettled, Show } from 'solid-js'
 import { ASK_THEIR_SIDE } from '../config'
 import { tieToMe } from '../finder/client'
@@ -32,12 +38,15 @@ const facts = (family: Family, id: PersonId): string[] => {
   const otherNames = Object.entries(person.names)
     .filter(([nameId]) => nameId !== person.primaryNameId)
     .map(([, name]) => name.parts.map((p) => p.value).join(' '))
+  // A viewer is never sent a living person's dates, so their absence says nothing.
+  const withheld = !mayChange() && isPresumedLiving(person, new Date(), family.state.meta.settings)
   return [
     momentLine('Born', details.birth),
     momentLine('Died', details.death),
     status,
     person.facts['clan'] ? `Clan: ${person.facts['clan']}` : '',
     otherNames.length > 0 ? `Also called ${otherNames.join(', ')}` : '',
+    withheld ? 'Only people who can make changes see a living relative’s dates.' : '',
   ].filter(Boolean)
 }
 
