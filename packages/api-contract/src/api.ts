@@ -897,6 +897,13 @@ export class FormsApi extends HttpApiGroup.make('forms')
       success: HttpApiSchema.NoContent,
       error: [BadRequest, NotFound, Conflict, PayloadTooLarge, RateLimited],
     }).middleware(AuthRateLimit),
+    // Public. Says whether `submit` would take an answer, with the same refusals and limits, so that
+    // a relative is told before typing. A POST keeps the token out of the URL.
+    HttpApiEndpoint.post('check', '/check', {
+      payload: Schema.Struct({ token: Digest }),
+      success: HttpApiSchema.NoContent,
+      error: [NotFound, Conflict, RateLimited],
+    }).middleware(AuthRateLimit),
     // Whoever made the link, once the answer is safely in the family's inbox. `NotFound` for
     // anyone else, and for an answer already deleted.
     HttpApiEndpoint.delete('deleteAnswer', '/answers/:answerId', {

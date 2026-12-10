@@ -73,6 +73,26 @@ export const FormsHandlers = HttpApiBuilder.group(Api, 'forms', (handlers) =>
     const env = yield* WorkerEnv
     const access = yield* TreeAccess
 
+    const liveLink = (token: Uint8Array, now: number) =>
+      Effect.gen(function* () {
+        const tokenHash = yield* Effect.promise(() => sha256(token))
+        // Counted before the lookup, so that a dead token is throttled like a live one.
+        const { success } = yield* Effect.promise(() =>
+          env.AUTH_LIMIT.limit({ key: `FORM_TOKEN:${btoa(String.fromCharCode(...tokenHash))}` }),
+        )
+        if (!success) {
+          yield* logEvent({ event: 'rate-limited', errorCode: 'form-token' })
+          return yield* new RateLimited()
+        }
+        const link = yield* Effect.promise(() =>
+          env.DB.prepare('SELECT id FROM form_links WHERE token_hash = ? AND expires_at > ?')
+            .bind(tokenHash, now)
+            .first<{ id: string }>(),
+        )
+        if (!link) return yield* new NotFound()
+        return link
+      })
+
     return handlers
       .handle('create', ({ payload }) =>
         Effect.gen(function* () {
@@ -154,6 +174,17 @@ export const FormsHandlers = HttpApiBuilder.group(Api, 'forms', (handlers) =>
           )
         }),
       )
+      .handle('check', ({ payload }) =>
+        Effect.gen(function* () {
+          const link = yield* liveLink(payload.token, Date.now())
+          const waiting = yield* Effect.promise(() =>
+            env.DB.prepare('SELECT COUNT(*) AS count FROM form_answers WHERE link_id = ?')
+              .bind(link.id)
+              .first<{ count: number }>(),
+          )
+          if (waiting!.count >= ANSWERS_PER_LINK) return yield* new Conflict()
+        }),
+      )
       .handleRaw('submit', ({ request }) =>
         Effect.gen(function* () {
           const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie)
@@ -167,22 +198,8 @@ export const FormsHandlers = HttpApiBuilder.group(Api, 'forms', (handlers) =>
           if (token.length !== 32 || sealed.length === 0 || sealed.length > 64 * 1024) {
             return yield* notAnAnswer
           }
-          const tokenHash = yield* Effect.promise(() => sha256(token))
-          // Counted before the lookup, so that a dead token is throttled like a live one.
-          const { success } = yield* Effect.promise(() =>
-            env.AUTH_LIMIT.limit({ key: `FORM_TOKEN:${btoa(String.fromCharCode(...tokenHash))}` }),
-          )
-          if (!success) {
-            yield* logEvent({ event: 'rate-limited', errorCode: 'form-token' })
-            return yield* new RateLimited()
-          }
           const now = Date.now()
-          const link = yield* Effect.promise(() =>
-            env.DB.prepare('SELECT id FROM form_links WHERE token_hash = ? AND expires_at > ?')
-              .bind(tokenHash, now)
-              .first<{ id: string }>(),
-          )
-          if (!link) return yield* new NotFound()
+          const link = yield* liveLink(token, now)
           // Counted in the same statement, so that answers sent at once cannot pass the cap.
           const taken = yield* Effect.promise(() =>
             env.DB.prepare(

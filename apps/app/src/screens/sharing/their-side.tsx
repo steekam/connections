@@ -34,6 +34,25 @@ const explain = (error: unknown): string => {
   return 'Tawi could not send that. Check your internet and try again.'
 }
 
+const DEAD_LINKS: Record<string, string> = {
+  NotFound: 'This link no longer works. Ask your relative for a new one.',
+  Conflict: 'This link already has five answers waiting. Ask your relative to make a new one.',
+}
+
+/** Why the link takes no answer, if the server says so. */
+const whyDead = async (token: Uint8Array): Promise<string | undefined> => {
+  // The check is a courtesy: without an answer in time, the form shows and sending decides.
+  const patience = new Promise<undefined>((resolve) => setTimeout(resolve, 5000))
+  const checked = api((c) => c.forms.check({ payload: { token } })).then(
+    () => undefined,
+    (error: unknown) => {
+      console.warn(error)
+      return DEAD_LINKS[refusal(error) ?? '']
+    },
+  )
+  return Promise.race([checked, patience])
+}
+
 type SavedPerson = { name: string; born: string; died: string }
 type SavedHouse = SavedPerson & { children: SavedPerson[] }
 type Married = 'wives' | 'husband' | 'skip'
@@ -463,18 +482,33 @@ const TheirSide = () => {
   const [link, setLink] = createSignal<FormLink>()
   const [broken, setBroken] = createSignal(!fragment)
   const [sent, setSent] = createSignal(false)
+  const [loading, setLoading] = createSignal(!!fragment)
+  const [failed, setFailed] = createSignal(false)
+  const [dead, setDead] = createSignal('')
   const task = useTask(explain)
 
   onSettled(() => {
     if (!fragment) return
-    void init().then(() => {
+    const open = async () => {
+      await init()
+      let opened: FormLink
       try {
-        setLink(parseFormLink(fragment))
+        opened = parseFormLink(fragment)
       } catch (error) {
         console.warn(error)
         setBroken(true)
+        return
       }
-    })
+      const why = await whyDead(opened.token)
+      if (why) setDead(why)
+      else setLink(opened)
+    }
+    void open()
+      .catch((error: unknown) => {
+        console.warn(error)
+        setFailed(true)
+      })
+      .finally(() => setLoading(false))
   })
 
   const send = (answer: FormAnswer) =>
@@ -492,6 +526,15 @@ const TheirSide = () => {
     <Screen title="Tell us about your family" root>
       <Show when={broken()}>
         <p>Ask your relative to send the link again, then open it on this phone.</p>
+      </Show>
+      <Show when={dead()}>
+        <p role="status">{dead()}</p>
+      </Show>
+      <Show when={failed()}>
+        <p role="alert">Tawi could not open this page. Check your internet and try again.</p>
+        <Button block type="button" onClick={() => window.location.reload()}>
+          Try again
+        </Button>
       </Show>
       <Show when={link()}>
         {(opened) => (
@@ -518,7 +561,7 @@ const TheirSide = () => {
           </Show>
         )}
       </Show>
-      <Working busy={task.busy()} />
+      <Working busy={loading() || task.busy()} />
       <Problem text={task.problem()} />
     </Screen>
   )

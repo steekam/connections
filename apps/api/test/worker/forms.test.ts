@@ -54,6 +54,11 @@ const submit = async (token: Uint8Array, answer: string) => {
   )
 }
 
+const check = async (token: Uint8Array) => {
+  const stranger = await seedAccount()
+  return app(stranger).fetch(new Request(url('/api/forms/check'), json({ token: b64url(token) })))
+}
+
 const deleteAnswer = (session: Session, answerId: string) =>
   app(session).fetch(
     new Request(url(`/api/forms/answers/${answerId}`), { method: 'DELETE', headers: authHeaders }),
@@ -219,6 +224,62 @@ describe('the drop box', () => {
       app(keeper).fetch(new Request(url('/api/forms/answers'), { ...json({}), body }))
     expect((await post('not json')).status).toBe(400)
     expect((await post('{"sealed":"AQID"}')).status).toBe(400)
+  })
+})
+
+describe('checking a link before typing', () => {
+  test('a live link passes until it is 14 days old, then looks like an unknown one', async () => {
+    const { keeper, treeId } = await family()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const made = Date.parse('2026-03-01T12:00:00Z')
+    vi.setSystemTime(made)
+    const { token } = await createLink(keeper, treeId)
+    expect((await check(token)).status).toBe(204)
+
+    vi.setSystemTime(made + 14 * DAY + 1)
+    const seen = async (response: Response) => ({
+      status: response.status,
+      headers: Object.fromEntries(response.headers),
+      body: await response.text(),
+    })
+    const expired = await seen(await check(token))
+    expect(expired.status).toBe(404)
+    expect(await seen(await check(newToken()))).toEqual(expired)
+  })
+
+  test('a cancelled link is not found', async () => {
+    const { keeper, treeId } = await family()
+    const { id, token } = await createLink(keeper, treeId)
+    await cancel(keeper, id)
+    expect((await check(token)).status).toBe(404)
+  })
+
+  test('a link with five answers waiting is full until one is deleted', async () => {
+    const { keeper, treeId } = await family()
+    const { token } = await createLink(keeper, treeId)
+    for (let fill = 1; fill <= 4; fill++) await submit(token, sealed(fill))
+    expect((await check(token)).status).toBe(204)
+    await submit(token, sealed(5))
+    expect((await check(token)).status).toBe(409)
+
+    const [first] = await collect(keeper)
+    await deleteAnswer(keeper, first!.id)
+    expect((await check(token)).status).toBe(204)
+  })
+
+  test('checks count against the token’s limit', async () => {
+    const token = new Uint8Array(32).fill(0x99)
+    const statuses: number[] = []
+    for (let host = 1; host <= 11; host++) {
+      const response = await appFor(await seedAccount()).fetch(
+        new Request(
+          url('/api/forms/check'),
+          json({ token: b64url(token) }, { 'cf-connecting-ip': `192.0.2.${host}` }),
+        ),
+      )
+      statuses.push(response.status)
+    }
+    expect(statuses).toEqual([404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 429])
   })
 })
 
