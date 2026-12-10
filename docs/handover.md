@@ -1,7 +1,19 @@
-# Handover, 2026-11-30 (updated 2026-12-09)
+# Handover, 2026-11-30 (updated 2026-12-10)
 
 Where Tawi stands after the live proof run, and what is left. Start with `docs/brief.md` for the
 decisions; this page is the short version.
+
+## Update, 2026-12-10 (release core done)
+
+Everything on the release list (`docs/product/spec-gap-audit.md` §3) is live except the pass on real
+phones, which a person has to do:
+
+1. Open an "Ask for their side" link from WhatsApp at the largest text size, type a name, a husband
+   and two children, use other apps for five minutes, then come back. The typing should still be there.
+2. Link a second phone by QR, install Tawi, and complete a recovery, on an iPhone and an Android.
+
+New today: any keeper can let an invited relative in, not only the phone that sent the invite
+(crypto-design §7). Usage alerts and the daily summary email are switched on.
 
 ## Update, 2026-12-09 (UX audit fixes)
 
@@ -89,8 +101,8 @@ restored on a phone with no family creates an unshared local copy (it should ope
 Production runs accounts, on-phone encryption, the recovery page, second phone, backups, sharing
 with invites and owner approval, sync, telemetry and feedback, fuzzy search, the relationship
 finder, cross-family matching, adding relatives on the tree, a hint line for a first family and the
-Pindo design. Trusted-people recovery is built but switched off. Alerts send nothing until
-`CF_API_TOKEN` and `CF_ACCOUNT_ID` are set (see `docs/delivery/playbooks.md`).
+Pindo design. Trusted-people recovery is built but switched off. Alerts are on
+(see `docs/delivery/playbooks.md`).
 
 ## Asking a relative about their side
 
@@ -108,11 +120,9 @@ Known limits:
   collects one.
 - An answer waits 30 days from when it was sent. A link lasts 14 days.
 - A link made on one phone cannot yet be seen or cancelled from the keeper's second phone.
-- If the keeper's phone is offline at review, choosing "No, different person" can add a duplicate
-  of someone already in the family.
-- Text the relative typed is lost if their page reloads.
-- A dead link (expired or cancelled) shows the form until the relative sends.
-- Home checks for waiting answers every 15 seconds.
+- If the person who made a link leaves the family, or can no longer make changes, the link and its
+  waiting answers are deleted.
+- Home asks every 15 seconds whether there is a new answer.
 - Choosing "Same person" at review discards any dates typed for that person.
 - The cleanup cron that deletes expired links runs only in production.
 
@@ -153,7 +163,7 @@ on the landing site and into the tester copies in `docs/guides/`. Edit the sourc
 2. **Groups are not built.** Possible matches and same-person links across families are.
 3. **Second phone linking needs a real-phone test.** A headless browser cannot scan the QR. The
    same applies to a completed recovery and to install on a real iPhone and Android.
-4. **Known package B limits:** only the inviting phone can approve; a very large first publish may
+4. **Known package B limit:** a very large first publish may
    not fit.
 
 ## Housekeeping

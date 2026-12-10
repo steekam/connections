@@ -8,6 +8,9 @@ on an unmerged branch counts as **not built**.
 Note, 2026-12-09: the branches named below are gone. Their last state is kept in the local tags
 `archive/backup-google-drive`, `archive/canvas-editing` and `archive/canvas-v2`.
 
+Note, 2026-12-10: release core items 1 to 8 (section 3) are built and live. Item 9, the pass on real
+phones, is the one left. Item 7 was already enforced by encryption when this audit was written.
+
 Goal of this audit: ship the core product (a keeper builds and edits the family, relatives see it and
 find how they are related), and defer everything else until about three months of real use.
 
