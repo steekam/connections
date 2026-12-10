@@ -87,6 +87,15 @@ const answer = async (browser: Browser, link: string) => {
   await type(relative, 'Child 1', 'Grace')
   await type(relative, 'Born', 'about 1972', children.getByRole('group', { name: 'Child 1' }))
   await type(relative, 'Anything else? (optional)', 'Grace lives in Nakuru now.')
+
+  // A reload, as when the phone drops the tab, keeps what was typed.
+  await relative.reload()
+  await expect(relative.getByRole('textbox', { name: 'Your name' })).toHaveValue('Mary')
+  await expect(husband).toBeChecked()
+  await expect(relative.getByRole('textbox', { name: 'Child 1' })).toHaveValue('Grace')
+  await expect(relative.getByRole('textbox', { name: 'Anything else? (optional)' })).toHaveValue(
+    'Grace lives in Nakuru now.',
+  )
   await button(relative, 'Next').click()
 
   await expect(relative.getByRole('heading', { name: 'Is this right?' })).toBeFocused()
@@ -103,6 +112,12 @@ const answer = async (browser: Browser, link: string) => {
   await expect(relative.getByRole('status').filter({ hasText: /^Sent\./ })).toBeVisible({
     timeout: 30_000,
   })
+
+  // Once sent, opening the link again in the same tab starts empty.
+  await relative.goto(link)
+  await relative.reload()
+  await expect(relative.getByRole('textbox', { name: 'Your name' })).toHaveValue('')
+  await expect(relative.getByRole('radio', { name: 'Skip this' }).first()).toBeChecked()
 
   // The relative was only visiting: nothing was installed in their browser.
   expect(

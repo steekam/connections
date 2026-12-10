@@ -2,7 +2,7 @@
  * An "Ask for their side" link, opened: no account. The relative says who the person married, the
  * children in each house, the parents, brothers and sisters, skipping what they like, and checks
  * it. The answer is sealed on this phone and sent. The link stays in the address until the answer
- * has gone, so that a reload does not lose it.
+ * has gone, and what is typed is kept in this tab until then, so that a reload loses neither.
  */
 import { init, parseFormLink, sealFormAnswer, type FormLink } from '@tawi/crypto'
 import {
@@ -14,7 +14,7 @@ import {
   type FormAnswer,
   type Sex,
 } from '@tawi/domain'
-import { createSignal, For, onSettled, Show } from 'solid-js'
+import { createEffect, createSignal, For, onSettled, Show } from 'solid-js'
 import { api, refusal } from '../../account/api'
 import { possessive } from '../../data/words'
 import { Screen } from '../../shell/screen'
@@ -34,11 +34,60 @@ const explain = (error: unknown): string => {
   return 'Tawi could not send that. Check your internet and try again.'
 }
 
+type SavedPerson = { name: string; born: string; died: string }
+type SavedHouse = SavedPerson & { children: SavedPerson[] }
+type Married = 'wives' | 'husband' | 'skip'
+
+/** What the relative has typed and not yet sent. */
+type Draft = {
+  from: string
+  married: Married
+  wives: SavedHouse[]
+  husband: SavedHouse
+  others: SavedPerson[]
+  knowsParents: 'yes' | 'skip'
+  father: SavedPerson
+  mother: SavedPerson
+  mothersChildren: SavedPerson[]
+  fathersWives: SavedHouse[]
+  fathersChildren: SavedPerson[]
+  note: string
+}
+
+const draftKey = (token: Uint8Array) => `tawi.their-side.${token.join('.')}`
+
+// Storage can be blocked; the page then works, but a reload starts it afresh.
+const readDraft = (token: Uint8Array): Draft | undefined => {
+  try {
+    const saved = sessionStorage.getItem(draftKey(token))
+    return saved ? (JSON.parse(saved) as Draft) : undefined
+  } catch (error) {
+    console.warn(error)
+    return undefined
+  }
+}
+
+const writeDraft = (token: Uint8Array, draft: string) => {
+  try {
+    sessionStorage.setItem(draftKey(token), draft)
+  } catch (error) {
+    console.warn(error)
+  }
+}
+
+const clearDraft = (token: Uint8Array) => {
+  try {
+    sessionStorage.removeItem(draftKey(token))
+  } catch (error) {
+    console.warn(error)
+  }
+}
+
 /** The boxes for one person: a name, and dates if the relative knows them. */
-const personBox = () => {
-  const [name, setName] = createSignal('')
-  const [born, setBorn] = createSignal('')
-  const [died, setDied] = createSignal('')
+const personBox = (saved?: SavedPerson) => {
+  const [name, setName] = createSignal(saved?.name ?? '')
+  const [born, setBorn] = createSignal(saved?.born ?? '')
+  const [died, setDied] = createSignal(saved?.died ?? '')
   return { name, setName, born, setBorn, died, setDied }
 }
 type PersonBox = ReturnType<typeof personBox>
@@ -66,15 +115,29 @@ const PersonFields = (props: { label: string; hint?: string; box: PersonBox }) =
   </div>
 )
 
-const childList = () => {
-  const [boxes, setBoxes] = createSignal<PersonBox[]>([])
+const savedPerson = (box: PersonBox): SavedPerson => ({
+  name: box.name(),
+  born: box.born(),
+  died: box.died(),
+})
+
+const childList = (saved: SavedPerson[] = []) => {
+  const [boxes, setBoxes] = createSignal<PersonBox[]>(saved.map((each) => personBox(each)))
   return { boxes, add: () => setBoxes((before) => [...before, personBox()]) }
 }
 type ChildList = ReturnType<typeof childList>
 
 /** A wife or husband, and the children had with them. */
-const house = () => ({ ...personBox(), children: childList() })
+const house = (saved?: SavedHouse) => ({
+  ...personBox(saved),
+  children: childList(saved?.children),
+})
 type House = ReturnType<typeof house>
+
+const savedHouse = (each: House): SavedHouse => ({
+  ...savedPerson(each),
+  children: each.children.boxes().map(savedPerson),
+})
 
 const Children = (props: {
   title: string
@@ -99,27 +162,52 @@ const Children = (props: {
   </section>
 )
 
-type Married = 'wives' | 'husband' | 'skip'
-
 const Questions = (props: {
+  token: Uint8Array
   firstName: string
   busy: boolean
   onSend: (answer: FormAnswer) => void
   /** Says what stops the answer being checked; '' when nothing does. */
   onProblem: (problem: string) => void
 }) => {
-  const [from, setFrom] = createSignal('')
-  const [married, setMarried] = createSignal<Married>('skip')
-  const [wives, setWives] = createSignal<House[]>([house()])
-  const husband = house()
-  const others = childList()
-  const [knowsParents, setKnowsParents] = createSignal<'yes' | 'skip'>('skip')
-  const father = personBox()
-  const mother = personBox()
-  const mothersChildren = childList()
-  const [fathersWives, setFathersWives] = createSignal<House[]>([])
-  const fathersChildren = childList()
-  const [note, setNote] = createSignal('')
+  const saved = readDraft(props.token)
+  const [from, setFrom] = createSignal(saved?.from ?? '')
+  const [married, setMarried] = createSignal<Married>(saved?.married ?? 'skip')
+  const [wives, setWives] = createSignal<House[]>(
+    saved ? saved.wives.map((each) => house(each)) : [house()],
+  )
+  const husband = house(saved?.husband)
+  const others = childList(saved?.others)
+  const [knowsParents, setKnowsParents] = createSignal<'yes' | 'skip'>(
+    saved?.knowsParents ?? 'skip',
+  )
+  const father = personBox(saved?.father)
+  const mother = personBox(saved?.mother)
+  const mothersChildren = childList(saved?.mothersChildren)
+  const [fathersWives, setFathersWives] = createSignal<House[]>(
+    saved?.fathersWives.map((each) => house(each)) ?? [],
+  )
+  const fathersChildren = childList(saved?.fathersChildren)
+  const [note, setNote] = createSignal(saved?.note ?? '')
+
+  createEffect(
+    () =>
+      JSON.stringify({
+        from: from(),
+        married: married(),
+        wives: wives().map(savedHouse),
+        husband: savedHouse(husband),
+        others: others.boxes().map(savedPerson),
+        knowsParents: knowsParents(),
+        father: savedPerson(father),
+        mother: savedPerson(mother),
+        mothersChildren: mothersChildren.boxes().map(savedPerson),
+        fathersWives: fathersWives().map(savedHouse),
+        fathersChildren: fathersChildren.boxes().map(savedPerson),
+        note: note(),
+      } satisfies Draft),
+    (draft) => writeDraft(props.token, draft),
+  )
   /** What is on the "Is this right?" screen, when it is showing. */
   const [checking, setChecking] = createSignal<FormAnswer>()
 
@@ -394,6 +482,7 @@ const TheirSide = () => {
       const opened = link()!
       const sealed = sealFormAnswer(opened, answer)
       await api((c) => c.forms.submit({ payload: { token: opened.token, sealed } }))
+      clearDraft(opened.token)
       setSent(true)
       // The link is a secret: keep it out of the browser's history.
       window.history.replaceState(window.history.state, '', '/f')
@@ -420,6 +509,7 @@ const TheirSide = () => {
               not need an account.
             </p>
             <Questions
+              token={opened().token}
               firstName={opened().firstName}
               busy={task.busy()}
               onSend={(answer) => void send(answer)}
