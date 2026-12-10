@@ -96,6 +96,8 @@ function assertHeard(keys: PublicIdentity, heard: string): void {
 // their own profile and this one is typed in. There is no "they match" button to tap.
 export function confirmSafetyCode(identity: VerifiedIdentity, heard: string): VerifiedIdentity {
   assertVerified(identity)
+  // Its account id is still the server's word, which typing the code again does not change.
+  if (identity.source === 'newcomer-code') fail('unconfirmed-identity')
   assertHeard(identity, heard)
   return new VerifiedIdentity(
     INTERNAL,

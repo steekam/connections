@@ -14,7 +14,7 @@ import {
 } from '../src/invite'
 import { init } from '../src/sodium'
 import { generateDetailsKey, generateTreeKey, wrapTreeKey } from '../src/tree-keys'
-import { verifyNewcomerCode } from '../src/verified-identity'
+import { confirmSafetyCode, verifyNewcomerCode } from '../src/verified-identity'
 import { asyncErrorCode, errorCode, expectEveryBitFlipRejected, flipBit, hex } from './helpers'
 
 beforeAll(init)
@@ -169,6 +169,13 @@ describe('a newcomer let in by the code they read out', () => {
     ]) {
       expect(errorCode(() => verifyNewcomerCode(swapped, 'tree-1', heard))).toBe('mismatch')
     }
+  })
+
+  test('typing the code again does not make it a confirmed identity', () => {
+    const newcomer = invitee()
+    const heard = safetyCode(newcomer.signPublicKey, newcomer.boxPublicKey)
+    const admitted = verifyNewcomerCode(newcomer, 'tree-1', heard)
+    expect(errorCode(() => confirmSafetyCode(admitted, heard))).toBe('unconfirmed-identity')
   })
 })
 

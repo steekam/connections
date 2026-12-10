@@ -136,20 +136,18 @@ const WaitingOnOthers = (props: { newcomer: OthersNewcomer; done: () => void }) 
   }
 
   return (
-    <section class="notice" aria-label="A relative wants to join">
-      <h2>A relative wants to join</h2>
+    <section class="notice" aria-label="Someone wants to join">
+      <h2>Someone wants to join</h2>
       <p>
-        Someone used an invite made on another phone. Call them on a number you already know, and
-        ask them to read the safety numbers on their phone. If you cannot tell who it is, do not let
-        them in.
+        They used an invite made on another phone. First ask the keeper who invited them who it is.
+        Then call that person on a number you already know, and ask them to read the safety numbers
+        on their phone. If you cannot tell who it is, do not let them in.
       </p>
       <p>
         What they may do: <strong>{roleWords[props.newcomer.role]}</strong>
       </p>
       <Show when={props.newcomer.role === 'owner'}>
-        <p class="warning-text">
-          A keeper can take anyone out, you too. First ask the keeper who invited them.
-        </p>
+        <p class="warning-text">A keeper can take anyone out, you too.</p>
       </Show>
       <form class="task-form" novalidate onSubmit={letIn}>
         <TextField

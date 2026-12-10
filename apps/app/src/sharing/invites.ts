@@ -259,6 +259,10 @@ const admit = async (inviteId: string, role: Role, identity: VerifiedIdentity): 
   const me = signer()
   const details = role !== 'viewer'
   const { view, keys, detailsKeys } = await membership.refresh()
+  // The same keys under a second account would go on reading after the person is removed.
+  if (view.members().some((member) => member.identity.sameKeys(identity))) {
+    throw new Error('already-a-member')
+  }
   const logEntry = createLogEntry({
     treeId: view.treeId,
     after: view.head,

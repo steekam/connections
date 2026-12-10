@@ -119,7 +119,7 @@ test('another keeper lets a relative in by the numbers they read out @multi', as
   const code = (await chege.getByTestId('safety-code').textContent({ timeout: 30_000 }))!.trim()
 
   await go(wanjiru, '/family/share')
-  const card = wanjiru.getByRole('region', { name: 'A relative wants to join' })
+  const card = wanjiru.getByRole('region', { name: 'Someone wants to join' })
   await expect(card).toContainText('Can only look', { timeout: 30_000 })
   await expect(wanjiru.locator('body')).not.toContainText(code)
 
