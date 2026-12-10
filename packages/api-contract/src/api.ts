@@ -708,6 +708,22 @@ export class TreesApi extends HttpApiGroup.make('trees')
       ),
       error: [NotFound, NotImplemented],
     }),
+    // For owners: who used a link to this tree and waits, whoever made the link. The keys count for
+    // nothing until the safety code the newcomer reads out is typed in, and `role` is the server's
+    // word, so it is shown before anyone is let in.
+    HttpApiEndpoint.get('newcomers', '/:treeId/newcomers', {
+      params: { treeId: TreeId },
+      success: Schema.Array(
+        Schema.Struct({
+          inviteId: InviteId,
+          accountId: AccountId,
+          signPk: PublicKey,
+          boxPk: PublicKey,
+          role: TreeRole,
+        }),
+      ),
+      error: [Forbidden, NotFound, NotImplemented],
+    }),
     // Certificates of every device that has written, current and past members, revoked included,
     // and every certificate of each: one per identity it was certified under. Clients verify each
     // against the identity the log records for the epoch.

@@ -7,10 +7,12 @@ import {
   OmittedStreams,
   type AccountId,
   type DeviceId,
+  type InviteId,
   type TreeId,
 } from '@tawi/api-contract'
 import { Effect } from 'effect'
 import { HttpApiBuilder } from 'effect/http-api'
+import { bytes } from '../auth/hash'
 import { WorkerEnv, type Env } from '../env'
 import { TreeAccess } from '../tree-access'
 import type { Refused, Wrap } from '../tree-sync'
@@ -164,6 +166,36 @@ export const TreesHandlers = HttpApiBuilder.group(Api, 'trees', (handlers) =>
             accountId: row.account_id as AccountId,
             role: row.role,
             addedAt: row.added_at,
+          }))
+        }),
+      )
+      .handle('newcomers', ({ params }) =>
+        Effect.gen(function* () {
+          yield* owner(params.treeId)
+          const { results } = yield* Effect.promise(() =>
+            env.DB.prepare(
+              `SELECT r.invite_id, r.account_id, a.sign_pk, a.box_pk, i.role
+               FROM invite_redemptions r
+               JOIN invites i ON i.id = r.invite_id
+               JOIN accounts a ON a.id = r.account_id
+               WHERE i.target_id = ? AND r.status = 'pending' AND i.revoked_at IS NULL
+               AND i.expires_at > ? ORDER BY r.created_at, r.account_id`,
+            )
+              .bind(params.treeId, Date.now())
+              .all<{
+                invite_id: string
+                account_id: string
+                sign_pk: ArrayBuffer
+                box_pk: ArrayBuffer
+                role: 'owner' | 'editor' | 'viewer'
+              }>(),
+          )
+          return results.map((row) => ({
+            inviteId: row.invite_id as InviteId,
+            accountId: row.account_id as AccountId,
+            signPk: bytes(row.sign_pk),
+            boxPk: bytes(row.box_pk),
+            role: row.role,
           }))
         }),
       )

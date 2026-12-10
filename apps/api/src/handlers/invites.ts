@@ -248,13 +248,17 @@ export const InvitesHandlers = HttpApiBuilder.group(Api, 'invites', (handlers) =
               return yield* outcome.error === 'conflict' ? new Conflict() : new Forbidden()
             }
           }
-          yield* Effect.promise(() =>
+          // Once admitted, the newcomer is in the log, so `approved` always stands and a decline
+          // that took its time loses to it.
+          const decided = yield* Effect.promise(() =>
             env.DB.prepare(
-              'UPDATE invite_redemptions SET status = ?, decided_at = ? WHERE invite_id = ? AND account_id = ?',
+              `UPDATE invite_redemptions SET status = ?1, decided_at = ?2
+               WHERE invite_id = ?3 AND account_id = ?4 AND (?1 = 'approved' OR status = 'pending')`,
             )
               .bind(payload.decision, Date.now(), params.inviteId, params.accountId)
               .run(),
           )
+          if (decided.meta.changes !== 1) return yield* new Conflict()
         }),
       )
       .handle('revoke', ({ params }) =>

@@ -41,6 +41,7 @@ export {
   identityCheckFromText,
   identityCheckFromWords,
   identityQrText,
+  verifyNewcomerCode,
   verifyScannedIdentity,
 } from './verified-identity'
 

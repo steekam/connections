@@ -26,8 +26,10 @@ Only a keeper can invite. You need your own recovery page saved first (see "Crea
    - Image: 17-shared-tree.png | The shared family tree on the relative's phone, with a Caleb added under the second wife.
 7. After the first keeper, invite others the same way. Under **What may they do?** choose **Add and change**, **Only look** or **Be a keeper too**.
    - See: They join with the part you chose. Someone who may only look sees **You can look** and who can make changes, and has no **Share this tree**.
+8. If the phone that sent the invite is not at hand, any other keeper can let the relative in. They open **Share this family** and find the card **A relative wants to join**, which says what that person may do. They call the relative on a number they already know, type the safety numbers the relative reads out, and tap **Let them in**.
+   - See: The relative appears in **Who can see this family**, as **A relative** if Tawi does not know their name yet. If Tawi says the numbers do not match, check each one and try again. If they still do not match, do not let that person in.
 
 ## Not built yet
 
-- Only the phone that sent the invite can let the relative in. Do not sign out of it, or use another phone, until they are in.
+- Home tells only the phone that sent the invite. Another keeper looks in **Share this family**.
 - Nothing tells you on your phone's lock screen or by email that someone is waiting. Open Tawi to see it.

@@ -11,6 +11,7 @@ import {
   safetyCode,
   unlockInvite,
   verifyInviteBinding,
+  verifyNewcomerCode,
   wrapTreeKey,
   type LinkedTree,
   type VerifiedIdentity,
@@ -213,11 +214,50 @@ export const newcomers = async (): Promise<Newcomer[]> => {
   return found
 }
 
+/**
+ * Someone waiting on a link that another phone made. This phone cannot check their keys itself, so
+ * `keys` are only what the server says until the owner types the code they read out.
+ */
+export type OthersNewcomer = {
+  inviteId: string
+  role: Role
+  keys: { accountId: string; signPublicKey: Uint8Array; boxPublicKey: Uint8Array }
+}
+
+export const othersNewcomers = async (): Promise<OthersNewcomer[]> => {
+  const { treeId, shared, invites = [] } = deviceRecord()!
+  if (!treeId || !shared) return []
+  await ensureSession()
+  const waiting = await api((c) => c.trees.newcomers({ params: { treeId: apiTree(treeId) } }))
+  // This phone's own links are checked with the link secret, and only with it (`newcomers`).
+  const mine = new Set(invites.map((i) => i.id))
+  return waiting
+    .filter((row) => !mine.has(row.inviteId))
+    .map((row) => ({
+      inviteId: row.inviteId,
+      role: row.role,
+      keys: { accountId: row.accountId, signPublicKey: row.signPk, boxPublicKey: row.boxPk },
+    }))
+}
+
+/** Lets them in if `heard`, the code they read out, is the one for their keys. Throws if not. */
+export const approveByCode = async (newcomer: OthersNewcomer, heard: string): Promise<void> => {
+  await init()
+  const identity = verifyNewcomerCode(newcomer.keys, deviceRecord()!.treeId!, heard)
+  await admit(newcomer.inviteId, newcomer.role, identity)
+}
+
 export const approve = async ({ invite: entry, identity }: Newcomer): Promise<void> => {
+  await admit(entry.id, entry.role, identity)
+  setMemberName(identity.accountId, entry.name)
+  forget(entry.id)
+}
+
+const admit = async (inviteId: string, role: Role, identity: VerifiedIdentity): Promise<void> => {
   await ensureSession()
   const { membership } = await engine()
   const me = signer()
-  const details = entry.role !== 'viewer'
+  const details = role !== 'viewer'
   const { view, keys, detailsKeys } = await membership.refresh()
   const logEntry = createLogEntry({
     treeId: view.treeId,
@@ -228,7 +268,7 @@ export const approve = async ({ invite: entry, identity }: Newcomer): Promise<vo
     event: {
       type: 'member-added',
       member: identity,
-      role: entry.role,
+      role,
       details,
       treeKey: keys.current,
       detailsKey: detailsKeys!.current,
@@ -236,7 +276,7 @@ export const approve = async ({ invite: entry, identity }: Newcomer): Promise<vo
   })
   await api((c) =>
     c.invites.decide({
-      params: { inviteId: apiInvite(entry.id), accountId: apiAccount(identity.accountId) },
+      params: { inviteId: apiInvite(inviteId), accountId: apiAccount(identity.accountId) },
       payload: {
         decision: 'approved',
         logEntry,
@@ -254,8 +294,6 @@ export const approve = async ({ invite: entry, identity }: Newcomer): Promise<vo
       },
     }),
   )
-  setMemberName(identity.accountId, entry.name)
-  forget(entry.id)
   await membership.refresh()
 }
 

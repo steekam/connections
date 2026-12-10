@@ -1,7 +1,17 @@
 /** Two phones: an owner invites a relative, lets them in, both edit, and the relative is removed. */
 import { go, lock } from './family-data'
 import { expect, test } from './fixtures'
-import { addPerson, heading, makeAccount, PASSWORD, phone, sees } from './shared-family'
+import {
+  addPerson,
+  heading,
+  makeAccount,
+  notInIt,
+  PASSWORD,
+  phone,
+  sees,
+  shareWith,
+  startFamily,
+} from './shared-family'
 
 test('invite, approve, sync both ways, then remove @multi', async ({ page, browser }) => {
   test.slow()
@@ -82,4 +92,49 @@ test('invite, approve, sync both ways, then remove @multi', async ({ page, brows
   await other.getByRole('searchbox').fill('Faraji')
   await expect(other.getByRole('link', { name: /Faraji/ })).toHaveCount(0)
   expect(problems).toEqual([])
+})
+
+test('another keeper lets a relative in by the numbers they read out @multi', async ({
+  page,
+  browser,
+}) => {
+  test.slow()
+  const amina = await phone(browser)
+  await startFamily(amina, 'Amina', 'Baraka')
+  const wanjiru = await shareWith(amina, browser, 'Wanjiru')
+  await go(amina, '/family')
+  await go(amina, '/family/share')
+  await amina.getByLabel('Their name').fill('Chege')
+  await amina.getByRole('radio', { name: 'Only look' }).click()
+  await amina.getByRole('button', { name: 'Make an invite' }).click()
+  const link = (await amina.getByTestId('invite-link').textContent({ timeout: 30_000 }))!.trim()
+  await amina.context().close()
+
+  const chege = page
+  await chege.goto(link)
+  await chege.getByRole('link', { name: 'Create my account' }).click()
+  await makeAccount(chege, 'Chege')
+  await heading(chege, 'You are invited')
+  await chege.getByRole('button', { name: 'Ask to join' }).click()
+  const code = (await chege.getByTestId('safety-code').textContent({ timeout: 30_000 }))!.trim()
+
+  await go(wanjiru, '/family/share')
+  const card = wanjiru.getByRole('region', { name: 'A relative wants to join' })
+  await expect(card).toContainText('Can only look', { timeout: 30_000 })
+  await expect(wanjiru.locator('body')).not.toContainText(code)
+
+  const numbers = card.getByLabel('The safety numbers they read to you')
+  await numbers.fill(code.slice(0, -1) + ((Number(code.at(-1)) + 1) % 10))
+  await card.getByRole('button', { name: 'Let them in' }).click()
+  await expect(card.getByRole('alert')).toContainText('Those numbers do not match.')
+  // Long enough for Chege's phone to ask again.
+  await chege.waitForResponse((r) => r.url().endsWith('/redemptions') && r.ok())
+  await expect(chege.getByRole('heading', { name: 'Waiting for them to let you in' })).toBeVisible()
+
+  await numbers.fill(code.replaceAll(' ', ''))
+  await card.getByRole('button', { name: 'Let them in' }).click()
+  await expect(card).toBeHidden({ timeout: 30_000 })
+  await notInIt(chege)
+  await sees(chege, 'Baraka')
+  await wanjiru.context().close()
 })

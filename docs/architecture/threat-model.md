@@ -68,7 +68,8 @@ Status: proposal from the architecture worker. Assumes the designs in `crypto-de
 ## 4. Scenarios
 
 ### 4.1 Malicious or breached server
-- **Cannot:** read content; forge updates; add members silently; swap keys during an invite (binding MAC) or after a QR check; hand a newcomer a tree of its own making (pinned inviter); reorder or alter the membership log.
+- **Cannot:** read content; forge updates; add members silently; swap keys during an invite (binding MAC, or the typed safety code when another owner approves) or after a QR check; hand a newcomer a tree of its own making (pinned inviter); reorder or alter the membership log.
+- **Can, when an owner other than the inviter approves a join** (crypto-design §7): show that owner a waiting newcomer whom nobody invited, or a different role from the one the inviter chose. The inviter's own phone would refuse both. A false newcomer still has to talk the owner into typing their code, so the app says to call a number the owner already knows. A raised role gives the newcomer more than the inviter meant, at worst a keeper's rights; the app shows the role first, with a warning if it is keeper. The server can also record a newcomer under another account's id; whoever holds that account gets no key they can open, and the newcomer's phone refuses the tree.
 - **Can**, undetected by that one client: show a member nothing new at all (freeze their view of the tree and the log).
 - **Can, with a removed co-owner's keys:** fork a tree's log from before their removal. It fools anyone who has not seen the removal, including a newcomer holding that co-owner's invite (the co-owner's pending invites are revoked, but the server is the one that revokes them).
 - **Can:** hand back an older sealed account vault, because it stores the record. A phone that has seen a higher vault version refuses the older one; a brand-new phone cannot tell. The older vault only holds older heads, and any log it accepts is still one signed by the tree's owners. It cannot forge a vault: it is sealed with `K_vault` and bound to the account and version. A log that forks the head the vault holds is refused (crypto-design §6.1.1).
@@ -119,7 +120,7 @@ Status: proposal from the architecture worker. Assumes the designs in `crypto-de
 
 ### 4.7 Phishing invite links
 - A fake site sends a lookalike invite to harvest passwords. Mitigations: passkeys are bound to our domain and do not work on a lookalike; the join screen shows the inviter's name and safety code; teach "we never ask for your password in a message".
-- A genuine join link forwarded to a stranger: the owner sees an unknown name and safety code and declines.
+- A genuine join link forwarded to a stranger: the inviter calls the relative, whose code does not match or who is not waiting, and declines. An owner who did not make the link sees no name, so they must know who they are calling.
 - A view-mode link forwarded: the stranger can read until expiry. This is why view mode is opt-in and short-lived.
 
 ### 4.8 Coercion

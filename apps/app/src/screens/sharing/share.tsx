@@ -5,14 +5,17 @@ import { Screen } from '../../shell/screen'
 import { deviceRecord, mayChange } from '../../state/family'
 import {
   approve,
+  approveByCode,
   cancelInvite,
   decline,
   invitationOf,
   invite,
   LeftBehind,
   newcomers,
+  othersNewcomers,
   removeMember,
   type Newcomer,
+  type OthersNewcomer,
   type Role,
 } from '../../sharing/invites'
 import {
@@ -114,6 +117,53 @@ const Waiting = (props: { newcomer: Newcomer; done: () => void }) => {
       <Button variant="secondary" disabled={task.busy()} onClick={() => decide(decline)}>
         They do not match
       </Button>
+      <Working busy={task.busy()} />
+      <Problem text={task.problem()} />
+    </section>
+  )
+}
+
+/** Someone waiting on another phone's link: the code they read out is typed here, never shown. */
+const WaitingOnOthers = (props: { newcomer: OthersNewcomer; done: () => void }) => {
+  const [heard, setHeard] = createSignal('')
+  const task = useTask(explainSharing)
+  const letIn = (event: Event) => {
+    event.preventDefault()
+    void task.run(async () => {
+      await approveByCode(props.newcomer, heard())
+      props.done()
+    })
+  }
+
+  return (
+    <section class="notice" aria-label="A relative wants to join">
+      <h2>A relative wants to join</h2>
+      <p>
+        Someone used an invite made on another phone. Call them on a number you already know, and
+        ask them to read the safety numbers on their phone. If you cannot tell who it is, do not let
+        them in.
+      </p>
+      <p>
+        What they may do: <strong>{roleWords[props.newcomer.role]}</strong>
+      </p>
+      <Show when={props.newcomer.role === 'owner'}>
+        <p class="warning-text">
+          A keeper can take anyone out, you too. First ask the keeper who invited them.
+        </p>
+      </Show>
+      <form class="task-form" novalidate onSubmit={letIn}>
+        <TextField
+          label="The safety numbers they read to you"
+          hint="30 numbers. Spaces do not matter."
+          value={heard()}
+          onValueChange={setHeard}
+          inputmode="numeric"
+          autocomplete="off"
+        />
+        <Button block type="submit" disabled={task.busy()}>
+          Let them in
+        </Button>
+      </form>
       <Working busy={task.busy()} />
       <Problem text={task.problem()} />
     </section>
@@ -252,11 +302,24 @@ const Warnings = () => (
 
 const Sharing = () => {
   const [waiting, setWaiting] = createSignal<Newcomer[]>([])
+  const [others, setOthers] = createSignal<OthersNewcomer[]>([])
   const myRole = () => members().find((member) => member.me)?.role
   // Until the member list has loaded the server decides, and answers a viewer with a refusal.
   const mayInvite = () => myRole() === undefined || myRole() === 'owner'
   const needsSecondKeeper = () => members().filter((m) => m.role === 'owner').length < 2
   const invites = () => (deviceRecord()?.invites ?? []).filter((i) => i.expiresAt > Date.now())
+
+  const keyOf = (n: OthersNewcomer) => [n.inviteId, n.keys.accountId, n.role].join('/')
+  const lookForOthers = async () => {
+    if (myRole() !== 'owner') return
+    try {
+      const found = await othersNewcomers()
+      // Someone already listed keeps their card, and what has been typed in it.
+      setOthers((before) => found.map((n) => before.find((b) => keyOf(b) === keyOf(n)) ?? n))
+    } catch (error) {
+      console.warn(error)
+    }
+  }
 
   let seen = ''
   const look = async () => {
@@ -275,7 +338,11 @@ const Sharing = () => {
 
   onSettled(() => {
     void look()
-    const timer = setInterval(look, 4000)
+    void lookForOthers()
+    const timer = setInterval(() => {
+      void look()
+      void lookForOthers()
+    }, 4000)
     return () => clearInterval(timer)
   })
 
@@ -302,6 +369,9 @@ const Sharing = () => {
       >
         <For each={waiting()}>
           {(newcomer) => <Waiting newcomer={newcomer} done={() => void look()} />}
+        </For>
+        <For each={others()}>
+          {(newcomer) => <WaitingOnOthers newcomer={newcomer} done={() => void lookForOthers()} />}
         </For>
         <For each={invites()}>{(pending) => <Invitation invite={pending} />}</For>
         <Show when={members().length > 0}>

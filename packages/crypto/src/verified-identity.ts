@@ -17,7 +17,7 @@ import {
 } from './codec'
 import { fail } from './errors'
 import { INTERNAL } from './handles'
-import { identityFingerprint, safetyCode } from './identity'
+import { type PublicIdentity, identityFingerprint, safetyCode } from './identity'
 import { PUBLIC_KEY_BYTES, equalBytes } from './primitives'
 import { IDENTITY_CHECK_PREFIX, IDENTITY_QR_PREFIX, qrPayload } from './qr'
 import { checkRecoveryWords } from './recovery-kit'
@@ -28,6 +28,9 @@ export type IdentitySource =
   | 'invite'
   | 'qr'
   | 'safety-code'
+  // A newcomer's keys from the server, checked by the code they read out. The account id is the
+  // server's word, so this does not count as a confirmed identity.
+  | 'newcomer-code'
   // The account's own new keys, while it records them.
   | 'own'
 
@@ -41,7 +44,7 @@ export class VerifiedIdentity {
     readonly accountId: string,
     signPublicKey: Uint8Array,
     boxPublicKey: Uint8Array,
-    // The tree whose log gave these keys. Set for `membership-log` only.
+    // The one tree these keys count for. Set for `membership-log` and `newcomer-code` only.
     readonly treeId?: string,
   ) {
     if (token !== INTERNAL) fail('invalid-argument', 'identities are verified by @tawi/crypto only')
@@ -82,20 +85,43 @@ export function assertVerified(identity: VerifiedIdentity): void {
   if (!VerifiedIdentity.is(identity)) fail('invalid-argument', 'identity is not verified')
 }
 
+function assertHeard(keys: PublicIdentity, heard: string): void {
+  const digits = (text: string): string => text.replace(/[\s-]/g, '')
+  if (digits(heard) !== digits(safetyCode(keys.signPublicKey, keys.boxPublicKey))) {
+    fail('mismatch', 'safety code')
+  }
+}
+
 // For an identity learned from a tree or an invite: the other person reads out the safety code on
 // their own profile and this one is typed in. There is no "they match" button to tap.
 export function confirmSafetyCode(identity: VerifiedIdentity, heard: string): VerifiedIdentity {
   assertVerified(identity)
-  const digits = (text: string): string => text.replace(/[\s-]/g, '')
-  if (digits(heard) !== digits(safetyCode(identity.signPublicKey, identity.boxPublicKey))) {
-    fail('mismatch', 'safety code')
-  }
+  assertHeard(identity, heard)
   return new VerifiedIdentity(
     INTERNAL,
     'safety-code',
     identity.accountId,
     identity.signPublicKey,
     identity.boxPublicKey,
+  )
+}
+
+// For an owner without the link secret, who cannot check the newcomer's binding MAC: the keys come
+// from the server and count only if they give the code the newcomer reads out. Never show that
+// owner the code of the server's keys; they type what they hear.
+export function verifyNewcomerCode(
+  newcomer: { accountId: string } & PublicIdentity,
+  treeId: string,
+  heard: string,
+): VerifiedIdentity {
+  assertHeard(newcomer, heard)
+  return new VerifiedIdentity(
+    INTERNAL,
+    'newcomer-code',
+    newcomer.accountId,
+    newcomer.signPublicKey,
+    newcomer.boxPublicKey,
+    treeId,
   )
 }
 

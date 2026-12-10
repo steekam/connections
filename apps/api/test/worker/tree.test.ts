@@ -382,6 +382,90 @@ describe('invites', () => {
     expect((await redeem(guest, made)).status).toBe(404)
   })
 
+  test('every owner sees who waits on anyone’s link, and nobody else does', async () => {
+    const { owner, second, editor, viewer, tree } = await family()
+    const made = await invite(owner, tree, 'viewer')
+    const guest = await user()
+    await redeem(guest, made)
+    const path = `/api/trees/${tree.treeId}/newcomers`
+    const row = {
+      inviteId: made.id,
+      accountId: guest.accountId,
+      signPk: b64url(guest.identity.publicKey),
+      boxPk: b64url(guest.boxPk),
+      role: 'viewer',
+    }
+    for (const one of [owner, second]) {
+      expect((await one.phone.call('GET', path)).body).toEqual([row])
+    }
+    for (const one of [editor, viewer]) {
+      expect((await one.phone.call('GET', path)).status).toBe(403)
+    }
+    for (const one of [guest, await user()]) {
+      expect((await one.phone.call('GET', path)).status).toBe(404)
+    }
+    // Only this tree's, and only until the link is cancelled.
+    const elsewhere = await newTree(second)
+    expect(
+      (await second.phone.call('GET', `/api/trees/${elsewhere.treeId}/newcomers`)).body,
+    ).toEqual([])
+    await owner.phone.call('DELETE', `/api/invites/${made.id}`)
+    expect((await second.phone.call('GET', path)).body).toEqual([])
+  })
+
+  test('a late decline does not overwrite an approval', async () => {
+    const { owner, second, tree } = await family()
+    const made = await invite(owner, tree, 'editor')
+    const guest = await user()
+    await redeem(guest, made)
+    const path = `/api/invites/${made.id}/redemptions/${guest.accountId}`
+    const { body } = await approval(second, tree, guest, 'editor')
+
+    // The decline has read that the newcomer waits; its writes are held until the approval is in.
+    let holding = () => {}
+    const held = new Promise<void>((resolve) => (holding = resolve))
+    let release = () => {}
+    const released = new Promise<void>((resolve) => (release = resolve))
+    const slow = (statement: D1PreparedStatement): D1PreparedStatement =>
+      new Proxy(statement, {
+        get: (target, key) => {
+          if (key === 'bind') return (...args: unknown[]) => slow(target.bind(...args))
+          if (key === 'run') {
+            return async () => {
+              holding()
+              await released
+              return target.run()
+            }
+          }
+          const value = Reflect.get(target, key) as unknown
+          return typeof value === 'function' ? value.bind(target) : value
+        },
+      })
+    const slowDB = new Proxy(env.DB, {
+      get: (target, key) => {
+        if (key === 'prepare') return (sql: string) => slow(target.prepare(sql))
+        const value = Reflect.get(target, key) as unknown
+        return typeof value === 'function' ? value.bind(target) : value
+      },
+    })
+    const declining = makeApp({ ...env, DB: slowDB }).fetch(
+      new Request(url(path), {
+        method: 'POST',
+        headers: {
+          'x-tawi-request': '1',
+          'Content-Type': 'application/json',
+          Cookie: [...owner.phone.jar].map(([name, value]) => `${name}=${value}`).join('; '),
+        },
+        body: JSON.stringify({ decision: 'declined' }),
+      }),
+    )
+    await held
+    expect((await second.phone.call('POST', path, body)).status).toBe(204)
+    release()
+    expect((await declining).status).toBe(409)
+    expect((await redeem(guest, made)).body).toEqual({ status: 'approved' })
+  })
+
   test('only an owner admits, with the invited role', async () => {
     const owner = await user()
     const tree = await newTree(owner)

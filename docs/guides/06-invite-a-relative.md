@@ -75,9 +75,18 @@ After the first keeper, invite others the same way. Under **What may they do?** 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
 
+### Step 8
+
+If the phone that sent the invite is not at hand, any other keeper can let the relative in. They open **Share this family** and find the card **A relative wants to join**, which says what that person may do. They call the relative on a number they already know, type the safety numbers the relative reads out, and tap **Let them in**.
+
+**Expected result:** The relative appears in **Who can see this family**, as **A relative** if Tawi does not know their name yet. If Tawi says the numbers do not match, check each one and try again. If they still do not match, do not let that person in.
+
+- [ ] Pass
+- [ ] Fail. What I saw instead:
+
 ## Not built yet
 
-- Only the phone that sent the invite can let the relative in. Do not sign out of it, or use another phone, until they are in.
+- Home tells only the phone that sent the invite. Another keeper looks in **Share this family**.
 - Nothing tells you on your phone's lock screen or by email that someone is waiting. Open Tawi to see it.
 
 Next: [Add a second phone](07-add-a-second-phone.md)

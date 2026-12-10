@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { inspect } from 'node:util'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { reveal } from '../src/handles'
-import { generateIdentity } from '../src/identity'
+import { generateIdentity, safetyCode } from '../src/identity'
 import {
   type CreateInviteOptions,
   createInvite,
@@ -13,7 +13,8 @@ import {
   verifyInviteBinding,
 } from '../src/invite'
 import { init } from '../src/sodium'
-import { generateDetailsKey, generateTreeKey } from '../src/tree-keys'
+import { generateDetailsKey, generateTreeKey, wrapTreeKey } from '../src/tree-keys'
+import { verifyNewcomerCode } from '../src/verified-identity'
 import { asyncErrorCode, errorCode, expectEveryBitFlipRejected, flipBit, hex } from './helpers'
 
 beforeAll(init)
@@ -126,6 +127,47 @@ describe('join mode', () => {
       [`1.in vite.${secret}`, 'invalid-argument'],
     ] as const) {
       expect(errorCode(() => parseInviteFragment(fragment))).toBe(code)
+    }
+  })
+})
+
+describe('a newcomer let in by the code they read out', () => {
+  test('is the holder of those keys, in that tree only', () => {
+    const newcomer = invitee()
+    const heard = safetyCode(newcomer.signPublicKey, newcomer.boxPublicKey)
+    for (const typed of [heard, heard.replaceAll(' ', ''), ` ${heard.replaceAll(' ', '  ')} `]) {
+      const identity = verifyNewcomerCode(newcomer, 'tree-1', typed)
+      expect(identity.accountId).toBe('account-2')
+      expect(identity.sameKeys(newcomer)).toBe(true)
+    }
+    const identity = verifyNewcomerCode(newcomer, 'tree-1', heard)
+    expect(errorCode(() => wrapTreeKey(generateTreeKey('tree-2'), identity))).toBe('wrong-context')
+  })
+
+  test('a wrong code is refused, whichever digit is wrong', () => {
+    const newcomer = invitee()
+    const heard = safetyCode(newcomer.signPublicKey, newcomer.boxPublicKey).replaceAll(' ', '')
+    const refused = (typed: string) =>
+      errorCode(() => verifyNewcomerCode(newcomer, 'tree-1', typed))
+    for (let i = 0; i < heard.length; i++) {
+      const wrong = (Number(heard[i]) + 1) % 10
+      expect(refused(heard.slice(0, i) + wrong + heard.slice(i + 1))).toBe('mismatch')
+    }
+    for (const typed of ['', heard.slice(0, 29), `${heard}0`]) {
+      expect(refused(typed)).toBe('mismatch')
+    }
+  })
+
+  test('a server that swaps either key is refused', () => {
+    const newcomer = invitee()
+    const attacker = invitee()
+    const heard = safetyCode(newcomer.signPublicKey, newcomer.boxPublicKey)
+    for (const swapped of [
+      { ...newcomer, signPublicKey: attacker.signPublicKey },
+      { ...newcomer, boxPublicKey: attacker.boxPublicKey },
+      { ...attacker, accountId: newcomer.accountId },
+    ]) {
+      expect(errorCode(() => verifyNewcomerCode(swapped, 'tree-1', heard))).toBe('mismatch')
     }
   })
 })
