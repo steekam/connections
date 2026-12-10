@@ -119,7 +119,7 @@ const upload = async (): Promise<void> => {
 }
 
 /** How long a link waits for the other owners' phones to be able to learn of it. */
-const SEND_MS = 60_000
+const SEND_MS = 10_000
 
 /**
  * Posts to the other owners, and resolves once the server has it. Under the details key, which
@@ -206,7 +206,14 @@ export const invite = async (input: {
     publicKey: inviteSignPublicKey(created.keys),
   }
   created.keys.dispose()
-  await tellOwners(record)
+  // The link works without this: this phone can let them in, and a queued record goes out later.
+  const told = await tellOwners(record).then(
+    () => true,
+    (error: unknown) => {
+      console.warn(error)
+      return false
+    },
+  )
   const pending: PendingInvite = {
     id,
     fragment: created.fragment,
@@ -214,6 +221,7 @@ export const invite = async (input: {
     role: input.role,
     name: input.name,
     expiresAt,
+    ...(told ? {} : { onlyHere: true }),
   }
   updateDevice({ invites: [...(deviceRecord()!.invites ?? []), pending] })
   return pending

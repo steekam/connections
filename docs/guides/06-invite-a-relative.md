@@ -79,7 +79,7 @@ After the first keeper, invite others the same way. Under **What may they do?** 
 
 If the phone that sent the invite is not at hand, any other keeper can let the relative in. **Home** on their phone shows a card such as **Chege wants to join: can only look**. They tap **Check and let them in**, call that relative on a number they already know, type the safety numbers the relative reads out, and tap **Let them in**.
 
-**Expected result:** The relative's name appears in **Who can see this family**. If Tawi says the numbers do not match, check each one and try again. If they still do not match, do not let that person in. If the card says only **Someone wants to join**, that phone cannot tell who they are. Use the phone that sent the invite.
+**Expected result:** The relative's name appears in **Who can see this family**. If Tawi says the numbers do not match, check each one and try again. If they still do not match, do not let that person in. If the card says only **Someone wants to join**, that phone cannot tell who they are. Use the phone that sent the invite, or send them a new one.
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:

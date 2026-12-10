@@ -134,6 +134,8 @@ export type PendingInvite = {
   /** What the owner calls the person invited. */
   name: string
   expiresAt: number
+  /** The other owners could not be told when the link was made. */
+  onlyHere?: boolean
 }
 
 const DEVICE_ID = 'local'

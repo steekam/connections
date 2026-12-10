@@ -27,7 +27,7 @@ Only a keeper can invite. You need your own recovery page saved first (see "Crea
 7. After the first keeper, invite others the same way. Under **What may they do?** choose **Add and change**, **Only look** or **Be a keeper too**.
    - See: They join with the part you chose. Someone who may only look sees **You can look** and who can make changes, and has no **Share this tree**.
 8. If the phone that sent the invite is not at hand, any other keeper can let the relative in. **Home** on their phone shows a card such as **Chege wants to join: can only look**. They tap **Check and let them in**, call that relative on a number they already know, type the safety numbers the relative reads out, and tap **Let them in**.
-   - See: The relative's name appears in **Who can see this family**. If Tawi says the numbers do not match, check each one and try again. If they still do not match, do not let that person in. If the card says only **Someone wants to join**, that phone cannot tell who they are. Use the phone that sent the invite.
+   - See: The relative's name appears in **Who can see this family**. If Tawi says the numbers do not match, check each one and try again. If they still do not match, do not let that person in. If the card says only **Someone wants to join**, that phone cannot tell who they are. Use the phone that sent the invite, or send them a new one.
 
 ## Not built yet
 

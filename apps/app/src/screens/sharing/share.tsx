@@ -58,6 +58,9 @@ const Invitation = (props: { invite: PendingInvite }) => {
     <section class="notice" aria-label={`Invite for ${props.invite.name}`}>
       <h2>Send this to {props.invite.name}</h2>
       <p>It works once, for 7 days. After they open it, come back here to let them in.</p>
+      <Show when={props.invite.onlyHere}>
+        <p>Only this phone can let {props.invite.name} in for now. Keep it at hand.</p>
+      </Show>
       <p class="invite-link" data-testid="invite-link">
         {share().link}
       </p>
@@ -129,7 +132,8 @@ const Unknown = () => (
   <section class="notice" aria-label="Someone wants to join">
     <h2>Someone wants to join</h2>
     <p>
-      This phone cannot tell who they are. Only the phone that made their invite can let them in.
+      This phone cannot tell who they are. Let them in on the phone that made their invite, or send
+      them a new invite.
     </p>
   </section>
 )

@@ -192,7 +192,21 @@ test('the link is shown only once the other owners can learn of it', async () =>
   await new Promise((resolve) => setTimeout(resolve, 600))
   expect(shown).toBe(false)
   await settle()
-  await making
+  expect((await making).onlyHere).toBeUndefined()
+})
+
+test('with no way to reach the other owners, the link is still shown, and says so', async () => {
+  const { amina } = await setUp()
+  uses(amina)
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const making = invite({ name: 'Chege', role: 'viewer', withSpokenCode: false })
+  await vi.waitUntil(() => amina.replica.outbox().length > 0)
+  const later = Date.now() + 60_000
+  vi.spyOn(Date, 'now').mockReturnValue(later)
+
+  const made = await making
+  expect(made.onlyHere).toBe(true)
+  expect(phone.record).toMatchObject({ invites: [{ id: made.id }] })
 })
 
 test('an invite nobody told this phone about', async () => {
