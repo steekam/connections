@@ -77,6 +77,7 @@ deploys, leaving stray specs or servers behind, retries added to the config.
 3. **Quarantine rule:** a test that fails twice for reasons unrelated to the change under test gets `@quarantine` added to its title. `flashwright.config.ts` skips `@quarantine` on both browsers, so nothing runs the test until it is fixed.
 4. Add a row below in the same commit: test, owner, date quarantined. A quarantine lasts 7 days; fix the test or delete it.
 5. Do not add retries to the config.
+6. Navigate, reload and go offline through the helpers in `fixtures.ts`, and wait for the URL to change after a Save.
 
 ### Quarantined tests
 

@@ -79,6 +79,26 @@
       }
     },
     {
+      "files": ["e2e/tests/**"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "reload",
+            "message": "Reload through reload() in e2e/tests/fixtures.ts, which waits for requests in flight."
+          },
+          {
+            "property": "setOffline",
+            "message": "Go offline through offline() in e2e/tests/fixtures.ts, which waits for requests in flight."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["e2e/tests/fixtures.ts"],
+      "rules": { "no-restricted-properties": "off" }
+    },
+    {
       "files": ["apps/app/**"],
       "rules": {
         "no-restricted-globals": [
