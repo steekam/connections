@@ -366,7 +366,7 @@ A lost or revoked device keeps what it already had; rotation protects only what 
 
 ## 12. Integrity of the web app itself
 
-The biggest practical risk to any browser E2EE app is the server sending modified JavaScript that leaks keys. Mitigations: strict CSP with no third-party scripts; Subresource Integrity on all assets; a service worker that pins the app shell and installs updates only when the signed release manifest's version increases; publish release hashes (reproducible builds) so outsiders can check; consider WEBCAT/Code-Verify-style browser extensions for high-risk users. This cannot be fully solved in a PWA; state it in the threat model.
+The biggest practical risk to any browser E2EE app is the server sending modified JavaScript that leaks keys. Mitigations: strict CSP with no third-party scripts; Subresource Integrity on all assets; a service worker that pins the app shell (installing updates only when a signed release manifest's version increases is planned, not built: GitHub issue 40); publish release hashes (reproducible builds) so outsiders can check; consider WEBCAT/Code-Verify-style browser extensions for high-risk users. This cannot be fully solved in a PWA; state it in the threat model.
 
 ## 13. Comparison with known designs
 

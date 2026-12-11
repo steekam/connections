@@ -244,7 +244,7 @@ Stage 5  Go to market
 - **Depends on:** WP-04, WP-05 and WP-12.
 
 ### WP-17 Hardening and release pipeline 🧑 (checkpoint: security)
-- **Goal:** put in place the CSP, SRI, reproducible builds, the signed manifest and service worker update verification.
+- **Goal:** put in place the CSP, SRI, reproducible builds, the signed manifest and service worker update verification. (The signed manifest and update verification are deferred: GitHub issue 40.)
 - **Outputs:**
   - Final headers, `vite-plugin-sri3`, and the third-party request test.
   - `scripts/build-manifest.mjs`, `verify-build.mjs` and `release.yml` with cosign.
