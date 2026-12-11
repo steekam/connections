@@ -1,7 +1,7 @@
 import {
   addParentLink,
   addPerson,
-  addPortrait,
+  setPortrait,
   editPerson,
   editUnion,
   emptyTree,
@@ -282,7 +282,7 @@ describe('someone who may only look', () => {
       people: { [living.id]: {} },
     }
     const state = unwrap(
-      addPortrait(
+      setPortrait(
         { ...family.state, persons: { ...family.state.persons, [living.id]: living } },
         living.id,
         asset,

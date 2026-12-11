@@ -335,6 +335,11 @@ export const change = (message: string, step: Step): Commit => {
   return result
 }
 
+/** A change Tawi makes by itself, which the person has nothing to say about: no message, no Undo. */
+export const amend = (step: Step): void => {
+  if (mayChange()) session!.commit(step)
+}
+
 export const currentState = (): TreeState => session!.state
 
 export const setMe = (meId: PersonId): void => {

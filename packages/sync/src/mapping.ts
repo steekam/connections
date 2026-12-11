@@ -268,6 +268,10 @@ export const schemaVersionOf = (doc: Y.Doc): number | undefined => {
 
 const asParts = (state: TreeState | undefined): Parts => state ?? emptyParts()
 
+/** Whether a newer app wrote this family, so that this one may not know all that it holds. */
+export const isNewerThanApp = (docs: TreeDocs): boolean =>
+  (schemaVersionOf(docs.main) ?? 0) > SCHEMA_VERSION
+
 /**
  * Whether `next` writes something into the details side that `before` did not already hold.
  * Places, sources and media only follow the records that use them, so they are not checked.

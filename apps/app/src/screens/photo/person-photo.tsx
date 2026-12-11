@@ -1,25 +1,17 @@
 /** At the top of a person's page: their photo, or their initials and a way to add one. */
-import type { MediaAsset, PersonId } from '@tawi/domain'
+import { removePortrait, type MediaAsset, type PersonId } from '@tawi/domain'
+import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, Show, untrack } from 'solid-js'
 import { nameOf } from '../../data/words'
 import { loadPhoto } from '../../photos/load'
+import { jpegUrl, portraitOf } from '../../photos/portrait'
 import type { Prepared } from '../../photos/prepare'
-import { mayChange, type Family } from '../../state/family'
+import { change, mayChange, type Family } from '../../state/family'
+import { refusal } from '../../account/api'
 import { Button } from '../../ui/button'
 import { Problem, Working } from '../account/parts'
 import { useTask } from '../account/task'
 import { explainSharing } from '../sharing/explain'
-
-const portraitOf = (family: Family, id: PersonId): MediaAsset | undefined => {
-  const refs = Object.values(family.state.persons[id]?.mediaRefs ?? {})
-  // Two phones may each have added one while apart: every phone then shows the same one.
-  return refs
-    .filter((ref) => ref.role === 'portrait')
-    .map((ref) => ref.mediaId)
-    .toSorted()
-    .map((mediaId) => family.state.media[mediaId])
-    .find((asset) => asset !== undefined)
-}
 
 const initials = (name: string): string => {
   const words = name.split(/\s+/).filter(Boolean)
@@ -27,15 +19,12 @@ const initials = (name: string): string => {
   return ends.map((word) => [...word][0]!.toUpperCase()).join('')
 }
 
-const jpegUrl = (jpeg: Uint8Array): string =>
-  URL.createObjectURL(new Blob([jpeg as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' }))
-
 const Portrait = (props: { asset: MediaAsset; name: string }) => {
   const [url, setUrl] = createSignal('')
-  const [failed, setFailed] = createSignal(false)
+  const [failed, setFailed] = createSignal<'offline' | 'lost' | undefined>()
   const [attempt, setAttempt] = createSignal(0)
   const again = () => {
-    setFailed(false)
+    setFailed(undefined)
     setAttempt((n) => n + 1)
   }
 
@@ -52,7 +41,7 @@ const Portrait = (props: { asset: MediaAsset; name: string }) => {
         },
         (error: unknown) => {
           console.warn(error)
-          if (!gone) setFailed(true)
+          if (!gone) setFailed(refusal(error) === 'NotFound' ? 'lost' : 'offline')
         },
       )
       window.addEventListener('online', again)
@@ -60,6 +49,8 @@ const Portrait = (props: { asset: MediaAsset; name: string }) => {
         gone = true
         window.removeEventListener('online', again)
         if (made) URL.revokeObjectURL(made)
+        setUrl('')
+        setFailed(undefined)
       }
     },
   )
@@ -74,10 +65,15 @@ const Portrait = (props: { asset: MediaAsset; name: string }) => {
               {initials(props.name)}
             </div>
             <Show when={failed()} fallback={<p role="status">Getting the photo…</p>}>
-              <p role="status">The photo needs internet the first time.</p>
-              <Button variant="secondary" onClick={again}>
-                Try again
-              </Button>
+              <Show
+                when={failed() === 'offline'}
+                fallback={<p role="status">Tawi no longer has this photo.</p>}
+              >
+                <p role="status">The photo needs internet the first time.</p>
+                <Button variant="secondary" onClick={again}>
+                  Try again
+                </Button>
+              </Show>
             </Show>
           </>
         }
@@ -93,10 +89,21 @@ const explain = (error: unknown): string =>
     ? 'Tawi could not open that picture. Choose another one.'
     : explainSharing(error)
 
-const AddPhoto = (props: { id: PersonId; name: string }) => {
+/** Adds a photo, or changes or removes the one there is, which is shown as `children`. */
+const EditPhoto = (props: {
+  id: PersonId
+  name: string
+  hasPhoto: boolean
+  children: JSX.Element
+}) => {
   const [open, setOpen] = createSignal(false)
   const [chosen, setChosen] = createSignal<{ photo: Prepared; url: string }>()
-  const task = useTask(explain)
+  /** The server takes no more photos for now, so there is nothing to try again. */
+  const [full, setFull] = createSignal(false)
+  const task = useTask((error) => {
+    setFull(['PhotoSpaceFull', 'TooManyUploadsToday'].includes(refusal(error) ?? ''))
+    return explain(error)
+  })
   let camera: HTMLInputElement | undefined
   let library: HTMLInputElement | undefined
 
@@ -105,9 +112,20 @@ const AddPhoto = (props: { id: PersonId; name: string }) => {
     (url) => (url ? () => URL.revokeObjectURL(url) : undefined),
   )
 
+  const close = () => {
+    setChosen(undefined)
+    setOpen(false)
+    task.setProblem('')
+  }
+
+  const remove = () => {
+    change(`Removed the photo of ${props.name}.`, (state) => removePortrait(state, props.id))
+  }
+
   const save = async (photo: Prepared) => {
     const { savePhoto } = await import('../../photos/save')
     await savePhoto(props.id, photo)
+    close()
   }
 
   const pick = (event: Event) => {
@@ -118,6 +136,7 @@ const AddPhoto = (props: { id: PersonId; name: string }) => {
     if (!file) return
     void task.run(async () => {
       setChosen(undefined)
+      setFull(false)
       const { preparePhoto } = await import('../../photos/prepare')
       const photo = await preparePhoto(file)
       setChosen({ photo, url: jpegUrl(photo.full) })
@@ -133,6 +152,11 @@ const AddPhoto = (props: { id: PersonId; name: string }) => {
       <Button variant="secondary" disabled={task.busy()} onClick={() => library!.click()}>
         Choose a photo
       </Button>
+      <Show when={props.hasPhoto}>
+        <Button variant="quiet" disabled={task.busy()} onClick={close}>
+          Keep the old photo
+        </Button>
+      </Show>
     </div>
   )
 
@@ -159,17 +183,34 @@ const AddPhoto = (props: { id: PersonId; name: string }) => {
         when={chosen()}
         fallback={
           <>
-            <button
-              type="button"
-              class="photo-add"
-              aria-expanded={open() ? 'true' : 'false'}
-              onClick={() => setOpen(!open())}
+            <Show
+              when={props.hasPhoto}
+              fallback={
+                <button
+                  type="button"
+                  class="photo-add"
+                  aria-expanded={open() ? 'true' : 'false'}
+                  onClick={() => setOpen(!open())}
+                >
+                  <span class="photo-initials" aria-hidden="true">
+                    {initials(props.name)}
+                  </span>
+                  <span>Add a photo</span>
+                </button>
+              }
             >
-              <span class="photo-initials" aria-hidden="true">
-                {initials(props.name)}
-              </span>
-              <span>Add a photo</span>
-            </button>
+              {props.children}
+              <Show when={!open()}>
+                <div class="button-row">
+                  <Button variant="secondary" onClick={() => setOpen(true)}>
+                    Change photo
+                  </Button>
+                  <Button variant="secondary" onClick={remove}>
+                    Remove photo
+                  </Button>
+                </div>
+              </Show>
+            </Show>
             <Show when={open()}>{choices()}</Show>
           </>
         }
@@ -179,7 +220,9 @@ const AddPhoto = (props: { id: PersonId; name: string }) => {
             <img class="photo" src={picture().url} alt="The photo you chose" />
             <p>Everyone in this family will see this photo.</p>
             <Show when={!task.busy()}>
-              <Button onClick={() => task.run(() => save(picture().photo))}>Try again</Button>
+              <Show when={!full()}>
+                <Button onClick={() => task.run(() => save(picture().photo))}>Try again</Button>
+              </Show>
               {choices()}
             </Show>
           </>
@@ -193,23 +236,29 @@ const AddPhoto = (props: { id: PersonId; name: string }) => {
 
 const PersonPhoto = (props: { id: PersonId; family: Family }) => {
   const name = () => nameOf(props.family.state, props.id)
+  const asset = () => portraitOf(props.family.state, props.id)
+  const portrait = () => (
+    <Show when={asset()}>{(shown) => <Portrait asset={shown()} name={name()} />}</Show>
+  )
   return (
     <Show
-      when={portraitOf(props.family, props.id)}
+      when={mayChange()}
       fallback={
         <Show
-          when={mayChange()}
+          when={asset()}
           fallback={
             <div class="photo-initials" aria-hidden="true">
               {initials(name())}
             </div>
           }
         >
-          <AddPhoto id={props.id} name={name()} />
+          {portrait()}
         </Show>
       }
     >
-      {(asset) => <Portrait asset={asset()} name={name()} />}
+      <EditPhoto id={props.id} name={name()} hasPhoto={asset() !== undefined}>
+        {portrait()}
+      </EditPhoto>
     </Show>
   )
 }

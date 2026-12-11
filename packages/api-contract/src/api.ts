@@ -973,7 +973,15 @@ export const maxFamilyBlobBytes = 100 * 1024 * 1024
 /** Blobs one account may upload in any 24 hours, across its families. A photo is two blobs. */
 export const maxUploadsPerDay = 500
 
+/** How long a blob marked unused is kept, so that the photo can come back. */
+export const unusedBlobDays = 30
+/** The most blobs one request may mark each way. */
+export const maxMarkedBlobs = 500
+
 export const BlobReceipt = Schema.Struct({ id: BlobId, paddedBytes: Schema.Int })
+/** A stored blob, and whether it is marked unused. */
+export const BlobListed = Schema.Struct({ id: BlobId, unused: Schema.Boolean })
+const MarkedBlobs = Schema.Array(BlobId).check(Schema.isMaxLength(maxMarkedBlobs))
 
 export class BlobsApi extends HttpApiGroup.make('blobs')
   .add(
@@ -998,10 +1006,18 @@ export class BlobsApi extends HttpApiGroup.make('blobs')
       success: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()),
       error: [Forbidden, NotFound],
     }),
-    HttpApiEndpoint.delete('remove', '/:treeId/blobs/:blobId', {
-      params: { treeId: TreeId, blobId: BlobId },
+    HttpApiEndpoint.get('list', '/:treeId/blobs', {
+      params: { treeId: TreeId },
+      success: Schema.Array(BlobListed),
+      error: [Forbidden, NotFound],
+    }),
+    // The server cannot read the tree, so an editor's phone says which blobs nothing in it points
+    // to, and which something does. An unused one is kept for `unusedBlobDays`, then deleted.
+    HttpApiEndpoint.post('mark', '/:treeId/blobs/marks', {
+      params: { treeId: TreeId },
+      payload: Schema.Struct({ unused: MarkedBlobs, inUse: MarkedBlobs }),
       success: HttpApiSchema.NoContent,
-      error: [Forbidden, NotFound, NotImplemented],
+      error: [Forbidden, NotFound],
     }),
   )
   .middleware(Authentication)

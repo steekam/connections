@@ -153,14 +153,42 @@ export const removeSource = (state: TreeState, id: SourceId): CommandResult => {
 export const addMediaRef = (state: TreeState, id: PersonId, ref: MediaRef): CommandResult =>
   editPerson(state, id, { mediaRefs: { [ref.mediaId]: ref } })
 
-/** A person's photo: the record of the uploaded files, and the person's link to it. */
-export const addPortrait = (state: TreeState, id: PersonId, asset: MediaAsset): CommandResult =>
+/** The photos and documents that some record points at. */
+export const mediaInUse = (state: TreeState): Set<MediaId> =>
+  new Set([
+    ...valuesOf(state.persons).flatMap((p) => valuesOf(p.mediaRefs).map((ref) => ref.mediaId)),
+    ...valuesOf(state.sources).flatMap((source) => source.mediaIds),
+    ...valuesOf(state.profiles).flatMap((profile) => profile.photoMediaId ?? []),
+  ])
+
+/** Takes a person's photo off: every one, as two phones may each have added one while apart. */
+export const removePortrait = (state: TreeState, id: PersonId): CommandResult => {
+  const portraits = valuesOf(state.persons[id]?.mediaRefs ?? {})
+    .filter((ref) => ref.role === 'portrait')
+    .map((ref) => ref.mediaId)
+  const edited = editPerson(state, id, {
+    mediaRefs: Object.fromEntries(portraits.map((mediaId) => [mediaId, null])),
+  })
+  return Result.map(edited, (next) => {
+    const used = mediaInUse(next)
+    const unused = portraits.filter((mediaId) => !used.has(mediaId))
+    return { ...next, media: unused.reduce((media, mediaId) => omit(media, mediaId), next.media) }
+  })
+}
+
+/**
+ * A person's photo, in place of any earlier one: the record of the uploaded files, and the
+ * person's link to it.
+ */
+export const setPortrait = (state: TreeState, id: PersonId, asset: MediaAsset): CommandResult =>
   state.media[asset.id]
     ? refuse({ code: 'duplicate-id', recordId: asset.id })
-    : addMediaRef({ ...state, media: { ...state.media, [asset.id]: asset } }, id, {
-        mediaId: asset.id,
-        role: 'portrait',
-      })
+    : Result.flatMap(removePortrait(state, id), (next) =>
+        addMediaRef({ ...next, media: { ...next.media, [asset.id]: asset } }, id, {
+          mediaId: asset.id,
+          role: 'portrait',
+        }),
+      )
 
 export const removeMediaRef = (state: TreeState, id: PersonId, mediaId: MediaId): CommandResult =>
   state.persons[id]?.mediaRefs[mediaId]

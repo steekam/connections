@@ -6,6 +6,12 @@ export const explainSharing = (error: unknown): string => {
   if ((error as { code?: string })?.code === 'mismatch') {
     return 'Those numbers do not match. Check each one and try again. If they still do not match, do not let this person in.'
   }
+  if (tag === 'PhotoSpaceFull') {
+    return 'There is no room for more photos in this family. Remove a photo you no longer need. Its space is free again after 30 days.'
+  }
+  if (tag === 'TooManyUploadsToday') {
+    return 'You have added a lot of photos today. Add this one tomorrow.'
+  }
   if (tag === 'Conflict') return 'Something changed in the meantime. Try again.'
   if (tag === 'Forbidden') return 'Only a keeper can do this.'
   if (tag === 'NotFound') return 'That is no longer there. The invite may be old or used.'

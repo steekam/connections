@@ -2,6 +2,7 @@ export const hello = (): string => 'hello from @tawi/sync'
 
 export {
   createTreeDocs,
+  isNewerThanApp,
   noteBody,
   readTree,
   schemaVersionOf,

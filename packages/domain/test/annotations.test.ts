@@ -16,10 +16,12 @@ import {
   removeMediaRef,
   removeNote,
   removePlace,
+  removePortrait,
   removeRecord,
   removeSource,
   restoreRecord,
   setLifeMoment,
+  setPortrait,
   type Note,
   type Place,
   type Source,
@@ -133,5 +135,55 @@ describe('bringing back what was removed', () => {
     expect(removed.unions[union.id]!.removed).toEqual(tomb)
     expect(unwrap(restoreRecord(removed, 'person', wife.id))).toEqual(state)
     expect(codes(restoreRecord(state, 'person', wife.id))).toEqual(['unknown-record'])
+  })
+})
+
+describe('a photo of a person', () => {
+  const photo = () => ({
+    id: ids.next('media'),
+    blobId: 'file',
+    blobKey: new Uint8Array([1]),
+    blobHash: new Uint8Array([2]),
+    mime: 'image/jpeg',
+    byteLength: 1,
+    people: {},
+  })
+
+  test('a new one takes the place of the old, and removing it leaves nothing', () => {
+    const [first, second] = [photo(), photo()]
+    const document = { mediaId: ids.next('media'), role: 'document' as const }
+    let state = unwrap(addMediaRef(base(), kamau.id, document))
+    state = unwrap(setPortrait(state, kamau.id, first))
+    state = unwrap(setPortrait(state, kamau.id, second))
+    expect(Object.keys(state.media)).toEqual([second.id])
+    expect(Object.keys(state.persons[kamau.id]!.mediaRefs)).toEqual([document.mediaId, second.id])
+    state = unwrap(removePortrait(state, kamau.id))
+    expect(state.media).toEqual({})
+    expect(state.persons[kamau.id]!.mediaRefs).toEqual({ [document.mediaId]: document })
+  })
+
+  test('both photos go when two phones each added one', () => {
+    let state = unwrap(setPortrait(base(), kamau.id, photo()))
+    const other = photo()
+    state = unwrap(
+      addMediaRef({ ...state, media: { ...state.media, [other.id]: other } }, kamau.id, {
+        mediaId: other.id,
+        role: 'portrait',
+      }),
+    )
+    expect(Object.keys(state.media)).toHaveLength(2)
+    state = unwrap(removePortrait(state, kamau.id))
+    expect(state.media).toEqual({})
+    expect(state.persons[kamau.id]!.mediaRefs).toEqual({})
+  })
+
+  test('its record stays while someone else has the same photo', () => {
+    const wanjiru = person('Wanjiru')
+    const shared = photo()
+    let state = unwrap(addPerson(base(), wanjiru))
+    state = unwrap(setPortrait(state, kamau.id, shared))
+    state = unwrap(addMediaRef(state, wanjiru.id, { mediaId: shared.id, role: 'portrait' }))
+    state = unwrap(removePortrait(state, kamau.id))
+    expect(Object.keys(state.media)).toEqual([shared.id])
   })
 })

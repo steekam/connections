@@ -16,6 +16,7 @@ import {
   type Warning,
 } from '@tawi/sync/engine'
 import { createSignal } from 'solid-js'
+import { PHOTOS } from '../config'
 import { ensureSession, myIdentity, signer } from '../account/account'
 import { api, refusal } from '../account/api'
 import { createMembershipSource, type StoredMembership } from '../data/membership'
@@ -48,6 +49,9 @@ const [warnings, setWarnings] = createSignal<Warning[]>([])
 /** Another tab holds the tree, so this one only shows what is stored. */
 const [otherTab, setOtherTab] = createSignal(false)
 export { members, otherTab, warnings }
+
+const tidyPhotos = (): void =>
+  void import('../photos/tidy').then((m) => m.tidyPhotos()).catch(() => {})
 
 /** Warnings that mean two phones wrote against different histories. */
 const conflictWarnings = new Set(['history-conflict', 'work-left-out', 'different-members'])
@@ -221,6 +225,7 @@ const run = async (): Promise<void> => {
     }
     setSaveStatus(next)
     mark(next === 'everywhere')
+    if (PHOTOS && next === 'everywhere') tidyPhotos()
     // Once: stopping reports a status, which comes back here.
     if (removed && !stopped) {
       stopped = true

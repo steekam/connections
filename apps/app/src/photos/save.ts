@@ -1,14 +1,15 @@
-/** Adding a photo: both files are locked and uploaded first, then the family is told of them. */
+/** Saving a photo: both files are locked and uploaded first, then the family is told of them. */
 import type { BlobId, TreeId as ApiTreeId } from '@tawi/api-contract'
 import { encryptBlob, generateBlobKey, init, sealBlobKey, type TreeKey } from '@tawi/crypto'
-import { addPortrait, newId, type PersonId } from '@tawi/domain'
+import { newId, setPortrait, type MediaAsset, type PersonId } from '@tawi/domain'
 import { Result } from 'effect'
 import { ensureSession } from '../account/account'
 import { api } from '../account/api'
 import { engine } from '../sharing/live'
 import { publishFamily } from '../sharing/invites'
-import { change, currentDevice } from '../state/family'
+import { amend, change, currentDevice } from '../state/family'
 import { keepPhoto } from './load'
+import { portraitOf } from './portrait'
 import { FULL, THUMBNAIL, type Prepared } from './prepare'
 
 const upload = async (treeId: string, treeKey: TreeKey, jpeg: Uint8Array) => {
@@ -31,7 +32,7 @@ const upload = async (treeId: string, treeKey: TreeKey, jpeg: Uint8Array) => {
   }
 }
 
-export const savePhoto = async (personId: PersonId, photo: Prepared): Promise<void> => {
+const uploadPhoto = async (personId: PersonId, photo: Prepared): Promise<MediaAsset> => {
   // A family that is only on this phone has nowhere to upload to yet.
   await publishFamily()
   await init()
@@ -42,17 +43,37 @@ export const savePhoto = async (personId: PersonId, photo: Prepared): Promise<vo
   const full = await upload(treeId, treeKey, photo.full)
   const thumbnail = await upload(treeId, treeKey, photo.thumbnail)
   await keepPhoto(treeId, full.blobId, photo.full)
+  await keepPhoto(treeId, thumbnail.blobId, photo.thumbnail)
+  return {
+    id: newId('media'),
+    ...full,
+    mime: 'image/jpeg',
+    byteLength: photo.full.length,
+    width: FULL.size,
+    height: FULL.size,
+    thumbnail: { ...thumbnail, width: THUMBNAIL.size, height: THUMBNAIL.size },
+    people: { [personId]: {} },
+  }
+}
+
+export const savePhoto = async (personId: PersonId, photo: Prepared): Promise<void> => {
+  const asset = await uploadPhoto(personId, photo)
   const saved = change('Photo saved. Everyone in this family will see this photo.', (state) =>
-    addPortrait(state, personId, {
-      id: newId('media'),
-      ...full,
-      mime: 'image/jpeg',
-      byteLength: photo.full.length,
-      width: FULL.size,
-      height: FULL.size,
-      thumbnail: { ...thumbnail, width: THUMBNAIL.size, height: THUMBNAIL.size },
-      people: { [personId]: {} },
-    }),
+    setPortrait(state, personId, asset),
   )
   if (Result.isFailure(saved)) throw new Error('not-saved')
+}
+
+/** Uploads again a photo whose files the server no longer has, from this phone's own copy. */
+export const sendPhotoAgain = async (
+  personId: PersonId,
+  lost: MediaAsset,
+  photo: Prepared,
+): Promise<void> => {
+  const asset = await uploadPhoto(personId, photo)
+  amend((state) =>
+    portraitOf(state, personId)?.id === lost.id
+      ? setPortrait(state, personId, asset)
+      : Result.succeed(state),
+  )
 }
