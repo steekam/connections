@@ -45,50 +45,94 @@ const Breadcrumb = Schema.Struct({
 })
 const Breadcrumbs = Schema.Array(Breadcrumb).check(Schema.isMaxLength(10))
 
-const event = <const N extends string, F extends Schema.Struct.Fields>(name: N, fields: F) =>
-  Schema.Struct({
-    event: Schema.Literal(name),
-    appVersion: AppVersion,
-    release: Schema.optionalKey(Release),
-    ...fields,
-  })
+/** The `traceparent` of the action that made the event, so one batch can span several actions. */
+const Traceparent = Schema.String.check(
+  Schema.isPattern(/^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$/),
+)
 
-export const TelemetryEvent = Schema.Union([
-  event('screen', { screen: Screen }),
-  event('signup_done', { lock: Schema.Literals(['passkey', 'password']) }),
-  event('sync_failure', { kind: Schema.Literals(syncFailureKinds) }),
-  event('error', {
-    type: Schema.Literals(errorTypes),
-    frames: Schema.Array(Frame).check(Schema.isMaxLength(5)),
-    screen: Screen,
-    fingerprint: Schema.optionalKey(Fingerprint),
-    breadcrumbs: Schema.optionalKey(Breadcrumbs),
-  }),
-  event('error_code', { code: ErrorCode }),
-  event('way_set_up', { kind: Schema.Literals(wayKinds) }),
-  event('recovery_step', {
-    step: Schema.Literals(recoverySteps),
-    kind: Schema.optionalKey(Schema.Literals(recoveryShapes)),
-  }),
-  event('module_load_failed', {
-    screen: Screen,
-    attempt: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 9 })),
-  }),
-  event('sw_update', { update: Schema.Literals(swUpdateStages) }),
-  event('vault_rollback_refused', {}),
-  event('timing', {
-    name: Schema.Literals(timingNames),
-    ms: Milliseconds,
-    outcome: Schema.optionalKey(Schema.Literals(['ok', 'fail'])),
-  }),
-])
+/**
+ * The allow-listed events. `extra` adds fields to every member: none for a single event (the
+ * trace travels in the `traceparent` header), a `traceparent` for an item of a batch.
+ */
+const events = <const X extends Schema.Struct.Fields>(extra: X) => {
+  const event = <const N extends string, F extends Schema.Struct.Fields>(name: N, fields: F) =>
+    Schema.Struct({
+      event: Schema.Literal(name),
+      appVersion: AppVersion,
+      release: Schema.optionalKey(Release),
+      ...fields,
+      ...extra,
+    })
+  return Schema.Union([
+    event('screen', { screen: Screen }),
+    event('signup_done', { lock: Schema.Literals(['passkey', 'password']) }),
+    event('sync_failure', { kind: Schema.Literals(syncFailureKinds) }),
+    event('error', {
+      type: Schema.Literals(errorTypes),
+      frames: Schema.Array(Frame).check(Schema.isMaxLength(5)),
+      screen: Screen,
+      fingerprint: Schema.optionalKey(Fingerprint),
+      breadcrumbs: Schema.optionalKey(Breadcrumbs),
+    }),
+    event('error_code', { code: ErrorCode }),
+    event('way_set_up', { kind: Schema.Literals(wayKinds) }),
+    event('recovery_step', {
+      step: Schema.Literals(recoverySteps),
+      kind: Schema.optionalKey(Schema.Literals(recoveryShapes)),
+    }),
+    event('module_load_failed', {
+      screen: Screen,
+      attempt: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 9 })),
+    }),
+    event('sw_update', { update: Schema.Literals(swUpdateStages) }),
+    event('vault_rollback_refused', {}),
+    event('timing', {
+      name: Schema.Literals(timingNames),
+      ms: Milliseconds,
+      outcome: Schema.optionalKey(Schema.Literals(['ok', 'fail'])),
+    }),
+  ])
+}
+
+export const TelemetryEvent = events({})
 export type TelemetryEvent = typeof TelemetryEvent.Type
+
+/** An event of a batch, with the trace of the action that made it. */
+export const TelemetryItem = events({ traceparent: Traceparent })
+export type TelemetryItem = typeof TelemetryItem.Type
+
+export const MAX_BATCH_EVENTS = 10
+
+/**
+ * The body of a batch. Each item is decoded alone against `TelemetryItem` (with excess fields
+ * refused), so one bad item does not drop the others. Only the shape of the body is checked here.
+ */
+export const TelemetryBatch = Schema.Struct({
+  events: Schema.Array(Schema.Unknown).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(MAX_BATCH_EVENTS),
+  ),
+})
+export type TelemetryBatch = typeof TelemetryBatch.Type
+
+/** The answer when some items were refused. A batch with no refused item answers 204. */
+export const TelemetryBatchResult = Schema.Struct({
+  accepted: Schema.Int,
+  rejected: Schema.Int,
+})
+export type TelemetryBatchResult = typeof TelemetryBatchResult.Type
 
 export class TelemetryApi extends HttpApiGroup.make('telemetry')
   .add(
     HttpApiEndpoint.post('report', '/', {
       payload: TelemetryEvent,
       success: HttpApiSchema.NoContent,
+      error: RateLimited,
+    }),
+    // One request for up to ten events. `report` stays for phones that still run an older app.
+    HttpApiEndpoint.post('reportBatch', '/batch', {
+      payload: TelemetryBatch,
+      success: [TelemetryBatchResult, HttpApiSchema.NoContent],
       error: RateLimited,
     }),
   )

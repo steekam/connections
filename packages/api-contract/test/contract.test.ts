@@ -9,12 +9,16 @@ import {
   KdfMemlimit,
   KdfOpslimit,
   LogEntry,
+  MAX_BATCH_EVENTS,
   maxLogEntryBytes,
   padme,
   PasswordLogin,
   RedemptionDecision,
   RotateKey,
   SocialRecoveryConfig,
+  TelemetryBatch,
+  TelemetryEvent,
+  TelemetryItem,
   TreeId,
 } from '../src/index'
 
@@ -195,5 +199,29 @@ describe('rotations', () => {
     expect(accepts(RotateKey, { ...body, dropped: [stream] })).toBe(true)
     expect(accepts(RotateKey, body)).toBe(false)
     expect(accepts(RotateKey, { ...body, dropped: [{ ...stream, kind: 'vault' }] })).toBe(false)
+  })
+})
+
+describe('telemetry batch', () => {
+  const traceparent = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'
+  const screen = { event: 'screen', appVersion: '0.1.0', screen: '/me' }
+  const accepts = (schema: Schema.Codec<unknown, unknown>, value: unknown) =>
+    Result.isSuccess(Schema.decodeUnknownResult(schema)(value, { onExcessProperty: 'error' }))
+
+  test('an item is an event with a trace, and a single event has none', () => {
+    expect(accepts(TelemetryItem, { ...screen, traceparent })).toBe(true)
+    expect(accepts(TelemetryItem, screen)).toBe(false)
+    expect(accepts(TelemetryEvent, screen)).toBe(true)
+    expect(accepts(TelemetryEvent, { ...screen, traceparent })).toBe(false)
+    expect(accepts(TelemetryItem, { ...screen, traceparent: 'abc' })).toBe(false)
+    expect(accepts(TelemetryItem, { ...screen, traceparent, accountId: 'x' })).toBe(false)
+  })
+
+  test('a batch holds one to ten items, each checked later on its own', () => {
+    const batch = (n: number) => ({ events: Array.from({ length: n }, () => ({ anything: 1 })) })
+    expect(accepts(TelemetryBatch, batch(0))).toBe(false)
+    expect(accepts(TelemetryBatch, batch(1))).toBe(true)
+    expect(accepts(TelemetryBatch, batch(MAX_BATCH_EVENTS))).toBe(true)
+    expect(accepts(TelemetryBatch, batch(MAX_BATCH_EVENTS + 1))).toBe(false)
   })
 })

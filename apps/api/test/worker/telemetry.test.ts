@@ -171,6 +171,64 @@ test('TELEMETRY_LIMIT gives reports their own limit of 30 a minute per client', 
   expect((await send('198.51.100.10')).status).toBe(204)
 })
 
+const traceId = '4bf92f3577b34da6a3ce929d0e0e4736'
+const traceparent = `00-${traceId}-00f067aa0ba902b7-01`
+const item = (body: object) => ({ ...body, traceparent })
+
+test('a batch of good events is one 204, and each event keeps its own trace', async () => {
+  const other = '00-11111111111111111111111111111111-00f067aa0ba902b7-01'
+  const res = await post('/api/telemetry/batch', {
+    events: [item(screen), { ...item(error), traceparent: other }],
+  })
+  expect(res.status).toBe(204)
+  expect(phonePoints().map((p) => [p.blobs?.[0], p.blobs?.[6]])).toEqual([
+    ['screen', traceId],
+    ['error', '11111111111111111111111111111111'],
+  ])
+})
+
+test('a batch keeps the good events and counts the refused ones', async () => {
+  const res = await post('/api/telemetry/batch', {
+    events: [
+      item(screen),
+      item({ ...screen, accountId: '01J000000000000000000000AB' }),
+      screen,
+      item({ event: 'tree_opened', appVersion: '1' }),
+    ],
+  })
+  expect(res.status).toBe(200)
+  expect(await res.json()).toEqual({ accepted: 1, rejected: 3 })
+  expect(phonePoints()).toHaveLength(1)
+})
+
+test.each([
+  ['a body that is not an object', 'screen'],
+  ['no events', { events: [] }],
+  ['eleven events', { events: Array.from({ length: 11 }, () => item(screen)) }],
+  ['events that are not a list', { events: item(screen) }],
+  ['a field besides events', { events: [item(screen)], note: 'x' }],
+])('a batch with %s is refused as a whole', async (_, body) => {
+  expect((await post('/api/telemetry/batch', body)).status).toBe(400)
+  expect(phonePoints()).toEqual([])
+})
+
+test('a batch counts as one request against TELEMETRY_LIMIT', async () => {
+  const send = (ip: string) =>
+    exports.default.fetch(
+      url('/api/telemetry/batch'),
+      json({ events: [item(screen), item(screen)] }, { 'cf-connecting-ip': ip }),
+    )
+  const statuses: number[] = []
+  for (let i = 0; i < 31; i++) statuses.push((await send('198.51.100.30')).status)
+  expect(statuses.filter((status) => status === 204)).toHaveLength(30)
+  expect(statuses.at(-1)).toBe(429)
+})
+
+test('the single-event endpoint still works beside the batch', async () => {
+  expect((await post('/api/telemetry', screen)).status).toBe(204)
+  expect(phonePoints()).toHaveLength(1)
+})
+
 test('feedback keeps the recent activity only when it was sent, and refuses anything off the list', async () => {
   const activity = [
     {

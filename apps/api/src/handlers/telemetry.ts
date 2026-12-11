@@ -1,11 +1,18 @@
 // Telemetry, error reports and feedback (brief 39). Neither stores a client address or any id.
-import { Api, RateLimited, type Feedback, type TelemetryEvent } from '@tawi/api-contract'
+import {
+  Api,
+  RateLimited,
+  TelemetryItem,
+  type Feedback,
+  type TelemetryEvent,
+} from '@tawi/api-contract'
 import type { Telemetry as Core, TraceContext } from '@tawi/telemetry'
-import { Effect, Layer } from 'effect'
+import { Effect, Layer, Result, Schema } from 'effect'
 import { HttpServerRequest } from 'effect/http'
 import { HttpApiBuilder } from 'effect/http-api'
 import { WorkerEnv, type Env } from '../env'
 import { logEvent } from '../log'
+import { parseTraceparent } from '@tawi/telemetry/trace'
 import { Telemetry, traceOf } from '../telemetry'
 
 export const SUPPORT_SENDER = 'support@tawi.steekam.me'
@@ -133,16 +140,37 @@ export const TelemetryHandlers = HttpApiBuilder.group(
   Effect.fnUntraced(function* (handlers) {
     const env = yield* WorkerEnv
     const { core } = yield* Telemetry
-    return handlers.handle('report', ({ payload }) =>
-      Effect.gen(function* () {
-        const request = yield* HttpServerRequest.HttpServerRequest
-        // The address only keys the limit. It is never stored or logged.
-        const key = request.headers['cf-connecting-ip'] ?? 'unknown'
-        const { success } = yield* Effect.promise(() => env.TELEMETRY_LIMIT.limit({ key }))
-        if (!success) return yield* new RateLimited()
-        record(core, payload, traceOf(request.headers))
-      }),
-    )
+    // The address only keys the limit. It is never stored or logged.
+    const limited = Effect.fnUntraced(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest
+      const key = request.headers['cf-connecting-ip'] ?? 'unknown'
+      const { success } = yield* Effect.promise(() => env.TELEMETRY_LIMIT.limit({ key }))
+      return { request, success }
+    })
+    const decodeItem = Schema.decodeUnknownResult(TelemetryItem)
+    return handlers
+      .handle('report', ({ payload }) =>
+        Effect.gen(function* () {
+          const { request, success } = yield* limited()
+          if (!success) return yield* new RateLimited()
+          record(core, payload, traceOf(request.headers))
+        }),
+      )
+      .handle('reportBatch', ({ payload }) =>
+        Effect.gen(function* () {
+          const { success } = yield* limited()
+          if (!success) return yield* new RateLimited()
+          let accepted = 0
+          for (const item of payload.events) {
+            const decoded = decodeItem(item, { onExcessProperty: 'error' })
+            if (Result.isFailure(decoded)) continue
+            record(core, decoded.success, parseTraceparent(decoded.success.traceparent))
+            accepted++
+          }
+          const rejected = payload.events.length - accepted
+          if (rejected > 0) return { accepted, rejected }
+        }),
+      )
   }),
 )
 
