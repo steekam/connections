@@ -157,7 +157,12 @@ const keep = async (
     keyBundle,
     ...wraps,
   }
-  await db.account.put(row)
+  // A phone with no account row holds nothing it can still open: a row left behind by a write that
+  // outlived a cleared database is sealed under a key that is gone, and would fail every unlock.
+  await db.transaction('rw', db.tables, async () => {
+    await Promise.all(db.tables.map((table) => table.clear()))
+    await db.account.put(row)
+  })
   unlocked = { row, umk, localKey, deviceKey }
   await openFamily(createLocalVault(localKey), accountId, initial)
 }

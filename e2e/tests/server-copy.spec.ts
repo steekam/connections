@@ -22,10 +22,8 @@ test.beforeEach(async ({ context }) => {
 const keptOnServer = (page: Page) =>
   expect(page.getByRole('button', { name: 'Saved everywhere' })).toBeVisible({ timeout: 30_000 })
 
-/** The phone is lost: nothing it stored is left, and it is not signed in. */
-const wipe = async (page: Page) => {
-  await quiet(page)
-  await page.evaluate(
+const deleteDatabase = (page: Page) =>
+  page.evaluate(
     () =>
       new Promise<void>((resolve) => {
         localStorage.clear()
@@ -34,6 +32,14 @@ const wipe = async (page: Page) => {
         request.onsuccess = request.onblocked = request.onerror = () => resolve()
       }),
   )
+
+/** The phone is lost: nothing it stored is left, and it is not signed in. */
+const wipe = async (page: Page) => {
+  await quiet(page)
+  // Leaving the app ends its database connection and any save it still has queued, which would
+  // otherwise recreate the database after it is deleted.
+  await navigate(page, '/favicon.svg')
+  await deleteDatabase(page)
   await navigate(page, '/welcome')
   await expect(page.getByRole('link', { name: 'Start my family' })).toBeVisible()
   await quiet(page)
@@ -154,4 +160,28 @@ test('an account with no family on the server asks for a backup file instead', a
   await expect(
     page.getByText('There is no family on our servers for this account yet'),
   ).toBeVisible()
+})
+
+test('a phone cleared while its last save is pending can still sign in again', async ({ page }) => {
+  const login = `${randomBytes(6).toString('hex')}@example.org`
+  const pending = '**/api/accounts/me/recovery-kit'
+  await page.route(pending, async (route) => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 400))
+    await route.continue()
+  })
+  await page.goto('/sign-up')
+  await makeAccount(page, 'Amina', login)
+  // The save of the recovery page is still queued: clearing the site's data now deletes the
+  // database under it, and the app writes one row back.
+  await deleteDatabase(page)
+  await page.unroute(pending)
+  await navigate(page, '/welcome')
+  await expect(page.getByRole('link', { name: 'Start my family' })).toBeVisible()
+  await quiet(page)
+  await page.context().clearCookies()
+  await navigate(page, '/sign-in')
+  await page.getByLabel('Phone number or email').fill(login)
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Sign in with password' }).click()
+  await heading(page, 'Bring your family back')
 })
