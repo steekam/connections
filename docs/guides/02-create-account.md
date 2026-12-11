@@ -28,7 +28,7 @@ Type your first name. Leave **Send reports** as you like: it never sends names o
 
 ### Step 3
 
-Type your phone number or email, then choose a password of at least 10 letters. A few words you can remember is best. Tap **Show the password** to check what you typed, then tap **Continue**.
+If your phone offers **Use my fingerprint or face**, you can tap that and go to step 4. Or tap **Use a password instead**. For a password, type your phone number or email, then choose a password of at least 10 letters. A few words you can remember is best. Tap **Show the password** to check what you typed, then tap **Continue**.
 
 **Expected result:** A page called **Your recovery page**.
 
@@ -60,7 +60,6 @@ Turn on the switch that says you have saved it, then tap **Done**. If you cannot
 ## Not built yet
 
 - Tawi cannot reset a lost password. If you lose your passkey, your password and the recovery page, nobody can open your family again. Not even us.
-- On a phone that supports it, Tawi suggests a passkey (your fingerprint or face) instead of a password. The password stays as the other choice.
 
 Next: [Add your family, with every wife and child](03-add-your-family.md)
 

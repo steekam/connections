@@ -10,15 +10,15 @@ Tawi reads your family record and tells you how two people are related, and thro
 
 1. At the bottom of the screen, tap **Connections**, then tap **How are we related?**.
    - See: A page called **How are we related?** with a **First person** and a **Second person**. The first person is you.
-2. Under **Second person**, tap **Change** and choose the person you want to compare with yourself.
-   - See: Their name appears, with their parents.
-3. Read the answer under the picture.
-   - See: A short sentence such as "Mercy is your step-daughter." Below it, a drawing shows the people on the way between you.
+2. Under **Second person**, tap the person you want to compare with yourself. To find them faster, type their name in the box.
+   - See: Their name appears, with their parents. To pick someone else, tap **Change**.
+3. Read the answer.
+   - See: A short sentence such as "Mercy is your step-daughter." Below it, a list shows the people on the way between you.
    - Image: 10-related.png | The page How are we related? answering Mercy is your step-daughter, with the two people named above.
-4. For a couple thinking of marriage, tap **Connections**, then **Check before a marriage**. Both people should be present, and both should agree to see the answer.
+4. For a couple thinking of marriage, tap **Connections**, then **Couple check**. Both people should be present, and both should agree to see the answer.
    - See: A page called **Couple check**, with a **First person** and a **Second person**.
-5. Tap **Change** to choose each person, then read the answer.
-   - See: First, whether the record connects them. For example, "Not related by blood: step-mother and step-daughter." Tawi also says how far back each side is recorded.
+5. Choose the second person. To change the first, tap **Change**. When you are both ready, tap **We are both here. Show us**.
+   - See: First, whether the record connects them. For example, "Not related by blood: step-mother and step-daughter". Lower down, Tawi says how far back each side is recorded.
    - Image: 11-couple-check.png | The Couple check page answering Not related by blood, step-mother and step-daughter.
 
 ## Not built yet

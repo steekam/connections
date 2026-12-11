@@ -10,14 +10,14 @@ Telling us what went wrong, or what would help, makes Tawi better. We attach no 
 
 Tap **Me**, then **Send feedback**.
 
-**Expected result:** A page where you choose what kind of message it is: **A problem**, **A question** or **An idea**.
+**Expected result:** A page where you choose what kind of message it is: **A problem**, **An idea** or **A question**.
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
 
 ### Step 2
 
-Under **Tell us in your own words**, write what happened. Choose how hard Tawi was to use, from **1, very hard** to **5, very good**, or **No answer**.
+Under **Tell us in your own words**, write what happened. Under **How is Tawi for you?** you can choose from **1, very hard** to **5, very good**, or leave **No answer**.
 
 **Expected result:** A box with the app version and details sent with your message, which never include names or family details.
 

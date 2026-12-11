@@ -12,7 +12,7 @@ Tawi keeps your family private, so nobody, not even us, can reset your access. I
    - See: A line at the top. **Your family is safe** when your recovery page is saved and the locked copy is on our servers. Otherwise it names the one thing missing.
 2. Look at the two ways.
    - See: **Recovery page** and **Saved everywhere**. **Saved everywhere** names how you sign in on a new phone: your passkey, your password, or either.
-3. If a button is at the bottom of the page, tap it. It is the most useful step you have not done yet.
+3. If you see a button called **Save my recovery page** at the bottom, tap it. If your page is already saved, tap **Open** under **Recovery page** to see it again.
    - See: The recovery page.
 
 ## The two ways

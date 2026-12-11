@@ -15,7 +15,7 @@ If you lose your phone, sign in on a new one and your family comes back. If you 
    - Image: 23-recovery-page-entry.png | The Use your recovery page screen with Scan the square on the page, a box for the 24 words and a Continue button.
 3. Either tap **Scan the square on the page** and point the camera at the square, or type the 24 words in the box, then tap **Continue**.
    - See: A page called **Lock this phone**.
-4. Choose how this phone is locked, such as a new password, and finish.
+4. Tap **Use my fingerprint or face**, or choose a new password and tap **Continue**.
    - See: Tawi brings your account back, then downloads and opens your family from our servers. Families shared with you open too. No backup file is needed.
 
 ## Not built yet

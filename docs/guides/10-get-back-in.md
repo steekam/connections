@@ -37,7 +37,7 @@ Either tap **Scan the square on the page** and point the camera at the square, o
 
 ### Step 4
 
-Choose how this phone is locked, such as a new password, and finish.
+Tap **Use my fingerprint or face**, or choose a new password and tap **Continue**.
 
 **Expected result:** Tawi brings your account back, then downloads and opens your family from our servers. Families shared with you open too. No backup file is needed.
 

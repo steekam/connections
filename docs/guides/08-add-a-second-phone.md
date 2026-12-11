@@ -32,14 +32,32 @@ On the old phone, open Tawi and unlock it. Tap **Me**, then **Add a new phone**.
 
 Tap **Open the camera** and point it at the square on the new phone. Never send a picture of that square to anyone.
 
-**Expected result:** The old phone's camera shows, then the new phone recognises it.
+**Expected result:** A warning that this gives the new phone your whole account.
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
 
 ### Step 4
 
-Both phones show a set of numbers. If they are the same, confirm on the new phone, then choose how to lock it.
+If you are holding the new phone, tap **I am holding it** on the old phone. Then type your password and tap **Send to the new phone**, or tap **Use my fingerprint or face**.
+
+**Expected result:** Both phones show a set of numbers.
+
+- [ ] Pass
+- [ ] Fail. What I saw instead:
+
+### Step 5
+
+If the numbers are the same, tap **Yes, it is me** on the new phone. If they are not, tap **No, stop**.
+
+**Expected result:** A page called **Lock this phone**.
+
+- [ ] Pass
+- [ ] Fail. What I saw instead:
+
+### Step 6
+
+On the new phone, tap **Use my fingerprint or face**, or choose a password and tap **Continue**.
 
 **Expected result:** Your family appears on the new phone.
 

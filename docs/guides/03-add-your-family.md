@@ -12,7 +12,7 @@ If you use Simple mode, **Family** opens a list instead of the tree. Tap **Add a
 
 After the recovery page, Tawi opens **Add your name**. Type your first name, add what you know, then tap **Save**. If someone older will use this phone, switch on **Simple mode** on the same page.
 
-**Expected result:** The tree opens with your card chosen. One line at the bottom says what to add next, starting with your mother and father. Tap **Not now** to hide it. In Simple mode your own page opens instead.
+**Expected result:** The tree opens with your card chosen, and boxes around it such as **+ Add a parent** and **+ Add a child**. One line at the bottom says what to add next, starting with your mother and father. Tap **Not now** to hide it. In Simple mode your own page opens instead.
 
 ![A person form with Year born 1968 and a Clan box being filled in, and a Save button.](../../apps/site/public/help/04-first-person.png)
 
@@ -23,9 +23,9 @@ After the recovery page, Tawi opens **Add your name**. Type your first name, add
 
 Later, tap **Family** to open the tree, then tap a card.
 
-**Expected result:** Round **+** buttons around the card, named **Parent**, **Partner**, **Sibling** and **Child**. At the bottom of a phone are **Open page**, **Edit** and **Focus on this branch**. On a computer these are on the right, with the same choices under **Add a relative**.
+**Expected result:** Round **+** buttons around the card, named **Parent**, **Partner**, **Sibling** and **Child**. At the bottom of a phone are **Open page** and **Edit**, and often **Focus on this branch**. On a computer these are on the right, with the same choices under **Add a relative**.
 
-![The family tree with one card chosen and a round plus button above, below and on each side of it, named Parent, Child, Sibling and Partner.](../../apps/site/public/help/08-family-tree-zoomed.png)
+![The family tree with one card chosen, round plus buttons named Sibling, Partner and Child around it, and a Parent button at the bottom.](../../apps/site/public/help/08-family-tree-zoomed.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
@@ -61,7 +61,7 @@ Adding several children? Tap **Save and add another** instead of **Save**.
 
 ### Step 6
 
-Tap **Parent** to add a mother or father, and **Sibling** to add a brother or sister. You can also tap the small diamond on the line between a couple, then tap **Child**.
+Tap **Parent** to add a mother or father: type their name, check **Mother** or **Father** is right, and tap **Save**. Tap **Sibling** to add a brother or sister. You can also tap the small diamond on the line between a couple, then tap **Child**.
 
 **Expected result:** Each person appears in their place. The people closest to the card you chose stay bright, and the others are drawn more faintly.
 
@@ -70,7 +70,7 @@ Tap **Parent** to add a mother or father, and **Sibling** to add a brother or si
 
 ### Step 7
 
-To close the buttons, tap an empty part of the tree. To see more of the family, tap the **−** button, or on a phone tap **Whole family** at the top. Tap **List** to see everyone as a list instead.
+To close the buttons, tap an empty part of the tree. To see more of the family, tap the **−** button, or tap **Whole family** at the top. Tap **List** to see everyone as a list instead.
 
 **Expected result:** The tree gets smaller and more of it fits on the screen.
 

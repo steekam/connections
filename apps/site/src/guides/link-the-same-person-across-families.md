@@ -9,7 +9,7 @@ Two families you belong to may both have the same person, for example a woman re
 ## Steps
 
 1. At the bottom of the screen, tap **Connections**, then tap **Other families**.
-   - See: A list of the other families you can read, and rows for **Possible matches**, **Waiting for your answer** and **Links you proposed**. If you have joined only one family, this row is not shown.
+   - See: A list of the other families you can read, and rows for **Possible matches**, **Waiting for your answer** and **Links you proposed**. If you have not joined another family yet, the page says **No other family yet**.
 2. Tap **Possible matches**, then tap a person.
    - See: Two cards side by side, with names, years and parents, and the reasons Tawi thinks they match.
 3. Tap **Yes, the same person**.

@@ -10,7 +10,7 @@ Two families you belong to may both have the same person, for example a woman re
 
 At the bottom of the screen, tap **Connections**, then tap **Other families**.
 
-**Expected result:** A list of the other families you can read, and rows for **Possible matches**, **Waiting for your answer** and **Links you proposed**. If you have joined only one family, this row is not shown.
+**Expected result:** A list of the other families you can read, and rows for **Possible matches**, **Waiting for your answer** and **Links you proposed**. If you have not joined another family yet, the page says **No other family yet**.
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:

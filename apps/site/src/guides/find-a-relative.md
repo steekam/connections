@@ -11,7 +11,7 @@ When your family is large, searching is faster than scrolling. Search works on t
 1. At the bottom of the screen, tap **Search**.
    - See: A page called **Find a relative**, with a search box.
 2. Type part of a name, such as the first letters of a first name.
-   - See: The number of people found, and each person with their parents named.
+   - See: The number of people found, and each person with their parents named, and their photo if they have one.
    - Image: 09-search.png | The Find a relative page with mercy typed in the box and one person found, Mercy Chebet, a child of Grace Chebet and Kipchumba Kiptoo.
 3. Tap the person you want.
    - See: That person's page, with their details and **Add a relative**.

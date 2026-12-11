@@ -26,7 +26,7 @@ Look at the two ways.
 
 ### Step 3
 
-If a button is at the bottom of the page, tap it. It is the most useful step you have not done yet.
+If you see a button called **Save my recovery page** at the bottom, tap it. If your page is already saved, tap **Open** under **Recovery page** to see it again.
 
 **Expected result:** The recovery page.
 

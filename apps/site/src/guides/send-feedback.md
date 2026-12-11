@@ -9,8 +9,8 @@ Telling us what went wrong, or what would help, makes Tawi better. We attach no 
 ## Steps
 
 1. Tap **Me**, then **Send feedback**.
-   - See: A page where you choose what kind of message it is: **A problem**, **A question** or **An idea**.
-2. Under **Tell us in your own words**, write what happened. Choose how hard Tawi was to use, from **1, very hard** to **5, very good**, or **No answer**.
+   - See: A page where you choose what kind of message it is: **A problem**, **An idea** or **A question**.
+2. Under **Tell us in your own words**, write what happened. Under **How is Tawi for you?** you can choose from **1, very hard** to **5, very good**, or leave **No answer**.
    - See: A box with the app version and details sent with your message, which never include names or family details.
    - Image: 12-feedback.png | The feedback form's rating choices, from No answer to 5, very good, and a Send button.
 3. Tap **Send**.

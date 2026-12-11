@@ -19,7 +19,7 @@ At the bottom of the screen, tap **Search**.
 
 Type part of a name, such as the first letters of a first name.
 
-**Expected result:** The number of people found, and each person with their parents named.
+**Expected result:** The number of people found, and each person with their parents named, and their photo if they have one.
 
 ![The Find a relative page with mercy typed in the box and one person found, Mercy Chebet, a child of Grace Chebet and Kipchumba Kiptoo.](../../apps/site/public/help/09-search.png)
 

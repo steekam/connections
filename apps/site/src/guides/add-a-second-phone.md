@@ -15,8 +15,12 @@ If you get a new phone, or want your family on two phones, the old phone can pas
    - See: A page called **Add a new phone**, with an **Open the camera** button.
    - Image: 24-add-phone-old.png | The Add a new phone page on the old phone, with the Open the camera button.
 3. Tap **Open the camera** and point it at the square on the new phone. Never send a picture of that square to anyone.
-   - See: The old phone's camera shows, then the new phone recognises it.
-4. Both phones show a set of numbers. If they are the same, confirm on the new phone, then choose how to lock it.
+   - See: A warning that this gives the new phone your whole account.
+4. If you are holding the new phone, tap **I am holding it** on the old phone. Then type your password and tap **Send to the new phone**, or tap **Use my fingerprint or face**.
+   - See: Both phones show a set of numbers.
+5. If the numbers are the same, tap **Yes, it is me** on the new phone. If they are not, tap **No, stop**.
+   - See: A page called **Lock this phone**.
+6. On the new phone, tap **Use my fingerprint or face**, or choose a password and tap **Continue**.
    - See: Your family appears on the new phone.
 
 ## Not built yet

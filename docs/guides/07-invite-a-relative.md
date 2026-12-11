@@ -10,7 +10,7 @@ Only a keeper can invite. You need your own recovery page saved first (see "Crea
 
 ### Step 1
 
-On your phone, tap **Menu**, then **Share this tree**.
+On your phone, tap **Family**, then **Menu**, then **Share this tree**.
 
 **Expected result:** A page called **Share this family**. If you have not saved your recovery page, it asks you to do that first.
 
@@ -37,7 +37,7 @@ Tap **Send by WhatsApp** or **Send by SMS**, or **Share another way**. If you ch
 
 ### Step 4
 
-On their phone, your relative opens the link, makes their own account, and types the spoken code if there is one.
+On their phone, your relative opens the link and taps **Create my account**. After making their account, they type the spoken code if there is one, and tap **Ask to join**.
 
 **Expected result:** Their phone says **You are invited** and **Waiting for them to let you in**, and shows safety numbers.
 
@@ -61,7 +61,7 @@ Your relative keeps Tawi open, or opens the link again. At **Which one is you?**
 
 **Expected result:** They see the family tree. Anything either of you adds shows on the other phone after a moment.
 
-![The shared family tree on the relative's phone, with a Caleb added under the second wife.](../../apps/site/public/help/17-shared-tree.png)
+![The shared family tree on the relative's phone, showing each wife and her children.](../../apps/site/public/help/17-shared-tree.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
