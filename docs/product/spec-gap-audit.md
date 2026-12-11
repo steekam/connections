@@ -21,7 +21,7 @@ find how they are related), and defer everything else until about three months o
 | Item | Status | Evidence |
 |---|---|---|
 | Sign up with passkey, password fallback | Built | `screens/account/sign-up.tsx`; `account.spec` "sign up and unlock with a passkey" |
-| Recovery page (PDF kit) + add another phone | Built | `screens/account/recovery-page.tsx`, `add-phone.tsx`; `account.spec` "the recovery page brings the account to a fresh phone", "add a phone" |
+| Recovery page (PDF kit) + add another phone | Built | `screens/account/recovery-page.tsx`, `add-phone.tsx`; `server-copy.spec` "a private family comes back from the recovery page", `shared-second-phone.spec` "a second phone linked by QR" |
 | One tree per user, view many | Partial | A phone opens one family at a time (`docs/handover.md`, known limits); other families appear only through `screens/cross/families.tsx` |
 | Add/edit person: partial dates, other names, "Unknown" placeholder | Built | `forms/person-fields.tsx`, `forms/date-fields.tsx`, `packages/domain/src/person.ts:90`; `family.spec` "a date is changed to 'about 1940'" |
 | Multiple partnerships, typed parent links, child with one or two parents | Built | `screens/links.tsx`, `add-relative.tsx`; `family.spec` "a second wife and her children", "saying whose child it is cannot be skipped" |

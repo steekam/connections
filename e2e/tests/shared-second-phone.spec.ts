@@ -24,13 +24,15 @@ test('a second phone linked by QR opens the shared family and syncs both ways @m
   await addPerson(wanjiru, 'Chege')
   await sees(page, 'Chege')
 
-  const second = await linkSecondPhone(page, browser)
+  const second = await linkSecondPhone(page, browser, 'Amina')
   const problems: string[] = []
   second.on('pageerror', (error) => problems.push(String(error)))
   // The family opens straight away: no backup to restore.
   await heading(second, /Amina/)
   await sees(second, 'Baraka')
   await sees(second, 'Chege')
+  await go(page, '/me/devices')
+  await expect(page.getByText('Another phone')).toBeVisible()
 
   // Edits travel from the new phone to the others, and back.
   await addPerson(second, 'Dalila')

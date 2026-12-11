@@ -125,7 +125,7 @@ test('after losing the account, a backup brings back the family and its faces @m
   await expect.poll(() => uploads, { timeout: 60_000 }).toEqual([201, 201])
 
   // A second phone of the new account can only have them from the server.
-  const second = await linkSecondPhone(fresh, browser)
+  const second = await linkSecondPhone(fresh, browser, 'Kamau')
   await openMama(second)
   await seesRedPhoto(second)
 })

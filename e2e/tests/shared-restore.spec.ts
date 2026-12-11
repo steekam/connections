@@ -28,7 +28,7 @@ test('a backup with someone the shared family lacks adds them once, and nobody e
   const wanjiru = await shareWith(page, browser, 'Wanjiru')
   await heading(wanjiru, /Amina/)
   await sees(wanjiru, 'Baraka')
-  const second = await linkSecondPhone(page, browser)
+  const second = await linkSecondPhone(page, browser, 'Amina')
   await heading(second, /Amina/)
   await sees(second, 'Baraka')
 

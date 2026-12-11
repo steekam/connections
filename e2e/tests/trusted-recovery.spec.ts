@@ -169,7 +169,7 @@ test('with the flag off, Ways back in has no People I trust and the helper route
     timeout: 30_000,
   })
   await expect(page.getByTestId('way-page')).toBeVisible()
-  await expect(page.getByTestId('way-everywhere')).toBeVisible()
+  await expect(page.getByTestId('way-everywhere')).toContainText('sign in with your password and')
   await expect(page.getByTestId('way-people')).toHaveCount(0)
   await expect(page.getByText('People I trust')).toHaveCount(0)
   await go(page, '/')

@@ -158,7 +158,7 @@ export const fakeCamera = () => {
  * The old phone (whose page has `fakeCamera` as an init script) scans a new phone's code and
  * sends the account over. Returns the new phone, locked with `PASSWORD`, at its first screen.
  */
-export const linkSecondPhone = async (page: Page, browser: Browser) => {
+export const linkSecondPhone = async (page: Page, browser: Browser, owner: string) => {
   const other = await phone(browser)
   await other.goto('/link-phone')
   const square = other.getByRole('img', { name: 'Code for your old phone to scan' })
@@ -183,6 +183,7 @@ export const linkSecondPhone = async (page: Page, browser: Browser) => {
   await expect(page.getByText('The new phone asks')).toBeVisible()
 
   await heading(other, 'Is this you?')
+  await expect(other.getByText(owner)).toBeVisible()
   const code = await page.locator('.safety-code').textContent()
   await expect(other.locator('.safety-code')).toHaveText(code!)
   await other.getByRole('button', { name: 'Yes, it is me' }).click()

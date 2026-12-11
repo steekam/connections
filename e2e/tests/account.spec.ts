@@ -3,7 +3,6 @@ import { randomBytes } from 'node:crypto'
 import type { Browser, Page } from 'flashwright/test'
 import { go, lock } from './family-data'
 import { expect, test } from './fixtures'
-import { fakeCamera } from './shared-family'
 
 const PASSWORD = 'mango tree by the river'
 
@@ -164,76 +163,6 @@ test('back up, then restore on a fresh phone signed in with the password', async
     { timeout: 30_000 },
   )
   await other.context().close()
-})
-
-test('the recovery page brings the account to a fresh phone', async ({ page, browser }) => {
-  const { words } = await signUp(page)
-  await keptOnServer(page)
-  const other = await freshPhone(browser)
-  await other.goto('/recover/page')
-  await other.getByLabel('Or type the 24 words').fill(words)
-  await other.getByRole('button', { name: 'Continue' }).click()
-  await heading(other, 'Lock this phone')
-  const instead = other.getByRole('button', { name: 'Use a password instead' })
-  await expect(instead.or(other.getByLabel('Choose a password'))).toBeVisible()
-  if (await instead.isVisible()) await instead.click()
-  await other.getByLabel('Choose a password').fill('a different phone password')
-  await other.getByRole('button', { name: 'Continue' }).click()
-  await heading(other, 'Amina’s family')
-  await other.context().close()
-})
-
-test('add a phone: the old phone scans the new one', async ({ page, browser }) => {
-  await page.addInitScript(fakeCamera)
-  await signUp(page)
-  await keptOnServer(page)
-
-  const other = await freshPhone(browser)
-  await other.goto('/link-phone')
-  const square = other.getByRole('img', { name: 'Code for your old phone to scan' })
-  await expect(square).toBeVisible()
-  const source = await square.evaluate((svg) => {
-    const copy = svg.cloneNode(true) as SVGElement
-    copy.setAttribute('width', '560')
-    copy.setAttribute('height', '560')
-    return new XMLSerializer().serializeToString(copy)
-  })
-
-  await go(page, '/me/add-phone')
-  await page.getByRole('button', { name: 'Open the camera' }).click()
-  await page.evaluate(
-    (svg) =>
-      (window as unknown as { showToCamera: (s: string) => Promise<void> }).showToCamera(svg),
-    source,
-  )
-  await expect(page.getByText('This gives that phone your whole account')).toBeVisible()
-  await page.getByRole('button', { name: 'I am holding it' }).click()
-  await page.getByLabel('Your password').fill(PASSWORD)
-  await page.getByRole('button', { name: 'Send to the new phone' }).click()
-  await expect(page.getByText('The new phone asks')).toBeVisible()
-
-  await heading(other, 'Is this you?')
-  await expect(other.getByText('Amina')).toBeVisible()
-  const code = await page.locator('.safety-code').textContent()
-  await expect(other.locator('.safety-code')).toHaveText(code!)
-  await other.getByRole('button', { name: 'Yes, it is me' }).click()
-  const instead = other.getByRole('button', { name: 'Use a password instead' })
-  await expect(instead.or(other.getByLabel('Choose a password'))).toBeVisible()
-  if (await instead.isVisible()) await instead.click()
-  await other.getByLabel('Choose a password').fill('the second phone password')
-  await other.getByRole('button', { name: 'Continue' }).click()
-  await heading(other, 'Amina’s family')
-
-  await go(page, '/me/devices')
-  await expect(page.getByText('Another phone')).toBeVisible()
-  await other.context().close()
-})
-
-test('Ways back in names the way this account signs in', async ({ page }) => {
-  await signUp(page)
-  await keptOnServer(page)
-  await go(page, '/me/ways')
-  await expect(page.getByTestId('way-everywhere')).toContainText('sign in with your password and')
 })
 
 test('the recovery page keeps its words until it is saved', async ({ page }) => {
