@@ -71,7 +71,15 @@ const answer = async (browser: Browser, link: string, other: string) => {
   await heading(relative, 'Tell us about your family')
   await expect(relative.getByText('A relative is asking about Wanjiru’s side')).toBeVisible()
 
+  // Next with no name says so beside the name box, which is far above the button.
+  await button(relative, 'Next').click()
+  const yours = relative.getByRole('textbox', { name: 'Your name' })
+  await expect(yours).toBeFocused()
+  await expect(yours).toBeInViewport({ ratio: 1 })
+  const missing = relative.getByText('Type your name first.')
+  await expect(missing).toBeInViewport()
   await type(relative, 'Your name', 'Mary')
+  await expect(missing).toHaveCount(0)
   const husband = relative.getByRole('radio', { name: 'A husband' })
   await husband.click()
   await expect(husband).toBeChecked()

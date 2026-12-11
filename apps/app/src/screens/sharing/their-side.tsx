@@ -213,6 +213,7 @@ const Questions = (props: {
   const saved = readDraft(props.token)
   const photos = PHOTOS ? photoTray(photosKey(props.token)) : undefined
   const [from, setFrom] = createSignal(saved?.from ?? '')
+  const [fromError, setFromError] = createSignal('')
   const [married, setMarried] = createSignal<Married>(saved?.married ?? 'skip')
   const [wives, setWives] = createSignal<House[]>(
     saved ? saved.wives.map((each) => house(each)) : [house()],
@@ -342,7 +343,10 @@ const Questions = (props: {
   const noteTooLong = () => note().trim().length > MAX_ANSWER_NOTE
 
   const check = () => {
-    if (!from().trim()) return props.onProblem('Type your name first.')
+    if (!from().trim()) {
+      props.onProblem('')
+      return setFromError('Type your name first.')
+    }
     if (noteTooLong()) return props.onProblem('Make your note shorter.')
     const ready = answer()
     if (ready.answer.people!.length > MAX_ANSWER_PEOPLE) {
@@ -362,9 +366,22 @@ const Questions = (props: {
           onSubmit={(event: Event) => {
             event.preventDefault()
             check()
+            // The name is at the top, far from Next.
+            const form = event.target as HTMLFormElement
+            requestAnimationFrame(() =>
+              form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+            )
           }}
         >
-          <TextField label="Your name" value={from()} onValueChange={setFrom} />
+          <TextField
+            label="Your name"
+            error={fromError()}
+            value={from()}
+            onValueChange={(value) => {
+              setFrom(value)
+              setFromError('')
+            }}
+          />
           <p>Answer what you know. You can skip anything.</p>
           <p>
             Write dates your own way, like “about 1975”. Leave “Died” empty for anyone still living.
