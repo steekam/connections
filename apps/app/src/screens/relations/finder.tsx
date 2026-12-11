@@ -18,6 +18,11 @@ import { PairPicker, pairQuery, usePair } from './pair'
 
 const OTHERS_SHOWN = 4
 
+/** A parent, child, brother or sister, step-parent or step-child: nobody asks about marrying them. */
+const tooClose = ({ kin }: Relationship) =>
+  (kin.type === 'blood' && kin.up <= 1 && kin.down <= 1) ||
+  (kin.type === 'step' && kin.up + kin.down === 1)
+
 /** One kind of relationship: its shared ancestors and every route that has this name. */
 const Ways = (props: { family: Family; relationship: Relationship; named?: boolean }) => (
   <>
@@ -172,9 +177,11 @@ const Body = (props: { family: Family }) => {
       parent="/connections"
       tab="connections"
       actions={
-        <Button block variant="secondary" href={`/connections/couple${pairQuery(pair())}`}>
-          Check before a marriage
-        </Button>
+        current()?.answer.relationships.some(tooClose) ? undefined : (
+          <Button block variant="secondary" href={`/connections/couple${pairQuery(pair())}`}>
+            Check before a marriage
+          </Button>
+        )
       }
     >
       <PairPicker family={props.family} pair={pair()} path="/connections/finder" />

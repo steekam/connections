@@ -76,11 +76,13 @@ test('a step-mother’s husband is not called shared by both', async ({ page }) 
   const chain = page.getByRole('list', { name: 'How they are connected' }).first()
   await expect(chain).toContainText('your father')
   await expect(chain).not.toContainText('shared by both')
+  await expect(page.getByRole('link', { name: 'Check before a marriage' })).toHaveCount(0)
 })
 
 test('the finder names a co-wife', async ({ page }) => {
   await openApp(page, pair('/connections/finder', 'akoth', 'anyango'))
   await expect(page.locator('.verdict[role="status"]')).toHaveText('Anyango is Akoth’s co-wife.')
+  await expect(page.getByRole('link', { name: 'Check before a marriage' })).toBeVisible()
 })
 
 test('the couple check asks both, then shows verdict, percentage and clan', async ({ page }) => {
