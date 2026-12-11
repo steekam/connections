@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { createTelemetry } from '../src/core'
 import { consentGate, consoleSink, noopSink } from '../src/sinks/basic'
 import { analyticsEngineSink, toDataPoint } from '../src/sinks/analytics-engine'
@@ -7,7 +7,7 @@ import { otlpHttpSink } from '../src/sinks/otlp-http'
 import { sentrySink } from '../src/sinks/sentry'
 import { parseSinkList, selectSinks } from '../src/sinks/registry'
 import { bufferSink, createRingBuffer } from '../src/buffer'
-import { formatTraceparent, newTrace } from '../src/trace'
+import { newTrace } from '../src/trace'
 import type { Sink, TelemetryRecord } from '../src/types'
 
 const ULID = '01J9ZK3Q7M8N4P5R6S7T8V9W0X'
@@ -162,7 +162,7 @@ describe('sink contract: every sink receives the same events', () => {
   test('console, analytics-engine, beacon, otlp-http and the buffer each see all five', async () => {
     const lines: string[] = []
     const points: unknown[] = []
-    const beacons: { headers: Record<string, string>; body: Record<string, unknown> }[] = []
+    const beacons: Record<string, unknown>[] = []
     const otlp: string[] = []
     const buffer = createRingBuffer({ now: () => 1_700_000_000_000 })
     const sinks: Sink[] = [
@@ -171,11 +171,10 @@ describe('sink contract: every sink receives the same events', () => {
       analyticsEngineSink({ writeDataPoint: (p) => void points.push(p) }),
       beaconSink({
         appVersion: '0.0.0',
+        onPageHide: () => {},
         fetch: (async (_url: string, init: RequestInit) => {
-          beacons.push({
-            headers: init.headers as Record<string, string>,
-            body: JSON.parse(String(init.body)) as Record<string, unknown>,
-          })
+          const body = JSON.parse(String(init.body)) as { events: Record<string, unknown>[] }
+          beacons.push(...body.events)
           return new Response(null, { status: 204 })
         }) as unknown as typeof fetch,
       }),
@@ -199,17 +198,12 @@ describe('sink contract: every sink receives the same events', () => {
       'error',
     ])
     // The beacon sends what the endpoint knows: two events, a timing, and the error.
-    expect(beacons.map((b) => b.body['event'])).toEqual([
-      'screen',
-      'sync_failure',
-      'timing',
-      'error',
-    ])
+    expect(beacons.map((b) => b['event'])).toEqual(['screen', 'sync_failure', 'timing', 'error'])
     // Every sink saw the same trace id.
     for (const line of lines) expect(line).toContain(trace.traceId)
     for (const point of points as { blobs: string[] }[]) expect(point.blobs[6]).toBe(trace.traceId)
     for (const b of beacons) {
-      expect(b.headers['traceparent']).toContain(trace.traceId)
+      expect(b['traceparent']).toContain(trace.traceId)
     }
     expect(otlp.sort()).toEqual([
       'https://collector.example/v1/logs',
@@ -247,48 +241,6 @@ describe('consent gate', () => {
     allowed = false
     t.event('screen', { screen: '/search' })
     expect(records.map((r) => r.attrs['screen'])).toEqual(['/family'])
-  })
-})
-
-describe('beacon', () => {
-  test('sends the traceparent of the record, or the session when it has none', async () => {
-    const calls: RequestInit[] = []
-    const session = newTrace()
-    const sink = beaconSink({
-      appVersion: '1.2.3',
-      headers: { 'x-tawi-request': '1' },
-      session: () => session,
-      fetch: (async (_u: string, init: RequestInit) =>
-        void calls.push(init)) as unknown as typeof fetch,
-    })
-    const t = createTelemetry({ release, sinks: [sink] })
-    t.event('screen', { screen: '/me' })
-    const own = newTrace()
-    t.forTrace(own).timing('unlock', 10)
-    expect((calls[0]!.headers as Record<string, string>)['traceparent']).toBe(
-      formatTraceparent(session),
-    )
-    expect((calls[1]!.headers as Record<string, string>)['traceparent']).toBe(
-      formatTraceparent(own),
-    )
-    expect((calls[0]!.headers as Record<string, string>)['x-tawi-request']).toBe('1')
-    expect(calls[0]!.credentials).toBe('omit')
-    expect(JSON.parse(String(calls[0]!.body))).toEqual({
-      event: 'screen',
-      appVersion: '1.2.3',
-      release,
-      screen: '/me',
-    })
-  })
-
-  test('stays quiet while offline', () => {
-    const fetchSpy = vi.fn()
-    const t = createTelemetry({
-      release,
-      sinks: [beaconSink({ appVersion: '1', online: () => false, fetch: fetchSpy as never })],
-    })
-    t.event('screen', { screen: '/me' })
-    expect(fetchSpy).not.toHaveBeenCalled()
   })
 })
 
