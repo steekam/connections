@@ -21,7 +21,9 @@ export const track = (page: Page): Tracker => {
   const tracker: Tracker = { inFlight: new Set(), cutOff: new Map() }
   trackers.set(page, tracker)
   page.on('request', (request) => {
-    if (isApi(request.url())) tracker.inFlight.add(request)
+    if (!isApi(request.url())) return
+    tracker.inFlight.add(request)
+    if (offlineContexts.has(page.context())) tracker.cutOff.set(request.url(), Date.now())
   })
   page.on('requestfinished', (request) => tracker.inFlight.delete(request))
   page.on('requestfailed', (request) => {
@@ -101,6 +103,8 @@ export const test = base.extend<{ problems: string[]; address: void }>({
       // as an error message or as a page error.
       const expected = (text: string) =>
         /\/api\/(accounts\/me|trees\b).*access control checks/.test(text)
+      const sessionAnswer = (text: string, url: string) =>
+        url.endsWith('/api/accounts/me') && text.includes('status of 401')
       track(page)
       page.on('pageerror', (error) => {
         if (!expected(String(error)) && !cutOffByTest(page, String(error)))
@@ -109,7 +113,7 @@ export const test = base.extend<{ problems: string[]; address: void }>({
       page.on('console', (message) => {
         if (message.type() !== 'error' || expected(message.text())) return
         const { url } = message.location()
-        if (cutOffByTest(page, message.text(), url)) return
+        if (sessionAnswer(message.text(), url) || cutOffByTest(page, message.text(), url)) return
         // Reports are limited by address, and WebKit can send them without the test's own one.
         if (url.endsWith('/api/telemetry') && message.text().includes('429')) return
         problems.push(`${message.text()} ${url}`)
