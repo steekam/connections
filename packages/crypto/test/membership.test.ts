@@ -48,7 +48,7 @@ beforeAll(init)
 
 describe('membership log', () => {
   test('says who belongs, with what rights and which keys', async () => {
-    const { tree, wanjiru, njeri, juma } = await family()
+    const { tree, njeri, juma } = await family()
     const view = await tree.view()
     expect(view.epoch).toBe(1)
     expect(view.head.seq).toBe(2)
@@ -77,7 +77,6 @@ describe('membership log', () => {
     expect(unwrapTreeKey(juma.identity, wrapped, expected).epoch).toBe(1)
     const planted = wrapTreeKey(generateTreeKey(TREE), view.member('juma')!.identity)
     expect(errorCode(() => unwrapTreeKey(juma.identity, planted, expected))).toBe('wrong-context')
-    expect(wanjiru.accountId).toBe('wanjiru')
   })
 
   test('a server cannot alter any byte of any entry', async () => {
@@ -451,9 +450,7 @@ describe('membership log', () => {
     expect(await read(tree.entries, undefined, named('stranger', signPublicKey))).toBe('fork')
     const other = generateIdentity().signPublicKey
     expect(await read(tree.entries, undefined, named('wanjiru', other))).toBe('fork')
-    const juma = tree.entries.length
     const viewer = (await tree.view()).member('juma')!.identity.signPublicKey
-    expect(juma).toBeGreaterThan(0)
     expect(await read(tree.entries, undefined, named('juma', viewer))).toBe('fork')
   })
 

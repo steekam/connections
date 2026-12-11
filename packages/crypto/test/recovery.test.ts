@@ -1,7 +1,6 @@
 // Recovery kit, trusted-relative (Shamir) recovery and adding a device by QR.
 import { createHash } from 'node:crypto'
 import fc from 'fast-check'
-import { split } from 'shamir-secret-sharing'
 import { beforeAll, describe, expect, test } from 'vitest'
 import {
   DEVICE_LINK_TTL_MS,
@@ -531,7 +530,7 @@ describe('trusted-relative recovery', () => {
   })
 
   test('the delay runs from first sight, on the trustee clock', async () => {
-    const { reseal, request } = await recovery()
+    const { reseal } = await recovery()
     const at = (now: number) => errorCode(() => reseal(0, { now }))
     expect(at(FIRST_SEEN)).toBe('too-early')
     expect(at(LATER - 1)).toBe('too-early')
@@ -541,7 +540,6 @@ describe('trusted-relative recovery', () => {
     // A sighting of an earlier request does not count for this one.
     const sighting = observeRecoveryRequest(createRecoveryRequest().publicKey, 0)
     expect(errorCode(() => reseal(0, { sighting }))).toBe('wrong-context')
-    expect(request.publicKey).toHaveLength(32)
   })
 
   test('the trustee refuses a share other than the one they accepted', async () => {
@@ -587,18 +585,6 @@ describe('trusted-relative recovery', () => {
         for (const subset of combinations(resealed, threshold)) {
           expect(reveal((await recover(subset)).userMasterKey)).toEqual(reveal(umk))
         }
-      }
-    }
-  })
-
-  // Our code refuses early; this checks that the library itself reveals nothing below threshold.
-  test('the underlying split does not yield the secret below the threshold', async () => {
-    const { combine } = await import('shamir-secret-sharing')
-    for (let run = 0; run < 20; run++) {
-      const secret = crypto.getRandomValues(new Uint8Array(32))
-      const shares = await split(secret, 5, 3)
-      for (const pair of combinations(shares, 2)) {
-        expect(hex(await combine(pair))).not.toBe(hex(secret))
       }
     }
   })

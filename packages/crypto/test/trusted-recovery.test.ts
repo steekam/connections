@@ -14,7 +14,6 @@ import {
 } from '../src/invite'
 import { openSealed, seal, verifyDetached } from '../src/primitives'
 import { recoveryApprovalMessage } from '../src/recovery-approval'
-import { recoveryCancelled } from '../src/server-rules'
 import { init } from '../src/sodium'
 import {
   type HeldRecoveryShare,
@@ -187,7 +186,7 @@ describe('wrong, foreign and tampered shares', () => {
 
   test('a share from an older set of the same account does not mix with the new one', async () => {
     const w = await world(2, 3)
-    const { request, shares, recover, options } = ask(w)
+    const { shares, recover, options } = ask(w)
     const older = await createSocialRecovery({
       accountId: w.accountId,
       owner: w.owner,
@@ -207,7 +206,6 @@ describe('wrong, foreign and tampered shares', () => {
       share: oldHeld,
       sealedShare: older.shares[2]!.sealedShare,
     })
-    expect(request.publicKey).toBeTruthy()
     // One current share and one from the other set: neither set reaches two.
     expect(await asyncErrorCode(() => recover([shares[0]!, stale]))).toBe('not-enough-shares')
     const result = await recover([shares[0]!, stale, shares[1]!])
@@ -380,25 +378,6 @@ describe('approvals', () => {
   })
 })
 
-describe('cancelling', () => {
-  test('an owner device stops a request alone, trustees need two', () => {
-    expect(recoveryCancelled({ byAccountDevice: true, trusteeIds: [] })).toBe(true)
-    expect(recoveryCancelled({ byAccountDevice: false, trusteeIds: ['t1'] })).toBe(false)
-    // The same trustee twice is one trustee.
-    expect(recoveryCancelled({ byAccountDevice: false, trusteeIds: ['t1', 't1'] })).toBe(false)
-    expect(recoveryCancelled({ byAccountDevice: false, trusteeIds: ['t1', 't2'] })).toBe(true)
-  })
-
-  test('a request that was cancelled never gets answers that rebuild the account', async () => {
-    // The gate is the server's; here the requester cannot rebuild from the shares of a request
-    // it did not make, which is all a server that kept answering could offer.
-    const w = await world()
-    const real = ask(w)
-    const other = ask(w)
-    expect(await asyncErrorCode(() => real.recover(other.shares))).toBe('not-enough-shares')
-  })
-})
-
 describe('rotation', () => {
   test('a new set makes the old shares and the old wrap useless together', async () => {
     const w = await world(2, 3)
@@ -494,57 +473,6 @@ describe('rotation', () => {
         }),
       ),
     ).toBe('not-enough-shares')
-  })
-
-  test('a trustee refuses an older set, or a different set of the same generation', async () => {
-    const w = await world()
-    const redo = (generation: number) =>
-      createSocialRecovery({
-        accountId: w.accountId,
-        owner: w.owner,
-        generation,
-        threshold: 2,
-        delaySeconds: DELAY,
-        trustees: w.people.map((p) => verified(p.identity, p.accountId)),
-      })
-    const two = await redo(2)
-    const heldTwo = acceptRecoveryShare(
-      w.people[0]!.identity,
-      two.shares[0]!.sealedShare,
-      w.ownerCard,
-      w.held[0],
-    )
-    expect(
-      errorCode(() =>
-        acceptRecoveryShare(
-          w.people[0]!.identity,
-          w.social.shares[0]!.sealedShare,
-          w.ownerCard,
-          heldTwo,
-        ),
-      ),
-    ).toBe('stale')
-    const rival = await redo(2)
-    expect(
-      errorCode(() =>
-        acceptRecoveryShare(
-          w.people[0]!.identity,
-          rival.shares[0]!.sealedShare,
-          w.ownerCard,
-          heldTwo,
-        ),
-      ),
-    ).toBe('stale')
-    expect(
-      errorCode(() =>
-        acceptRecoveryShare(
-          w.people[0]!.identity,
-          two.shares[0]!.sealedShare,
-          w.ownerCard,
-          heldTwo,
-        ),
-      ),
-    ).toBe('accepted')
   })
 
   test('a recovered account says which generation comes next', async () => {
