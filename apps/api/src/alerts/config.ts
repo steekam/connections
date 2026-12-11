@@ -25,6 +25,7 @@ export const alertConfig = {
     d1RowsWritten: { label: 'D1 rows written', limit: 100_000, warnAt: 60_000 },
     d1RowsRead: { label: 'D1 rows read', limit: 5_000_000, warnAt: 3_000_000 },
     workerRequests: { label: 'Workers requests', limit: 100_000, warnAt: 60_000 },
+    aeWrites: { label: 'Analytics Engine data points written', limit: 100_000, warnAt: 60_000 },
   },
 
   /** The least time between two emails of the same kind. */

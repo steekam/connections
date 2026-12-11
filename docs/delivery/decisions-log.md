@@ -475,7 +475,7 @@ item says so.
    request per event (about 36 in an end-to-end test) caused 429s and used the free Workers-request
    budget, and families on one wifi share an address.
 2. **`TELEMETRY_LIMIT` stays at 30 requests a minute.** Per address that is at most 300 events a
-   minute. The Analytics Engine write budget relies on the usage alert, which does not yet watch it.
+   minute. The Analytics Engine write budget relies on the usage alert `usage_aeWrites` (warns at 60,000 of 100,000 a day).
 3. **The old `POST /api/telemetry` stays** for phones with an older cached app, until they have updated.
 4. **Each item is checked against the shared schema on the phone before it is sent**, and dropped and
    counted locally if it fails. The check lives in the lazy runtime; first load grew by 0.2 kB.

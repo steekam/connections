@@ -58,7 +58,7 @@ The legacy endpoint stays for phones that still run an older cached app. Remove 
 
 ### Ceiling per address
 
-An address can send 30 requests a minute, and a request holds up to 10 events, so at most 300 events a minute, up to 432,000 a day. The Analytics Engine write budget therefore relies on the usage alert. `alerts/config.ts` does not yet watch Analytics Engine writes; add that threshold if the budget gets close.
+An address can send 30 requests a minute, and a request holds up to 10 events, so at most 300 events a minute, up to 432,000 a day. The Analytics Engine write budget (100,000 data points a day on the free plan) therefore relies on the usage alert `usage_aeWrites` in `alerts/config.ts`, which warns at 60,000 (see `playbooks.md`, "Alerts and usage watch").
 
 ### Analytics Engine columns (fixed, extended and never reordered)
 

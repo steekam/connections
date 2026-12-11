@@ -3,6 +3,8 @@
  * (`CF_API_TOKEN`, permission "Account Analytics: Read"):
  * - Analytics Engine SQL API: the points the Worker and phones wrote (`@tawi/telemetry`).
  * - GraphQL Analytics API: today's Workers requests, D1 rows and Durable Object rows.
+ * - Data points written today are counted in our own dataset through the SQL API, because the
+ *   GraphQL API has no account-level dataset for Analytics Engine writes.
  * A source that fails returns `undefined`; the caller says so instead of reporting zero.
  */
 import type { Env } from '../env'
@@ -48,6 +50,11 @@ const eventsSql = (dataset: string, minutes: number): string => {
 FROM ${dataset}
 WHERE timestamp > NOW() - INTERVAL '${minutes}' MINUTE AND blob1 IN (${names})
 GROUP BY name, kind, route, detail, origin, status`
+}
+
+export const writesTodaySql = (dataset: string): string => {
+  if (!/^[A-Za-z0-9_]+$/.test(dataset)) throw new Error('invalid dataset')
+  return `SELECT SUM(_sample_interval) AS n FROM ${dataset} WHERE timestamp >= toStartOfInterval(NOW(), INTERVAL '1' DAY)`
 }
 
 const asRow = (row: Record<string, unknown>): EventRow => ({
@@ -122,19 +129,34 @@ export const cloudflareSources = (
     )
   }
 
+  const aeWrites = async (): Promise<number | undefined> => {
+    const response = await fetcher(
+      `${API}/accounts/${credentials.accountId}/analytics_engine/sql`,
+      { method: 'POST', headers, body: writesTodaySql(credentials.dataset) },
+    ).catch(() => undefined)
+    if (!response?.ok) return undefined
+    const body = (await response.json().catch(() => undefined)) as
+      | { data?: Record<string, unknown>[] }
+      | undefined
+    const n = Number(body?.data?.[0]?.['n'] ?? 0)
+    return Number.isFinite(n) ? n : undefined
+  }
+
   const usage = async (): Promise<Usage> => {
-    const [workers, d1, durable] = await Promise.all([
+    const [workers, d1, durable, writes] = await Promise.all([
       group('workersInvocationsAdaptive', 'datetime_geq: $start, datetime_leq: $end', ['requests']),
       group('d1AnalyticsAdaptiveGroups', 'date_geq: $day, date_leq: $day', [
         'rowsRead',
         'rowsWritten',
       ]),
       group('durableObjectsPeriodicGroups', 'date_geq: $day, date_leq: $day', ['rowsWritten']),
+      aeWrites(),
     ])
     return {
       ...(workers ? { workerRequests: workers['requests']! } : {}),
       ...(d1 ? { d1RowsRead: d1['rowsRead']!, d1RowsWritten: d1['rowsWritten']! } : {}),
       ...(durable ? { doRowsWritten: durable['rowsWritten']! } : {}),
+      ...(writes !== undefined ? { aeWrites: writes } : {}),
     }
   }
 

@@ -28,6 +28,9 @@ A scheduled Worker (`apps/api/src/alerts`) reads Analytics Engine and Cloudflare
 | `first_upload_failures` | Above 10% of first uploads failed in the last 24 hours (at least 5, reports on) | New families may be stuck on one phone, with no copy on the server | Look at `sync_failure` kinds and 5xx on `/api/trees` in the digest; run `mise run smoke`; fix, then ask affected testers to open the app again (the upload retries) |
 | `usage_doRowsWritten` | Durable Object rows written today reach 60,000 of 100,000 | `TreeSync` is writing more than planned; at the limit sync writes fail until 00:00 UTC | Find the cause (a loop, a client retrying, a growth spike). If growth is real, this is the move point in `deployment.md` (Workers Paid, $5 a month) |
 | `usage_d1RowsWritten`, `usage_d1RowsRead`, `usage_workerRequests` | 60% of the daily free limit (D1 reads 3 million of 5 million) | The same, for D1 or requests | As above. For reads, look for a query without an index |
+| `usage_aeWrites` | Analytics Engine data points written today reach 60,000 of 100,000 | Phones or the Worker write more events than planned. Past the limit, writes are dropped until 00:00 UTC, so the digest and alerts go blind | Check the phone events in the digest for a loop. One address can send at most 300 events a minute (30 batch requests × 10). Lower `TELEMETRY_LIMIT` or the batch size if one client is the cause |
+
+GraphQL has no account-level dataset for Analytics Engine writes, so the Worker sums `_sample_interval` in our own dataset since 00:00 UTC through the SQL API. It is an estimate when Analytics Engine has sampled, and it counts what the dataset kept.
 
 Not watched: R2 limits are monthly (10 GB, 1 million writes, 10 million reads) and near zero until photos exist; check the R2 page in the dashboard now and then.
 

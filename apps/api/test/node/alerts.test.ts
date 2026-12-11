@@ -83,6 +83,21 @@ test('usage alerts start at the warning level, and an unreadable number is skipp
   ).toHaveLength(2)
 })
 
+test('Analytics Engine writes alert below, at and above the warning level, with their own cooldown', () => {
+  expect(evaluateUsage({ aeWrites: 59_999 }, alertConfig)).toEqual([])
+  const [atWarn] = evaluateUsage({ aeWrites: 60_000 }, alertConfig)
+  expect(atWarn?.kind).toBe('usage_aeWrites')
+  expect(atWarn?.detail).toContain('60,000 of 100,000')
+  const [over] = evaluateUsage({ aeWrites: 100_000 }, alertConfig)
+  expect(over?.detail).toContain('100,000 of 100,000')
+  const now = 10_000_000_000
+  const minutes = (m: number) => m * 60_000
+  expect(dueAlerts([over!], { usage_aeWrites: now - minutes(59) }, now, alertConfig)).toEqual([])
+  expect(dueAlerts([over!], { usage_aeWrites: now - minutes(6 * 60) }, now, alertConfig)).toEqual([
+    over,
+  ])
+})
+
 test('an alert is sent again only after its cooldown', () => {
   const [alert] = evaluateUsage({ doRowsWritten: 70_000 }, alertConfig)
   const now = 10_000_000_000
