@@ -79,7 +79,8 @@ const answer = async (browser: Browser, link: string, other: string) => {
   const missing = relative.getByText('Type your name first.')
   await expect(missing).toBeInViewport()
   await type(relative, 'Your name', 'Mary')
-  await expect(missing).toHaveCount(0)
+  // The words stay a while where they are announced to screen readers.
+  await expect(relative.locator('.field-error')).toHaveCount(0)
   const husband = relative.getByRole('radio', { name: 'A husband' })
   await husband.click()
   await expect(husband).toBeChecked()

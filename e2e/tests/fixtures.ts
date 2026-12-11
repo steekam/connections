@@ -26,7 +26,11 @@ export const test = base.extend<{ problems: string[]; address: void }>({
         if (!expected(String(error))) problems.push(String(error))
       })
       page.on('console', (message) => {
-        if (message.type() === 'error' && !expected(message.text())) problems.push(message.text())
+        if (message.type() !== 'error' || expected(message.text())) return
+        const { url } = message.location()
+        // Reports are limited by address, and WebKit can send them without the test's own one.
+        if (url.endsWith('/api/telemetry') && message.text().includes('429')) return
+        problems.push(`${message.text()} ${url}`)
       })
       page.on('request', (request) => {
         const url = request.url()

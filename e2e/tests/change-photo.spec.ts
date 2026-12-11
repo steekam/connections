@@ -164,10 +164,13 @@ test('a phone tells the server which photo files are unused, rescues one in use,
   })
 
   await lockAndOpen(page)
-  await expect.poll(() => marked.length, { timeout: 30_000 }).toBe(2)
+  // The phone may check once more than that, if a check was under way: each says the same.
+  await expect.poll(() => marked.length, { timeout: 30_000 }).toBeGreaterThanOrEqual(2)
+  const said = (way: 'unused' | 'inUse') =>
+    [...new Set(marked.flatMap((mark) => mark[way]))].toSorted()
   expect(stored).toHaveLength(2)
-  expect(marked.flatMap((mark) => mark.unused)).toEqual([leftover])
-  expect(marked.flatMap((mark) => mark.inUse).toSorted()).toEqual(stored.toSorted())
+  expect(said('unused')).toEqual([leftover])
+  expect(said('inUse')).toEqual(stored.toSorted())
   expect(uploads).toEqual([])
 
   // The server has deleted the photo's files, but the family still shows it.

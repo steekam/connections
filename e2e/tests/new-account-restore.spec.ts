@@ -45,14 +45,17 @@ const addRedPhoto = async (page: Page) => {
 const seesRedPhoto = async (page: Page) => {
   const photo = page.getByRole('img', { name: 'Photo of Mama' })
   await expect(photo).toBeVisible({ timeout: 30_000 })
-  const [red, green] = await photo.evaluate(async (img: HTMLImageElement) => {
-    await img.decode()
-    const context = document.createElement('canvas').getContext('2d')!
-    context.drawImage(img, 0, 0, 1, 1)
-    return [...context.getImageData(0, 0, 1, 1).data]
-  })
-  expect(red).toBeGreaterThan(150)
-  expect(green).toBeLessThan(60)
+  // Tried again if need be: the small photo gives way to the full one, even while it is being read.
+  await expect(async () => {
+    const [red, green] = await photo.evaluate(async (img: HTMLImageElement) => {
+      await img.decode()
+      const context = document.createElement('canvas').getContext('2d')!
+      context.drawImage(img, 0, 0, 1, 1)
+      return [...context.getImageData(0, 0, 1, 1).data]
+    })
+    expect(red).toBeGreaterThan(150)
+    expect(green).toBeLessThan(60)
+  }).toPass({ timeout: 30_000 })
 }
 
 /** As on a phone that has never opened the photos. */
