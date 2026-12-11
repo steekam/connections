@@ -164,7 +164,7 @@ Full pass/fail detail and screenshots: `docs/delivery/proof/2026-11-29/REPORT.md
 
 ## Guides (done)
 
-Thirteen guides live in `apps/site/src/guides/*.md`. `mise run guides` builds them into the Help pages
+Fourteen guides live in `apps/site/src/guides/*.md`. `mise run guides` builds them into the Help pages
 on the landing site and into the tester copies in `docs/guides/`. Edit the sources, never the copies.
 
 ## Bigger gaps, in order of what the product promised
