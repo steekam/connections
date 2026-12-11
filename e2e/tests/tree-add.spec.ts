@@ -1,6 +1,6 @@
 /** Adding relatives on the tree itself: the plus-points, the marriage diamonds and the panel. */
 import axe from 'axe-core'
-import type { Page } from 'flashwright/test'
+import type { Locator, Page } from 'flashwright/test'
 import { go, openApp, sample, seedFamily } from './family-data'
 import { expect, test } from './fixtures'
 import {
@@ -464,3 +464,41 @@ test('the empty places around a first person say whom they add to @multi', async
     ).toBeVisible()
   }
 })
+
+for (const [width, height] of [
+  [390, 844],
+  [360, 640],
+] as const) {
+  test(`every add form shows the name box in the biggest writing at ${width}x${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'tawi.settings',
+        JSON.stringify({ reducedMotion: true, textSize: 'biggest' }),
+      )
+    })
+    await open(page)
+    for (const relative of ['parent', 'partner', 'brother or sister', 'child']) {
+      await card(page, 'otieno').dispatchEvent('click')
+      // On the short phone the panel lies over some of the add buttons.
+      await button(page, `Add a ${relative} of Otieno`).dispatchEvent('click')
+      await ready(page)
+      const name = page.getByRole('textbox', { name: 'First name' })
+      await expect.poll(() => uncovered(name), relative).toBe(true)
+      await button(page, 'Cancel').click()
+      await expect(card(page, 'otieno')).toBeFocused()
+      await button(page, 'Close').click()
+    }
+  })
+}
+
+/** True when the whole box is on screen with nothing lying over its top or bottom edge. */
+const uncovered = (field: Locator) =>
+  field.evaluate((input) => {
+    const { left, width, top, bottom } = input.getBoundingClientRect()
+    return [top + 2, bottom - 2].every(
+      (y) => document.elementFromPoint(left + width / 2, y) === input,
+    )
+  })

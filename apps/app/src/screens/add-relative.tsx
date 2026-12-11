@@ -389,18 +389,18 @@ const PartnerForm = (props: Props) => {
       problem={form.problem()}
       notice={form.notice()}
     >
-      <ChoiceGroup<Sex>
-        legend="Sex"
-        value={form.draft().sex}
-        onValueChange={(sex) => form.setDraft((d) => ({ ...d, sex }))}
-        choices={sexChoices('Female', 'Male', 'Not recorded')}
-      />
       <PersonFields
         draft={form.draft()}
         onChange={form.setDraft}
         errors={form.errors()}
         askSex={false}
         fold
+      />
+      <ChoiceGroup<Sex>
+        legend="Sex"
+        value={form.draft().sex}
+        onValueChange={(sex) => form.setDraft((d) => ({ ...d, sex }))}
+        choices={sexChoices('Female', 'Male', 'Not recorded')}
       />
       <Show when={existing > 0}>
         <ChoiceGroup<string>

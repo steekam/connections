@@ -537,6 +537,14 @@
   padding-bottom: 0;
 }
 
+/*
+ * In larger writing, or on a short phone, the buttons would cover the name box: the form takes
+ * the whole stage, and the buttons follow the last question.
+ */
+:root:is([data-text='bigger'], [data-text='biggest']) .tree-panel-form:not(.tree-panel-side) {
+  height: 100%;
+}
+
 .tree-guide {
   position: absolute;
   left: 0;
@@ -652,6 +660,22 @@
   flex: 1 1 auto;
   width: auto;
   padding-inline: var(--space-3);
+}
+
+:root:is([data-text='bigger'], [data-text='biggest'])
+  .tree-panel:not(.tree-panel-side)
+  .tree-add-actions {
+  position: static;
+}
+
+@media (max-height: 700px) {
+  .tree-panel-form:not(.tree-panel-side) {
+    height: 100%;
+  }
+
+  .tree-panel:not(.tree-panel-side) .tree-add-actions {
+    position: static;
+  }
 }
 
 .tree-branch {
