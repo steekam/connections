@@ -32,6 +32,7 @@ test('a first family is guided on the tree, and children are added in a row', as
   await page.getByRole('radio', { name: 'Father' }).click()
   await page.getByRole('textbox', { name: 'First name' }).fill('Kamau')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.locator('.chart-card', { hasText: 'Kamau' })).toBeVisible()
   await expect(hint).toContainText('add your mother and father')
   await me.dispatchEvent('click')
   await page.getByRole('button', { name: 'Add a parent of Wanjiru' }).click()
