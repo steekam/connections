@@ -75,6 +75,8 @@ export type MembershipSource = {
 export type ReplicaEvent =
   /** This device changed a document and the change is not sealed yet. */
   | { type: 'local' }
+  /** Every local update is now in the store. */
+  | { type: 'stored' }
   /** Another device's (or this one's echoed) update was applied: read the tree again. */
   | { type: 'applied'; doc: DocName; accountId: string; notMine: boolean; createdAt: number }
   | { type: 'inbox'; entry: InboxEntry }
@@ -210,6 +212,7 @@ export const openReplica = async (options: ReplicaOptions) => {
     await write({ addPending: batch, docs: batch.map(({ doc, update }) => ({ doc, update })) })
     unsaved = unsaved.slice(batch.length)
     pending.push(...batch)
+    if (unsaved.length === 0) emit({ type: 'stored' })
   }
 
   const stopListening = onLocalUpdate(docs, (name, update, doc) => {
@@ -808,6 +811,8 @@ export const openReplica = async (options: ReplicaOptions) => {
     get stopped(): boolean {
       return broken !== undefined
     },
+    /** Whether this device made changes that the store does not have yet. */
+    hasUnsaved: (): boolean => unsaved.length > 0,
     /** Whether something waits for envelopes the server should have sent. */
     hasGaps: (): boolean =>
       [...held.values()].some((h) => h.reason === 'gap' || h.reason === 'unconfirmed'),

@@ -50,6 +50,34 @@ describe('offline first', () => {
     await owner.replica.idle()
   })
 
+  test('a change counts as unsaved until the store has it', async () => {
+    const world = await setUp()
+    const store = memoryStore()
+    let finish = (): void => {}
+    let held: Promise<void> | undefined
+    const owner = await createDevice(world.server, world.family, world.family.owner, {
+      store: {
+        ...store,
+        write: async (change) => {
+          await held
+          await store.write(change)
+        },
+      },
+    })
+    const events: string[] = []
+    owner.replica.subscribe((event) => events.push(event.type))
+    expect(owner.replica.hasUnsaved()).toBe(false)
+    held = new Promise((resolve) => (finish = resolve))
+    add(owner, 'Akoth')
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(owner.replica.hasUnsaved()).toBe(true)
+    expect(events).not.toContain('stored')
+    finish()
+    await owner.replica.idle()
+    expect(owner.replica.hasUnsaved()).toBe(false)
+    expect(events).toContain('stored')
+  })
+
   test('a restart keeps unsent changes and asks only for what is new', async () => {
     const world = await setUp()
     const { server, owner } = world

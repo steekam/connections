@@ -31,7 +31,7 @@ import {
   saved,
   updateDevice,
 } from '../state/family'
-import { setMemberCount, setSaveStatus, setWriting } from '../state/save-status'
+import { setMemberCount, setSaveStatus, setSharedWriting } from '../state/save-status'
 import { makeTrace, reportSyncFailure, timing, within } from '../support/telemetry'
 import { recordHead } from './server-vault'
 import { webSocketTransport } from './transport'
@@ -211,7 +211,7 @@ const run = async (): Promise<void> => {
     removed ||= mine === undefined
     listMembers(membership, me.accountId)
     setWarnings(replica.warnings())
-    setWriting(false)
+    setSharedWriting(replica.hasUnsaved())
     const next = removed
       ? 'removed'
       : status === 'offline'
@@ -295,14 +295,20 @@ const run = async (): Promise<void> => {
       reportSyncFailure('conflict')
     }
     if (event.type === 'local') {
+      setSharedWriting(true)
       sendingSince ??= performance.now()
       mark(false)
       setSaveStatus(status === 'offline' ? 'offline' : 'sending')
     } else queueMicrotask(update)
   })
   client.start()
+  addEventListener('pagehide', flushOnHide)
   timer = setInterval(update, 1000)
   update()
+}
+
+const flushOnHide = (): void => {
+  void flushSync()
 }
 
 export const startSync = (): Promise<void> =>
@@ -327,6 +333,8 @@ export const stopSync = async (): Promise<void> => {
   await starting
   starting = undefined
   clearInterval(timer)
+  removeEventListener('pagehide', flushOnHide)
+  setSharedWriting(false)
   const running = live
   live = undefined
   await running?.client.stop()

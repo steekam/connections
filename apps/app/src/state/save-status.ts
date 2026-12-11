@@ -10,7 +10,9 @@ export type SaveStatus = 'phone' | 'everywhere' | 'sending' | 'offline' | 'remov
 export const [saveStatus, setSaveStatus] = createSignal<SaveStatus>('phone')
 
 /** True while a change is still being written to the phone. */
-export const [writing, setWriting] = createSignal(false)
+export const [deviceWriting, setWriting] = createSignal(false)
+export const [sharedWriting, setSharedWriting] = createSignal(false)
+export const writing = (): boolean => deviceWriting() || sharedWriting()
 
 /** How many people can open the family: 1 until someone is let in. */
 export const [memberCount, setMemberCount] = createSignal(1)
