@@ -8,7 +8,6 @@ import type { Family } from '../../state/family'
 
 export const Chain = (props: { family: Family; route: Route; label: string }) => {
   const state = () => props.family.state
-  const shared = (id: PersonId) => props.route.ancestors.includes(id) && props.route.path.length > 2
   /** Where the route turns from going up to going down, when it is only parents and children. */
   const apex = () => {
     const steps = props.route.path.slice(1).map((step) => step.step)
@@ -19,6 +18,9 @@ export const Chain = (props: { family: Family; route: Route; label: string }) =>
       steps.slice(up).every((step) => step === 'child')
     return blood ? up : 0
   }
+  /** Only a blood line has a relative both share: a step-mother's husband is not one. */
+  const shared = (id: PersonId, at: number) =>
+    at > 0 && at === apex() && props.route.ancestors.includes(id)
   /** The shared relative on top; each side runs down its own column to the person asked about. */
   const place = (at: number) => {
     const top = apex()
@@ -49,7 +51,7 @@ export const Chain = (props: { family: Family; route: Route; label: string }) =>
                   props.route.path[at() - 1]!.personId,
                   step,
                 )}
-                {shared(step.personId) ? ', shared by both' : ''}
+                {shared(step.personId, at()) ? ', shared by both' : ''}
               </p>
             </Show>
           </li>

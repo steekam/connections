@@ -66,7 +66,16 @@ test('the finder names a half-brother, chosen by name', async ({ page }) => {
   const chain = page.getByRole('list', { name: 'How they are connected' }).first()
   await expect(chain).toContainText('your father')
   await expect(chain).toContainText('his son')
+  await expect(chain).toContainText('your father, shared by both')
   await shot(page, 'finder')
+})
+
+test('a step-mother’s husband is not called shared by both', async ({ page }) => {
+  await openApp(page, pair('/connections/finder', 'otieno', 'anyango'))
+  await expect(page.locator('.verdict[role="status"]')).toHaveText('Anyango is your step-mother.')
+  const chain = page.getByRole('list', { name: 'How they are connected' }).first()
+  await expect(chain).toContainText('your father')
+  await expect(chain).not.toContainText('shared by both')
 })
 
 test('the finder names a co-wife', async ({ page }) => {
