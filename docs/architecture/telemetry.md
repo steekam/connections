@@ -52,9 +52,8 @@ Never recorded: account ids, tree ids, names, content, free text, exact duration
 | Endpoint | Body | Answer |
 |---|---|---|
 | `POST /api/telemetry/batch` | `{ events }`, 1 to 10 items of `TelemetryItem` (an event plus `traceparent`) | `204` when all items were accepted; `200 { accepted, rejected }` when some failed validation (each item is decoded alone, so one bad item does not drop the rest); `400` when the body is not an object or has 0 or more than 10 items; `429` when limited |
-| `POST /api/telemetry` (legacy) | one event, trace in the `traceparent` header | `204`, `400`, `429` |
 
-The legacy endpoint stays for phones that still run an older cached app. Remove it once the oldest app version still in use (the service worker updates every phone that opens the app) sends batches; check `appVersion` on `screen` events in Analytics Engine, and delete `report` in `packages/api-contract/src/telemetry.ts` and its handler.
+This is the only telemetry endpoint.
 
 ### Ceiling per address
 

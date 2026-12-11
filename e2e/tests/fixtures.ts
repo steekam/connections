@@ -124,7 +124,7 @@ export const test = base.extend<{ problems: string[]; address: void }>({
         const { url } = message.location()
         if (sessionAnswer(message.text(), url) || cutOffByTest(page, message.text(), url)) return
         // Reports are limited by address, and WebKit can send them without the test's own one.
-        if (/\/api\/telemetry(\/batch)?$/.test(url) && message.text().includes('429')) return
+        if (url.endsWith('/api/telemetry/batch') && message.text().includes('429')) return
         problems.push(`${message.text()} ${url}`)
       })
       page.on('request', (request) => {

@@ -29,6 +29,11 @@ const post = (
 /** The points a phone's events wrote (the server's own `api` points are checked in tracing.test.ts). */
 const phonePoints = () => points.filter((p) => p.blobs?.[11] === 'phone')
 
+const traceId = '4bf92f3577b34da6a3ce929d0e0e4736'
+const traceparent = `00-${traceId}-00f067aa0ba902b7-01`
+const item = (body: object) => ({ ...body, traceparent })
+const batch = (...events: object[]) => post('/api/telemetry/batch', { events: events.map(item) })
+
 const screen = { event: 'screen', appVersion: '0.1.0', screen: '/family/person/:personId' }
 const error = {
   event: 'error',
@@ -39,10 +44,22 @@ const error = {
 }
 
 test('an allow-listed event is written without anything about the sender', async () => {
-  expect((await post('/api/telemetry', screen)).status).toBe(204)
-  expect((await post('/api/telemetry', error)).status).toBe(204)
+  expect((await batch(screen, error)).status).toBe(204)
   expect(phonePoints().map((p) => p.blobs)).toEqual([
-    ['screen', 'dev', '/family/person/:personId', '', '', 'event', '', '', '', '', '', 'phone'],
+    [
+      'screen',
+      'dev',
+      '/family/person/:personId',
+      '',
+      '',
+      'event',
+      traceId,
+      '',
+      '',
+      '',
+      '',
+      'phone',
+    ],
     [
       'error',
       'dev',
@@ -50,7 +67,7 @@ test('an allow-listed event is written without anything about the sender', async
       'TypeError',
       '',
       'error',
-      '',
+      traceId,
       '',
       '',
       expect.any(String),
@@ -63,25 +80,25 @@ test('an allow-listed event is written without anything about the sender', async
 
 test('the new client events are written with their screen, attempt or stage', async () => {
   const base = { appVersion: '0.1.0' }
-  for (const body of [
+  const events = [
     { ...base, event: 'module_load_failed', screen: '/family/tree', attempt: 2 },
     { ...base, event: 'sw_update', update: 'applied' },
     { ...base, event: 'vault_rollback_refused' },
-  ]) {
-    expect((await post('/api/telemetry', body)).status).toBe(204)
-  }
+  ]
+  expect((await batch(...events)).status).toBe(204)
   expect(phonePoints().map((p) => p.blobs?.slice(0, 6))).toEqual([
     ['module_load_failed', 'dev', '/family/tree', '', '', 'event'],
     ['sw_update', 'dev', '', 'applied', '', 'event'],
     ['vault_rollback_refused', 'dev', '', '', '', 'event'],
   ])
-  for (const bad of [
+  const bad = [
     { ...base, event: 'sw_update', update: 'whatever' },
     { ...base, event: 'module_load_failed', screen: '/family/tree', attempt: 0 },
     { ...base, event: 'vault_rollback_refused', accountId: '01J000000000000000000000AB' },
-  ]) {
-    expect((await post('/api/telemetry', bad)).status).toBe(400)
-  }
+  ]
+  const res = await batch(...bad)
+  expect(res.status).toBe(200)
+  expect(await res.json()).toEqual({ accepted: 0, rejected: 3 })
 })
 
 test.each([
@@ -113,13 +130,13 @@ test.each([
     },
   ],
 ])('refuses %s', async (_, body) => {
-  expect((await post('/api/telemetry', body)).status).toBe(400)
+  const res = await batch(body)
+  expect(res.status).toBe(200)
+  expect(await res.json()).toEqual({ accepted: 0, rejected: 1 })
   expect(phonePoints()).toEqual([])
 })
 
 test("a timing, a fingerprint, breadcrumbs and the phone's release and trace are kept", async () => {
-  const trace = '4bf92f3577b34da6a3ce929d0e0e4736'
-  const traceparent = `00-${trace}-00f067aa0ba902b7-01`
   const timing = {
     event: 'timing',
     appVersion: '0.1.0',
@@ -127,9 +144,6 @@ test("a timing, a fingerprint, breadcrumbs and the phone's release and trace are
     name: 'unlock',
     ms: 2500,
   }
-  expect((await post('/api/telemetry', timing, {}, '198.51.100.1', { traceparent })).status).toBe(
-    204,
-  )
   const withCrumbs = {
     ...error,
     release: 'abc12345',
@@ -139,11 +153,17 @@ test("a timing, a fingerprint, breadcrumbs and the phone's release and trace are
       { kind: 'action', name: 'unlock' },
     ],
   }
-  expect(
-    (await post('/api/telemetry', withCrumbs, {}, '198.51.100.1', { traceparent })).status,
-  ).toBe(204)
+  expect((await batch(timing, withCrumbs)).status).toBe(204)
   const [t, e] = phonePoints()
-  expect(t!.blobs!.slice(0, 7)).toEqual(['unlock', 'abc12345', '', '', 'lt2500ms', 'timing', trace])
+  expect(t!.blobs!.slice(0, 7)).toEqual([
+    'unlock',
+    'abc12345',
+    '',
+    '',
+    'lt2500ms',
+    'timing',
+    traceId,
+  ])
   expect(t!.doubles).toEqual([2500, 0])
   expect(e!.blobs).toEqual([
     'error',
@@ -152,7 +172,7 @@ test("a timing, a fingerprint, breadcrumbs and the phone's release and trace are
     'TypeError',
     '',
     'error',
-    trace,
+    traceId,
     '',
     '',
     '4b7832d5',
@@ -160,20 +180,6 @@ test("a timing, a fingerprint, breadcrumbs and the phone's release and trace are
     'phone',
   ])
 })
-
-test('TELEMETRY_LIMIT gives reports their own limit of 30 a minute per client', async () => {
-  const send = (ip: string) =>
-    exports.default.fetch(url('/api/telemetry'), json(screen, { 'cf-connecting-ip': ip }))
-  const statuses: number[] = []
-  for (let i = 0; i < 31; i++) statuses.push((await send('198.51.100.9')).status)
-  expect(statuses.filter((status) => status === 204)).toHaveLength(30)
-  expect(statuses.at(-1)).toBe(429)
-  expect((await send('198.51.100.10')).status).toBe(204)
-})
-
-const traceId = '4bf92f3577b34da6a3ce929d0e0e4736'
-const traceparent = `00-${traceId}-00f067aa0ba902b7-01`
-const item = (body: object) => ({ ...body, traceparent })
 
 test('a batch of good events is one 204, and each event keeps its own trace', async () => {
   const other = '00-11111111111111111111111111111111-00f067aa0ba902b7-01'
@@ -212,7 +218,7 @@ test.each([
   expect(phonePoints()).toEqual([])
 })
 
-test('a batch counts as one request against TELEMETRY_LIMIT', async () => {
+test('TELEMETRY_LIMIT allows 30 batches a minute per client, however many events each holds', async () => {
   const send = (ip: string) =>
     exports.default.fetch(
       url('/api/telemetry/batch'),
@@ -222,11 +228,7 @@ test('a batch counts as one request against TELEMETRY_LIMIT', async () => {
   for (let i = 0; i < 31; i++) statuses.push((await send('198.51.100.30')).status)
   expect(statuses.filter((status) => status === 204)).toHaveLength(30)
   expect(statuses.at(-1)).toBe(429)
-})
-
-test('the single-event endpoint still works beside the batch', async () => {
-  expect((await post('/api/telemetry', screen)).status).toBe(204)
-  expect(phonePoints()).toHaveLength(1)
+  expect((await send('198.51.100.31')).status).toBe(204)
 })
 
 test('feedback keeps the recent activity only when it was sent, and refuses anything off the list', async () => {

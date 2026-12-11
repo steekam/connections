@@ -17,7 +17,6 @@ import {
   RotateKey,
   SocialRecoveryConfig,
   TelemetryBatch,
-  TelemetryEvent,
   TelemetryItem,
   TreeId,
 } from '../src/index'
@@ -208,11 +207,9 @@ describe('telemetry batch', () => {
   const accepts = (schema: Schema.Codec<unknown, unknown>, value: unknown) =>
     Result.isSuccess(Schema.decodeUnknownResult(schema)(value, { onExcessProperty: 'error' }))
 
-  test('an item is an event with a trace, and a single event has none', () => {
+  test('an item is an event with a trace', () => {
     expect(accepts(TelemetryItem, { ...screen, traceparent })).toBe(true)
     expect(accepts(TelemetryItem, screen)).toBe(false)
-    expect(accepts(TelemetryEvent, screen)).toBe(true)
-    expect(accepts(TelemetryEvent, { ...screen, traceparent })).toBe(false)
     expect(accepts(TelemetryItem, { ...screen, traceparent: 'abc' })).toBe(false)
     expect(accepts(TelemetryItem, { ...screen, traceparent, accountId: 'x' })).toBe(false)
   })

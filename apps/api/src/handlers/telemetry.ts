@@ -1,11 +1,5 @@
 // Telemetry, error reports and feedback (brief 39). Neither stores a client address or any id.
-import {
-  Api,
-  RateLimited,
-  TelemetryItem,
-  type Feedback,
-  type TelemetryEvent,
-} from '@tawi/api-contract'
+import { Api, RateLimited, TelemetryItem, type Feedback } from '@tawi/api-contract'
 import type { Telemetry as Core, TraceContext } from '@tawi/telemetry'
 import { Effect, Layer, Result, Schema } from 'effect'
 import { HttpServerRequest } from 'effect/http'
@@ -13,16 +7,16 @@ import { HttpApiBuilder } from 'effect/http-api'
 import { WorkerEnv, type Env } from '../env'
 import { logEvent } from '../log'
 import { parseTraceparent } from '@tawi/telemetry/trace'
-import { Telemetry, traceOf } from '../telemetry'
+import { Telemetry } from '../telemetry'
 
 export const SUPPORT_SENDER = 'support@tawi.steekam.me'
 
 /**
  * A phone's event, written through the same core as the server's own, so both land in one dataset
  * with the same columns (`@tawi/telemetry/sinks/analytics-engine`). The phone's release and the
- * trace of its `traceparent` header go on the record. Durations arrive as bucket bounds already.
+ * trace of its `traceparent` go on the record. Durations arrive as bucket bounds already.
  */
-export const record = (core: Core, e: TelemetryEvent, trace: TraceContext | undefined): void => {
+export const record = (core: Core, e: TelemetryItem, trace: TraceContext | undefined): void => {
   const t = (trace ? core.forTrace(trace) : core).withRelease(
     'release' in e && e.release !== undefined ? e.release : core.release,
   )
@@ -145,32 +139,24 @@ export const TelemetryHandlers = HttpApiBuilder.group(
       const request = yield* HttpServerRequest.HttpServerRequest
       const key = request.headers['cf-connecting-ip'] ?? 'unknown'
       const { success } = yield* Effect.promise(() => env.TELEMETRY_LIMIT.limit({ key }))
-      return { request, success }
+      return success
     })
     const decodeItem = Schema.decodeUnknownResult(TelemetryItem)
-    return handlers
-      .handle('report', ({ payload }) =>
-        Effect.gen(function* () {
-          const { request, success } = yield* limited()
-          if (!success) return yield* new RateLimited()
-          record(core, payload, traceOf(request.headers))
-        }),
-      )
-      .handle('reportBatch', ({ payload }) =>
-        Effect.gen(function* () {
-          const { success } = yield* limited()
-          if (!success) return yield* new RateLimited()
-          let accepted = 0
-          for (const item of payload.events) {
-            const decoded = decodeItem(item, { onExcessProperty: 'error' })
-            if (Result.isFailure(decoded)) continue
-            record(core, decoded.success, parseTraceparent(decoded.success.traceparent))
-            accepted++
-          }
-          const rejected = payload.events.length - accepted
-          if (rejected > 0) return { accepted, rejected }
-        }),
-      )
+    return handlers.handle('reportBatch', ({ payload }) =>
+      Effect.gen(function* () {
+        const success = yield* limited()
+        if (!success) return yield* new RateLimited()
+        let accepted = 0
+        for (const item of payload.events) {
+          const decoded = decodeItem(item, { onExcessProperty: 'error' })
+          if (Result.isFailure(decoded)) continue
+          record(core, decoded.success, parseTraceparent(decoded.success.traceparent))
+          accepted++
+        }
+        const rejected = payload.events.length - accepted
+        if (rejected > 0) return { accepted, rejected }
+      }),
+    )
   }),
 )
 

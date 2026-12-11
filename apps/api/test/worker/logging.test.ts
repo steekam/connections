@@ -64,8 +64,8 @@ describe('no request content reaches the logs', () => {
     })
     await app.fetch(
       new Request(
-        url('/api/telemetry'),
-        json({ code: 'x', appVersion: '1', frames: [MARKER], message: MARKER }),
+        url('/api/telemetry/batch'),
+        json({ events: [{ code: 'x', appVersion: '1', frames: [MARKER], message: MARKER }] }),
       ),
     )
 

@@ -50,18 +50,15 @@ const Traceparent = Schema.String.check(
   Schema.isPattern(/^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$/),
 )
 
-/**
- * The allow-listed events. `extra` adds fields to every member: none for a single event (the
- * trace travels in the `traceparent` header), a `traceparent` for an item of a batch.
- */
-const events = <const X extends Schema.Struct.Fields>(extra: X) => {
+/** The allow-listed events, each with the trace of the action that made it. */
+const events = () => {
   const event = <const N extends string, F extends Schema.Struct.Fields>(name: N, fields: F) =>
     Schema.Struct({
       event: Schema.Literal(name),
       appVersion: AppVersion,
       release: Schema.optionalKey(Release),
       ...fields,
-      ...extra,
+      traceparent: Traceparent,
     })
   return Schema.Union([
     event('screen', { screen: Screen }),
@@ -94,11 +91,8 @@ const events = <const X extends Schema.Struct.Fields>(extra: X) => {
   ])
 }
 
-export const TelemetryEvent = events({})
-export type TelemetryEvent = typeof TelemetryEvent.Type
-
 /** An event of a batch, with the trace of the action that made it. */
-export const TelemetryItem = events({ traceparent: Traceparent })
+export const TelemetryItem = events()
 export type TelemetryItem = typeof TelemetryItem.Type
 
 export const MAX_BATCH_EVENTS = 10
@@ -124,12 +118,7 @@ export type TelemetryBatchResult = typeof TelemetryBatchResult.Type
 
 export class TelemetryApi extends HttpApiGroup.make('telemetry')
   .add(
-    HttpApiEndpoint.post('report', '/', {
-      payload: TelemetryEvent,
-      success: HttpApiSchema.NoContent,
-      error: RateLimited,
-    }),
-    // One request for up to ten events. `report` stays for phones that still run an older app.
+    // One request for up to ten events.
     HttpApiEndpoint.post('reportBatch', '/batch', {
       payload: TelemetryBatch,
       success: [TelemetryBatchResult, HttpApiSchema.NoContent],
