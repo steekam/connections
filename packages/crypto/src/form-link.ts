@@ -4,12 +4,14 @@
 // SHA-256(token) and the sealed answer.
 import { Reader, Writer, concat, fromBase64Url, toBase64Url, utf8 } from './codec'
 import { fail } from './errors'
-import { Format, label } from './formats'
-import { padToBucket, unpadBucket } from './padding'
+import { Format, label, readPrefix, writePrefix } from './formats'
+import { padTo, padToBucket, padmeLength, unpadBucket, unpadMarker } from './padding'
 import {
   KEY_BYTES,
   PUBLIC_KEY_BYTES,
+  SEALED_BOX_OVERHEAD,
   boxPublicKey,
+  equalBytes,
   hash,
   openSealed,
   seal,
@@ -95,6 +97,38 @@ export function openFormAnswer(secret: string, sealed: Uint8Array): unknown {
     } catch {
       return fail('malformed', 'form answer')
     }
+  } finally {
+    zero(secretKey)
+  }
+}
+
+const PHOTO_HASH_BYTES = 32
+
+const photoHash = (sealed: Uint8Array): Uint8Array =>
+  hash(PHOTO_HASH_BYTES, concat(label('form-photo-hash'), sealed))
+
+// A photo that goes with an answer, as a file of a Padmé size. Its hash travels in the sealed
+// answer, so that the server cannot put another file in its place.
+export function sealFormPhoto(
+  link: FormLink,
+  photo: Uint8Array,
+): { sealed: Uint8Array; hash: string } {
+  const plaintext = writePrefix(new Writer(), Format.formPhoto).raw(photo).finish()
+  const padded = padTo(
+    plaintext,
+    padmeLength(plaintext.length + 1 + SEALED_BOX_OVERHEAD) - SEALED_BOX_OVERHEAD,
+  )
+  const sealed = seal(padded, link.publicKey)
+  return { sealed, hash: toBase64Url(photoHash(sealed)) }
+}
+
+export function openFormPhoto(secret: string, sealed: Uint8Array, expected: string): Uint8Array {
+  if (!equalBytes(photoHash(sealed), fromBase64Url(expected))) fail('wrong-context', 'photo hash')
+  const secretKey = fromBase64Url(secret)
+  try {
+    const reader = new Reader(unpadMarker(openSealed(sealed, boxPublicKey(secretKey), secretKey)))
+    readPrefix(reader, Format.formPhoto)
+    return reader.rest()
   } finally {
     zero(secretKey)
   }

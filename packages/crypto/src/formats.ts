@@ -25,6 +25,7 @@ export const Format = {
   helperNote: 0x13,
   formAnswer: 0x14,
   formLinkRecord: 0x15,
+  formPhoto: 0x16,
 } as const
 
 export type FormatId = (typeof Format)[keyof typeof Format]

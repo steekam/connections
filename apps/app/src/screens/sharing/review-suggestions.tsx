@@ -4,6 +4,7 @@ import {
   deathDate,
   displayName,
   heldBack,
+  type MediaAsset,
   type FuzzyDate,
   personDetails,
   type PersonId,
@@ -11,12 +12,24 @@ import {
   type Suggestion,
   type TreeState,
 } from '@tawi/domain'
-import { createSignal, For, onSettled, Show } from 'solid-js'
+import { createEffect, createSignal, For, onSettled, Show, untrack } from 'solid-js'
 import { findSuggestedTwins, type Twin } from '../../data/duplicates'
 import { lifeYears, momentLine } from '../../data/format'
 import { nameOf, possessive } from '../../data/words'
 import { ask } from '../../finder/client'
-import { answerSuggestion, collectAnswers, type Answers } from '../../sharing/answers'
+import { refusal } from '../../account/api'
+import { PHOTOS } from '../../config'
+import { portraitOf } from '../../photos/portrait'
+import type { Prepared } from '../../photos/prepare'
+import { photoUrl } from '../../photos/variants'
+import {
+  answerSuggestion,
+  collectAnswers,
+  openSentPhoto,
+  type Answers,
+  type SentPhoto,
+  type WaitingAnswer,
+} from '../../sharing/answers'
 import { Screen } from '../../shell/screen'
 import { family, mayChange } from '../../state/family'
 import { Button } from '../../ui/button'
@@ -138,11 +151,111 @@ const SamePerson = (props: {
   )
 }
 
+type Accepted = { personId: PersonId; photo: Prepared }
+
+/** A photo that came with an answer: opened on this phone, then ticked or not. */
+const PhotoChoice = (props: {
+  photo: SentPhoto
+  /** Who it is of. */
+  name: string
+  /** They have a photo already. */
+  replaces: boolean
+  ticked: boolean
+  busy: boolean
+  onTick: (ticked: boolean) => void
+  /** Once the photo is here, or cannot be had. */
+  onOpened: (photo: Prepared | undefined) => void
+}) => {
+  const [url, setUrl] = createSignal('')
+  const [failed, setFailed] = createSignal<'offline' | 'unusable' | undefined>()
+  const [attempt, setAttempt] = createSignal(0)
+
+  createEffect(attempt, () => {
+    let gone = false
+    let made = ''
+    openSentPhoto(untrack(() => props.photo)).then(
+      (opened) => {
+        if (gone) return
+        made = photoUrl(opened.full)
+        setUrl(made)
+        props.onOpened(opened)
+      },
+      (error: unknown) => {
+        console.warn(error)
+        if (gone) return
+        const unusable =
+          (error as Error)?.message === 'not-a-picture' || refusal(error) === 'NotFound'
+        setFailed(unusable ? 'unusable' : 'offline')
+        props.onOpened(undefined)
+      },
+    )
+    return () => {
+      gone = true
+      if (made) URL.revokeObjectURL(made)
+      setUrl('')
+      setFailed(undefined)
+    }
+  })
+
+  return (
+    <li>
+      <Show
+        when={url()}
+        fallback={
+          <Show when={failed()} fallback={<p role="status">Getting the photo of {props.name}…</p>}>
+            <Show
+              when={failed() === 'offline'}
+              fallback={<p>The photo of {props.name} could not be opened.</p>}
+            >
+              <p>The photo of {props.name} needs internet. If you answer now, it will be lost.</p>
+              <Button variant="secondary" onClick={() => setAttempt((n) => n + 1)}>
+                Try again
+              </Button>
+            </Show>
+          </Show>
+        }
+      >
+        {(src) => (
+          <label class="check-row">
+            <input
+              type="checkbox"
+              checked={props.ticked}
+              disabled={props.busy}
+              onChange={(event) => props.onTick(event.currentTarget.checked)}
+            />
+            <span>
+              <img
+                class="photo photo-sent"
+                src={src()}
+                alt={`Photo of ${props.name}`}
+                width="640"
+                height="640"
+              />
+              <span class="row-detail">
+                Photo of {props.name}. Everyone in your family will see it.
+              </span>
+              <Show when={props.replaces}>
+                <span class="row-detail">It replaces the photo {props.name} has now.</span>
+              </Show>
+            </span>
+          </label>
+        )}
+      </Show>
+    </li>
+  )
+}
+
 /** One relative's answer. Each person is ticked or not, and takes their links with them. */
 const AnswerCard = (props: {
   suggestion: Suggestion
+  photos: SentPhoto[]
   busy: boolean
-  onAnswer: (accept: number[] | false, names: string[], same?: SamePeople) => void
+  onAnswer: (
+    accept: number[] | false,
+    names: string[],
+    same?: SamePeople,
+    photos?: Accepted[],
+  ) => void
 }) => {
   const [unticked, setUnticked] = createSignal<ReadonlySet<PersonId>>(new Set())
   /** Who may be in the family already. Undefined while the names are being searched. */
@@ -178,6 +291,34 @@ const AnswerCard = (props: {
       else next.add(id)
       return next
     })
+  /** The photos of people who are in the family, or will be once this is added. */
+  const photos = () =>
+    props.photos.flatMap((photo) => {
+      const added = people().find((person) => person.id === photo.personId)
+      if (added && !coming(added.id)) return []
+      const personId = same().get(photo.personId) ?? photo.personId
+      const state = family()!.state
+      const there = state.persons[personId]
+      if (!added && (!there || there.removed)) return []
+      return [
+        {
+          photo,
+          personId,
+          name: added?.name ?? nameOf(state, personId),
+          replaces: !!portraitOf(state, personId),
+        },
+      ]
+    })
+  const [opened, setOpened] = createSignal<ReadonlyMap<string, Prepared | undefined>>(new Map())
+  /** Photos ticked or unticked by hand. One that replaces another starts unticked. */
+  const [photoTicks, setPhotoTicks] = createSignal<ReadonlyMap<string, boolean>>(new Map())
+  const photoTicked = (each: ReturnType<typeof photos>[number]) =>
+    photoTicks().get(each.photo.id) ?? !each.replaces
+  const accepted = (): Accepted[] =>
+    photos().flatMap((each) => {
+      const photo = opened().get(each.photo.id)
+      return photo && photoTicked(each) ? [{ personId: each.personId, photo }] : []
+    })
   /** Every match needs an answer before anything is added. */
   const unanswered = () =>
     !twins() || twins()!.some((twin) => coming(twin.newId) && !said().has(twin.newId))
@@ -190,6 +331,7 @@ const AnswerCard = (props: {
         coming(person.id) && !same().has(person.id) ? [person.name] : [],
       ),
       same(),
+      accepted(),
     )
 
   return (
@@ -250,10 +392,36 @@ const AnswerCard = (props: {
           )}
         </For>
       </ul>
+      <Show when={photos().length}>
+        <ul class="check-actions" aria-label="Photos">
+          <For each={photos()} keyed={(each) => each.photo.id}>
+            {(each) => (
+              <PhotoChoice
+                photo={each().photo}
+                name={each().name}
+                replaces={each().replaces}
+                ticked={photoTicked(each())}
+                busy={props.busy}
+                onTick={(ticked) =>
+                  setPhotoTicks((before) => new Map(before).set(each().photo.id, ticked))
+                }
+                onOpened={(photo) =>
+                  setOpened((before) => new Map(before).set(each().photo.id, photo))
+                }
+              />
+            )}
+          </For>
+        </ul>
+      </Show>
       <div class="check-actions">
         <Button
           block
-          disabled={props.busy || unanswered() || !people().some((person) => coming(person.id))}
+          disabled={
+            props.busy ||
+            unanswered() ||
+            photos().some(({ photo }) => !opened().has(photo.id)) ||
+            !(people().some((person) => coming(person.id)) || accepted().length)
+          }
           onClick={add}
         >
           Add to the family
@@ -281,16 +449,24 @@ const ReviewSuggestions = () => (
         if (mayChange()) void task.run(reload)
       })
       const answer = (
-        view: Answers['waiting'][number],
+        view: WaitingAnswer,
         accept: number[] | false,
         names: string[],
         same?: SamePeople,
+        photos: Accepted[] = [],
       ) =>
         task.run(async () => {
           const message = names.length
             ? `Added ${listed.format(names)} to your family.`
             : 'Added to your family.'
-          const result = await answerSuggestion(view, accept, message, same)
+          const portraits = new Map<PersonId, MediaAsset>()
+          if (photos.length) {
+            const { uploadPhoto } = await import('../../photos/save')
+            for (const { personId, photo } of photos) {
+              portraits.set(personId, await uploadPhoto(personId, photo))
+            }
+          }
+          const result = await answerSuggestion(view, accept, message, same, portraits)
           if (result === 'refused') showToast('That could not be added. Nothing was changed.')
           else if (result !== 'done') showToast(`${result.reason} Nothing was changed.`)
           else if (!accept) showToast('Not added. Your family is as it was.')
@@ -311,13 +487,22 @@ const ReviewSuggestions = () => (
                 <p>When a relative answers your link, you will see it here.</p>
               </EmptyState>
             </Show>
+            <Show when={PHOTOS && answers()?.waiting.length && !answers()!.downloaded}>
+              <p class="note">
+                Tawi could not check for photos. If an answer came with any, connect to the internet
+                before you answer it.
+              </p>
+            </Show>
             <ul class="check-list">
               <For each={answers()?.waiting ?? []}>
                 {(view) => (
                   <AnswerCard
                     suggestion={view.suggestion}
                     busy={task.busy()}
-                    onAnswer={(accept, names, same) => void answer(view, accept, names, same)}
+                    photos={view.photos}
+                    onAnswer={(accept, names, same, photos) =>
+                      void answer(view, accept, names, same, photos)
+                    }
                   />
                 )}
               </For>

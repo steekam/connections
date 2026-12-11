@@ -12,10 +12,12 @@ import {
   addParentLink,
   addPerson,
   createPerson,
+  newId,
   parentLink,
   personName,
   randomIds,
   type AccountId,
+  type MediaAsset,
   type PersonId,
   type Step,
   type SuggestionView,
@@ -24,6 +26,7 @@ import { createDevice, createFakeServer, createFamily, sync, type Device } from 
 import { Result } from 'effect'
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import type { DeviceRecord } from '../src/data/tree-repo'
+import { portraitOf } from '../src/photos/portrait'
 
 type Answer = { id: string; linkId: string; sealed: Uint8Array }
 
@@ -72,6 +75,7 @@ vi.mock('../src/account/api', () => ({
     })
   },
 }))
+vi.mock('../src/config', async (original) => ({ ...(await original<object>()), PHOTOS: true }))
 vi.mock('../src/account/account', () => ({
   ensureSession: async () => {},
   signer: () => ({ accountId: engineOf().who.accountId }),
@@ -362,4 +366,46 @@ test('Home downloads answers only when one has arrived since it last did', async
   expect(await names()).toEqual(['Njeri Kamau', 'Peter Kamau'])
   expect(await names()).toEqual(['Njeri Kamau', 'Peter Kamau'])
   expect(dropBox.downloads).toBe(2)
+}, 30_000)
+
+test('an answer with a photo stays on the server until it is decided on', async () => {
+  const { server, newPhone } = await family()
+  const mine = await newPhone()
+  pickUp(mine)
+  const url = await (await openApp()).askTheirSide(ANCHOR)
+  answer(url, { ...joseph, photos: [{ of: 'a', id: 'photo-1', hash: 'h' }] })
+  await (await openApp()).collectAnswers()
+  await sync(server, mine.device)
+
+  // Read by another of the keeper's phones, from the family's inbox.
+  const other = await newPhone()
+  await sync(server, other.device)
+  pickUp(other)
+  const app = await openApp()
+  const [view] = (await app.collectAnswers()).waiting
+  expect(dropBox.answers).toHaveLength(1)
+  const added = view!.suggestion.changes.find((change) => change.op === 'addPerson')!
+  const personId = added.draft.id
+  expect(view!.photos).toMatchObject([{ personId, id: 'photo-1', hash: 'h', answerId: 'answer-1' }])
+
+  const asset: MediaAsset = {
+    id: newId('media'),
+    blobId: newId('media'),
+    blobKey: new Uint8Array([1]),
+    blobHash: new Uint8Array([2]),
+    mime: 'image/webp',
+    byteLength: 3,
+    width: 640,
+    height: 640,
+    people: { [personId]: {} },
+  }
+  const accepted = [...view!.suggestion.changes.keys()].filter(
+    (index) => view!.suggestion.changes[index]!.op === 'addPerson',
+  )
+  const portraits = new Map([[personId, asset]])
+  expect(await app.answerSuggestion(view!, accepted, 'Added.', new Map(), portraits)).toBe('done')
+  expect(portraitOf(other.device.state(), personId)?.id).toBe(asset.id)
+
+  await (await openApp()).collectAnswers()
+  expect(dropBox.answers).toEqual([])
 }, 30_000)

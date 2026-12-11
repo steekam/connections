@@ -16,6 +16,7 @@ const expectedTables = [
   'feedback',
   'form_answers',
   'form_links',
+  'form_photos',
   'group_key_wraps',
   'group_members',
   'groups',

@@ -146,18 +146,20 @@ A keeper sends a link about one person; a relative with no account answers it in
 **The server learns:**
 - that a link exists, which family it belongs to, which account made it, when, and when it expires;
 - `SHA-256` of the link's token, and the token itself when an answer is posted;
-- how many answers arrive, when, and their padded sizes; when the keeper's phone collects and deletes them;
+- how many answers and photos arrive, when, and their padded sizes; when the keeper's phone collects and deletes them;
 - the IP address of the relative's requests, as for any request. It is used for rate limiting and not stored or logged.
 
 **The server never learns:** which person the link is about, the first name in the link, the link's keys, the relative's name, or anything else in an answer. It never writes to the tree.
 
-**Kept for:** an answer is deleted once the keeper's phone has its suggestion in the family inbox, and otherwise 30 days after it was sent, even if its link has expired. Cancelling a link deletes it and its answers at once, as does removing its maker from the family or making them a viewer.
+**Kept for:** an answer is deleted once the keeper's phone has its suggestion in the family inbox (with photos, once it is decided on), and otherwise 30 days after it was sent, even if its link has expired. Cancelling a link deletes it and its answers at once, as does removing its maker from the family or making them a viewer.
 
 | Threat | Mitigation | Not covered |
 |---|---|---|
 | The link is forwarded, or read from the chat it was sent in (it is a bearer secret) | Expires after 14 days; the keeper can cancel it; a holder sees only the first name in it and cannot read answers or the tree | Whoever has it can send answers under any name. At most 5 wait at once, and each one collected frees a place |
 | False or hostile answer | Only a suggestion: it can only add people, marriages and parent links; an owner or editor accepts some, all or none; Undo | A believable lie that the reviewer accepts |
 | Junk that is not a valid answer | The keeper's phone ignores it | It takes up a place on that link until it is 30 days old or the link is cancelled |
+| Photos used to fill storage | 150 KiB each, 15 per link and 60 per account at once; deleted with the answer or link, or after two hours if no answer claims them | A link holder can use up that link's 15 places |
+| Hostile picture file | The keeper's phone checks its size and kind before decoding it, and redraws it | A flaw in the browser's own decoder; an unpleasant picture the keeper has to see to refuse |
 | Guessing or flooding tokens | 256-bit token; 10 tries a minute per address and per token; unknown, cancelled and expired links look the same; size limit | A link holder can still fill the link |
 | Viewers reading unreviewed claims about living people | Suggestions go to the `details-inbox` only; the app gives viewers no details key | — |
 | Server drops, delays or repeats an answer | It cannot read one, or seal a new one without the link's public key | The keeper is not told that an answer was dropped |

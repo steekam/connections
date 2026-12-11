@@ -635,6 +635,16 @@ CREATE TABLE form_answers (                     -- the drop box
   created_at       INTEGER NOT NULL
 );
 CREATE INDEX form_answers_link ON form_answers(link_id);
+
+CREATE TABLE form_photos (                      -- migration 0014; files in R2 at form/<link id>/<id>
+  id               TEXT PRIMARY KEY,
+  link_id          TEXT NOT NULL,               -- not a foreign key: the row stays until its file is deleted
+  answer_id        TEXT,                        -- NULL until an answer claims it
+  stored           INTEGER NOT NULL DEFAULT 0,  -- 1 once the whole file is in R2
+  created_at       INTEGER NOT NULL
+);
+CREATE INDEX form_photos_link ON form_photos(link_id);
+CREATE INDEX form_photos_answer ON form_photos(answer_id);
 ```
 
 **Form link rules** (`apps/api/src/handlers/forms.ts`). The server never writes to the tree.
@@ -642,7 +652,9 @@ CREATE INDEX form_answers_link ON form_answers(link_id);
 - Only an owner or editor of the tree can make a link. Only the account that made it can collect its answers (while still an owner or editor), delete them or cancel it.
 - Submitting needs no account. It is limited to 10 tries a minute per address and per token. An unknown, a cancelled and an expired link get the same `NotFound`.
 - A link holds at most 5 answers at a time; a sixth gets `Conflict`. Deleting a collected answer frees its place.
-- The keeper's phone deletes an answer once its suggestion is in the family inbox. Otherwise the answer is kept **30 days from when it was sent**, even if its link has expired, and then deleted.
+- Sending a photo needs no account and has the same rate limits. A photo is at most 150 KiB; a link holds at most 15, and all of one account's links 60. The sender gets back only an id; only whoever may collect the answer can download the photo.
+- An answer must claim a photo within an hour. Photos are deleted with their answer, when their link is cancelled, and, if no answer claimed them, after two hours or when the link expires.
+- The keeper's phone deletes an answer once its suggestion is in the family inbox, or, if it came with photos, once it is decided on. Otherwise the answer is kept **30 days from when it was sent**, even if its link has expired, and then deleted.
 - An expired link is deleted once it has no answers. Cancelling deletes the link and its answers at once, and so does removing its maker from the tree or making them a viewer. Both deletions on age run on the Worker's 30-minute cron.
 
 ### 3.2 Durable Object storage (SQLite inside each DO)
@@ -692,6 +704,7 @@ CREATE TABLE inbox     (seq INTEGER PRIMARY KEY AUTOINCREMENT, epoch INTEGER NOT
 | `form_links` tree, creator, token hash, times | D1 | Accept answers, check rights, expire | That a keeper asked a relative something, and when; not whom, or about which person |
 | `form_links.sealed_record` | D1 | Let the keeper's other phones collect | Ciphertext only |
 | `form_answers` sealed bytes and time | D1 | Hold an answer until the keeper's phone collects it | How many answers came, when, and their padded size |
+| `form_photos` ids and times, and sealed files | D1, R2 | Hold a photo until the keeper decides on it | How many photos came, when, and their padded size |
 | Envelope header (`kind`, `epoch`, `deviceId`, `nonce`) and padded size, `received_at` | DO | Ordering, signature check, role check | **Activity timing and volume** per tree and per device |
 | IP address, user agent, request times | Cloudflare edge logs | Operating the service | Rough location; set log retention to the minimum (see threat model) |
 

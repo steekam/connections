@@ -2,14 +2,20 @@
  * What relatives sent back through "Ask for their side" links. A keeper's phone opens each answer
  * and posts it to the family's details inbox as a suggestion; an owner or editor accepts it there.
  */
-import { formSuggestionId, init, openFormAnswer } from '@tawi/crypto'
+import { formSuggestionId, init, openFormAnswer, openFormPhoto } from '@tawi/crypto'
 import {
   asId,
   encodeId,
   foldInbox,
+  photosInAnswer,
   reviewSuggestion,
+  setPortrait,
   suggestionFromAnswer,
   type AccountId,
+  type AnswerPhoto,
+  type CommandResult,
+  type MediaAsset,
+  type PersonId,
   type ReviewRecord,
   type SamePeople,
   type Suggestion,
@@ -19,17 +25,25 @@ import {
 import { Result } from 'effect'
 import { ensureSession, signer } from '../account/account'
 import { api } from '../account/api'
+import { PHOTOS } from '../config'
 import { decodeInbox } from '../cross/actions'
 import { encodeRecord } from '../data/sync-codec'
 import { createSyncStore } from '../data/sync-store'
 import { explain, shortName } from '../data/words'
+import type { Prepared } from '../photos/prepare'
 import { change, currentDevice, currentState, db, familyVault } from '../state/family'
 import { collected, keep, linksFor, markReviewed, release } from './drop-box'
 import { engine } from './live'
 
+/** A photo waiting on the server, with what opens it. */
+export type SentPhoto = AnswerPhoto & { answerId: string; secret: string }
+
+/** `photos` are there only when the drop box was reached. */
+export type WaitingAnswer = SuggestionView & { photos: SentPhoto[] }
+
 export type Answers = {
   /** In the family's inbox or on its way there, for this phone to accept or not. */
-  waiting: SuggestionView[]
+  waiting: WaitingAnswer[]
   /** Who sent the answers this account cannot post, because it may not see family details. */
   locked: string[]
   /** The ids of every answer the drop box sent this time. Absent if it was not asked or reached. */
@@ -62,7 +76,11 @@ const fromDropBox = async (known: ReadonlySet<SuggestionId>) => {
   await ensureSession()
   const answers = await api((c) => c.forms.collect())
   const links = linksFor(answers)
-  const onServer: { answerId: string; suggestionId: SuggestionId }[] = []
+  const onServer: {
+    answerId: string
+    suggestionId: SuggestionId
+    photosFor: (suggestion: Suggestion) => SentPhoto[]
+  }[] = []
   const fresh = answers.flatMap(({ id: answerId, linkId, sealed }) => {
     const link = links.get(linkId)
     if (!link) return []
@@ -70,9 +88,18 @@ const fromDropBox = async (known: ReadonlySet<SuggestionId>) => {
     // Such an answer is left out, and hides nothing else.
     try {
       const id = asId('suggestion', encodeId(formSuggestionId(link.secret, answerId)))
-      onServer.push({ answerId, suggestionId: id })
+      const opened = known.has(id) && !PHOTOS ? undefined : openFormAnswer(link.secret, sealed)
+      const photosFor = (suggestion: Suggestion) =>
+        PHOTOS
+          ? photosInAnswer(opened, suggestion, link.anchorId).map((photo) => ({
+              ...photo,
+              answerId,
+              secret: link.secret,
+            }))
+          : []
+      onServer.push({ answerId, suggestionId: id, photosFor })
       if (known.has(id)) return []
-      const made = suggestionFromAnswer(openFormAnswer(link.secret, sealed), {
+      const made = suggestionFromAnswer(opened, {
         id,
         proposedBy: me(),
         proposerRole: membership.current().view.member(me())?.role,
@@ -113,7 +140,7 @@ export const collectAnswers = async (download = true): Promise<Answers> => {
   const member = () => running.membership.current().view.member(me())
   let views = await inInbox()
   let locked: string[] = []
-  let onServer: { answerId: string; suggestionId: SuggestionId }[] = []
+  let onServer: Awaited<ReturnType<typeof fromDropBox>>['onServer'] = []
   let downloaded: string[] | undefined
   if (download) {
     try {
@@ -143,7 +170,18 @@ export const collectAnswers = async (download = true): Promise<Answers> => {
       const status = views.get(suggestion.id)?.status ?? 'pending'
       if (unsentReview && status === 'pending') await postReview(suggestion, unsentReview)
     }
-    await release(views, onServer)
+    const decided = new Set(
+      collected()
+        .filter(({ reviewed }) => reviewed)
+        .map(({ suggestion }) => suggestion.id),
+    )
+    // The photos with an answer are only on the server, so it stays there until it is decided on.
+    const done = onServer.filter(({ suggestionId, photosFor }) => {
+      const view = views.get(suggestionId)
+      if (view?.status !== 'pending' || decided.has(suggestionId)) return true
+      return photosFor(view.suggestion).length === 0
+    })
+    await release(views, done)
   } catch (error) {
     console.warn(error)
   }
@@ -154,16 +192,36 @@ export const collectAnswers = async (download = true): Promise<Answers> => {
   const onTheWay: SuggestionView[] = here
     .filter(({ suggestion }) => !views.has(suggestion.id))
     .map(({ suggestion }) => ({ suggestion, status: 'pending' }))
-  const waiting = [...views.values(), ...onTheWay].filter(
-    ({ suggestion: { id }, status }) => status === 'pending' && !reviewed.has(id),
-  )
+  const photosOf = (suggestion: Suggestion) =>
+    onServer.find(({ suggestionId }) => suggestionId === suggestion.id)?.photosFor(suggestion) ?? []
+  const waiting = [...views.values(), ...onTheWay]
+    .filter(({ suggestion: { id }, status }) => status === 'pending' && !reviewed.has(id))
+    .map((view) => ({ ...view, photos: photosOf(view.suggestion) }))
   return { waiting, locked, downloaded }
+}
+
+/** Fails with `not-a-picture` if what was sent is not a photo Tawi can use. */
+export const openSentPhoto = async ({
+  answerId,
+  id,
+  hash,
+  secret,
+}: SentPhoto): Promise<Prepared> => {
+  await ensureSession()
+  const sealed = await api((c) => c.forms.photo({ params: { answerId, photoId: id } }))
+  const { prepareReceived } = await import('../photos/received')
+  try {
+    return await prepareReceived(openFormPhoto(secret, sealed, hash))
+  } catch (error) {
+    console.warn(error)
+    throw new Error('not-a-picture')
+  }
 }
 
 /**
  * Adds the accepted changes to the family as one change, with one Undo; `false` turns the whole
  * suggestion down. The review is posted either way. `same` is who the reviewer says is in the
- * family already. If any accepted link breaks a rule, nothing changes, the suggestion stays
+ * family already, and `portraits` are the photos accepted with it, already uploaded. If any accepted link breaks a rule, nothing changes, the suggestion stays
  * pending, and `reason` says why.
  */
 export const answerSuggestion = async (
@@ -171,6 +229,7 @@ export const answerSuggestion = async (
   accept: readonly number[] | false,
   message: string,
   same: SamePeople = new Map(),
+  portraits: ReadonlyMap<PersonId, MediaAsset> = new Map(),
 ): Promise<'done' | 'refused' | { reason: string }> => {
   const running = await engine()
   const member = running.membership.current().view.member(me())
@@ -201,10 +260,14 @@ export const answerSuggestion = async (
             : explain(state, failed.violations),
       }
     }
-    if (checked.success.review.outcome === 'rejected') return 'refused'
+    if (checked.success.review.outcome === 'rejected' && portraits.size === 0) return 'refused'
     const written = change(message, (state) => {
       const applied = reviewSuggestion(state, latest, decision)
-      return Result.isSuccess(applied) ? Result.succeed(applied.success.state) : Result.fail([])
+      if (Result.isFailure(applied)) return Result.fail([])
+      return [...portraits].reduce(
+        (result, [id, asset]) => Result.flatMap(result, (next) => setPortrait(next, id, asset)),
+        Result.succeed(applied.success.state) as CommandResult,
+      )
     })
     if (Result.isFailure(written)) return 'refused'
   }

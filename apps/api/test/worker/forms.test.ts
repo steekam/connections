@@ -1,6 +1,6 @@
 // The drop box behind "Ask for their side": a keeper makes a link, anyone holding it leaves a
 // sealed answer, and only that keeper collects it.
-import type { Session, TreeRole } from '@tawi/api-contract'
+import { maxBlobBytes, padme, type Session, type TreeRole } from '@tawi/api-contract'
 import {
   createExecutionContext,
   createScheduledController,
@@ -550,5 +550,210 @@ describe('guessing is throttled', () => {
       statuses.push((await submitFrom('203.0.113.9', new Uint8Array(32).fill(guess))).status)
     }
     expect(statuses).toEqual([404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 429])
+  })
+})
+
+describe('photos with an answer', () => {
+  const picture = (fill: number, length = padme(5_000)) => new Uint8Array(length).fill(fill)
+
+  const sendPhoto = async (token: Uint8Array, body: Uint8Array, length = body.length) =>
+    app(await seedAccount()).fetch(
+      new Request(url('/api/forms/photos'), {
+        method: 'POST',
+        headers: {
+          ...authHeaders,
+          'Content-Type': 'application/octet-stream',
+          'Content-Length': String(length),
+          'x-tawi-form-token': b64url(token),
+        },
+        body,
+      }),
+    )
+  const sent = async (token: Uint8Array, body: Uint8Array) => {
+    const response = await sendPhoto(token, body)
+    expect(response.status).toBe(201)
+    return ((await response.json()) as { id: string }).id
+  }
+  const submitWith = async (token: Uint8Array, photos: string[]) =>
+    app(await seedAccount()).fetch(
+      new Request(
+        url('/api/forms/answers'),
+        json({ token: b64url(token), sealed: sealed(1), photos }),
+      ),
+    )
+  const fetchPhoto = (session: Session, answerId: string, photoId: string) =>
+    app(session).fetch(
+      new Request(url(`/api/forms/answers/${answerId}/photos/${photoId}`), {
+        headers: authHeaders,
+      }),
+    )
+  const files = async (linkId: string) =>
+    (await env.BLOBS.list({ prefix: `form/${linkId}/` })).objects.length
+  const rows = async (linkId: string) =>
+    (await env.DB.prepare('SELECT COUNT(*) AS n FROM form_photos WHERE link_id = ?')
+      .bind(linkId)
+      .first<{ n: number }>())!.n
+
+  /** A link with one answer and its photo. */
+  const answered = async () => {
+    const { keeper, treeId } = await family()
+    const { id, token } = await createLink(keeper, treeId)
+    const photoId = await sent(token, picture(7))
+    expect((await submitWith(token, [photoId])).status).toBe(204)
+    const [answer] = await collect(keeper)
+    return { keeper, treeId, linkId: id, token, photoId, answerId: answer!.id }
+  }
+
+  test('the keeper gets the photo, and nobody else does', async () => {
+    const { keeper, treeId, photoId, answerId } = await answered()
+    const response = await fetchPhoto(keeper, answerId, photoId)
+    expect(response.status).toBe(200)
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(picture(7))
+
+    for (const other of [await member(treeId, 'owner'), await member(treeId, 'viewer')]) {
+      expect((await fetchPhoto(other, answerId, photoId)).status).toBe(404)
+    }
+    await env.DB.prepare("UPDATE tree_members SET role = 'viewer' WHERE account_id = ?")
+      .bind(keeper.accountId)
+      .run()
+    expect((await fetchPhoto(keeper, answerId, photoId)).status).toBe(404)
+  })
+
+  test('an unknown and a cancelled link take no photo, and nothing is stored', async () => {
+    const { keeper, treeId } = await family()
+    const { id, token } = await createLink(keeper, treeId)
+    await cancel(keeper, id)
+    expect((await sendPhoto(token, picture(1))).status).toBe(404)
+    expect((await sendPhoto(newToken(), picture(1))).status).toBe(404)
+    expect(await files(id)).toBe(0)
+  })
+
+  test('a file too large, of a telling size, or longer than it claims is refused', async () => {
+    const { keeper, treeId } = await family()
+    const { id, token } = await createLink(keeper, treeId)
+    const tooLarge = padme(maxBlobBytes + 1)
+    expect((await sendPhoto(token, picture(1, tooLarge))).status).toBe(413)
+    expect((await sendPhoto(token, picture(1, 5_001))).status).toBe(400)
+    expect((await sendPhoto(token, picture(1), padme(1_000))).status).toBe(400)
+    expect(await files(id)).toBe(0)
+    expect(await rows(id)).toBe(0)
+  })
+
+  test('a link holds at most 15 photos, however many are sent at once', async () => {
+    const { keeper, treeId } = await family()
+    const { id, token } = await createLink(keeper, treeId)
+    const responses = await Promise.all(
+      Array.from({ length: 20 }, (_, fill) => sendPhoto(token, picture(fill))),
+    )
+    const statuses = responses.map((response) => response.status)
+    expect(statuses.filter((status) => status === 201)).toHaveLength(15)
+    expect(statuses.filter((status) => status === 409)).toHaveLength(5)
+    expect(await files(id)).toBe(15)
+  })
+
+  test('a keeper’s links hold at most 60 photos together', async () => {
+    const { keeper, treeId } = await family()
+    const links = await Promise.all(Array.from({ length: 5 }, () => createLink(keeper, treeId)))
+    await env.DB.batch(
+      links
+        .slice(0, 4)
+        .flatMap(({ id }) =>
+          Array.from({ length: 15 }, () =>
+            env.DB.prepare(
+              'INSERT INTO form_photos (id, link_id, created_at) VALUES (?, ?, ?)',
+            ).bind(newId(), id, Date.now()),
+          ),
+        ),
+    )
+    expect((await sendPhoto(links[4]!.token, picture(1))).status).toBe(409)
+    const other = await family()
+    const elsewhere = await createLink(other.keeper, other.treeId)
+    expect((await sendPhoto(elsewhere.token, picture(1))).status).toBe(201)
+  })
+
+  test('sending photos counts against the token’s limit', async () => {
+    const token = newToken()
+    const statuses: number[] = []
+    for (let host = 1; host <= 11; host++) {
+      const response = await appFor(await seedAccount()).fetch(
+        new Request(url('/api/forms/photos'), {
+          method: 'POST',
+          headers: {
+            ...authHeaders,
+            'Content-Type': 'application/octet-stream',
+            'Content-Length': '1',
+            'cf-connecting-ip': `198.51.100.${host}`,
+            'x-tawi-form-token': b64url(token),
+          },
+          body: picture(1, 1),
+        }),
+      )
+      statuses.push(response.status)
+    }
+    expect(statuses).toEqual([...Array.from({ length: 10 }, () => 404), 429])
+  })
+
+  test('an answer can claim only its own link’s photos, once, and no more than three', async () => {
+    const { keeper, treeId } = await family()
+    const mine = await createLink(keeper, treeId)
+    const other = await createLink(keeper, treeId)
+    const photo = await sent(other.token, picture(1))
+    expect((await submitWith(mine.token, [photo])).status).toBe(400)
+    expect((await submitWith(mine.token, ['made-up'])).status).toBe(400)
+    expect((await submitWith(other.token, [photo, photo])).status).toBe(400)
+    expect((await submitWith(other.token, ['a', 'b', 'c', 'd'])).status).toBe(400)
+    expect(await collect(keeper)).toEqual([])
+    expect((await submitWith(other.token, [photo])).status).toBe(204)
+    expect((await submitWith(other.token, [photo])).status).toBe(400)
+    expect(await collect(keeper)).toHaveLength(1)
+  })
+
+  test('go with their answer', async () => {
+    const { keeper, linkId, token, answerId } = await answered()
+    const kept = await sent(token, picture(8))
+    await deleteAnswer(keeper, answerId)
+    expect(await files(linkId)).toBe(1)
+    expect((await submitWith(token, [kept])).status).toBe(204)
+  })
+
+  test('go with their link when it is cancelled, claimed or not', async () => {
+    const { keeper, linkId, token } = await answered()
+    await sent(token, picture(8))
+    expect(await files(linkId)).toBe(2)
+    await cancel(keeper, linkId)
+    expect(await files(linkId)).toBe(0)
+    expect(await rows(linkId)).toBe(0)
+  })
+
+  test('go when the maker is taken out of the family, once the cron runs', async () => {
+    const { linkId } = await answered()
+    await env.DB.prepare('DELETE FROM form_links WHERE id = ?').bind(linkId).run()
+    await runCron()
+    expect(await files(linkId)).toBe(0)
+  })
+
+  test('that no answer claims go within hours, and the rest with the answer or the link', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const start = Date.parse('2026-03-01T12:00:00Z')
+    vi.setSystemTime(start)
+    const { linkId, token } = await answered()
+    const unclaimed = await sent(token, picture(8))
+    vi.setSystemTime(start + DAY / 24 + 1)
+    expect((await submitWith(token, [unclaimed])).status).toBe(400)
+    vi.setSystemTime(start + DAY / 12)
+    await runCron()
+    expect(await files(linkId)).toBe(1)
+
+    // Sent in the link's last minute: it goes with the link, not two hours later.
+    vi.setSystemTime(start + 14 * DAY - 60_000)
+    await sent(token, picture(9))
+    vi.setSystemTime(start + 14 * DAY)
+    await runCron()
+    expect(await files(linkId)).toBe(1)
+
+    vi.setSystemTime(start + 30 * DAY)
+    await runCron()
+    expect(await files(linkId)).toBe(0)
+    expect(await rows(linkId)).toBe(0)
   })
 })

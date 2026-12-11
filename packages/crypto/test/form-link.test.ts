@@ -4,11 +4,13 @@ import {
   createFormLink,
   formSuggestionId,
   openFormAnswer,
+  openFormPhoto,
   parseFormLink,
   sealFormAnswer,
+  sealFormPhoto,
 } from '../src/form-link'
 import { Writer } from '../src/codec'
-import { padToBucket } from '../src/padding'
+import { padToBucket, padmeLength } from '../src/padding'
 import { seal } from '../src/primitives'
 import { init } from '../src/sodium'
 import { errorCode, expectEveryBitFlipRejected } from './helpers'
@@ -82,5 +84,33 @@ describe('form links', () => {
     expect(errorCode(() => parseFormLink(`${version}.${token}.${publicKey}`))).toBe('malformed')
     expect(errorCode(() => parseFormLink(`9.${token}.${publicKey}.`))).toBe('unsupported-format')
     expect(errorCode(() => parseFormLink(''))).toBe('malformed')
+  })
+})
+
+describe('photos sent with an answer', () => {
+  const picture = new Uint8Array(1000).map((_, index) => index % 256)
+
+  test('open with their own link’s key and not with another link’s', async () => {
+    const mine = await createFormLink('Wanjiru')
+    const other = await createFormLink('Wanjiru')
+    const { sealed, hash } = sealFormPhoto(parseFormLink(mine.fragment), picture)
+
+    expect(sealed).toHaveLength(padmeLength(sealed.length))
+    expect(openFormPhoto(mine.secret, sealed, hash)).toEqual(picture)
+    expect(errorCode(() => openFormPhoto(other.secret, sealed, hash))).toBe('decrypt-failed')
+  })
+
+  test('another photo sealed to the same link is refused in its place', async () => {
+    const { fragment, secret } = await createFormLink('Wanjiru')
+    const link = parseFormLink(fragment)
+    const { hash } = sealFormPhoto(link, picture)
+    const swapped = sealFormPhoto(link, picture).sealed
+    expect(errorCode(() => openFormPhoto(secret, swapped, hash))).toBe('wrong-context')
+  })
+
+  test('the largest photo fits in what the server takes', async () => {
+    const link = parseFormLink((await createFormLink('Wanjiru')).fragment)
+    const { sealed } = sealFormPhoto(link, new Uint8Array(110_000))
+    expect(sealed.length).toBeLessThanOrEqual(150 * 1024)
   })
 })

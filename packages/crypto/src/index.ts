@@ -298,7 +298,9 @@ export {
   createFormLink,
   formSuggestionId,
   openFormAnswer,
+  openFormPhoto,
   parseFormLink,
   sealFormAnswer,
+  sealFormPhoto,
 } from './form-link'
 export { type FormLinkRecordFields, openFormLinkRecord, sealFormLinkRecord } from './form-record'

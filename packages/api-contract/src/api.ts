@@ -881,6 +881,8 @@ export class InvitesApi extends HttpApiGroup.make('invites')
 // ---------------------------------------------------------------- forms
 /** The largest body a relative may send: one sealed answer and the link's token. */
 export const maxFormAnswerBodyBytes = 96 * 1024
+/** The most photos one answer may come with. Each is one file of up to `maxBlobBytes`. */
+export const maxAnswerPhotos = 3
 
 /**
  * "Ask for their side": a keeper makes a link, a relative with no account leaves a sealed answer,
@@ -921,10 +923,31 @@ export class FormsApi extends HttpApiGroup.make('forms')
     // is full. Limited per address and per token. The Worker counts the body as it reads it, up to
     // `maxFormAnswerBodyBytes`.
     HttpApiEndpoint.post('submit', '/answers', {
-      payload: Schema.Struct({ token: Digest, sealed: Ciphertext }),
+      // `photos` are the ids `sendPhoto` gave. `BadRequest` if one of them is no longer held.
+      payload: Schema.Struct({
+        token: Digest,
+        sealed: Ciphertext,
+        photos: Schema.optionalKey(
+          Schema.Array(Schema.String).check(Schema.isMaxLength(maxAnswerPhotos)),
+        ),
+      }),
       success: HttpApiSchema.NoContent,
       error: [BadRequest, NotFound, Conflict, PayloadTooLarge, RateLimited],
     }).middleware(AuthRateLimit),
+    // Public, with the limits of `submit`. Takes one sealed photo, before the answer it goes with.
+    // It is deleted if no answer claims it. The header keeps the token out of the URL.
+    HttpApiEndpoint.post('sendPhoto', '/photos', {
+      headers: Schema.Struct({ 'x-tawi-form-token': Digest }),
+      payload: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()),
+      success: Created(Schema.Struct({ id: Schema.String })),
+      error: [BadRequest, NotFound, PayloadTooLarge, PhotoSpaceFull, RateLimited],
+    }).middleware(AuthRateLimit),
+    // For whoever `collect` gives the answer to.
+    HttpApiEndpoint.get('photo', '/answers/:answerId/photos/:photoId', {
+      params: { answerId: Schema.String, photoId: Schema.String },
+      success: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()),
+      error: [NotFound],
+    }).middleware(Authentication),
     // Public. Says whether `submit` would take an answer, with the same refusals and limits, so that
     // a relative is told before typing. A POST keeps the token out of the URL.
     HttpApiEndpoint.post('check', '/check', {
@@ -932,14 +955,14 @@ export class FormsApi extends HttpApiGroup.make('forms')
       success: HttpApiSchema.NoContent,
       error: [NotFound, Conflict, RateLimited],
     }).middleware(AuthRateLimit),
-    // Whoever made the link, once the answer is safely in the family's inbox. `NotFound` for
-    // anyone else, and for an answer already deleted.
+    // Whoever made the link, once the answer is safely in the family's inbox and any photos with
+    // it are decided on. `NotFound` for anyone else, and for an answer already deleted.
     HttpApiEndpoint.delete('deleteAnswer', '/answers/:answerId', {
       params: { answerId: Schema.String },
       success: HttpApiSchema.NoContent,
       error: [NotFound],
     }).middleware(Authentication),
-    // Whoever made the link. Its answers are deleted with it. Succeeds if there is nothing to cancel.
+    // Whoever made the link. Its answers and photos are deleted with it. Succeeds if there is nothing to cancel.
     HttpApiEndpoint.delete('cancel', '/:linkId', {
       params: { linkId: FormLinkId },
       success: HttpApiSchema.NoContent,

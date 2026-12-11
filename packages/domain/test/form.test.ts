@@ -5,6 +5,7 @@ import {
   foldInbox,
   proposeSuggestion,
   reviewSuggestion,
+  photosInAnswer,
   suggestionFromAnswer,
   addPerson,
   birthDate,
@@ -383,5 +384,37 @@ describe('parents, brothers and sisters', () => {
       'Peter of Kamau, in Wambui’s house',
       'Peter of Wambui, in Wambui’s house',
     ])
+  })
+})
+
+describe('photos in an answer', () => {
+  const photo = (of: string) => ({ of, id: `photo-${of}`, hash: 'h' })
+  const answer = {
+    from: 'Mary',
+    people: [
+      { key: 'p1', name: 'Peter Kamau' },
+      { key: 'p2', name: 'Grace Kamau' },
+    ],
+    photos: [photo('p2'), photo('anchor')],
+  }
+
+  test('are of the people the suggestion adds, and of the person asked about', () => {
+    const suggestion = unwrap(collect(answer))
+    const added = suggestion.changes.map((change) => change.op === 'addPerson' && change.draft.id)
+    expect(photosInAnswer(answer, suggestion, joseph.id)).toEqual([
+      { personId: added[1], id: 'photo-p2', hash: 'h' },
+      { personId: joseph.id, id: 'photo-anchor', hash: 'h' },
+    ])
+  })
+
+  test.each([
+    ['someone not named', [photo('p9')]],
+    ['one person twice', [photo('p1'), photo('p1')]],
+    ['more than three', ['p1', 'p2', 'p3', 'anchor'].map(photo)],
+  ])('of %s, make it not an answer', (_, photos) => {
+    const people = [...answer.people, { key: 'p3', name: 'Ann Kamau' }]
+    expect(collect({ ...answer, people, photos })).toMatchObject({
+      failure: { code: 'bad-answer' },
+    })
   })
 })

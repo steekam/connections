@@ -4,18 +4,20 @@
  * it. The answer is sealed on this phone and sent. The link stays in the address until the answer
  * has gone, and what is typed is kept in this tab until then, so that a reload loses neither.
  */
-import { init, parseFormLink, sealFormAnswer, type FormLink } from '@tawi/crypto'
+import { init, parseFormLink, sealFormAnswer, sealFormPhoto, type FormLink } from '@tawi/crypto'
 import {
   ANCHOR_KEY,
   MAX_ANSWER_DATE,
   MAX_ANSWER_NAME,
   MAX_ANSWER_NOTE,
   MAX_ANSWER_PEOPLE,
+  MAX_ANSWER_PHOTOS,
   type FormAnswer,
   type Sex,
 } from '@tawi/domain'
 import { createEffect, createSignal, For, onSettled, Show } from 'solid-js'
 import { api, refusal } from '../../account/api'
+import { PHOTOS } from '../../config'
 import { possessive } from '../../data/words'
 import { Screen } from '../../shell/screen'
 import { Button } from '../../ui/button'
@@ -25,12 +27,16 @@ import { TextField } from '../../ui/text-field'
 import { Problem, Working } from '../account/parts'
 import { useTask } from '../account/task'
 import { IsThisRight } from './is-this-right'
+import { PhotoField, photoTray, type PhotoToSend, type PhotoTray } from './their-photos'
 
 const explain = (error: unknown): string => {
   const tag = refusal(error)
   if (tag === 'NotFound') return 'This link does not work any more. Ask for a new one.'
   if (tag === 'Conflict') return 'This link has had all the answers it can take. Ask for a new one.'
   if (tag === 'RateLimited') return 'Too many tries. Wait a while, then try again.'
+  if (tag === 'PhotoSpaceFull') {
+    return 'This link cannot take any more photos. Take the photos out, or ask for a new link.'
+  }
   return 'Tawi could not send that. Check your internet and try again.'
 }
 
@@ -53,7 +59,7 @@ const whyDead = async (token: Uint8Array): Promise<string | undefined> => {
   return Promise.race([checked, patience])
 }
 
-type SavedPerson = { name: string; born: string; died: string }
+type SavedPerson = { id?: string; name: string; born: string; died: string }
 type SavedHouse = SavedPerson & { children: SavedPerson[] }
 type Married = 'wives' | 'husband' | 'skip'
 
@@ -74,6 +80,7 @@ type Draft = {
 }
 
 const draftKey = (token: Uint8Array) => `tawi.their-side.${token.join('.')}`
+const photosKey = (token: Uint8Array) => `${draftKey(token)}.photos`
 
 // Storage can be blocked; the page then works, but a reload starts it afresh.
 const readDraft = (token: Uint8Array): Draft | undefined => {
@@ -97,6 +104,7 @@ const writeDraft = (token: Uint8Array, draft: string) => {
 const clearDraft = (token: Uint8Array) => {
   try {
     sessionStorage.removeItem(draftKey(token))
+    sessionStorage.removeItem(photosKey(token))
   } catch (error) {
     console.warn(error)
   }
@@ -107,11 +115,18 @@ const personBox = (saved?: SavedPerson) => {
   const [name, setName] = createSignal(saved?.name ?? '')
   const [born, setBorn] = createSignal(saved?.born ?? '')
   const [died, setDied] = createSignal(saved?.died ?? '')
-  return { name, setName, born, setBorn, died, setDied }
+  /** Names the box its photo belongs to. */
+  const id = saved?.id ?? crypto.randomUUID()
+  return { id, name, setName, born, setBorn, died, setDied }
 }
 type PersonBox = ReturnType<typeof personBox>
 
-const PersonFields = (props: { label: string; hint?: string; box: PersonBox }) => (
+const PersonFields = (props: {
+  label: string
+  hint?: string
+  box: PersonBox
+  photos: PhotoTray | undefined
+}) => (
   <div class="task-form" role="group" aria-label={props.label}>
     <TextField
       label={props.label}
@@ -131,10 +146,14 @@ const PersonFields = (props: { label: string; hint?: string; box: PersonBox }) =
       value={props.box.died()}
       onValueChange={props.box.setDied}
     />
+    <Show when={props.box.name().trim() ? props.photos : undefined}>
+      {(tray) => <PhotoField tray={tray()} id={props.box.id} name={props.box.name().trim()} />}
+    </Show>
   </div>
 )
 
 const savedPerson = (box: PersonBox): SavedPerson => ({
+  id: box.id,
   name: box.name(),
   born: box.born(),
   died: box.died(),
@@ -162,6 +181,7 @@ const Children = (props: {
   title: string
   list: ChildList
   full: boolean
+  photos: PhotoTray | undefined
   /** These are the person's brothers and sisters, not their children. */
   siblings?: boolean
 }) => (
@@ -172,6 +192,7 @@ const Children = (props: {
         <PersonFields
           label={`${props.siblings ? 'Brother or sister' : 'Child'} ${index() + 1}`}
           box={box}
+          photos={props.photos}
         />
       )}
     </For>
@@ -185,11 +206,12 @@ const Questions = (props: {
   token: Uint8Array
   firstName: string
   busy: boolean
-  onSend: (answer: FormAnswer) => void
+  onSend: (answer: FormAnswer, photos: PhotoToSend[]) => void
   /** Says what stops the answer being checked; '' when nothing does. */
   onProblem: (problem: string) => void
 }) => {
   const saved = readDraft(props.token)
+  const photos = PHOTOS ? photoTray(photosKey(props.token)) : undefined
   const [from, setFrom] = createSignal(saved?.from ?? '')
   const [married, setMarried] = createSignal<Married>(saved?.married ?? 'skip')
   const [wives, setWives] = createSignal<House[]>(
@@ -228,7 +250,7 @@ const Questions = (props: {
     (draft) => writeDraft(props.token, draft),
   )
   /** What is on the "Is this right?" screen, when it is showing. */
-  const [checking, setChecking] = createSignal<FormAnswer>()
+  const [checking, setChecking] = createSignal<ReturnType<typeof answer>>()
 
   const fatherNamed = () => knowsParents() === 'yes' && !!father.name().trim()
   const motherNamed = () => knowsParents() === 'yes' && !!mother.name().trim()
@@ -247,8 +269,14 @@ const Questions = (props: {
   const spouseName = (spouse: House, index: number) =>
     spouse.name().trim() || (married() === 'husband' ? 'the husband' : `wife ${index + 1}`)
 
-  const answer = (): FormAnswer => {
+  const answer = (): { answer: FormAnswer; photos: PhotoToSend[] } => {
     const people: NonNullable<FormAnswer['people']>[number][] = []
+    const shown: PhotoToSend[] = []
+    const show = (of: string, box: string, name: string) => {
+      const photo = photos?.of(box)
+      if (photo) shown.push({ ...photo, of, name })
+    }
+    show(ANCHOR_KEY, ANCHOR_KEY, props.firstName)
     /** A box with no name adds nobody. */
     const add = (box: PersonBox, sex?: Sex): string | undefined => {
       const name = box.name().trim().slice(0, MAX_ANSWER_NAME).trim()
@@ -263,6 +291,7 @@ const Questions = (props: {
         ...(born ? { born } : {}),
         ...(died ? { died } : {}),
       })
+      show(key, box.id, name)
       return key
     }
     const spouses = houses().map((each) => ({
@@ -299,11 +328,14 @@ const Questions = (props: {
     }
     const said = note().trim()
     return {
-      from: from().trim().slice(0, MAX_ANSWER_NAME),
-      ...(said ? { note: said } : {}),
-      people,
-      unions: marriages,
-      children,
+      answer: {
+        from: from().trim().slice(0, MAX_ANSWER_NAME),
+        ...(said ? { note: said } : {}),
+        people,
+        unions: marriages,
+        children,
+      },
+      photos: shown,
     }
   }
 
@@ -313,7 +345,7 @@ const Questions = (props: {
     if (!from().trim()) return props.onProblem('Type your name first.')
     if (noteTooLong()) return props.onProblem('Make your note shorter.')
     const ready = answer()
-    if (ready.people!.length > MAX_ANSWER_PEOPLE) {
+    if (ready.answer.people!.length > MAX_ANSWER_PEOPLE) {
       return props.onProblem(`That is more than ${MAX_ANSWER_PEOPLE} people. Take some names out.`)
     }
     props.onProblem('')
@@ -337,6 +369,9 @@ const Questions = (props: {
           <p>
             Write dates your own way, like “about 1975”. Leave “Died” empty for anyone still living.
           </p>
+          <Show when={photos}>
+            {(tray) => <PhotoField tray={tray()} id={ANCHOR_KEY} name={props.firstName} />}
+          </Show>
           <ChoiceGroup
             legend={`Did ${props.firstName} marry?`}
             value={married()}
@@ -355,11 +390,13 @@ const Questions = (props: {
                     label={`Wife ${index() + 1}`}
                     hint={index() === 0 ? 'Start with the first wife.' : undefined}
                     box={wife}
+                    photos={photos}
                   />
                   <Children
                     title={`Children of ${spouseName(wife, index())}`}
                     list={wife.children}
                     full={full()}
+                    photos={photos}
                   />
                 </>
               )}
@@ -375,11 +412,12 @@ const Questions = (props: {
             </Button>
           </Show>
           <Show when={married() === 'husband'}>
-            <PersonFields label="Husband’s name" box={husband} />
+            <PersonFields label="Husband’s name" box={husband} photos={photos} />
             <Children
               title={`Children of ${spouseName(husband, 0)}`}
               list={husband.children}
               full={full()}
+              photos={photos}
             />
           </Show>
           <Children
@@ -390,6 +428,7 @@ const Questions = (props: {
             }
             list={others}
             full={full()}
+            photos={photos}
           />
           <ChoiceGroup
             legend={`Do you know ${possessive(props.firstName)} parents?`}
@@ -401,8 +440,16 @@ const Questions = (props: {
             ]}
           />
           <Show when={knowsParents() === 'yes'}>
-            <PersonFields label={`${possessive(props.firstName)} father`} box={father} />
-            <PersonFields label={`${possessive(props.firstName)} mother`} box={mother} />
+            <PersonFields
+              label={`${possessive(props.firstName)} father`}
+              box={father}
+              photos={photos}
+            />
+            <PersonFields
+              label={`${possessive(props.firstName)} mother`}
+              box={mother}
+              photos={photos}
+            />
             <Show when={!fatherNamed() && !motherNamed()}>
               <p>Name a parent to add brothers and sisters.</p>
             </Show>
@@ -412,6 +459,7 @@ const Questions = (props: {
               title={`Other children of ${mother.name().trim()}`}
               list={mothersChildren}
               full={full()}
+              photos={photos}
               siblings
             />
           </Show>
@@ -422,11 +470,13 @@ const Questions = (props: {
                   <PersonFields
                     label={`Another wife of ${father.name().trim()} ${index() + 1}`}
                     box={wife}
+                    photos={photos}
                   />
                   <Children
                     title={`Children of ${wife.name().trim() || `other wife ${index() + 1}`}`}
                     list={wife.children}
                     full={full()}
+                    photos={photos}
                     siblings
                   />
                 </>
@@ -445,8 +495,12 @@ const Questions = (props: {
               title={`Children of ${father.name().trim()}, mother not known`}
               list={fathersChildren}
               full={full()}
+              photos={photos}
               siblings
             />
+          </Show>
+          <Show when={photos?.full()}>
+            <p role="status">That is {MAX_ANSWER_PHOTOS} photos, the most one answer can hold.</p>
           </Show>
           <Show when={full()}>
             <p role="status">That is {MAX_ANSWER_PEOPLE} people, the most one answer can hold.</p>
@@ -467,9 +521,10 @@ const Questions = (props: {
       {(ready) => (
         <IsThisRight
           firstName={props.firstName}
-          answer={ready()}
+          answer={ready().answer}
+          photos={ready().photos}
           busy={props.busy}
-          onSend={() => props.onSend(ready())}
+          onSend={() => props.onSend(ready().answer, ready().photos)}
           onChange={() => setChecking(undefined)}
         />
       )}
@@ -512,11 +567,39 @@ const LinkPage = (props: { fragment: string }) => {
       .finally(() => setLoading(false))
   })
 
-  const send = (answer: FormAnswer) =>
+  /** The photos the server has, so that trying again does not send them again. */
+  const uploaded = new Map<Uint8Array, { id: string; hash: string }>()
+
+  const sendPhoto = async (opened: FormLink, photo: Uint8Array) => {
+    const before = uploaded.get(photo)
+    if (before) return before
+    const { sealed, hash } = sealFormPhoto(opened, photo)
+    const { id } = await api((c) =>
+      c.forms.sendPhoto({ headers: { 'x-tawi-form-token': opened.token }, payload: sealed }),
+    )
+    uploaded.set(photo, { id, hash })
+    return { id, hash }
+  }
+
+  const send = (answer: FormAnswer, chosen: PhotoToSend[]) =>
     task.run(async () => {
       const opened = link()!
-      const sealed = sealFormAnswer(opened, answer)
-      await api((c) => c.forms.submit({ payload: { token: opened.token, sealed } }))
+      const photos: NonNullable<FormAnswer['photos']>[number][] = []
+      for (const { of, bytes } of chosen) photos.push({ of, ...(await sendPhoto(opened, bytes)) })
+      const some = photos.length > 0
+      const sealed = sealFormAnswer(opened, some ? { ...answer, photos } : answer)
+      const ids = photos.map((photo) => photo.id)
+      try {
+        await api((c) =>
+          c.forms.submit({
+            payload: { token: opened.token, sealed, ...(some ? { photos: ids } : {}) },
+          }),
+        )
+      } catch (error) {
+        // The server gave up waiting for the answer and deleted them.
+        if (refusal(error) === 'BadRequest') uploaded.clear()
+        throw error
+      }
       clearDraft(opened.token)
       setSent(true)
       // The link is a secret: keep it out of the browser's history. Another link opened while this
@@ -559,7 +642,7 @@ const LinkPage = (props: { fragment: string }) => {
               token={opened().token}
               firstName={opened().firstName}
               busy={task.busy()}
-              onSend={(answer) => void send(answer)}
+              onSend={(answer, photos) => void send(answer, photos)}
               onProblem={task.setProblem}
             />
           </Show>

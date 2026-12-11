@@ -33,7 +33,7 @@ const upload = async (treeId: string, treeKey: TreeKey, picture: Uint8Array) => 
   }
 }
 
-const uploadPhoto = async (personId: PersonId, photo: Prepared): Promise<MediaAsset> => {
+export const uploadPhoto = async (personId: PersonId, photo: Prepared): Promise<MediaAsset> => {
   // A family that is only on this phone has nowhere to upload to yet.
   await publishFamily()
   await init()

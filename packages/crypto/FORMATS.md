@@ -48,6 +48,7 @@ answer (`14`) is now written as version `2`.
 | | | `13` | helper note |
 | | | `14` | form answer |
 | | | `15` | form link record |
+| | | `16` | form photo |
 
 **Labels and signatures.** `label(name)` is the bytes `tawi:<name>:v1` then `0x00`. A signature
 always covers `label(purpose) ‖ payload`, so a signature for one purpose never verifies for
@@ -359,6 +360,17 @@ What a relative with no account sends back through a form link (§6). `pad` is t
 made the link, and its other phones through the form link record (`15`). The JSON
 is the relative's name and the family they describe, with people named by keys local to the answer;
 `packages/domain/src/form-answer.ts` validates it after opening.
+
+### Form photo (`16`)
+
+```
+photo = sealed(16 01 | picture | 80 | 00…, link pk)        the whole file is a Padmé length
+hash  = BLAKE2b-256(label("form-photo-hash") ‖ photo)
+```
+
+A picture sent with a form answer, kept in R2 until the keeper decides on it. Each one is named in
+the answer's JSON by its id and hash, so the server cannot swap one file for another. A reader
+checks the hash before opening.
 
 ### Form link record (`15`)
 

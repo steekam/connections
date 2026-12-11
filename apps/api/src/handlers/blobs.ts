@@ -41,6 +41,37 @@ const DISCARD_MAX = 500
 
 const lengthError = new BadRequest({ errors: [{ path: ['headers', 'content-length'] }] })
 
+/** The declared size of an upload, checked before any of the body is read. */
+export const uploadLength = (request: HttpServerRequest.HttpServerRequest) =>
+  Effect.gen(function* () {
+    const header = request.headers['content-length']
+    const length = header === undefined ? Number.NaN : Number(header)
+    if (!Number.isSafeInteger(length) || length <= 0) return yield* lengthError
+    if (length > maxBlobBytes) return yield* new PayloadTooLarge()
+    if (!isPadmeSize(length)) return yield* lengthError
+    return length
+  })
+
+/** Stores the body of an upload, which must be as long as it declared. */
+export const storeUpload = (
+  env: Env,
+  key: string,
+  request: HttpServerRequest.HttpServerRequest,
+  length: number,
+) =>
+  Effect.gen(function* () {
+    const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie)
+    const body = web.body
+    if (body === null) return yield* lengthError
+    yield* Effect.tryPromise((signal) =>
+      env.BLOBS.put(key, body.pipeThrough(new FixedLengthStream(length), { signal })),
+    ).pipe(
+      Effect.timeout(UPLOAD_MS),
+      Effect.withSpan('r2.put', { attributes: { store: 'r2', origin: 'api' } }),
+      Effect.mapError(() => lengthError),
+    )
+  })
+
 const BlobRow = Schema.Struct({
   padded_bytes: Schema.Number,
   pending_since: Schema.NullOr(Schema.Number),
@@ -146,12 +177,7 @@ export const BlobsHandlers = HttpApiBuilder.group(Api, 'blobs', (handlers) =>
       .handleRaw('upload', ({ params, request }) =>
         Effect.gen(function* () {
           const session = yield* CurrentSession
-          // Check the declared size before reading any of the body.
-          const header = request.headers['content-length']
-          const length = header === undefined ? Number.NaN : Number(header)
-          if (!Number.isSafeInteger(length) || length <= 0) return yield* lengthError
-          if (length > maxBlobBytes) return yield* new PayloadTooLarge()
-          if (!isPadmeSize(length)) return yield* lengthError
+          const length = yield* uploadLength(request)
 
           yield* access.require(params.treeId, session.accountId, 'editor')
           yield* Effect.promise(() =>
@@ -160,19 +186,7 @@ export const BlobsHandlers = HttpApiBuilder.group(Api, 'blobs', (handlers) =>
           yield* reserve(params.treeId, params.blobId, length, session)
 
           yield* Effect.gen(function* () {
-            const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie)
-            const body = web.body
-            if (body === null) return yield* lengthError
-            yield* Effect.tryPromise((signal) =>
-              env.BLOBS.put(
-                blobKey(params.treeId, params.blobId),
-                body.pipeThrough(new FixedLengthStream(length), { signal }),
-              ),
-            ).pipe(
-              Effect.timeout(UPLOAD_MS),
-              Effect.withSpan('r2.put', { attributes: { store: 'r2', origin: 'api' } }),
-              Effect.mapError(() => lengthError),
-            )
+            yield* storeUpload(env, blobKey(params.treeId, params.blobId), request, length)
             yield* sql`UPDATE blobs SET pending_since = NULL WHERE id = ${params.blobId}`.pipe(
               Effect.orDie,
             )

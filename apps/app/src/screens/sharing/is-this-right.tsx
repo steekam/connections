@@ -2,6 +2,7 @@
 import { ANCHOR_KEY, type FormAnswer } from '@tawi/domain'
 import { For, onSettled, Show } from 'solid-js'
 import { Button } from '../../ui/button'
+import { WHO_SEES, type PhotoToSend } from './their-photos'
 
 type Family = { parents: readonly string[]; children: string[] }
 
@@ -22,6 +23,7 @@ const familiesIn = ({ unions = [], children = [] }: FormAnswer): Family[] => {
 export const IsThisRight = (props: {
   firstName: string
   answer: FormAnswer
+  photos: PhotoToSend[]
   busy: boolean
   onSend: () => void
   onChange: () => void
@@ -110,6 +112,26 @@ export const IsThisRight = (props: {
             <p class="plain-note">{note()}</p>
           </section>
         )}
+      </Show>
+      <Show when={props.photos.length}>
+        <section class="section" aria-label="Your photos">
+          <h3>Your photos</h3>
+          <For each={props.photos}>
+            {(photo) => (
+              <div>
+                <img
+                  class="photo photo-sent"
+                  src={photo.url}
+                  alt={`Photo of ${photo.name}`}
+                  width="640"
+                  height="640"
+                />
+                <p>{photo.name}</p>
+              </div>
+            )}
+          </For>
+          <p>{WHO_SEES}</p>
+        </section>
       </Show>
       <Button block type="button" disabled={props.busy} onClick={props.onSend}>
         Send

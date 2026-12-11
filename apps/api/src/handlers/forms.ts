@@ -5,9 +5,11 @@ import {
   BadRequest,
   Conflict,
   CurrentSession,
+  maxAnswerPhotos,
   maxFormAnswerBodyBytes,
   NotFound,
   PayloadTooLarge,
+  PhotoSpaceFull,
   RateLimited,
   type FormLinkId,
   type TreeId,
@@ -20,9 +22,19 @@ import { WorkerEnv, type Env } from '../env'
 import { logEvent } from '../log'
 import { randomId } from '../recovery'
 import { TreeAccess } from '../tree-access'
+import { storeUpload, uploadLength } from './blobs'
 
 export const FORM_LINK_MS = 14 * 24 * 60 * 60 * 1000
 export const ANSWERS_PER_LINK = 5
+/** Photos held at once, with or without an answer, for one link and for all of one keeper's. */
+export const PHOTOS_PER_LINK = ANSWERS_PER_LINK * maxAnswerPhotos
+export const PHOTOS_PER_KEEPER = 60
+/** An answer can claim a photo sent this long ago or less. */
+const CLAIM_MS = 60 * 60 * 1000
+/** A photo no answer has claimed is then deleted. Longer, so that none is being claimed. */
+const UNCLAIMED_MS = 2 * CLAIM_MS
+/** R2 deletes at most 1000 keys at once. */
+const DELETE_MAX = 500
 
 const notAnAnswer = new BadRequest({ errors: [{ path: ['payload'] }] })
 
@@ -30,6 +42,9 @@ const Answer = Schema.fromJsonString(
   Schema.Struct({
     token: Schema.Uint8ArrayFromBase64Url,
     sealed: Schema.Uint8ArrayFromBase64Url,
+    photos: Schema.optionalKey(
+      Schema.Array(Schema.String).check(Schema.isMaxLength(maxAnswerPhotos)),
+    ),
   }),
 )
 
@@ -51,10 +66,34 @@ const readUpTo = async (body: ReadableStream<Uint8Array>, max: number) => {
   }
 }
 
-/** Run by the cron. The answers go with their link (`ON DELETE CASCADE`). */
+const photoKey = (linkId: string, photoId: string) => `form/${linkId}/${photoId}`
+
+/**
+ * Deletes the photos whose answer is gone, and those no answer claimed in time or before their
+ * link ended. The files go first, so that a failure leaves the rows for the next time.
+ */
+const deleteLeftoverPhotos = async (env: Env) => {
+  for (;;) {
+    const now = Date.now()
+    const { results } = await env.DB.prepare(
+      `SELECT id, link_id FROM form_photos WHERE CASE WHEN answer_id IS NULL
+       THEN created_at <= ? OR link_id NOT IN (SELECT id FROM form_links WHERE expires_at > ?)
+       ELSE answer_id NOT IN (SELECT id FROM form_answers) END LIMIT ${DELETE_MAX}`,
+    )
+      .bind(now - UNCLAIMED_MS, now)
+      .all<{ id: string; link_id: string }>()
+    if (results.length === 0) return
+    await env.BLOBS.delete(results.map((row) => photoKey(row.link_id, row.id)))
+    await env.DB.prepare('DELETE FROM form_photos WHERE id IN (SELECT value FROM json_each(?))')
+      .bind(JSON.stringify(results.map((row) => row.id)))
+      .run()
+  }
+}
+
 /** An answer waits for its keeper 30 days from when it was sent, even after its link has expired. */
 export const FORM_ANSWER_MS = 30 * 24 * 60 * 60 * 1000
 
+/** Run by the cron. The answers go with their link (`ON DELETE CASCADE`), then their photos. */
 export const deleteExpiredFormLinks = async (env: Env) => {
   const now = Date.now()
   await env.DB.prepare('DELETE FROM form_answers WHERE created_at <= ?')
@@ -66,6 +105,7 @@ export const deleteExpiredFormLinks = async (env: Env) => {
   )
     .bind(now)
     .run()
+  await deleteLeftoverPhotos(env)
 }
 
 /** The answers to one account's links, in trees it may still change. Binds the account's id. */
@@ -99,6 +139,9 @@ export const FormsHandlers = HttpApiBuilder.group(Api, 'forms', (handlers) =>
         if (!link) return yield* new NotFound()
         return link
       })
+
+    // If this fails, the cron does it.
+    const tidyPhotos = Effect.ignore(Effect.tryPromise(() => deleteLeftoverPhotos(env)))
 
     return handlers
       .handle('create', ({ payload }) =>
@@ -174,6 +217,7 @@ export const FormsHandlers = HttpApiBuilder.group(Api, 'forms', (handlers) =>
               .run(),
           )
           if (deleted.meta.changes !== 1) return yield* new NotFound()
+          yield* tidyPhotos
         }),
       )
       .handle('cancel', ({ params }) =>
@@ -184,6 +228,7 @@ export const FormsHandlers = HttpApiBuilder.group(Api, 'forms', (handlers) =>
               .bind(params.linkId, accountId)
               .run(),
           )
+          yield* tidyPhotos
         }),
       )
       .handle('check', ({ payload }) =>
@@ -204,7 +249,11 @@ export const FormsHandlers = HttpApiBuilder.group(Api, 'forms', (handlers) =>
           const body = web.body
           const text = yield* Effect.promise(() => readUpTo(body, maxFormAnswerBodyBytes))
           if (text === undefined) return yield* new PayloadTooLarge()
-          const { token, sealed } = yield* Schema.decodeUnknownEffect(Answer)(text).pipe(
+          const {
+            token,
+            sealed,
+            photos = [],
+          } = yield* Schema.decodeUnknownEffect(Answer)(text).pipe(
             Effect.mapError(() => notAnAnswer),
           )
           if (token.length !== 32 || sealed.length === 0 || sealed.length > 64 * 1024) {
@@ -212,17 +261,104 @@ export const FormsHandlers = HttpApiBuilder.group(Api, 'forms', (handlers) =>
           }
           const now = Date.now()
           const link = yield* liveLink(token, now)
+          const id = randomId()
+          const waiting = '(SELECT COUNT(*) FROM form_answers WHERE link_id = ?)'
+          const claimable = `link_id = ? AND answer_id IS NULL AND stored = 1 AND created_at > ?
+            AND id IN (SELECT value FROM json_each(?))`
+          const claim = [link.id, now - CLAIM_MS, JSON.stringify(photos)] as const
           // Counted in the same statement, so that answers sent at once cannot pass the cap.
+          const [taken, , full] = yield* Effect.promise(() =>
+            env.DB.batch<{ count: number }>([
+              env.DB.prepare(
+                `INSERT INTO form_answers (id, link_id, sealed_payload, created_at)
+                 SELECT ?, ?, ?, ? WHERE ${waiting} < ?
+                 AND (SELECT COUNT(*) FROM form_photos WHERE ${claimable}) = ?`,
+              ).bind(id, link.id, sealed, now, link.id, ANSWERS_PER_LINK, ...claim, photos.length),
+              env.DB.prepare(
+                `UPDATE form_photos SET answer_id = ? WHERE ${claimable}
+                 AND EXISTS (SELECT 1 FROM form_answers WHERE id = ?)`,
+              ).bind(id, ...claim, id),
+              env.DB.prepare(`SELECT ${waiting} AS count`).bind(link.id),
+            ]),
+          )
+          if (taken!.meta.changes !== 1) {
+            return yield* full!.results[0]!.count >= ANSWERS_PER_LINK ? new Conflict() : notAnAnswer
+          }
+          return HttpServerResponse.empty({ status: 204 })
+        }),
+      )
+      .handleRaw('sendPhoto', ({ headers, request }) =>
+        Effect.gen(function* () {
+          const length = yield* uploadLength(request)
+          const now = Date.now()
+          const link = yield* liveLink(headers['x-tawi-form-token'], now)
+          const id = randomId()
+          // Takes a place before anything is stored, counted in the same statement.
           const taken = yield* Effect.promise(() =>
             env.DB.prepare(
-              `INSERT INTO form_answers (id, link_id, sealed_payload, created_at)
-               SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM form_answers WHERE link_id = ?) < ?`,
+              `INSERT INTO form_photos (id, link_id, created_at) SELECT ?, ?, ?
+               WHERE (SELECT COUNT(*) FROM form_photos WHERE link_id = ?) < ?
+               AND (SELECT COUNT(*) FROM form_photos WHERE link_id IN (SELECT id FROM form_links
+                 WHERE created_by = (SELECT created_by FROM form_links WHERE id = ?))) < ?`,
             )
-              .bind(randomId(), link.id, sealed, now, link.id, ANSWERS_PER_LINK)
+              .bind(id, link.id, now, link.id, PHOTOS_PER_LINK, link.id, PHOTOS_PER_KEEPER)
               .run(),
           )
-          if (taken.meta.changes !== 1) return yield* new Conflict()
-          return HttpServerResponse.empty({ status: 204 })
+          if (taken.meta.changes !== 1) return yield* new PhotoSpaceFull()
+          const key = photoKey(link.id, id)
+          yield* Effect.gen(function* () {
+            yield* storeUpload(env, key, request, length)
+            // A link cancelled meanwhile has had its photos deleted, but not this one.
+            const stored = yield* Effect.promise(() =>
+              env.DB.prepare(
+                `UPDATE form_photos SET stored = 1 WHERE id = ?
+                 AND link_id IN (SELECT id FROM form_links WHERE expires_at > ?)`,
+              )
+                .bind(id, Date.now())
+                .run(),
+            )
+            if (stored.meta.changes !== 1) return yield* new NotFound()
+          }).pipe(
+            // If this fails too, the cron clears it.
+            Effect.onError(() =>
+              Effect.ignore(
+                Effect.tryPromise(async () => {
+                  await env.BLOBS.delete(key)
+                  await env.DB.prepare('DELETE FROM form_photos WHERE id = ?').bind(id).run()
+                }),
+              ),
+            ),
+          )
+          return yield* HttpServerResponse.json({ id }, { status: 201 }).pipe(Effect.orDie)
+        }),
+      )
+      .handleRaw('photo', ({ params }) =>
+        Effect.gen(function* () {
+          const { accountId } = yield* CurrentSession
+          const row = yield* Effect.promise(() =>
+            env.DB.prepare(
+              `SELECT p.link_id FROM form_photos p
+               JOIN form_answers a ON a.id = p.answer_id
+               JOIN form_links l ON l.id = a.link_id
+               JOIN tree_members m ON m.tree_id = l.tree_id AND m.account_id = l.created_by
+               WHERE p.id = ? AND a.id = ? AND l.created_by = ? AND m.role IN ('owner', 'editor')`,
+            )
+              .bind(params.photoId, params.answerId, accountId)
+              .first<{ link_id: string }>(),
+          )
+          if (!row) return yield* new NotFound()
+          const object = yield* Effect.promise(() =>
+            env.BLOBS.get(photoKey(row.link_id, params.photoId)),
+          ).pipe(Effect.withSpan('r2.get', { attributes: { store: 'r2', origin: 'api' } }))
+          if (object === null) return yield* new NotFound()
+          return HttpServerResponse.raw(
+            new Response(object.body, {
+              headers: {
+                'Content-Type': 'application/octet-stream',
+                'Content-Length': String(object.size),
+              },
+            }),
+          )
         }),
       )
   }),

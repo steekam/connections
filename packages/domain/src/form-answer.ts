@@ -19,6 +19,7 @@ export const MAX_ANSWER_NAME = 60
 export const MAX_ANSWER_PEOPLE = 30
 export const MAX_ANSWER_DATE = 60
 export const MAX_ANSWER_NOTE = 500
+export const MAX_ANSWER_PHOTOS = 3
 
 /** In an answer, the person the link was made for. The relative's page never learns their id. */
 export const ANCHOR_KEY = 'anchor'
@@ -64,6 +65,16 @@ const Answer = Schema.Struct({
       }),
     ).check(atMost),
   ),
+  /** One photo of a person, sent as a file of its own. `id` and `hash` find it and check it. */
+  photos: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        of: Key,
+        id: Schema.String.check(Schema.isMaxLength(64)),
+        hash: Schema.String.check(Schema.isMaxLength(64)),
+      }),
+    ).check(Schema.isMaxLength(MAX_ANSWER_PHOTOS)),
+  ),
 })
 export type FormAnswer = typeof Answer.Type
 
@@ -74,7 +85,12 @@ const distinct = (values: readonly string[]) => new Set(values).size === values.
 const pair = (a: string, b: string) => [a, b].sort().join(' ')
 
 /** Every key names one person, and every marriage and child points at people who are named. */
-const hangsTogether = ({ people = [], unions = [], children = [] }: FormAnswer): boolean => {
+const hangsTogether = ({
+  people = [],
+  unions = [],
+  children = [],
+  photos = [],
+}: FormAnswer): boolean => {
   const keys = [ANCHOR_KEY, ...people.map((p) => p.key)]
   const known = (named: readonly string[]) =>
     distinct(named) && named.every((key) => keys.includes(key))
@@ -83,7 +99,8 @@ const hangsTogether = ({ people = [], unions = [], children = [] }: FormAnswer):
     unions.every((u) => known(u.partners)) &&
     distinct(unions.map((u) => pair(...u.partners))) &&
     children.every((c) => known([c.child, ...c.parents])) &&
-    distinct(children.map((c) => c.child))
+    distinct(children.map((c) => c.child)) &&
+    known(photos.map((photo) => photo.of))
   )
 }
 
@@ -187,5 +204,29 @@ export const suggestionFromAnswer = (
     source: 'form',
     changes,
     evidence: { name: from, ...(text ? { text } : {}) },
+  })
+}
+
+export type AnswerPhoto = { personId: PersonId; id: string; hash: string }
+
+/**
+ * The photos in an answer, and who each is of. `suggestion` is what `suggestionFromAnswer` made of
+ * it, perhaps on another phone: it names people with ids of its own, in the answer's order.
+ */
+export const photosInAnswer = (
+  answer: unknown,
+  suggestion: Pick<Suggestion, 'changes'>,
+  anchorId: PersonId,
+): AnswerPhoto[] => {
+  const decoded = decodeAnswer(answer)
+  if (Result.isFailure(decoded) || !hangsTogether(decoded.success)) return []
+  const { people = [], photos = [] } = decoded.success
+  const added = suggestion.changes.flatMap((change) =>
+    change.op === 'addPerson' ? [change.draft.id] : [],
+  )
+  return photos.flatMap(({ of, id, hash }) => {
+    const personId =
+      of === ANCHOR_KEY ? anchorId : added[people.findIndex((person) => person.key === of)]
+    return personId ? [{ personId, id, hash }] : []
   })
 }
