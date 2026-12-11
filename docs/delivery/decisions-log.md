@@ -467,3 +467,15 @@ item says so.
 7. **Undo does not change**: the review record is posted on accept, and after Undo the people sit in
    "Recently removed".
 8. **The feature stays behind a build flag** until cancel, expiry and rate limits are in.
+
+## 2026-12-11: telemetry is sent in batches
+
+1. **The phone queues telemetry and sends up to 10 events per request** to `POST /api/telemetry/batch`:
+   on the tenth event, 15 s after the first, when the page hides, and at once for an error. One
+   request per event (about 36 in an end-to-end test) caused 429s and used the free Workers-request
+   budget, and families on one wifi share an address.
+2. **`TELEMETRY_LIMIT` stays at 30 requests a minute.** Per address that is at most 300 events a
+   minute. The Analytics Engine write budget relies on the usage alert, which does not yet watch it.
+3. **The old `POST /api/telemetry` stays** for phones with an older cached app, until they have updated.
+4. **Each item is checked against the shared schema on the phone before it is sent**, and dropped and
+   counted locally if it fails. The check lives in the lazy runtime; first load grew by 0.2 kB.

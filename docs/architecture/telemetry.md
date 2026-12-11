@@ -19,6 +19,21 @@ selection           server: TELEMETRY_SINKS in wrangler.jsonc     phone: build-t
 - **Server** (`apps/api/src/telemetry.ts`, `log.ts`, `app.ts`): `Config` reads `TELEMETRY_SINKS`. `TelemetryLive` provides the `Telemetry` service and a Tracer that bridges `Effect.withSpan` to the core. `RequestLog` runs each request inside the phone's trace, writes the log line with `traceId` and `release`, and records an `api` span (route, method, status, code). `TreeSync` records `treesync.hello`, `.flush`, `.fanout`, `.mirror` spans and a `sync_refused` event for every refused message.
 - **Phone** (`apps/app/src/support/telemetry.ts`): a small eager facade that queues calls until the lazy `telemetry-runtime` chunk loads, so the first-load budget (340 kB gzipped) holds. `action('upload' | 'unlock' | 'sync' | 'sign-in' | 'sign-up', fn)` starts a trace for one user action. Every API request sends `traceparent`, and the sync socket sends it as `?traceparent=`.
 
+### Batching on the phone
+
+The `beacon` sink queues the events `toWire` accepts and sends them to `POST /api/telemetry/batch` (`{ events: [...] }`, 1 to 10 items). A batch goes out when:
+
+- 10 events are queued, or
+- 15 s after the first queued event (the timer is not reset by later ones), or
+- the page is hidden or closing (`visibilitychange` to hidden, `pagehide`), or
+- an `error` record arrives (sent at once, with whatever is queued).
+
+Only one batch is in flight. Each item carries its own `traceparent`, because one batch can span several user actions. The request has `credentials: 'omit'` and `keepalive: true`, and ten items stay far below the 64 kB `keepalive` limit.
+
+- **Compliance on send.** The app's lazy runtime gives the sink a `validate` check that decodes each item with the shared `TelemetryItem` schema (excess fields refused). An item that fails is dropped, never sent, and counted in the local activity buffer as a `telemetry_dropped` note with a reason and a count bucket, no values. `packages/telemetry` cannot import `@tawi/api-contract`, so the check is injected. The schema code is already in the first load (the API client uses it), so this cost 0.2 kB gzipped.
+- **Failures.** A network failure or 5xx keeps the batch for one retry at the next flush, then drops it. A 429 waits for `Retry-After` (at most 2 minutes), else doubles the wait from 15 s up to 2 minutes; a success resets it. The queue holds at most 100 events and drops the oldest first. Any other 4xx drops the batch without a retry. Nothing is thrown into the app, and drop counts go only to the local buffer.
+- **Consent.** Events are only queued while reports are on, and queued events are dropped if reports are turned off before the send.
+
 ## What is recorded
 
 | Where | What |
@@ -30,7 +45,20 @@ selection           server: TELEMETRY_SINKS in wrangler.jsonc     phone: build-t
 
 | Phone events (consent-gated) | `screen`, `signup_done`, `sync_failure` (`network`, `conflict`), `error_code`, `module_load_failed` (screen template and attempt count, after the retry gave up), `sw_update` (`offered`, `applied`, `failed`) and `vault_rollback_refused` (no attributes) |
 
-Never recorded: account ids, tree ids, names, content, free text, exact durations. The trace id is random per session or action. The Worker applies its own limit to the endpoint (`TELEMETRY_LIMIT`, 30 a minute per address).
+Never recorded: account ids, tree ids, names, content, free text, exact durations. The trace id is random per session or action. The Worker applies its own limit to the endpoints (`TELEMETRY_LIMIT`, 30 requests a minute per address, one request counted per batch).
+
+### Endpoints
+
+| Endpoint | Body | Answer |
+|---|---|---|
+| `POST /api/telemetry/batch` | `{ events }`, 1 to 10 items of `TelemetryItem` (an event plus `traceparent`) | `204` when all items were accepted; `200 { accepted, rejected }` when some failed validation (each item is decoded alone, so one bad item does not drop the rest); `400` when the body is not an object or has 0 or more than 10 items; `429` when limited |
+| `POST /api/telemetry` (legacy) | one event, trace in the `traceparent` header | `204`, `400`, `429` |
+
+The legacy endpoint stays for phones that still run an older cached app. Remove it once the oldest app version still in use (the service worker updates every phone that opens the app) sends batches; check `appVersion` on `screen` events in Analytics Engine, and delete `report` in `packages/api-contract/src/telemetry.ts` and its handler.
+
+### Ceiling per address
+
+An address can send 30 requests a minute, and a request holds up to 10 events, so at most 300 events a minute, up to 432,000 a day. The Analytics Engine write budget therefore relies on the usage alert. `alerts/config.ts` does not yet watch Analytics Engine writes; add that threshold if the budget gets close.
 
 ### Analytics Engine columns (fixed, extended and never reordered)
 
