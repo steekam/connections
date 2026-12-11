@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto'
 import type { Page } from 'flashwright/test'
 import { go } from './family-data'
-import { expect, navigate, test } from './fixtures'
+import { expect, navigate, quiet, test } from './fixtures'
 import {
   PASSWORD,
   addPerson,
@@ -24,6 +24,7 @@ const keptOnServer = (page: Page) =>
 
 /** The phone is lost: nothing it stored is left, and it is not signed in. */
 const wipe = async (page: Page) => {
+  await quiet(page)
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
@@ -33,9 +34,10 @@ const wipe = async (page: Page) => {
         request.onsuccess = request.onblocked = request.onerror = () => resolve()
       }),
   )
-  await page.context().clearCookies()
   await navigate(page, '/welcome')
   await expect(page.getByRole('link', { name: 'Start my family' })).toBeVisible()
+  await quiet(page)
+  await page.context().clearCookies()
 }
 
 const lockWithPassword = async (page: Page, password = PASSWORD) => {

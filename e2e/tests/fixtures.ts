@@ -22,6 +22,12 @@ export const track = (page: Page): Tracker => {
   trackers.set(page, tracker)
   page.on('request', (request) => {
     if (!isApi(request.url())) return
+    // The app aborts a request and sends it again; the browser never reports the aborted one.
+    for (const earlier of tracker.inFlight) {
+      if (earlier.url() === request.url() && earlier.method() === request.method()) {
+        tracker.inFlight.delete(earlier)
+      }
+    }
     tracker.inFlight.add(request)
     if (offlineContexts.has(page.context())) tracker.cutOff.set(request.url(), Date.now())
   })
@@ -45,6 +51,9 @@ const settle = async (pages: Page[]) => {
     for (const request of tracker.inFlight) tracker.cutOff.set(request.url(), Date.now())
   }
 }
+
+/** Waits until the page has no /api request in flight, for a test that is about to clear its session. */
+export const quiet = (page: Page) => settle([page])
 
 /** Reloads once the page's /api requests are done, so none is cut off by the reload. */
 export const reload = async (page: Page) => {
@@ -115,7 +124,7 @@ export const test = base.extend<{ problems: string[]; address: void }>({
         const { url } = message.location()
         if (sessionAnswer(message.text(), url) || cutOffByTest(page, message.text(), url)) return
         // Reports are limited by address, and WebKit can send them without the test's own one.
-        if (url.endsWith('/api/telemetry') && message.text().includes('429')) return
+        if (/\/api\/telemetry(\/batch)?$/.test(url) && message.text().includes('429')) return
         problems.push(`${message.text()} ${url}`)
       })
       page.on('request', (request) => {
