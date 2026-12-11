@@ -214,7 +214,7 @@ Every family is now kept on the server from the day it is made, so the free plan
 | DO SQLite rows written | 100,000 a day, shared by all `TreeSync` objects | `log`, `envelopes`, `streams`, `wraps`. Each index counts as an extra row. |
 | DO SQLite storage | 5 GB in all | The sealed envelopes of every tree. |
 | D1 storage | 5 GB in all | Metadata only. |
-| R2 | 10 GB, 1 million writes and 10 million reads a month | Blobs only; no photos are built yet, so near zero. |
+| R2 | 10 GB, 1 million writes and 10 million reads a month | Blobs only: at most about 130 kB for each person with a photo. |
 
 **Assumptions.** 300 families, 1.5 phones each, every family active every day (a deliberately high rate). A family holds 500 people, about 2 MB of sealed envelopes once padded. A day of use is one unlock per phone and about 20 sealed updates, because the engine batches edits for 500 ms (`flushWindow`).
 

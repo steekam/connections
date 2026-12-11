@@ -3,6 +3,18 @@
 Where Tawi stands after the live proof run, and what is left. Start with `docs/brief.md` for the
 decisions; this page is the short version.
 
+## Update, 2026-12-11 (photos)
+
+Each person can have a photo, shown on the tree, lists, search and their page. A relative can send
+photos through "Ask for their side", and backups include them. The phone shrinks every photo before
+locking it (at most about 130 kB a person); the server allows 100 MB a family. A removed photo is
+deleted after 30 days. Switch off with `TAWI_PHOTOS=0`. Needs migrations 0013 and 0014.
+
+Known limits: only the keeper who made the link can review an answer that has photos; a family that
+is full waits 30 days for removed photos to free space; nothing here has been tried on a real phone.
+On one, check a large camera photo (including an iPhone's) and whether the tree's text is still
+easy to read now that cards are wider.
+
 ## Update, 2026-12-10 (release core done)
 
 Everything on the release list (`docs/product/spec-gap-audit.md` §3) is live except the pass on real

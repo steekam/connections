@@ -28,12 +28,13 @@ const Privacy = () => (
     </p>
     <Show when={ASK_THEIR_SIDE}>
       <p>
-        When you ask a relative for their side of the family, their answers are locked on their
-        phone before they are sent. We hold the locked answer, which we cannot open, until your
-        phone has collected it, for 30 days at most. We can see that you made a link, and when
-        answers arrive and roughly how big they are, but not whom the link is about. Anyone you or
-        your relative pass the link to can send an answer too. Nothing joins your family until you
-        say yes. If you choose not to add someone, the answer stays in your family's locked records.
+        When you ask a relative for their side of the family, their answers and any photos are
+        locked on their phone before they are sent. We hold the locked answer, which we cannot open,
+        until your phone has collected it, for 30 days at most. We can see that you made a link, and
+        when answers arrive and roughly how big they are, but not whom the link is about. Anyone you
+        or your relative pass the link to can send an answer too. Nothing joins your family until
+        you say yes. If you choose not to add someone, the answer stays in your family's locked
+        records.
       </p>
     </Show>
     <p>

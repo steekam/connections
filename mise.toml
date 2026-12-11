@@ -39,8 +39,8 @@ description = "Timing tests: finder, village and search benchmarks. One package 
 run = "pnpm -r --workspace-concurrency=1 test:perf"
 
 [tasks."test:e2e"]
-description = "Build with unreleased features on, then Playwright against the built app"
-run = ["env TAWI_PHOTOS=1 mise run build", "mise run test:e2e:run"]
+description = "Build, then Playwright against the built app"
+run = ["mise run build", "mise run test:e2e:run"]
 
 [tasks."test:e2e:run"]
 description = "Playwright only, against the output of an earlier build"

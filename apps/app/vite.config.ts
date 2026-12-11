@@ -19,8 +19,8 @@ export default defineConfig(({ command }) => ({
     __TRUSTED_RECOVERY__: JSON.stringify(process.env['TAWI_TRUSTED_RECOVERY'] === '1'),
     // "Ask for their side" is shown unless a build hides it: `TAWI_ASK_THEIR_SIDE=0`.
     __ASK_THEIR_SIDE__: JSON.stringify(process.env['TAWI_ASK_THEIR_SIDE'] !== '0'),
-    // Photos of people are hidden unless a build asks for them: `TAWI_PHOTOS=1`.
-    __PHOTOS__: JSON.stringify(process.env['TAWI_PHOTOS'] === '1'),
+    // Photos of people are shown unless a build hides them: `TAWI_PHOTOS=0`.
+    __PHOTOS__: JSON.stringify(process.env['TAWI_PHOTOS'] !== '0'),
     __APP_BUILD__: JSON.stringify(commit()),
     // Only for the email offered when the app cannot send feedback itself. It is public.
     __SUPPORT_EMAIL__: JSON.stringify('kamauwanyee+tawi-support@gmail.com'),
