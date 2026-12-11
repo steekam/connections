@@ -6,6 +6,8 @@ import { nameOf } from '../../data/words'
 import { loadPhoto } from '../../photos/load'
 import { portraitOf } from '../../photos/portrait'
 import type { Frame, Prepared } from '../../photos/prepare'
+// Not on demand: Safari remembers a script that failed to load, so Try again could never work.
+import { savePhoto } from '../../photos/save'
 import { useThumbnail } from '../../photos/thumbnails'
 import { photoUrl } from '../../photos/variants'
 import { change, mayChange, type Family } from '../../state/family'
@@ -140,7 +142,6 @@ const EditPhoto = (props: {
   }
 
   const save = async (photo: Prepared) => {
-    const { savePhoto } = await import('../../photos/save')
     await savePhoto(props.id, photo)
     close()
   }
