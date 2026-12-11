@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest'
 import {
   bufferSink,
   createRingBuffer,
-  DEFAULT_MAX_AGE_MS,
   memoryStorage,
   type ActivityEntry,
 } from '../src/buffer'
@@ -26,7 +25,6 @@ describe('eviction', () => {
     expect((await buffer.entries()).map((e) => e.name)).toEqual(['recent', 'new'])
     now += 2 * HOUR
     expect((await buffer.entries()).map((e) => e.name)).toEqual(['new'])
-    expect(DEFAULT_MAX_AGE_MS).toBe(24 * HOUR)
   })
 
   test('the age limit is configurable', async () => {

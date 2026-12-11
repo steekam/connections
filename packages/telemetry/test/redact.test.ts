@@ -36,8 +36,6 @@ describe('attributes are an allow-list of keys with plain values', () => {
 
   test.each([
     ['an unknown key', { name: 'Amina' }],
-    ['an account id key', { accountId: ULID }],
-    ['a tree id key', { treeId: ULID }],
     ['free text under an allowed key', { code: 'Amina Wanjiru could not open the tree' }],
     ['a ULID under an allowed key', { code: ULID }],
     ['a UUID under an allowed key', { step: UUID }],

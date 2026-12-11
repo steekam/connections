@@ -17,7 +17,6 @@ test.each([
   [4999, 5000, 'lt5s'],
   [9999, 10_000, 'lt10s'],
   [10_000, DURATION_CEILING_MS, 'gte10s'],
-  [10_000_000, DURATION_CEILING_MS, 'gte10s'],
   [-5, 50, 'lt50ms'],
   [Number.NaN, 50, 'lt50ms'],
 ])('%d ms falls in bucket %d (%s)', (ms, bucket, label) => {

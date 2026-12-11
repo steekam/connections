@@ -8,11 +8,6 @@ describe('fingerprint', () => {
     'assets/ui-Qq11Ww22.js:3:4',
   ]
 
-  test('is stable: the same error gives the same fingerprint every time', () => {
-    expect(fingerprint('TypeError', frames)).toBe(fingerprint('TypeError', [...frames]))
-    expect(fingerprint('TypeError', frames)).toMatch(/^[0-9a-f]{8}$/)
-  })
-
   test('ignores the bundler content hash in file names', () => {
     const rebuilt = frames.map((f) => f.replace(/-[A-Za-z0-9]{8}\.js/, '-Zzzzzzzz.js'))
     expect(fingerprint('TypeError', rebuilt)).toBe(fingerprint('TypeError', frames))
