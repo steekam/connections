@@ -23,6 +23,10 @@ test('a first family is guided on the tree, and children are added in a row', as
   await expect(me).toHaveAttribute('aria-pressed', 'true')
   const hint = page.locator('.tree-guide')
   await expect(hint).toContainText('add your mother and father')
+  // The hint takes room from the tree, so the panel under it leaves out a button.
+  const branch = page.getByRole('button', { name: 'Focus on this branch' })
+  await expect(page.getByRole('link', { name: 'Open page' })).toBeVisible()
+  await expect(branch).toHaveCount(0)
 
   await page.getByRole('link', { name: 'Add a parent of Wanjiru' }).click()
   await page.getByRole('radio', { name: 'Father' }).click()
@@ -51,4 +55,6 @@ test('a first family is guided on the tree, and children are added in a row', as
   await expect(hint).toContainText('Save and add another')
   await hint.getByRole('button', { name: 'Not now' }).click()
   await expect(hint).toHaveCount(0)
+  await me.dispatchEvent('click')
+  await expect(branch).toBeVisible()
 })

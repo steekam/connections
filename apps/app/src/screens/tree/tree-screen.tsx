@@ -648,6 +648,7 @@ const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => 
                   crowded={crowdedPoints()}
                   focused={props.branch && id() === props.focusId}
                   onFocus={focusBranch}
+                  hinted={hint() !== undefined}
                   onInset={setInset}
                   onClose={escape}
                   onAdd={startAdding}

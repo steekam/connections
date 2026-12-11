@@ -115,6 +115,8 @@ export const PersonPanel = (
     /** True while the tree shows only this person's branch. */
     focused: boolean
     onFocus: () => void
+    /** The first family's hint is above the panel, so the panel stays short. */
+    hinted: boolean
   },
 ) => {
   const state = () => props.family.state
@@ -165,9 +167,11 @@ export const PersonPanel = (
             Edit
           </Button>
         </Show>
-        <Button variant="secondary" onClick={() => props.onFocus()}>
-          {props.focused ? 'Show everyone' : 'Focus on this branch'}
-        </Button>
+        <Show when={props.focused || !props.hinted}>
+          <Button variant="secondary" onClick={() => props.onFocus()}>
+            {props.focused ? 'Show everyone' : 'Focus on this branch'}
+          </Button>
+        </Show>
       </div>
       <Show when={props.wide && props.mayAdd}>
         <h3 class="tree-panel-heading">Add a relative</h3>
