@@ -180,3 +180,36 @@ test('a phone tells the server which photo files are unused, rescues one in use,
   // The phone may still be asking for the list as the test ends.
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
+
+test('a photo added while Tawi is checking its files is not sent a second time', async ({
+  page,
+}) => {
+  test.slow()
+  await startFamily(page, 'Otieno', 'Mama')
+  let lists = 0
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/trees/*/blobs', async (route) => {
+    const response = await route.fetch()
+    if (++lists === 1) await held
+    await route.fulfill({ response })
+  })
+  const uploads: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().includes('/blobs/')) uploads.push(request.url())
+  })
+
+  // The first list is taken before the photo exists, and arrives after it does.
+  await lockAndOpen(page)
+  await expect.poll(() => lists, { timeout: 30_000 }).toBe(1)
+  await openMama(page)
+  await noPhoto(page).click()
+  await choose(page, '#c00')
+  await seesColour(page, 0)
+  release()
+  await expect.poll(() => lists, { timeout: 30_000 }).toBeGreaterThanOrEqual(3)
+  expect(uploads).toHaveLength(2)
+  await undo(page)
+  await expect(noPhoto(page)).toBeVisible()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})

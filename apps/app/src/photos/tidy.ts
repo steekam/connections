@@ -51,7 +51,9 @@ const tidy = async (treeId: string): Promise<void> => {
         await api((c) => c.blobs.mark({ params, payload: { unused: [], inUse: [], [way]: ids } }))
       }
     }
-    await sendLostAgain(state, new Set(files.map((file) => file.id)))
+    // Listed again: a photo added since the first list is not lost.
+    const now = await api((c) => c.blobs.list({ params }))
+    await sendLostAgain(state, new Set(now.map((file) => file.id)))
   }
 
   // This phone's copies go when the server's have gone.
