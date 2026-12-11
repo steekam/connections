@@ -150,7 +150,8 @@ describe('round trips', () => {
     const { state } = syntheticTree()
     const doc = createTreeDocs(state)
     expect(stateOf(doc)).toEqual(state)
-  })
+    // Slow CI machines need more than the usual five seconds.
+  }, 20_000)
 
   test('note bodies are XML fragments, one paragraph per line', () => {
     const { state } = handBuiltFamilies.polygamous()

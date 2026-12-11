@@ -368,9 +368,12 @@ const Questions = (props: {
             check()
             // The name is at the top, far from Next.
             const form = event.target as HTMLFormElement
-            requestAnimationFrame(() =>
-              form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
-            )
+            requestAnimationFrame(() => {
+              const wrong = form.querySelector<HTMLElement>('[aria-invalid="true"]')
+              wrong?.focus()
+              // Focusing alone can leave the box partly off screen.
+              wrong?.scrollIntoView({ block: 'center' })
+            })
           }}
         >
           <TextField

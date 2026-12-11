@@ -85,17 +85,9 @@ test('after losing the account, a backup brings back the family and its faces @m
   await addRedPhoto(page)
   await seesRedPhoto(page)
 
-  // A backup says so when a photo could not be fetched for it. The backup screen is opened first,
-  // and the app stored for offline use.
+  // A backup says so when a photo could not be fetched for it. One is saved first, so that
+  // everything saving needs is loaded before the internet goes.
   await saveBackup(page)
-  await page.waitForFunction(
-    async () => {
-      await navigator.serviceWorker.ready
-      return navigator.serviceWorker.controller
-    },
-    null,
-    { timeout: 30_000 },
-  )
   await written(page)
   await forgetPhotos(page)
   await page.context().setOffline(true)
