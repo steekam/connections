@@ -1,6 +1,8 @@
 /**
  * What relatives sent back through "Ask for their side" links. A keeper's phone opens each answer
  * and posts it to the family's details inbox as a suggestion; an owner or editor accepts it there.
+ * One with photos is posted only once the keeper who made the link, who alone can open them, has
+ * decided on it.
  */
 import { formSuggestionId, init, openFormAnswer, openFormPhoto } from '@tawi/crypto'
 import {
@@ -81,6 +83,7 @@ const fromDropBox = async (known: ReadonlySet<SuggestionId>) => {
     suggestionId: SuggestionId
     photosFor: (suggestion: Suggestion) => SentPhoto[]
   }[] = []
+  const held = new Set<SuggestionId>()
   const fresh = answers.flatMap(({ id: answerId, linkId, sealed }) => {
     const link = links.get(linkId)
     if (!link) return []
@@ -106,14 +109,17 @@ const fromDropBox = async (known: ReadonlySet<SuggestionId>) => {
         createdAt: new Date().toISOString(),
         anchorId: link.anchorId,
       })
-      if (Result.isSuccess(made)) return [made.success]
+      if (Result.isSuccess(made)) {
+        if (photosFor(made.success).length > 0) held.add(id)
+        return [made.success]
+      }
       console.warn(made.failure)
     } catch (error) {
       console.warn(error)
     }
     return []
   })
-  return { onServer, fresh, downloaded: answers.map((answer) => answer.id) }
+  return { onServer, fresh, held, downloaded: answers.map((answer) => answer.id) }
 }
 
 /** Waits a few seconds for the server to send back what was just posted. */
@@ -127,7 +133,11 @@ const arrival = async (ids: SuggestionId[]) => {
 }
 
 const postReview = async (suggestion: Suggestion, review: ReviewRecord) => {
-  await (await engine()).replica.sendInbox(encodeRecord(review), true)
+  const { replica } = await engine()
+  if (collected().some((answer) => answer.suggestion.id === suggestion.id && answer.held)) {
+    await replica.sendInbox(encodeRecord(suggestion), true)
+  }
+  await replica.sendInbox(encodeRecord(review), true)
   markReviewed(suggestion)
 }
 
@@ -148,7 +158,7 @@ export const collectAnswers = async (download = true): Promise<Answers> => {
         new Set([...views.keys(), ...collected().map((answer) => answer.suggestion.id)]),
       )
       onServer = dropped.onServer
-      if (member()?.details) keep(dropped.fresh)
+      if (member()?.details) keep(dropped.fresh, dropped.held)
       else locked = dropped.fresh.map((suggestion) => suggestion.evidence!.name!)
       downloaded = dropped.downloaded
     } catch (error) {
@@ -158,7 +168,7 @@ export const collectAnswers = async (download = true): Promise<Answers> => {
   }
   try {
     const unsent = collected()
-      .filter(({ reviewed }) => !reviewed)
+      .filter(({ reviewed, held }) => !reviewed && !held)
       .map(({ suggestion }) => suggestion)
       .filter(({ id }) => !views.has(id) && !posted.has(id))
     for (const suggestion of unsent) {

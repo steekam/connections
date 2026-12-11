@@ -70,14 +70,16 @@ const photoKey = (linkId: string, photoId: string) => `form/${linkId}/${photoId}
 
 /**
  * Deletes the photos whose answer is gone, and those no answer claimed in time or before their
- * link ended. The files go first, so that a failure leaves the rows for the next time.
+ * link ended. The files go first, so that a failure leaves the rows for the next time. One still
+ * arriving is left until it is old, or its file could be written after its row has gone.
  */
 const deleteLeftoverPhotos = async (env: Env) => {
   for (;;) {
     const now = Date.now()
     const { results } = await env.DB.prepare(
       `SELECT id, link_id FROM form_photos WHERE CASE WHEN answer_id IS NULL
-       THEN created_at <= ? OR link_id NOT IN (SELECT id FROM form_links WHERE expires_at > ?)
+       THEN created_at <= ? OR
+         (stored = 1 AND link_id NOT IN (SELECT id FROM form_links WHERE expires_at > ?))
        ELSE answer_id NOT IN (SELECT id FROM form_answers) END LIMIT ${DELETE_MAX}`,
     )
       .bind(now - UNCLAIMED_MS, now)

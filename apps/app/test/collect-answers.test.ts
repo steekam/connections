@@ -368,7 +368,7 @@ test('Home downloads answers only when one has arrived since it last did', async
   expect(dropBox.downloads).toBe(2)
 }, 30_000)
 
-test('an answer with a photo stays on the server until it is decided on', async () => {
+test('an answer with a photo reaches the family only once the link maker decides', async () => {
   const { server, newPhone } = await family()
   const mine = await newPhone()
   pickUp(mine)
@@ -376,8 +376,10 @@ test('an answer with a photo stays on the server until it is decided on', async 
   answer(url, { ...joseph, photos: [{ of: 'a', id: 'photo-1', hash: 'h' }] })
   await (await openApp()).collectAnswers()
   await sync(server, mine.device)
+  // Nothing in the inbox, so no other keeper can decide on it and lose the photo.
+  expect((await mine.device.store.load()).inbox).toEqual([])
 
-  // Read by another of the keeper's phones, from the family's inbox.
+  // The keeper's other phone, which finds it in the drop box too.
   const other = await newPhone()
   await sync(server, other.device)
   pickUp(other)
@@ -406,6 +408,7 @@ test('an answer with a photo stays on the server until it is decided on', async 
   expect(await app.answerSuggestion(view!, accepted, 'Added.', new Map(), portraits)).toBe('done')
   expect(portraitOf(other.device.state(), personId)?.id).toBe(asset.id)
 
-  await (await openApp()).collectAnswers()
+  await sync(server, other.device)
+  expect((await (await openApp()).collectAnswers()).waiting).toEqual([])
   expect(dropBox.answers).toEqual([])
 }, 30_000)

@@ -120,6 +120,8 @@ export type FormLinkRecord = {
 export type CollectedAnswer = {
   treeId: TreeId
   suggestion: Suggestion
+  /** Has photos, which only this account can open, so the family gets it once it is decided on. */
+  held?: boolean
   /** Accepted or turned down here. */
   reviewed?: boolean
   /** The review, until it is queued for the inbox. */

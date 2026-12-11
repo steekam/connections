@@ -47,14 +47,21 @@ export const collected = (): CollectedAnswer[] =>
   (currentDevice()!.formAnswers ?? []).filter((answer) => answer.treeId === currentDevice()!.treeId)
 
 /** Keeps a copy of each, unless one is already kept: the first copy is the one that is posted. */
-export const keep = (suggestions: readonly Suggestion[]): void => {
+export const keep = (suggestions: readonly Suggestion[], held: ReadonlySet<SuggestionId>): void => {
   const { treeId, formAnswers = [] } = currentDevice()!
   const added = suggestions.filter(
     (suggestion) => !formAnswers.some((answer) => answer.suggestion.id === suggestion.id),
   )
   if (added.length === 0) return
   updateDevice({
-    formAnswers: [...formAnswers, ...added.map((suggestion) => ({ treeId: treeId!, suggestion }))],
+    formAnswers: [
+      ...formAnswers,
+      ...added.map((suggestion) => ({
+        treeId: treeId!,
+        suggestion,
+        held: held.has(suggestion.id),
+      })),
+    ],
   })
 }
 
@@ -65,10 +72,17 @@ export const keep = (suggestions: readonly Suggestion[]): void => {
  */
 export const markReviewed = (suggestion: Suggestion, unsentReview?: ReviewRecord): void => {
   const { treeId, formAnswers = [] } = currentDevice()!
+  const kept = formAnswers.find((answer) => answer.suggestion.id === suggestion.id)
   updateDevice({
     formAnswers: [
-      ...formAnswers.filter((answer) => answer.suggestion.id !== suggestion.id),
-      { treeId: treeId!, suggestion, reviewed: true, ...(unsentReview ? { unsentReview } : {}) },
+      ...formAnswers.filter((answer) => answer !== kept),
+      {
+        treeId: treeId!,
+        suggestion,
+        held: kept?.held,
+        reviewed: true,
+        ...(unsentReview ? { unsentReview } : {}),
+      },
     ],
   })
 }

@@ -46,6 +46,11 @@ test('anything that is not a picture has no size', () => {
   expect(pictureSize(webp('ANIM', []))).toBeUndefined()
 })
 
+test('a marker that has no length does not hide the real header', () => {
+  const afterIt = jpeg(640, 640).slice(8)
+  expect(pictureSize(new Uint8Array([0xff, 0xd8, 0xff, 0, 0, 4, 1, 2, ...afterIt]))).toBeUndefined()
+})
+
 test.each([
   ['one that would open into a huge picture', jpeg(65_535, 65_535)],
   ['one of another shape', jpeg(640, 480)],

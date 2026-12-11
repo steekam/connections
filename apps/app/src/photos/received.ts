@@ -22,7 +22,9 @@ export const pictureSize = (bytes: Uint8Array): [number, number] | undefined => 
   // JPEG: each block is a marker and a length. The sizes are in the frame header, 0xC0 to 0xCF.
   for (let block = 2; at(block) === 0xff; block += 2 + big(block + 2)) {
     const marker = at(block + 1)
-    if (marker === 0xda) return undefined
+    // A decoder reads no length after these, so it could find another header than this does.
+    const bare = marker < 0xc0 || (marker >= 0xd0 && marker <= 0xd9) || marker === 0xff
+    if (bare || marker === 0xda || big(block + 2) < 2) return undefined
     if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
       return [big(block + 7), big(block + 5)]
     }
