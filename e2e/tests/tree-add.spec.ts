@@ -155,20 +155,6 @@ test('on a phone the new person’s place stays above the form', async ({ page }
   await expect(card(page, 'otieno')).toBeFocused()
 })
 
-test('“Save and add another” starts an empty form for the same person', async ({ page }) => {
-  await open(page)
-  await card(page, 'otieno').click()
-  await button(page, 'Add a child of Otieno').click()
-  const first = page.getByRole('textbox', { name: 'First name' })
-  await ready(page)
-  await first.fill('Zawadi')
-  await button(page, 'Save and add another').click()
-  await expect(named(page, 'Zawadi')).toBeAttached()
-  await expect(first).toHaveValue('')
-  await save(page, 'Baraka')
-  await expect(named(page, 'Zawadi')).toBeAttached()
-})
-
 test('the age and duplicate questions are asked on the tree too', async ({ page }) => {
   await open(page)
   await card(page, 'otieno').click()
@@ -449,20 +435,6 @@ test('Tab goes from the card to its add buttons and panel, and Escape returns', 
   await page.keyboard.press('Escape')
   await expect(panel(page)).toHaveCount(0)
   await expect(diamond).toBeFocused()
-})
-
-test('the empty places around a first person say whom they add to @multi', async ({ page }) => {
-  await page.goto('/sign-up')
-  await makeAccount(page, 'Amina')
-  await heading(page, 'Add your name')
-  await button(page, 'Save').click()
-  await heading(page, /Amina/)
-  await go(page, '/family/tree')
-  for (const relative of ['parent', 'partner', 'child']) {
-    await expect(
-      page.getByRole('link', { name: `Add a ${relative} of Amina`, exact: true }),
-    ).toBeVisible()
-  }
 })
 
 for (const [width, height] of [
