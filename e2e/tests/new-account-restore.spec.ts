@@ -11,6 +11,7 @@ import {
   phone,
   restoreFrom,
   saveBackup,
+  savePhoto,
   sees,
   startFamily,
 } from './shared-family'
@@ -38,6 +39,7 @@ const addRedPhoto = async (page: Page) => {
   await (
     await chooser
   ).setFiles({ name: 'mama.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') })
+  await savePhoto(page)
 }
 
 const seesRedPhoto = async (page: Page) => {

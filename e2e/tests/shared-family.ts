@@ -193,3 +193,6 @@ export const linkSecondPhone = async (page: Page, browser: Browser) => {
   await other.getByRole('button', { name: 'Continue' }).click()
   return other
 }
+
+/** A chosen picture waits to be framed; as it is, in the middle, one press saves it. */
+export const savePhoto = (page: Page) => page.getByRole('button', { name: 'Save photo' }).click()

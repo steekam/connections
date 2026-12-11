@@ -1,11 +1,11 @@
 /** At the top of a person's page: their photo, or their initials and a way to add one. */
 import { removePortrait, type MediaAsset, type PersonId } from '@tawi/domain'
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, Show, untrack } from 'solid-js'
+import { createEffect, createSignal, lazy, Loading, Show, untrack } from 'solid-js'
 import { nameOf } from '../../data/words'
 import { loadPhoto } from '../../photos/load'
 import { portraitOf } from '../../photos/portrait'
-import type { Prepared } from '../../photos/prepare'
+import type { Frame, Prepared } from '../../photos/prepare'
 import { useThumbnail } from '../../photos/thumbnails'
 import { photoUrl } from '../../photos/variants'
 import { change, mayChange, type Family } from '../../state/family'
@@ -14,6 +14,8 @@ import { Button } from '../../ui/button'
 import { Problem, Working } from '../account/parts'
 import { useTask } from '../account/task'
 import { explainSharing } from '../sharing/explain'
+
+const FramePhoto = lazy(() => import('./frame-photo'))
 
 const initials = (name: string): string => {
   const words = name.split(/\s+/).filter(Boolean)
@@ -109,6 +111,8 @@ const EditPhoto = (props: {
   children: JSX.Element
 }) => {
   const [open, setOpen] = createSignal(false)
+  /** A picture that has been picked and is waiting to be framed. */
+  const [picked, setPicked] = createSignal<File>()
   const [chosen, setChosen] = createSignal<{ photo: Prepared; url: string }>()
   /** The server takes no more photos for now, so there is nothing to try again. */
   const [full, setFull] = createSignal(false)
@@ -125,6 +129,7 @@ const EditPhoto = (props: {
   )
 
   const close = () => {
+    setPicked(undefined)
     setChosen(undefined)
     setOpen(false)
     task.setProblem('')
@@ -146,14 +151,24 @@ const EditPhoto = (props: {
     // So that choosing the same picture again still counts as a choice.
     input.value = ''
     if (!file) return
-    void task.run(async () => {
-      setChosen(undefined)
-      setFull(false)
+    setChosen(undefined)
+    setFull(false)
+    task.setProblem('')
+    setPicked(file)
+  }
+
+  const saveFramed = (file: File, frame: Frame) =>
+    task.run(async () => {
       const { preparePhoto } = await import('../../photos/prepare')
-      const photo = await preparePhoto(file)
+      const photo = await preparePhoto(file, frame)
       setChosen({ photo, url: photoUrl(photo.full) })
+      setPicked(undefined)
       await save(photo)
     })
+
+  const unreadable = (error: unknown) => {
+    setPicked(undefined)
+    task.setProblem(explain(error))
   }
 
   const choices = () => (
@@ -194,37 +209,54 @@ const EditPhoto = (props: {
       <Show
         when={chosen()}
         fallback={
-          <>
-            <Show
-              when={props.hasPhoto}
-              fallback={
-                <button
-                  type="button"
-                  class="photo-add"
-                  aria-expanded={open() ? 'true' : 'false'}
-                  onClick={() => setOpen(!open())}
+          <Show
+            when={picked()}
+            fallback={
+              <>
+                <Show
+                  when={props.hasPhoto}
+                  fallback={
+                    <button
+                      type="button"
+                      class="photo-add"
+                      aria-expanded={open() ? 'true' : 'false'}
+                      onClick={() => setOpen(!open())}
+                    >
+                      <span class="photo-initials" aria-hidden="true">
+                        {initials(props.name)}
+                      </span>
+                      <span>Add a photo</span>
+                    </button>
+                  }
                 >
-                  <span class="photo-initials" aria-hidden="true">
-                    {initials(props.name)}
-                  </span>
-                  <span>Add a photo</span>
-                </button>
-              }
-            >
-              {props.children}
-              <Show when={!open()}>
-                <div class="button-row">
-                  <Button variant="secondary" onClick={() => setOpen(true)}>
-                    Change photo
-                  </Button>
-                  <Button variant="secondary" onClick={remove}>
-                    Remove photo
-                  </Button>
-                </div>
-              </Show>
-            </Show>
-            <Show when={open()}>{choices()}</Show>
-          </>
+                  {props.children}
+                  <Show when={!open()}>
+                    <div class="button-row">
+                      <Button variant="secondary" onClick={() => setOpen(true)}>
+                        Change photo
+                      </Button>
+                      <Button variant="secondary" onClick={remove}>
+                        Remove photo
+                      </Button>
+                    </div>
+                  </Show>
+                </Show>
+                <Show when={open()}>{choices()}</Show>
+              </>
+            }
+          >
+            {(file) => (
+              <Loading>
+                <FramePhoto
+                  file={file()}
+                  busy={task.busy()}
+                  onSave={(frame) => saveFramed(file(), frame)}
+                  onCancel={close}
+                  onUnreadable={unreadable}
+                />
+              </Loading>
+            )}
+          </Show>
         }
       >
         {(picture) => (

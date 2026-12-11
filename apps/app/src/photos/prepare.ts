@@ -1,11 +1,44 @@
 /**
- * Turns a picture from the phone into the two files that are kept: its centre square, redrawn as
- * WebP, or as JPEG on a phone that cannot make WebP. Redrawing leaves behind everything else in
+ * Turns a picture from the phone into the two files that are kept: one square of it, the middle
+ * unless someone framed another, redrawn as WebP, or as JPEG on a phone that cannot make WebP. Redrawing leaves behind everything else in
  * the original, such as where it was taken. Every photo gets into a family through here.
  */
 import { FULL, photoType, THUMBNAIL, type PhotoType } from './variants'
 
 export type Prepared = { full: Uint8Array; thumbnail: Uint8Array }
+
+/**
+ * The square to keep: where its middle is, as fractions of the picture's width and height, and how
+ * many times smaller it is than the largest square that fits.
+ */
+export type Frame = { x: number; y: number; zoom: number }
+
+export const CENTRE: Frame = { x: 0.5, y: 0.5, zoom: 1 }
+
+/** The frame in the picture's own pixels, moved back inside if it hangs over an edge. */
+export const squareOf = ({ width, height }: ImageBitmap, { x, y, zoom }: Frame) => {
+  const side = Math.min(width, height) / zoom
+  const start = (middle: number, length: number) =>
+    Math.min(Math.max(middle * length - side / 2, 0), length - side)
+  return { left: start(x, width), top: start(y, height), side }
+}
+
+/** Fills the canvas with the framed square. */
+export const draw = (canvas: HTMLCanvasElement, picture: ImageBitmap, frame: Frame): void => {
+  const context = canvas.getContext('2d')!
+  // A see-through picture would otherwise turn black.
+  context.fillStyle = '#fff'
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  context.imageSmoothingQuality = 'high'
+  const { left, top, side } = squareOf(picture, frame)
+  context.drawImage(picture, left, top, side, side, 0, 0, canvas.width, canvas.height)
+}
+
+/** The picture the right way up, whichever way the phone was held. */
+export const openPicture = (file: Blob): Promise<ImageBitmap> =>
+  createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => {
+    throw new Error('not-a-picture')
+  })
 
 const QUALITIES = [0.82, 0.72, 0.6, 0.48, 0.36, 0.24, 0.12]
 
@@ -40,19 +73,12 @@ const encode = async (
 
 const square = async (
   picture: ImageBitmap,
+  frame: Frame,
   { size, maxBytes }: typeof FULL,
 ): Promise<Uint8Array> => {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
-  const context = canvas.getContext('2d')!
-  // A see-through picture would otherwise turn black.
-  context.fillStyle = '#fff'
-  context.fillRect(0, 0, size, size)
-  context.imageSmoothingQuality = 'high'
-  const side = Math.min(picture.width, picture.height)
-  const left = (picture.width - side) / 2
-  const top = (picture.height - side) / 2
-  context.drawImage(picture, left, top, side, side, 0, 0, size, size)
+  draw(canvas, picture, frame)
   // A phone that cannot make WebP does not say so: it hands back a PNG.
   const trial = await encode(canvas, 'image/webp', QUALITIES[0]!)
   const type = trial && photoType(trial) === 'image/webp' ? 'image/webp' : 'image/jpeg'
@@ -65,14 +91,12 @@ const square = async (
   throw new Error('not-a-picture')
 }
 
-export const preparePhoto = async (file: Blob): Promise<Prepared> => {
-  const picture = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => {
-    throw new Error('not-a-picture')
-  })
+export const preparePhoto = async (file: Blob, frame: Frame = CENTRE): Promise<Prepared> => {
+  const picture = await openPicture(file)
   try {
     return {
-      full: await square(picture, FULL),
-      thumbnail: await square(picture, THUMBNAIL),
+      full: await square(picture, frame, FULL),
+      thumbnail: await square(picture, frame, THUMBNAIL),
     }
   } finally {
     picture.close()

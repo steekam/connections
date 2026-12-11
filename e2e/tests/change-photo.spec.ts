@@ -1,7 +1,7 @@
 /** Changing and removing a person's photo, and keeping the server's files in step with it. */
 import type { Page, Route } from 'flashwright/test'
 import { expect, test } from './fixtures'
-import { heading, lockAndOpen, sees, shareWith, startFamily } from './shared-family'
+import { heading, lockAndOpen, savePhoto, sees, shareWith, startFamily } from './shared-family'
 
 const picture = async (page: Page, colour: string): Promise<Buffer> =>
   Buffer.from(
@@ -21,6 +21,7 @@ const choose = async (page: Page, colour: string) => {
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Choose a photo' }).click()
   await (await chooser).setFiles({ name: 'mama.jpg', mimeType: 'image/jpeg', buffer })
+  await savePhoto(page)
 }
 
 const openMama = async (page: Page) => {

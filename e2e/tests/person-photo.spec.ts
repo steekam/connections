@@ -3,7 +3,7 @@ import type { Page } from 'flashwright/test'
 import { FULL, photoType } from '../../apps/app/src/photos/variants'
 import { go, written } from './family-data'
 import { expect, test } from './fixtures'
-import { heading, PASSWORD, sees, shareWith, startFamily } from './shared-family'
+import { heading, PASSWORD, savePhoto, sees, shareWith, startFamily } from './shared-family'
 
 // Going offline on purpose makes the browser report the requests that could not be sent.
 const offline =
@@ -33,6 +33,38 @@ const cameraPicture = async (page: Page): Promise<Buffer> => {
     'base64',
   )
   const body = Buffer.from(`Exif\0\0${NOTE}`)
+  const exif = Buffer.concat([Buffer.from([0xff, 0xe1, 0, body.length + 2]), body])
+  return Buffer.concat([jpeg.subarray(0, 2), exif, jpeg.subarray(2)])
+}
+
+/**
+ * A wide group photo, red on the left, held sideways: the file's pixels lie on their side and its
+ * EXIF block says to turn them. There is black along the bottom, to tell which way is up.
+ */
+const sidewaysPicture = async (page: Page): Promise<Buffer> => {
+  const jpeg = Buffer.from(
+    await page.evaluate(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 600
+      canvas.height = 1200
+      const context = canvas.getContext('2d')!
+      context.translate(0, 1200)
+      context.rotate(-Math.PI / 2)
+      for (const [at, colour] of ['#c00', '#0c0', '#00c'].entries()) {
+        context.fillStyle = colour
+        context.fillRect(at * 400, 0, 400, 600)
+      }
+      context.fillStyle = '#000'
+      context.fillRect(0, 450, 1200, 150)
+      return canvas.toDataURL('image/jpeg', 0.92).split(',')[1]!
+    }),
+    'base64',
+  )
+  // One entry: orientation (0x0112) 6, a quarter turn clockwise.
+  const body = Buffer.from(
+    '4578696600004d4d002a00000008000101120003000000010006000000000000',
+    'hex',
+  )
   const exif = Buffer.concat([Buffer.from([0xff, 0xe1, 0, body.length + 2]), body])
   return Buffer.concat([jpeg.subarray(0, 2), exif, jpeg.subarray(2)])
 }
@@ -92,9 +124,11 @@ test('a photo added on one phone is seen on another, even offline @multi', async
   await expect(page.getByRole('button', { name: 'Take a photo' })).toBeVisible()
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Choose a photo' }).click()
+  await (await chooser).setFiles({ name: 'mama.jpg', mimeType: 'image/jpeg', buffer: picture })
+  await expect(page.getByRole('button', { name: 'Save photo' })).toBeEnabled({ timeout: 30_000 })
   // With no internet at first, the photo stays on screen to be sent again.
   await page.context().setOffline(true)
-  await (await chooser).setFiles({ name: 'mama.jpg', mimeType: 'image/jpeg', buffer: picture })
+  await savePhoto(page)
   await expect(page.getByRole('img', { name: 'The photo you chose' })).toBeVisible()
   await expect(page.getByText('Everyone in this family will see this photo.')).toBeVisible()
   const again = page.getByRole('button', { name: 'Try again' })
@@ -184,4 +218,44 @@ test('a photo added on one phone is seen on another, even offline @multi', async
 
   problems.splice(0, problems.length, ...problems.filter((p) => !offline.test(p)))
   expect(kamauProblems.filter((p) => !offline.test(p))).toEqual([])
+})
+
+test('a face at the side of a sideways group photo is framed and saved upright', async ({
+  page,
+}) => {
+  test.slow()
+  await startFamily(page, 'Achieng', 'Mama')
+  await openMama(page)
+  const buffer = await sidewaysPicture(page)
+  await page.getByRole('button', { name: 'Add a photo' }).click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Choose a photo' }).click()
+  await (await chooser).setFiles({ name: 'group.jpg', mimeType: 'image/jpeg', buffer })
+  await expect(page.getByRole('button', { name: 'Save photo' })).toBeEnabled()
+
+  const frame = page.getByRole('img', { name: /The part of the photo to keep/ })
+  await frame.scrollIntoViewIfNeeded()
+  const box = (await frame.boundingBox())!
+  const middle = box.y + box.height / 2
+  await page.mouse.move(box.x + 10, middle)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width - 10, middle, { steps: 5 })
+  await page.mouse.up()
+  await page.getByRole('slider', { name: 'Closer' }).fill('1.2')
+  await savePhoto(page)
+  await seesPhoto(page)
+
+  const [top, bottom] = await page
+    .getByRole('img', { name: 'Photo of Mama' })
+    .evaluate(async (img: HTMLImageElement) => {
+      await img.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 640
+      const context = canvas.getContext('2d')!
+      context.drawImage(img, 0, 0)
+      return [100, 620].map((y) => [...context.getImageData(100, y, 1, 1).data.subarray(0, 3)])
+    })
+  expect(top![0]).toBeGreaterThan(150)
+  expect(top![1]).toBeLessThan(60)
+  expect(Math.max(...bottom!)).toBeLessThan(60)
 })
