@@ -955,3 +955,19 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* The small photo at the end of a person's row. Its place is kept while the photo is on its way. */
+.row-photo {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunk);
+}
+
+.row-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

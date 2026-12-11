@@ -693,3 +693,7 @@
 .tree-tools[hidden] {
   display: none;
 }
+
+.chart-photo {
+  clip-path: inset(0 round 4px);
+}

@@ -11,8 +11,11 @@ import { GUIDE, guideStep } from '../../chart/guide'
 import { chartModel } from '../../chart/model'
 import { DEFAULT_LIMIT } from '../../chart/neighbourhood'
 import type { ChartModel, Scene } from '../../chart/types'
+import { PHOTOS } from '../../config'
 import { lifeYears } from '../../data/format'
 import { nameOf, shortName } from '../../data/words'
+import { hasPortraits, portraitOf } from '../../photos/portrait'
+import { RowPhoto } from '../../photos/row-photo'
 import { Screen } from '../../shell/screen'
 import { ViewSwitch } from '../../shell/view-switch'
 import { mayChange, updateDevice, type Family } from '../../state/family'
@@ -115,6 +118,8 @@ const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => 
   const [keying, setKeying] = createSignal(false)
 
   const scale = () => SCALE[settings().textSize]
+  /** Cards make room for photos only in a family that has some. */
+  const photos = createMemo(() => PHOTOS && hasPortraits(props.family.state))
   /** Wide windows keep generation labels in a margin; narrow ones write them over the row. */
   const wide = createMemo(() => (size()?.width ?? window.innerWidth) >= 720)
   const meId = () => props.family.device.meId
@@ -183,10 +188,10 @@ const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => 
   const focusCard = (id: string) => focusOn(`.chart-card[data-person="${id}"]`)
 
   createEffect(
-    () => ({ chart: model(), scale: scale(), wide: wide() }),
-    ({ chart, scale, wide }) => {
+    () => ({ chart: model(), scale: scale(), wide: wide(), photos: photos() }),
+    ({ chart, scale, wide, photos }) => {
       let stale = false
-      void layout(chart.model, { scale, wide }).then(({ scene, ms }) => {
+      void layout(chart.model, { scale, wide, photos }).then(({ scene, ms }) => {
         if (stale) return
         const shown = drawn()?.scene
         const before = shown && cardOf(shown, anchor)
@@ -590,6 +595,9 @@ const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => 
           adding={current() !== undefined}
           onCrowded={setCrowdedPoints}
           scale={scale()}
+          photoOf={(id) =>
+            PHOTOS ? portraitOf(props.family.state, id as PersonId)?.thumbnail : undefined
+          }
           view={view() ?? { x: 0, y: 0, k: 1 }}
           size={size() ?? { width: 0, height: 0 }}
           onSize={setSize}
@@ -694,6 +702,7 @@ const Tree = (props: { focusId: PersonId; branch: boolean; family: Family }) => 
                         href={`/family/tree/${id}`}
                         title={nameOf(props.family.state, id)}
                         detail={lifeYears(personDetails(props.family.state, id)) || undefined}
+                        trailing={<RowPhoto state={props.family.state} id={id} />}
                       />
                     )}
                   </For>

@@ -14,6 +14,8 @@ export type ListRowProps = {
   detail?: string
   /** An icon tile before the text. */
   leading?: JSX.Element
+  /** Shown after the text, such as a person's photo. */
+  trailing?: JSX.Element
 }
 
 /** A row that goes somewhere: a person, an action, a settings page. At least --row-min tall. */
@@ -27,6 +29,7 @@ export const ListRow = (props: ListRowProps) => (
           <span class="row-detail">{props.detail}</span>
         </Show>
       </span>
+      {props.trailing}
       <ChevronIcon />
     </a>
   </li>

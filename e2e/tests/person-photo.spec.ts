@@ -43,6 +43,17 @@ const seesPhoto = async (page: Page) => {
   await expect(photo).toHaveJSProperty('naturalHeight', 640)
 }
 
+/** Mama's small photo beside her name in search and on her card in the tree. */
+const seesThumbnails = async (page: Page, mama: string) => {
+  await go(page, '/search')
+  await page.getByRole('searchbox').fill('Mama')
+  const row = page.getByRole('link', { name: /Mama/ })
+  await expect(row.locator('img')).toHaveJSProperty('naturalWidth', 160, { timeout: 30_000 })
+  await go(page, mama.replace('person', 'tree'))
+  const card = page.getByRole('button', { name: /^Mama/ })
+  await expect(card.locator('image')).toBeVisible({ timeout: 30_000 })
+}
+
 test('a photo added on one phone is seen on another, even offline @multi', async ({
   page,
   browser,
@@ -101,6 +112,14 @@ test('a photo added on one phone is seen on another, even offline @multi', async
   expect(received.includes(NOTE)).toBe(false)
   expect(received.length).toBeLessThanOrEqual(120_000)
 
+  await seesThumbnails(kamau, mama)
+  // Someone with no photo gets nothing extra in their row.
+  await go(kamau, '/search')
+  await kamau.getByRole('searchbox').fill('Wanjiru')
+  const bare = kamau.getByRole('link', { name: /Wanjiru/ })
+  await expect(bare).toBeVisible()
+  await expect(bare.locator('img, .row-photo')).toHaveCount(0)
+
   await kamau.waitForFunction(
     async () => {
       await navigator.serviceWorker.ready
@@ -121,6 +140,7 @@ test('a photo added on one phone is seen on another, even offline @multi', async
   await heading(kamau, /Wanjiru/)
   await go(kamau, mama)
   await seesPhoto(kamau)
+  await seesThumbnails(kamau, mama)
 
   problems.splice(0, problems.length, ...problems.filter((p) => !offline.test(p)))
   expect(kamauProblems.filter((p) => !offline.test(p))).toEqual([])

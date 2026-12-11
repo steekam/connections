@@ -3,6 +3,7 @@ import { tieToMe } from '../finder/client'
 import { lifeYears } from '../data/format'
 import type { Relation } from '../data/relatives'
 import { nameOf } from '../data/words'
+import { RowPhoto } from '../photos/row-photo'
 import type { Family } from '../state/family'
 import { ListRow } from '../ui/list'
 
@@ -29,5 +30,6 @@ export const PersonRow = (props: {
     href={props.href ?? `/family/person/${props.id}`}
     title={nameOf(props.family.state, props.id)}
     detail={personLine(props.family, props.id, props.relation) || undefined}
+    trailing={<RowPhoto state={props.family.state} id={props.id} />}
   />
 )

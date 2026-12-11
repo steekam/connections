@@ -62,6 +62,8 @@ export type Metrics = {
   scale: number
   /** Wide screens keep generation labels in a margin; narrow ones write them above the row. */
   wide?: boolean
+  /** True when anyone in the family has a photo: every card then has room for one. */
+  photos?: boolean
 }
 
 export type Box = { x: number; y: number; width: number; height: number }

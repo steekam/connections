@@ -13,8 +13,11 @@ export const keepPhoto = async (treeId: string, blobId: string, jpeg: Uint8Array
   await db.blobs.put({ id: blobId, treeId, sealed })
 }
 
-export const loadPhoto = async (asset: MediaAsset): Promise<Uint8Array> => {
-  const { blobId, blobKey, blobHash } = asset
+/** The full photo, which is the record itself, or its thumbnail. */
+export type PhotoFile = Pick<MediaAsset, 'blobId' | 'blobKey' | 'blobHash'>
+
+export const loadPhoto = async (file: PhotoFile): Promise<Uint8Array> => {
+  const { blobId, blobKey, blobHash } = file
   const kept = await db.blobs.get(blobId)
   if (kept) return familyVault().open('blobs', blobId, kept.sealed)
   const treeId = currentDevice()!.treeId!

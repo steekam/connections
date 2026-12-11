@@ -9,6 +9,8 @@ import type {
   SceneLabel,
   SceneLine,
 } from '../../chart/types'
+import type { PhotoFile } from '../../photos/load'
+import { useThumbnail } from '../../photos/thumbnails'
 import { settings } from '../../state/settings'
 
 const pen = document.createElement('canvas').getContext('2d')!
@@ -160,6 +162,9 @@ export type PersonCardProps = {
   card: SceneCard
   person: ChartPerson
   scale: number
+  photo?: PhotoFile | undefined
+  /** True when the card is in the window, so its photo is worth fetching. */
+  onScreen: boolean
   /** The one card Tab reaches; the arrow keys move from it. */
   active: boolean
   selected: boolean
@@ -173,9 +178,14 @@ export type PersonCardProps = {
 export const PersonCard = (props: PersonCardProps) => {
   const s = () => props.scale
   const room = () => props.card.width - 24 * s()
+  const photo = useThumbnail(
+    () => props.photo,
+    () => props.onScreen,
+  )
   const lines = createMemo(() => {
     const scale = props.scale
-    const width = props.card.width - 24 * scale
+    // A photo takes the right of the card.
+    const width = props.card.width - (props.photo ? 80 : 24) * scale
     const { given, rest, me } = props.person
     // The names are 18px and the dates 16px; Simple mode keeps 20px and 18px.
     const [nameSize, otherSize] = settings().simpleMode ? [20, 18] : [18, 16]
@@ -259,6 +269,19 @@ export const PersonCard = (props: PersonCardProps) => {
             </text>
           )}
         </For>
+        <Show when={photo()}>
+          {(url) => (
+            <image
+              class="chart-photo"
+              href={url()}
+              x={props.card.x + props.card.width - 56 * s()}
+              y={props.card.y + 25 * s()}
+              width={48 * s()}
+              height={48 * s()}
+              aria-hidden="true"
+            />
+          )}
+        </Show>
         <Show when={props.person.tag}>
           {(tag) => (
             <>

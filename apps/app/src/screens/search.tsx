@@ -6,6 +6,7 @@ import { lifeYears } from '../data/format'
 import { nameOf } from '../data/words'
 import { useAnswer } from '../finder/client'
 import { familyWords } from '../finder/sentences'
+import { RowPhoto } from '../photos/row-photo'
 import { Screen } from '../shell/screen'
 import { mayChange, type Family } from '../state/family'
 import { Button } from '../ui/button'
@@ -30,6 +31,7 @@ const Results = (props: { family: Family; hits: SearchHit[]; label: string }) =>
           href={`/family/person/${id}`}
           title={nameOf(props.family.state, id)}
           detail={detail(props.family, id) || undefined}
+          trailing={<RowPhoto state={props.family.state} id={id} />}
         />
       )}
     </For>

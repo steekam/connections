@@ -16,6 +16,7 @@ import {
 } from 'solid-js'
 import { neighbour, type Direction } from '../../chart/keys'
 import type { Box, ChartModel, Scene, SceneCard } from '../../chart/types'
+import type { PhotoFile } from '../../photos/load'
 import { PlusIcon } from '../../ui/icons'
 import type { Adding } from './adding'
 import {
@@ -37,6 +38,8 @@ export type CanvasProps = {
   model: ChartModel
   scene: Scene
   scale: number
+  /** The thumbnail on someone's card, if they have one. */
+  photoOf: (id: string) => PhotoFile | undefined
   view: View
   size: Size
   /** What the panel of the selected person covers. */
@@ -460,6 +463,8 @@ export const Canvas = (props: CanvasProps) => {
                     <PersonCard
                       card={card()}
                       person={person()}
+                      photo={props.photoOf(card().id)}
+                      onScreen={overlap(screen(card()), { x: 0, y: 0, ...props.size })}
                       scale={props.scale}
                       active={active() === card().id}
                       selected={props.selected === card().id}

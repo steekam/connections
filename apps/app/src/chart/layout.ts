@@ -25,8 +25,9 @@ import type {
   Tie,
 } from './types'
 
-export const cardSizes = ({ scale }: Metrics) => ({
-  width: Math.round(192 * scale),
+export const cardSizes = ({ scale, photos }: Metrics) => ({
+  // Wider by the photo and its gap, so that a name keeps the room it had.
+  width: Math.round((photos ? 192 + 56 : 192) * scale),
   height: Math.round(98 * scale),
   tag: Math.round(30 * scale),
   /** The label over a household's rule. */
