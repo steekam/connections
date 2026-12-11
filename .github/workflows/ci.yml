@@ -121,7 +121,7 @@ jobs:
     name: e2e ${{ matrix.project }}
     needs: [plan, format-lint, typecheck, test, build]
     if: needs.plan.outputs.e2e == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
