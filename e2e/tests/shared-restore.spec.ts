@@ -1,6 +1,6 @@
 /** A backup restored over a family that has been shared adds what is missing and nothing else. */
 import { go } from './family-data'
-import { expect, test } from './fixtures'
+import { expect, offline, test } from './fixtures'
 import {
   addPerson,
   fakeCamera,
@@ -19,7 +19,6 @@ import {
 test('a backup with someone the shared family lacks adds them once, and nobody else @multi', async ({
   page,
   browser,
-  problems,
 }) => {
   test.slow()
   await page.addInitScript(fakeCamera)
@@ -36,7 +35,7 @@ test('a backup with someone the shared family lacks adds them once, and nobody e
   // opened once first: this test is not about whether its code was stored for offline use in time.
   await go(page, '/me/export')
   await expect(page.getByText('Your recovery page opens it.')).toBeVisible({ timeout: 30_000 })
-  await page.context().setOffline(true)
+  await offline(page.context(), true)
   await addPerson(page, 'Zawadi')
   const file = await saveBackup(page)
 
@@ -49,10 +48,7 @@ test('a backup with someone the shared family lacks adds them once, and nobody e
   await sees(wanjiru, 'Zawadi')
 
   // When Amina's phone is back, her own copy of the change meets the restored one: one Zawadi.
-  await page.context().setOffline(false)
-  // Going offline on purpose makes the browser report the requests that could not be sent.
-  const offline = /ERR_INTERNET_DISCONNECTED|WebKit encountered an internal error/
-  problems.splice(0, problems.length, ...problems.filter((p) => !offline.test(p)))
+  await offline(page.context(), false)
   await expect(async () => {
     await go(page, '/family/share')
     await expect(page.getByRole('list', { name: 'Members' })).toContainText('Wanjiru')

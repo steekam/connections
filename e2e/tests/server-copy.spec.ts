@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto'
 import type { Page } from 'flashwright/test'
 import { go } from './family-data'
-import { expect, test } from './fixtures'
+import { expect, navigate, test } from './fixtures'
 import {
   PASSWORD,
   addPerson,
@@ -34,7 +34,7 @@ const wipe = async (page: Page) => {
       }),
   )
   await page.context().clearCookies()
-  await page.goto('/welcome')
+  await navigate(page, '/welcome')
   await expect(page.getByRole('link', { name: 'Start my family' })).toBeVisible()
 }
 
@@ -55,7 +55,7 @@ test('a private family comes back from the recovery page, with no backup file', 
   await keptOnServer(page)
 
   await wipe(page)
-  await page.goto('/recover/page')
+  await navigate(page, '/recover/page')
   await page.getByLabel('Or type the 24 words').fill(words)
   await page.getByRole('button', { name: 'Continue' }).click()
   await lockWithPassword(page, 'a different phone password')
@@ -82,7 +82,7 @@ test('a shared family comes back with the password, and still syncs with the oth
   await keptOnServer(page)
 
   await wipe(page)
-  await page.goto('/sign-in')
+  await navigate(page, '/sign-in')
   await page.getByLabel('Phone number or email').fill(login)
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in with password' }).click()
@@ -131,7 +131,7 @@ test('a family comes back with the passkey', async ({ page, context, browserName
   await keptOnServer(page)
 
   await wipe(page)
-  await page.goto('/sign-in')
+  await navigate(page, '/sign-in')
   await page.getByRole('button', { name: 'Use my fingerprint or face' }).click()
   await heading(page, /Amina/)
   await sees(page, 'Baraka')
@@ -144,7 +144,7 @@ test('an account with no family on the server asks for a backup file instead', a
   expect(words.split(' ')).toHaveLength(24)
   // The phone is lost before any family was made.
   await wipe(page)
-  await page.goto('/sign-in')
+  await navigate(page, '/sign-in')
   await page.getByLabel('Phone number or email').fill(login)
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in with password' }).click()

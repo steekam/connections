@@ -1,7 +1,7 @@
 /** A relative with no account sends a photo through "Ask for their side"; the keeper adds it. */
 import type { Page } from 'flashwright/test'
 import { go } from './family-data'
-import { expect, test } from './fixtures'
+import { expect, reload, test } from './fixtures'
 import { heading, phone, sees, startFamily } from './shared-family'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -101,7 +101,7 @@ test('a relative sends photos with no account, and the keeper chooses which to a
   await choosePhoto(relative, 'Wanjiru')
 
   // A reload, as when the camera pushes the page out of memory, keeps the photos.
-  await relative.reload()
+  await reload(relative)
   const father = relative.getByRole('img', { name: 'Photo of Peter Kamau' })
   await expect(father).toHaveJSProperty('naturalWidth', 640)
   await expect(relative.getByRole('img', { name: 'Photo of Wanjiru' })).toBeVisible()

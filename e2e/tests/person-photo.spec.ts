@@ -2,11 +2,11 @@
 import type { Page } from 'flashwright/test'
 import { FULL, photoType } from '../../apps/app/src/photos/variants'
 import { go, written } from './family-data'
-import { expect, test } from './fixtures'
+import { expect, offline, test } from './fixtures'
 import { heading, PASSWORD, savePhoto, sees, shareWith, startFamily } from './shared-family'
 
 // Going offline on purpose makes the browser report the requests that could not be sent.
-const offline =
+const disconnected =
   /ERR_INTERNET_DISCONNECTED|WebKit encountered an internal error|^Failed to load resource|access control checks|TransportError|Transport error/
 
 const NOTE = 'taken-at-our-house'
@@ -127,13 +127,13 @@ test('a photo added on one phone is seen on another, even offline @multi', async
   await (await chooser).setFiles({ name: 'mama.jpg', mimeType: 'image/jpeg', buffer: picture })
   await expect(page.getByRole('button', { name: 'Save photo' })).toBeEnabled({ timeout: 30_000 })
   // With no internet at first, the photo stays on screen to be sent again.
-  await page.context().setOffline(true)
+  await offline(page.context(), true)
   await savePhoto(page)
   await expect(page.getByRole('img', { name: 'The photo you chose' })).toBeVisible()
   await expect(page.getByText('Everyone in this family will see this photo.')).toBeVisible()
   const again = page.getByRole('button', { name: 'Try again' })
   await expect(again).toBeVisible({ timeout: 30_000 })
-  await page.context().setOffline(false)
+  await offline(page.context(), false)
   // WebKit can take a moment to let requests through again.
   const reaches = () =>
     fetch('/api/health').then(
@@ -211,7 +211,7 @@ test('a photo added on one phone is seen on another, even offline @multi', async
   )
   await written(kamau)
   const context = kamau.context()
-  await context.setOffline(true)
+  await offline(context, true)
   await kamau.close()
   kamau = await context.newPage()
   watch(kamau)
@@ -224,8 +224,8 @@ test('a photo added on one phone is seen on another, even offline @multi', async
   await seesPhoto(kamau)
   await seesThumbnails(kamau, mama)
 
-  problems.splice(0, problems.length, ...problems.filter((p) => !offline.test(p)))
-  expect(kamauProblems.filter((p) => !offline.test(p))).toEqual([])
+  problems.splice(0, problems.length, ...problems.filter((p) => !disconnected.test(p)))
+  expect(kamauProblems.filter((p) => !disconnected.test(p))).toEqual([])
 })
 
 test('a face at the side of a sideways group photo is framed and saved upright', async ({

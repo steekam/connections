@@ -1,12 +1,8 @@
 /** Two phones that both edit with no internet end with the same family. */
 import type { Page } from 'flashwright/test'
 import { go, written } from './family-data'
-import { expect, test } from './fixtures'
+import { cutOffByTest, expect, offline, test, track } from './fixtures'
 import { addPerson, heading, PASSWORD, sees, shareWith, startFamily } from './shared-family'
-
-// Going offline on purpose makes the browser report the requests that could not be sent.
-const offline =
-  /ERR_INTERNET_DISCONNECTED|WebKit encountered an internal error|^Failed to load resource|access control checks/
 
 /** Opens each screen used offline once, so its code is loaded. Returns Baraka's address. */
 const visitScreens = async (page: Page) => {
@@ -29,19 +25,20 @@ const changeBaraka = async (page: Page, baraka: string, field: string, value: st
   await expect(page).toHaveURL((url) => url.pathname !== `${baraka}/edit`)
 }
 
-test('two phones that edit offline end with the same family @multi', async ({
-  page,
-  browser,
-  problems,
-}) => {
+test('two phones that edit offline end with the same family @multi', async ({ page, browser }) => {
   test.slow()
   await startFamily(page, 'Amina', 'Baraka')
   let wanjiru = await shareWith(page, browser, 'Wanjiru')
   const wanjiruProblems: string[] = []
   const watch = (phone: Page) => {
+    track(phone)
     phone.on('pageerror', (error) => wanjiruProblems.push(String(error)))
     phone.on('console', (message) => {
-      if (message.type() === 'error') wanjiruProblems.push(message.text())
+      if (
+        message.type() === 'error' &&
+        !cutOffByTest(phone, message.text(), message.location().url)
+      )
+        wanjiruProblems.push(message.text())
     })
   }
   watch(wanjiru)
@@ -58,8 +55,8 @@ test('two phones that edit offline end with the same family @multi', async ({
     { timeout: 30_000 },
   )
 
-  await page.context().setOffline(true)
-  await wanjiru.context().setOffline(true)
+  await offline(page.context(), true)
+  await offline(wanjiru.context(), true)
 
   await addPerson(page, 'Zawadi')
   await changeBaraka(page, baraka, 'Clan', 'Umoja')
@@ -79,8 +76,8 @@ test('two phones that edit offline end with the same family @multi', async ({
   await go(wanjiru, baraka)
   await expect(wanjiru.getByText('Born 1950')).toBeVisible()
 
-  await page.context().setOffline(false)
-  await wanjiru.context().setOffline(false)
+  await offline(page.context(), false)
+  await offline(wanjiru.context(), false)
 
   for (const [phone, other] of [
     [page, 'Wanjiru'],
@@ -100,6 +97,5 @@ test('two phones that edit offline end with the same family @multi', async ({
     await expect(phone.locator('.notice')).toHaveCount(0)
   }
 
-  problems.splice(0, problems.length, ...problems.filter((p) => !offline.test(p)))
-  expect(wanjiruProblems.filter((p) => !offline.test(p))).toEqual([])
+  expect(wanjiruProblems).toEqual([])
 })

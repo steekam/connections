@@ -2,7 +2,7 @@
 import axe from 'axe-core'
 import type { Locator, Page } from 'flashwright/test'
 import { go, openApp, sample, seedFamily } from './family-data'
-import { expect, test } from './fixtures'
+import { expect, offline, reload, test } from './fixtures'
 import {
   heading,
   makeAccount,
@@ -227,11 +227,11 @@ test('a relative can be added with no internet', async ({ page, context, problem
   // The form's script is fetched once here; installed apps hold it from the start (pwa.spec).
   await button(page, 'Add a child of Otieno').click()
   await save(page, 'Zawadi')
-  await context.setOffline(true)
+  await offline(context, true)
   await card(page, 'otieno').click()
   await button(page, 'Add a child of Otieno').click()
   await save(page, 'Baraka')
-  await context.setOffline(false)
+  await offline(context, false)
   // Sending in the background fails while offline, and the browser says so.
   problems.splice(
     0,
@@ -338,7 +338,7 @@ test('a member who may only look sees no way to add, nor a living relative’s d
   await viewer.evaluate(() =>
     localStorage.setItem('tawi.settings', JSON.stringify({ simpleMode: true })),
   )
-  await viewer.reload()
+  await reload(viewer)
   await viewer.getByLabel('Your password').fill(PASSWORD)
   await viewer.getByRole('button', { name: 'Open', exact: true }).click()
   await look()

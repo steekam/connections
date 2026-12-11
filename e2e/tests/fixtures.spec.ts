@@ -1,4 +1,4 @@
-import { expect, offline, test } from './fixtures'
+import { offline, test } from './fixtures'
 
 const report = (page: import('flashwright/test').Page, path: string) =>
   page.evaluate(

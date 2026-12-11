@@ -4,7 +4,7 @@
  */
 import type { Browser, Page } from 'flashwright/test'
 import { go, written } from './family-data'
-import { expect, test } from './fixtures'
+import { expect, navigate, reload, test } from './fixtures'
 import { addPerson, heading, phone, sees, startFamily } from './shared-family'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -90,7 +90,7 @@ const answer = async (browser: Browser, link: string, other: string) => {
   await type(relative, 'Anything else? (optional)', 'Grace lives in Nakuru now.')
 
   // A reload, as when the phone drops the tab, keeps what was typed.
-  await relative.reload()
+  await reload(relative)
   await expect(relative.getByRole('textbox', { name: 'Your name' })).toHaveValue('Mary')
   await expect(husband).toBeChecked()
   await expect(relative.getByRole('textbox', { name: 'Child 1' })).toHaveValue('Grace')
@@ -100,15 +100,15 @@ const answer = async (browser: Browser, link: string, other: string) => {
 
   // Another link opened in this tab gets its own form, and the first keeps its typing.
   const name = relative.getByRole('textbox', { name: 'Your name' })
-  await relative.goto(other)
+  await navigate(relative, other)
   await expect(name).toHaveValue('')
   await type(relative, 'Your name', 'Peter')
-  await relative.goto(link)
+  await navigate(relative, link)
   await expect(name).toHaveValue('Mary')
   await expect(relative.getByRole('textbox', { name: 'Child 1' })).toHaveValue('Grace')
-  await relative.goto(other)
+  await navigate(relative, other)
   await expect(name).toHaveValue('Peter')
-  await relative.goto(link)
+  await navigate(relative, link)
   await expect(name).toHaveValue('Mary')
   await button(relative, 'Next').click()
 
@@ -130,8 +130,8 @@ const answer = async (browser: Browser, link: string, other: string) => {
   })
 
   // Once sent, opening the link again in the same tab starts empty.
-  await relative.goto(link)
-  await relative.reload()
+  await navigate(relative, link)
+  await reload(relative)
   await expect(relative.getByRole('textbox', { name: 'Your name' })).toHaveValue('')
   await expect(relative.getByRole('radio', { name: 'Skip this' }).first()).toBeChecked()
 

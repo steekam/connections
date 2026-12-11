@@ -16,7 +16,7 @@ import {
 import { polygamousFamily } from '@tawi/domain/fixtures'
 import { createTreeDocs, encodeDoc } from '@tawi/sync'
 import type { Page } from 'flashwright/test'
-import { expect } from './fixtures'
+import { expect, navigate, reload } from './fixtures'
 
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 const newId = (): string =>
@@ -137,7 +137,7 @@ const unlockIfLocked = async (page: Page): Promise<void> => {
 
 /** Loads an address from scratch, as opening the app does, and unlocks it. */
 export const openApp = async (page: Page, path: string): Promise<void> => {
-  await page.goto(path)
+  await navigate(page, path)
   await unlockIfLocked(page)
 }
 
@@ -179,7 +179,7 @@ export const lock = async (page: Page): Promise<void> => {
 }
 
 export const reloadApp = async (page: Page): Promise<void> => {
-  await page.reload()
+  await reload(page)
   await unlockIfLocked(page)
 }
 

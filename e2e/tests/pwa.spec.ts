@@ -1,5 +1,5 @@
 import type { Page } from 'flashwright/test'
-import { expect, test } from './fixtures'
+import { expect, navigate, offline, reload, test } from './fixtures'
 
 test('the manifest makes Tawi installable', async ({ page, request }) => {
   await page.goto('/')
@@ -96,9 +96,9 @@ const startOffline = async (page: Page): Promise<void> => {
 test('the app opens without internet after the first visit', async ({ page, context }) => {
   test.slow()
   await startOffline(page)
-  await context.setOffline(true)
-  await page.reload()
+  await offline(context, true)
+  await reload(page)
   await expect(page.getByRole('heading', { level: 1, name: /^Know your people/ })).toBeVisible()
-  await page.goto('/sign-up')
+  await navigate(page, '/sign-up')
   await expect(page.getByRole('heading', { level: 1, name: 'Create your account' })).toBeVisible()
 })

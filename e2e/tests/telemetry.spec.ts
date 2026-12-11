@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { go } from './family-data'
-import { expect, test } from './fixtures'
+import { expect, navigate, test } from './fixtures'
 
 // The dev server colours its output.
 const ansi = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g')
@@ -52,7 +52,7 @@ test('feedback carries the recent activity only when the box is ticked', async (
 }) => {
   await context.setExtraHTTPHeaders({ 'cf-connecting-ip': randomBytes(8).toString('hex') })
   const send = async (tick: boolean) => {
-    await page.goto('/me')
+    await navigate(page, '/me')
     await page.getByRole('link', { name: 'Recent activity' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Recent activity' })).toBeVisible()
     await expect(page.getByRole('list', { name: 'Recent activity' })).toBeVisible()

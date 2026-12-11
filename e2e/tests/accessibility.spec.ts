@@ -1,7 +1,7 @@
 import axe from 'axe-core'
 import type { Page } from 'flashwright/test'
 import { chooseFromMenu, personPath, seedFamily, openApp, reloadApp } from './family-data'
-import { expect, test } from './fixtures'
+import { expect, navigate, test } from './fixtures'
 
 const ochieng = personPath('ochieng')
 const pages = [
@@ -115,7 +115,7 @@ for (const look of looks) {
   test(`no axe violations or small targets before signing in: ${look.name}`, async ({ page }) => {
     await use(page, { ...look.settings, reducedMotion: true })
     for (const path of ['/sign-up', '/sign-in', '/recover', '/recover/page']) {
-      await page.goto(path)
+      await navigate(page, path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       expect(await violations(page), path).toEqual([])
       expect(await smallTargets(page, look.target), path).toEqual([])

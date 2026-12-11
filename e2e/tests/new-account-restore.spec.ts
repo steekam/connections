@@ -1,7 +1,7 @@
 /** A backup restored under a new account, by someone who lost the old one. */
 import type { Page } from 'flashwright/test'
 import { go, written } from './family-data'
-import { expect, test } from './fixtures'
+import { expect, offline, test } from './fixtures'
 import {
   fakeCamera,
   heading,
@@ -93,18 +93,18 @@ test('after losing the account, a backup brings back the family and its faces @m
   await saveBackup(page)
   await written(page)
   await forgetPhotos(page)
-  await page.context().setOffline(true)
+  await offline(page.context(), true)
   await saveBackup(page)
   await expect(page.getByText('1 photo is not in this backup')).toBeVisible({ timeout: 30_000 })
-  await page.context().setOffline(false)
+  await offline(page.context(), false)
   await go(page, '/me')
   const file = await saveBackup(page)
   await expect(page.getByText('Your backup is in your downloads')).toBeVisible()
   await expect(page.getByText('not in this backup')).toHaveCount(0)
   // Going offline on purpose makes the browser report the requests that could not be sent.
-  const offline =
+  const disconnected =
     /ERR_INTERNET_DISCONNECTED|WebKit encountered an internal error|^Failed to load resource|access control checks|Transport ?[Ee]rror/
-  problems.splice(0, problems.length, ...problems.filter((p) => !offline.test(p)))
+  problems.splice(0, problems.length, ...problems.filter((p) => !disconnected.test(p)))
 
   const fresh = await phone(browser)
   await fresh.addInitScript(fakeCamera)
