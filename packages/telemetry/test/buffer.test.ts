@@ -1,10 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import {
-  bufferSink,
-  createRingBuffer,
-  memoryStorage,
-  type ActivityEntry,
-} from '../src/buffer'
+import { bufferSink, createRingBuffer, memoryStorage, type ActivityEntry } from '../src/buffer'
 import { createTelemetry } from '../src/core'
 
 const HOUR = 3_600_000
