@@ -87,7 +87,7 @@ test('wrangler applies every migration to an empty local D1', () => {
 test('every environment names its telemetry sinks, and none lists the third-party Sentry sink', () => {
   for (const env of [config, config.env.preview, config.env.production]) {
     const sinks = (env.vars?.TELEMETRY_SINKS ?? '').split(',')
-    expect(sinks.length).toBeGreaterThan(0)
+    expect(env.vars?.TELEMETRY_SINKS).toBeTruthy()
     expect(sinks).not.toContain('sentry')
     expect(sinks).not.toContain('beacon')
   }

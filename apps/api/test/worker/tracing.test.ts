@@ -93,7 +93,8 @@ describe('a 5xx writes a data point with the trace id', () => {
 
   test('a refused request (429) records the code', async () => {
     const app = appFor(await seedAccount(), { EVENTS: events as never })
-    for (let i = 0; i < 12; i++) {
+    // Over twice the limit of 10, because the requests can straddle two one-minute windows.
+    for (let i = 0; i < 21; i++) {
       await app.fetch(new Request(url('/api/sessions/password/params'), json({ login: 'x' })))
     }
     const limited = apiPoints().filter((p) => p.blobs![8] === '429')
