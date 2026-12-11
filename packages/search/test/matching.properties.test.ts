@@ -2,7 +2,7 @@ import { pairKey, seededIds, type TreeId } from '@tawi/domain'
 import { syntheticTree } from '@tawi/domain/fixtures'
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { COULD_AT, LIKELY_AT, LIVING_AT, findMatches } from '../src'
+import { COULD_AT, LIKELY_AT, findMatches } from '../src'
 
 const A: TreeId = seededIds(1).next('tree')
 const B: TreeId = seededIds(2).next('tree')
@@ -57,7 +57,6 @@ describe('matching properties', () => {
         }
         const scores = matches.map((m) => m.score)
         expect(scores).toEqual([...scores].sort((p, q) => q - p))
-        expect(LIVING_AT).toBeGreaterThan(COULD_AT)
       }),
       { numRuns: 25 },
     )

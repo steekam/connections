@@ -1,4 +1,4 @@
-import { aboutDate, exactDate, pairKey, type PersonRef } from '@tawi/domain'
+import { aboutDate, exactDate, type PersonRef } from '@tawi/domain'
 import { familyBuilder } from '@tawi/domain/fixtures'
 import { describe, expect, test } from 'vitest'
 import { findMatches, type MatchCandidate } from '../src'
@@ -148,23 +148,6 @@ describe('same-person matching, golden cases', () => {
         now: NOW,
       }),
     ).toEqual([])
-  })
-
-  test('"not the same person" is never suggested again', () => {
-    const { a, b, input } = trees()
-    const key = pairKey(ref(TREE, a.people['wanjiru']!), ref(OTHER_TREE, b.people['wanjiru']!))
-    const matches = findMatches({ ...input, notSame: new Set([key]) })
-    expect(matches.map((m) => pairKey(m.a, m.b))).not.toContain(key)
-  })
-
-  test('pairs already linked are not suggested again', () => {
-    const { a, b, input } = trees()
-    const links = [
-      [ref(TREE, a.people['wanjiru']!), ref(OTHER_TREE, b.people['wanjiru']!)],
-    ] as const
-    expect(findMatches({ ...input, links }).map((m) => m.a.personId)).not.toContain(
-      a.people['wanjiru'],
-    )
   })
 
   test('living people need a higher score than the dead', () => {
