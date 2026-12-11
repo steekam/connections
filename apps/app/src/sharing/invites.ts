@@ -39,6 +39,7 @@ import {
   deviceRecord,
   family,
   familyVault,
+  moveToNewTreeId,
   saved,
   updateDevice,
 } from '../state/family'
@@ -98,18 +99,27 @@ const upload = async (): Promise<void> => {
     await saveMembership(db, vault, treeId, stored)
   }
   const { main, details } = stored.keys
-  await api((c) =>
-    c.trees.create({
-      payload: {
-        id: apiTree(treeId),
-        logEntry: stored.entries[0]!,
-        keyWraps: accountWraps(me.accountId, [
-          { scope: 'main', wrappedKey: main },
-          { scope: 'details', wrappedKey: details! },
-        ]),
-      },
-    }),
-  )
+  try {
+    await api((c) =>
+      c.trees.create({
+        payload: {
+          id: apiTree(treeId),
+          logEntry: stored.entries[0]!,
+          keyWraps: accountWraps(me.accountId, [
+            { scope: 'main', wrappedKey: main },
+            { scope: 'details', wrappedKey: details! },
+          ]),
+        },
+      }),
+    )
+  } catch (error) {
+    if (refusal(error) !== 'Conflict') throw error
+    // Another account holds this id. One of this account's own families must not be copied.
+    const mine = await api((c) => c.trees.list())
+    if (mine.some((tree) => tree.id === apiTree(treeId))) throw error
+    await moveToNewTreeId()
+    return upload()
+  }
   // The engine queues the whole tree as it opens (`queueWholeTree`).
   updateDevice({ shared: true, firstSend: true })
   await saved()

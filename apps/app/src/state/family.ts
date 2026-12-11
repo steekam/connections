@@ -125,20 +125,19 @@ const wholeTree = (docs: TreeDocs): DocUpdate[] =>
 
 const open = (opened: TreeDocs): void => {
   docs = opened
-  const treeId = device.treeId!
   if (!shared) onLocalUpdate(opened, (name, update) => unsaved.push({ name, update }))
   session = createTreeSession(
     opened,
     () => {
       publish()
-      if (!shared) saveTree(treeId)
+      if (!shared) saveTree(device.treeId!)
     },
     () => tombstone(device.accountId, new Date().toISOString()),
   )
   if (channel) {
     channel.onmessage = async () => {
       if (shared) return
-      await repo.mergeStored(treeId, opened)
+      await repo.mergeStored(device.treeId!, opened)
       if (session?.reload()) publish()
     }
   }
@@ -293,6 +292,20 @@ export const importTree = async (
   }
   open(opened)
   setRecord(device)
+  void keepOnServer()
+}
+
+/**
+ * Files this phone's family, not yet on the server, under a new id. A backup restored under a new
+ * account carries an id the server already holds for the old one.
+ */
+export const moveToNewTreeId = async (): Promise<void> => {
+  await saving
+  const treeId = newId('tree')
+  unsaved = wholeTree(docs!)
+  saveTree(treeId)
+  saveDevice({ treeId })
+  await saving
 }
 
 export const stamp = () => ({ createdBy: device.accountId, createdAt: new Date().toISOString() })
