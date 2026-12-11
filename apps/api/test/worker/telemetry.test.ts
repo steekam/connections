@@ -2,7 +2,7 @@ import { env, exports } from 'cloudflare:workers'
 import { beforeEach, expect, test } from 'vitest'
 import { makeApp } from '../../src/app'
 import type { Env } from '../../src/env'
-import { json, url } from './helpers'
+import { inFreshMinute, json, url } from './helpers'
 
 let points: AnalyticsEngineDataPoint[] = []
 beforeEach(async () => {
@@ -327,6 +327,7 @@ test('feedback refuses unknown fields', async () => {
 })
 
 test('FEEDBACK_LIMIT allows 5 messages a minute per client', async () => {
+  await inFreshMinute()
   const send = (ip: string) =>
     exports.default.fetch(url('/api/feedback'), json(feedback, { 'cf-connecting-ip': ip }))
   const statuses: number[] = []

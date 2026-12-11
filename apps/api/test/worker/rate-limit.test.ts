@@ -1,9 +1,10 @@
 import { env, exports } from 'cloudflare:workers'
 import { expect, test } from 'vitest'
 import { makeApp } from '../../src/app'
-import { url } from './helpers'
+import { inFreshMinute, url } from './helpers'
 
 test('AUTH_LIMIT allows 10 sign-in attempts a minute per client, then answers 429', async () => {
+  await inFreshMinute()
   const attempt = () =>
     exports.default.fetch(url('/api/sessions/passkey/options'), {
       method: 'POST',

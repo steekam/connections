@@ -1,7 +1,7 @@
 import { masterKeyRotationMessage, signingMessage } from '@tawi/crypto/wire'
 import { env } from 'cloudflare:workers'
 import { expect, test } from 'vitest'
-import { b64url, newId } from './helpers'
+import { b64url, inFreshMinute, newId } from './helpers'
 import {
   browser,
   certificate,
@@ -161,6 +161,7 @@ test('nobody can register another account’s device or key', async () => {
 })
 
 test('guessing a password locks the login, whether or not it exists', async () => {
+  await inFreshMinute()
   const { login, password } = await signUp()
   for (const target of [login, 'nobody@example.org']) {
     const statuses: number[] = []

@@ -92,3 +92,9 @@ export const b64url = (bytes: Uint8Array): string =>
     .replaceAll('=', '')
 
 export const url = (path: string) => `https://app.test${path}`
+
+/** The rate limits count in fixed one-minute windows: start a count early in one, never across two. */
+export const inFreshMinute = async (): Promise<void> => {
+  const left = 60_000 - (Date.now() % 60_000)
+  if (left < 5_000) await new Promise<void>((resolve) => setTimeout(resolve, left + 100))
+}

@@ -534,22 +534,30 @@ describe('expiry', () => {
 })
 
 describe('guessing is throttled', () => {
+  /** Tries can straddle two one-minute windows, so the limit bites at try 11 to 20. */
+  const expectRefusedAfterTen = (statuses: number[]) => {
+    const first = statuses.indexOf(429)
+    expect(first).toBeGreaterThanOrEqual(10)
+    expect(statuses.slice(0, first).every((status) => status === 404)).toBe(true)
+    expect(statuses.slice(first).every((status) => status === 429)).toBe(true)
+  }
+
   test('one link’s token is refused after 10 tries a minute, from however many addresses', async () => {
     const token = new Uint8Array(32).fill(0x66)
     const statuses: number[] = []
-    for (let host = 1; host <= 11; host++) {
+    for (let host = 1; host <= 21; host++) {
       statuses.push((await submitFrom(`198.51.100.${host}`, token)).status)
     }
-    expect(statuses).toEqual([404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 429])
-    expect((await submitFrom('198.51.100.12', new Uint8Array(32).fill(0x77))).status).toBe(404)
+    expectRefusedAfterTen(statuses)
+    expect((await submitFrom('198.51.100.99', new Uint8Array(32).fill(0x77))).status).toBe(404)
   })
 
   test('one address is refused after 10 tries a minute, whatever tokens it guesses', async () => {
     const statuses: number[] = []
-    for (let guess = 0x81; guess <= 0x8b; guess++) {
+    for (let guess = 0x81; guess < 0x81 + 21; guess++) {
       statuses.push((await submitFrom('203.0.113.9', new Uint8Array(32).fill(guess))).status)
     }
-    expect(statuses).toEqual([404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 429])
+    expectRefusedAfterTen(statuses)
   })
 })
 
