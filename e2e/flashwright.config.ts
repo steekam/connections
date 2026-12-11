@@ -40,7 +40,7 @@ export default defineConfig({
   // that a quiet page will never change.
   use: {
     failFastWhenIdle: false,
-    trace: 'retain-on-failure',
+    trace: { mode: 'retain-on-failure', screenshots: false },
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
   },
