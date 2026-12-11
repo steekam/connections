@@ -38,7 +38,14 @@ export default defineConfig({
   timeout: 60_000,
   // Password stretching and WASM loading are work Flashwright cannot see, so it must not decide
   // that a quiet page will never change.
-  use: { failFastWhenIdle: false },
+  use: {
+    failFastWhenIdle: false,
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    video: 'retain-on-failure',
+  },
+  // `verify` passes its own --reporter, which replaces these.
+  reporter: [['line'], ['json', { outputFile: 'test-results/timings.json' }]],
   projects: [
     {
       name: 'chromium',
