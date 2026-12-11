@@ -1,7 +1,7 @@
 ---
 title: Ways back in
 summary: See how you can get back into your family if you lose your phone, and what to do next.
-order: 12
+order: 13
 ---
 
 Tawi keeps your family private, so nobody, not even us, can reset your access. Instead you keep your own ways back in. **Me**, then **Ways back in** shows them and the one thing worth doing next.

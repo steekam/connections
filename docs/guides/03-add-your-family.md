@@ -82,6 +82,6 @@ To close the buttons, tap an empty part of the tree. To see more of the family, 
 - On a phone, the tree may open with the right-hand house cut off. Tap the **−** button once or twice to fit it all.
 - Printing the family on paper is not built yet.
 
-Next: [Find a relative](04-find-a-relative.md)
+Next: [Add a photo of someone](04-add-a-photo.md)
 
 Back to [the index](README.md)

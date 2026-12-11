@@ -1,4 +1,4 @@
-# 4. Find a relative
+# 5. Find a relative
 
 Type part of a name and open the person.
 
@@ -48,6 +48,6 @@ If the person is not there, tap **Add someone** and follow the guide "Add your f
 
 - Search looks inside the one family on your phone. It does not yet look across other families that were shared with you.
 
-Next: [How are we related, and the couple check](05-how-are-we-related.md)
+Next: [How are we related, and the couple check](06-how-are-we-related.md)
 
 Back to [the index](README.md)

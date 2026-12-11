@@ -6,10 +6,12 @@ import { inlineHtml, loadGuides, parseGuide } from '../src/lib/guides'
 const guides = loadGuides(fileURLToPath(new URL('../src/guides', import.meta.url)))
 const publicDir = fileURLToPath(new URL('../public/help/', import.meta.url))
 
-test('there are thirteen guides in order', () => {
-  expect(guides).toHaveLength(13)
-  expect(guides.map((guide) => guide.order)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13])
-  expect(new Set(guides.map((guide) => guide.slug)).size).toBe(13)
+test('there are fourteen guides in order', () => {
+  expect(guides).toHaveLength(14)
+  expect(guides.map((guide) => guide.order)).toEqual([
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
+  ])
+  expect(new Set(guides.map((guide) => guide.slug)).size).toBe(14)
 })
 
 test.each(guides.map((guide) => [guide.slug, guide] as const))(

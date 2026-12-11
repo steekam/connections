@@ -1,7 +1,7 @@
 ---
 title: Invite a relative and let them in
 summary: Share your family with a relative. The first person you invite must be a second keeper.
-order: 6
+order: 7
 ---
 
 You choose who can see your family. A relative opens it on their own phone, with their own account. Two people must be able to look after a shared family, so that it is never stuck if one phone is lost. That is why **the first person you invite must be a second keeper**, usually a brother, sister or grown child you trust with everything.

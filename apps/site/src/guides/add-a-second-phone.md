@@ -1,7 +1,7 @@
 ---
 title: Add a second phone
 summary: Use your family on a new phone, by pointing the old phone's camera at the new phone.
-order: 7
+order: 8
 ---
 
 If you get a new phone, or want your family on two phones, the old phone can pass it on. You need both phones, and the old phone must be unlocked. A phone camera is needed to scan.

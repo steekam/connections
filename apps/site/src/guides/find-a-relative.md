@@ -1,7 +1,7 @@
 ---
 title: Find a relative
 summary: Type part of a name and open the person.
-order: 4
+order: 5
 ---
 
 When your family is large, searching is faster than scrolling. Search works on this phone, with the family you have added.

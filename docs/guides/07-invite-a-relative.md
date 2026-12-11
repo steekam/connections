@@ -1,4 +1,4 @@
-# 6. Invite a relative and let them in
+# 7. Invite a relative and let them in
 
 Share your family with a relative. The first person you invite must be a second keeper.
 
@@ -88,6 +88,6 @@ If the phone that sent the invite is not at hand, any other keeper can let the r
 
 - Nothing tells you on your phone's lock screen or by email that someone is waiting. Open Tawi to see it.
 
-Next: [Add a second phone](07-add-a-second-phone.md)
+Next: [Add a second phone](08-add-a-second-phone.md)
 
 Back to [the index](README.md)

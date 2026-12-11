@@ -1,7 +1,7 @@
 ---
 title: Get back in with your recovery page
 summary: Lost or changed your phone and cannot open Tawi? The recovery page opens your family again.
-order: 9
+order: 10
 ---
 
 If you lose your phone, sign in on a new one and your family comes back. If you also forgot your password, your recovery page is the way back in. We cannot reset your password, because we never see your family. If you have a second phone, the guide "Add a second phone" is easier. This guide is for when you have only the page. If you are still on your own phone but it will not unlock, tap **I cannot get in** on the lock screen: your family stays on the phone while you get back in.

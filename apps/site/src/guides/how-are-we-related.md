@@ -1,7 +1,7 @@
 ---
 title: How are we related, and the couple check
 summary: Choose two people and Tawi names the relationship. The couple check is for two people thinking of marrying.
-order: 5
+order: 6
 ---
 
 Tawi reads your family record and tells you how two people are related, and through whom. **This is a family record, not a DNA test and not medical advice.** It only knows what has been written into the tree, so older links may be missing. It does not decide anything for you.

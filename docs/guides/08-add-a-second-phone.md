@@ -1,4 +1,4 @@
-# 7. Add a second phone
+# 8. Add a second phone
 
 Use your family on a new phone, by pointing the old phone's camera at the new phone.
 
@@ -51,6 +51,6 @@ Both phones show a set of numbers. If they are the same, confirm on the new phon
 - We have not yet scanned a square on a real pair of phones. Please tell us how it went.
 - You can also skip the old phone: sign in on the new one with your passkey, your password or your recovery page, and your family comes back from our servers.
 
-Next: [Save and restore a backup](08-save-and-restore-a-backup.md)
+Next: [Save and restore a backup](09-save-and-restore-a-backup.md)
 
 Back to [the index](README.md)

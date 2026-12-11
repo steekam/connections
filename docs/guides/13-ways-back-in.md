@@ -1,4 +1,4 @@
-# 12. Ways back in
+# 13. Ways back in
 
 See how you can get back into your family if you lose your phone, and what to do next.
 
@@ -38,6 +38,6 @@ If a button is at the bottom of the page, tap it. It is the most useful step you
 - Adding a second phone is in **Me**, **Add a new phone**. It needs the first phone.
 - We have not yet completed this on a real phone. Tell us if something is different.
 
-Next: [Ask a relative about their side of the family](13-ask-a-relative.md)
+Next: [Ask a relative about their side of the family](14-ask-a-relative.md)
 
 Back to [the index](README.md)

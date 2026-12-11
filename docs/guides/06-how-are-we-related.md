@@ -1,4 +1,4 @@
-# 5. How are we related, and the couple check
+# 6. How are we related, and the couple check
 
 Choose two people and Tawi names the relationship. The couple check is for two people thinking of marrying.
 
@@ -60,6 +60,6 @@ Tap **Change** to choose each person, then read the answer.
 - When families are linked as the same person (see **Link the same person across families**), the finder follows the link and says so. A link only one family has confirmed is named under the question.
 - An answer of "not related" only means the record shows no link. It does not mean there is none.
 
-Next: [Invite a relative and let them in](06-invite-a-relative.md)
+Next: [Invite a relative and let them in](07-invite-a-relative.md)
 
 Back to [the index](README.md)

@@ -1,4 +1,4 @@
-# 9. Get back in with your recovery page
+# 10. Get back in with your recovery page
 
 Lost or changed your phone and cannot open Tawi? The recovery page opens your family again.
 
@@ -52,6 +52,6 @@ Choose how this phone is locked, such as a new password, and finish.
 - We have not yet completed a recovery on a real phone. This guide describes the screens we have seen. Tell us if something is different.
 - If you lose your passkey, your password and this page, nobody can open your family. Not even us. That is the price of keeping it private.
 
-Next: [Send us feedback](10-send-feedback.md)
+Next: [Send us feedback](11-send-feedback.md)
 
 Back to [the index](README.md)
