@@ -104,7 +104,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
+      # The end-to-end tests cover features a release still hides. Releases build on their own.
       - run: mise run build
+        env:
+          TAWI_PHOTOS: '1'
       - name: Build the landing site
         if: needs.plan.outputs.site == 'true'
         run: mise run build:site

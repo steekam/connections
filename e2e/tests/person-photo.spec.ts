@@ -1,0 +1,127 @@
+/** A photo of a person, added on one phone and seen on another, with and without internet. */
+import type { Page } from 'flashwright/test'
+import { go, written } from './family-data'
+import { expect, test } from './fixtures'
+import { heading, PASSWORD, sees, shareWith, startFamily } from './shared-family'
+
+// Going offline on purpose makes the browser report the requests that could not be sent.
+const offline =
+  /ERR_INTERNET_DISCONNECTED|WebKit encountered an internal error|^Failed to load resource|access control checks|TransportError|Transport error/
+
+const NOTE = 'taken-at-our-house'
+
+/** A wide JPEG from "the camera", with an EXIF block that says more than the family should. */
+const cameraPicture = async (page: Page): Promise<Buffer> => {
+  const jpeg = Buffer.from(
+    await page.evaluate(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 1200
+      canvas.height = 900
+      const context = canvas.getContext('2d')!
+      context.fillStyle = '#2a6'
+      context.fillRect(0, 0, 1200, 900)
+      return canvas.toDataURL('image/jpeg').split(',')[1]!
+    }),
+    'base64',
+  )
+  const body = Buffer.from(`Exif\0\0${NOTE}`)
+  const exif = Buffer.concat([Buffer.from([0xff, 0xe1, 0, body.length + 2]), body])
+  return Buffer.concat([jpeg.subarray(0, 2), exif, jpeg.subarray(2)])
+}
+
+const openMama = async (page: Page) => {
+  await sees(page, 'Mama')
+  await page.getByRole('link', { name: /Mama/ }).first().click()
+  await heading(page, 'Mama')
+  return new URL(page.url()).pathname
+}
+
+const seesPhoto = async (page: Page) => {
+  const photo = page.getByRole('img', { name: 'Photo of Mama' })
+  await expect(photo).toBeVisible({ timeout: 30_000 })
+  await expect(photo).toHaveJSProperty('naturalWidth', 640)
+  await expect(photo).toHaveJSProperty('naturalHeight', 640)
+}
+
+test('a photo added on one phone is seen on another, even offline @multi', async ({
+  page,
+  browser,
+  problems,
+}) => {
+  test.slow()
+  await startFamily(page, 'Wanjiru', 'Mama')
+  let kamau = await shareWith(page, browser, 'Kamau')
+  const kamauProblems: string[] = []
+  const watch = (phone: Page) => {
+    phone.on('pageerror', (error) => kamauProblems.push(String(error)))
+    phone.on('console', (message) => {
+      if (message.type() === 'error') kamauProblems.push(message.text())
+    })
+  }
+  watch(kamau)
+  await heading(kamau, /Wanjiru/)
+
+  const mama = await openMama(page)
+  const picture = await cameraPicture(page)
+  await page.getByRole('button', { name: 'Add a photo' }).click()
+  await expect(page.getByRole('button', { name: 'Take a photo' })).toBeVisible()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Choose a photo' }).click()
+  // With no internet at first, the photo stays on screen to be sent again.
+  await page.context().setOffline(true)
+  await (await chooser).setFiles({ name: 'mama.jpg', mimeType: 'image/jpeg', buffer: picture })
+  await expect(page.getByRole('img', { name: 'The photo you chose' })).toBeVisible()
+  await expect(page.getByText('Everyone in this family will see this photo.')).toBeVisible()
+  const again = page.getByRole('button', { name: 'Try again' })
+  await expect(again).toBeVisible({ timeout: 30_000 })
+  await page.context().setOffline(false)
+  await again.click()
+  await seesPhoto(page)
+
+  // Keeps every picture the brother's phone shows, to look inside the file that was uploaded.
+  await kamau.evaluate(() => {
+    const shown: Blob[] = []
+    const create = URL.createObjectURL.bind(URL)
+    URL.createObjectURL = (blob) => {
+      shown.push(blob as Blob)
+      return create(blob)
+    }
+    Object.assign(window, { shown })
+  })
+  expect(await openMama(kamau)).toBe(mama)
+  await seesPhoto(kamau)
+  const received = Buffer.from(
+    await kamau.evaluate(async () => {
+      const { shown } = window as unknown as { shown: Blob[] }
+      return Array.from(new Uint8Array(await shown.at(-1)!.arrayBuffer()))
+    }),
+  )
+  expect(received.subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]))
+  expect(received.includes('Exif')).toBe(false)
+  expect(received.includes(NOTE)).toBe(false)
+  expect(received.length).toBeLessThanOrEqual(120_000)
+
+  await kamau.waitForFunction(
+    async () => {
+      await navigator.serviceWorker.ready
+      return navigator.serviceWorker.controller
+    },
+    null,
+    { timeout: 30_000 },
+  )
+  await written(kamau)
+  const context = kamau.context()
+  await context.setOffline(true)
+  await kamau.close()
+  kamau = await context.newPage()
+  watch(kamau)
+  await kamau.goto('/')
+  await kamau.getByLabel('Your password').fill(PASSWORD)
+  await kamau.getByRole('button', { name: 'Open', exact: true }).click()
+  await heading(kamau, /Wanjiru/)
+  await go(kamau, mama)
+  await seesPhoto(kamau)
+
+  problems.splice(0, problems.length, ...problems.filter((p) => !offline.test(p)))
+  expect(kamauProblems.filter((p) => !offline.test(p))).toEqual([])
+})

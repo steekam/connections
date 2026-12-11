@@ -7,7 +7,7 @@ import {
   type PersonId,
 } from '@tawi/domain'
 import { createMemo, Errored, For, lazy, Loading, onSettled, Show } from 'solid-js'
-import { ASK_THEIR_SIDE } from '../config'
+import { ASK_THEIR_SIDE, PHOTOS } from '../config'
 import { tieToMe } from '../finder/client'
 import { momentLine } from '../data/format'
 import { openIssues, peopleInIssue, relativeGroups } from '../data/relatives'
@@ -25,6 +25,7 @@ import { ReviewCard } from './review-card'
 
 const OtherFamilies = lazy(() => import('./cross/person-links'))
 const AskTheirSide = lazy(() => import('./sharing/ask-their-side'))
+const PersonPhoto = lazy(() => import('./photo/person-photo'))
 
 const facts = (family: Family, id: PersonId): string[] => {
   const person = family.state.persons[id]!
@@ -107,6 +108,13 @@ const PersonScreen = (props: { id: PersonId; family: Family }) => {
         </Show>
       }
     >
+      <Show when={PHOTOS}>
+        <Errored fallback={() => null}>
+          <Loading>
+            <PersonPhoto id={props.id} family={props.family} />
+          </Loading>
+        </Errored>
+      </Show>
       <ul class="facts">
         <For each={facts(props.family, props.id)} fallback={<li>No dates or places yet.</li>}>
           {(fact) => <li>{fact}</li>}

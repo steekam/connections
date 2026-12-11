@@ -144,6 +144,8 @@ if (affected) {
 }
 
 // ---- build, only when the sources changed since dist was built
+// The end-to-end tests cover features a release still hides.
+process.env.TAWI_PHOTOS = '1'
 if (isStale('app')) {
   await gate('build', 'mise', ['run', 'build'])
 } else {

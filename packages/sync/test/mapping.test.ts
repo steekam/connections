@@ -1,6 +1,7 @@
 import {
   addParentLink,
   addPerson,
+  addPortrait,
   editPerson,
   editUnion,
   emptyTree,
@@ -264,6 +265,32 @@ describe('two devices', () => {
     }
     const merged = concurrently(add('Left'), add('Right'))
     expect(Object.keys(merged.persons)).toHaveLength(Object.keys(base.persons).length + 2)
+  })
+})
+
+describe('someone who may only look', () => {
+  test('gets the photo of a living relative', () => {
+    const family = handBuiltFamilies.polygamous()
+    const living = { ...person(family, 'akoth'), lifeStatus: 'living' as const }
+    const asset = {
+      id: ids.next('media'),
+      blobId: ids.next('media'),
+      blobKey: new Uint8Array([1]),
+      blobHash: new Uint8Array([2]),
+      mime: 'image/jpeg',
+      byteLength: 1,
+      people: { [living.id]: {} },
+    }
+    const state = unwrap(
+      addPortrait(
+        { ...family.state, persons: { ...family.state.persons, [living.id]: living } },
+        living.id,
+        asset,
+      ),
+    )
+    const seen = readTree({ main: createTreeDocs(state).main }).state
+    expect(seen.persons[living.id]!.mediaRefs[asset.id]!.role).toBe('portrait')
+    expect(seen.media[asset.id]).toEqual(asset)
   })
 })
 

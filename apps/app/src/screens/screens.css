@@ -915,3 +915,43 @@
   font-weight: 700;
   overflow-wrap: anywhere;
 }
+
+/* A person's photo, and the initials that stand where there is none. */
+.person-photo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.photo {
+  width: min(100%, 20rem);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: var(--radius-lg);
+}
+
+.photo-initials {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 6rem;
+  height: 6rem;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-sunk);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+}
+
+.photo-add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

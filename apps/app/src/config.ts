@@ -14,3 +14,11 @@ declare const __ASK_THEIR_SIDE__: boolean | undefined
  * `TAWI_ASK_THEIR_SIDE=0 vite build` turns it off.
  */
 export const ASK_THEIR_SIDE = typeof __ASK_THEIR_SIDE__ !== 'boolean' || __ASK_THEIR_SIDE__
+
+declare const __PHOTOS__: boolean | undefined
+
+/**
+ * A photo of each person (issue #29): off until all of it is built. `TAWI_PHOTOS=1 vite build`
+ * turns it on, as the end-to-end build does.
+ */
+export const PHOTOS = typeof __PHOTOS__ === 'boolean' && __PHOTOS__

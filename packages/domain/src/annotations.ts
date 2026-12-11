@@ -7,7 +7,7 @@ import type { CommandResult } from './commands'
 import { editPerson } from './commands'
 import { isValidFuzzyDate } from './dates'
 import type { MediaId, NoteId, PersonId, PlaceId, SourceId } from './ids'
-import type { Citation, MediaRef, Note, Place, Source, TreeState } from './records'
+import type { Citation, MediaAsset, MediaRef, Note, Place, Source, TreeState } from './records'
 import type { RuleViolation } from './rules'
 import { isActivePerson, valuesOf } from './tree'
 
@@ -149,9 +149,18 @@ export const removeSource = (state: TreeState, id: SourceId): CommandResult => {
     : Result.succeed({ ...state, sources: omit(state.sources, id) })
 }
 
-/** Records that a person points at a photo or document. Uploading the bytes comes later. */
+/** Records that a person points at a photo or document. */
 export const addMediaRef = (state: TreeState, id: PersonId, ref: MediaRef): CommandResult =>
   editPerson(state, id, { mediaRefs: { [ref.mediaId]: ref } })
+
+/** A person's photo: the record of the uploaded files, and the person's link to it. */
+export const addPortrait = (state: TreeState, id: PersonId, asset: MediaAsset): CommandResult =>
+  state.media[asset.id]
+    ? refuse({ code: 'duplicate-id', recordId: asset.id })
+    : addMediaRef({ ...state, media: { ...state.media, [asset.id]: asset } }, id, {
+        mediaId: asset.id,
+        role: 'portrait',
+      })
 
 export const removeMediaRef = (state: TreeState, id: PersonId, mediaId: MediaId): CommandResult =>
   state.persons[id]?.mediaRefs[mediaId]

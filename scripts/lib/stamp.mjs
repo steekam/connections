@@ -46,6 +46,8 @@ export const sourceStamp = (target) => {
     .filter((file) => file && !isUnbuilt(file) && existsSync(file))
     .toSorted()
   const hash = createHash('sha256')
+  // A build with a feature switched on is not the build a release wants, though the files match.
+  if (target === 'app' && process.env.TAWI_PHOTOS === '1') hash.update('TAWI_PHOTOS\0')
   for (const file of listed) hash.update(`${file}\0`).update(readFileSync(file)).update('\0')
   return hash.digest('hex').slice(0, 16)
 }
