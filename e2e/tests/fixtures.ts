@@ -1,5 +1,84 @@
 import { randomBytes } from 'node:crypto'
 import { expect, test as base } from 'flashwright/test'
+import type { BrowserContext, Page, Request } from 'flashwright/test'
+
+const SETTLE_MS = 5_000
+
+interface Tracker {
+  inFlight: Set<Request>
+  cutOff: Map<string, number>
+}
+
+const trackers = new WeakMap<Page, Tracker>()
+const offlineContexts = new WeakSet<BrowserContext>()
+
+const isApi = (url: string) => new URL(url).pathname.startsWith('/api/')
+
+/** Follows the page's /api requests, so a test can tell which ones it cut off itself. */
+export const track = (page: Page): Tracker => {
+  const known = trackers.get(page)
+  if (known) return known
+  const tracker: Tracker = { inFlight: new Set(), cutOff: new Map() }
+  trackers.set(page, tracker)
+  page.on('request', (request) => {
+    if (isApi(request.url())) tracker.inFlight.add(request)
+  })
+  page.on('requestfinished', (request) => tracker.inFlight.delete(request))
+  page.on('requestfailed', (request) => {
+    if (tracker.inFlight.delete(request) && offlineContexts.has(page.context())) {
+      tracker.cutOff.set(request.url(), Date.now())
+    }
+  })
+  return tracker
+}
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Waits for the page's /api requests to finish, then notes any that are still going as cut off. */
+const settle = async (pages: Page[]) => {
+  const tracked = pages.map(track)
+  const deadline = Date.now() + SETTLE_MS
+  while (tracked.some((t) => t.inFlight.size > 0) && Date.now() < deadline) await pause(50)
+  for (const tracker of tracked) {
+    for (const request of tracker.inFlight) tracker.cutOff.set(request.url(), Date.now())
+  }
+}
+
+/** Reloads once the page's /api requests are done, so none is cut off by the reload. */
+export const reload = async (page: Page) => {
+  await settle([page])
+  await page.reload()
+}
+
+/** Goes to an address once the page's /api requests are done, so none is cut off by leaving. */
+export const navigate = async (page: Page, url: string) => {
+  await settle([page])
+  await page.goto(url)
+}
+
+/** Switches the whole context offline or back once its pages' /api requests are done. */
+export const offline = async (context: BrowserContext, on: boolean) => {
+  await settle(context.pages())
+  if (on) offlineContexts.add(context)
+  else offlineContexts.delete(context)
+  await context.setOffline(on)
+}
+
+const CUT_OFF_REPORT =
+  /access control checks|WebKit encountered an internal error|net::ERR_(INTERNET_DISCONNECTED|ABORTED)/
+
+/**
+ * Whether a message is only the browser reporting a request the test itself cut off (reload,
+ * navigation or going offline), a few seconds ago. Linux WebKit logs those as errors.
+ */
+export const cutOffByTest = (page: Page, text: string, from = ''): boolean => {
+  if (!CUT_OFF_REPORT.test(text)) return false
+  const now = Date.now()
+  for (const [url, at] of track(page).cutOff) {
+    if (now - at <= SETTLE_MS && (text.includes(url) || from === url)) return true
+  }
+  return false
+}
 
 /**
  * Every test fails if the page throws, logs an error, breaks the Content Security Policy or
@@ -22,12 +101,15 @@ export const test = base.extend<{ problems: string[]; address: void }>({
       // as an error message or as a page error.
       const expected = (text: string) =>
         /\/api\/(accounts\/me|trees\b).*access control checks/.test(text)
+      track(page)
       page.on('pageerror', (error) => {
-        if (!expected(String(error))) problems.push(String(error))
+        if (!expected(String(error)) && !cutOffByTest(page, String(error)))
+          problems.push(String(error))
       })
       page.on('console', (message) => {
         if (message.type() !== 'error' || expected(message.text())) return
         const { url } = message.location()
+        if (cutOffByTest(page, message.text(), url)) return
         // Reports are limited by address, and WebKit can send them without the test's own one.
         if (url.endsWith('/api/telemetry') && message.text().includes('429')) return
         problems.push(`${message.text()} ${url}`)

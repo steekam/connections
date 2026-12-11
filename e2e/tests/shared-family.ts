@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto'
 import type { Browser, Page } from 'flashwright/test'
 import { go, lock } from './family-data'
-import { expect, test } from './fixtures'
+import { expect, test, track } from './fixtures'
 
 export const PASSWORD = 'mango tree by the river'
 
@@ -16,7 +16,9 @@ export const phone = async (browser: Browser) => {
     extraHTTPHeaders: { 'cf-connecting-ip': randomBytes(8).toString('hex') },
   })
   context.setDefaultTimeout(30_000)
-  return context.newPage()
+  const page = await context.newPage()
+  track(page)
+  return page
 }
 
 export const heading = (page: Page, name: string | RegExp) =>
