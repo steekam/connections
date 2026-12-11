@@ -15,7 +15,8 @@ test('a message is sent with the details shown to the person', async ({ page, co
   await expect(page.locator('.sent-details')).toContainText('Screen you were on/me')
 
   await page.getByRole('button', { name: 'Send' }).click()
-  await expect(page.getByText('Write a few words first.')).toBeVisible()
+  // The same words are also announced to screen readers.
+  await expect(page.getByText('Write a few words first.').first()).toBeVisible()
 
   await page.getByLabel('Tell us in your own words').fill('The writing is too small for me.')
   const posted = page.waitForRequest('**/api/feedback')

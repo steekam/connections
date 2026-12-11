@@ -134,6 +134,13 @@ test('a photo added on one phone is seen on another, even offline @multi', async
   const again = page.getByRole('button', { name: 'Try again' })
   await expect(again).toBeVisible({ timeout: 30_000 })
   await page.context().setOffline(false)
+  // WebKit can take a moment to let requests through again.
+  const reaches = () =>
+    fetch('/api/health').then(
+      (r) => r.ok,
+      () => false,
+    )
+  await expect.poll(() => page.evaluate(reaches)).toBe(true)
   await again.click()
   await seesPhoto(page)
   await expect.poll(() => stored.length).toBe(2)

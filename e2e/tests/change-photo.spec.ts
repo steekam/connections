@@ -16,6 +16,14 @@ const picture = async (page: Page, colour: string): Promise<Buffer> =>
     'base64',
   )
 
+// `page.route` does not see requests that go through the service worker.
+// A browser with none, to the app. (`serviceWorkers: 'block'` makes registering one throw.)
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => {
+    delete (Navigator.prototype as { serviceWorker?: unknown }).serviceWorker
+  }),
+)
+
 const choose = async (page: Page, colour: string) => {
   const buffer = await picture(page, colour)
   const chooser = page.waitForEvent('filechooser')
@@ -169,4 +177,6 @@ test('a phone tells the server which photo files are unused, rescues one in use,
   await expect.poll(() => uploads.length, { timeout: 30_000 }).toBe(2)
   await openMama(page)
   await seesColour(page, 0)
+  // The phone may still be asking for the list as the test ends.
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
