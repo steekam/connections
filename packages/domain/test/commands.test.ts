@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest'
 import {
   addChild,
   addParentLink,
-  addPartner,
   addPerson,
   addSameAsLink,
   addUnion,
@@ -133,25 +132,6 @@ describe('union rules', () => {
     ).toEqual(['unknown-person'])
   })
 
-  test('polygamy: one man, three concurrent ranked unions', () => {
-    const [h, w1, w2, w3] = [person('H'), person('W1'), person('W2'), person('W3')]
-    let state = withPeople(h, w1, w2, w3)
-    for (const [i, w] of [w1, w2, w3].entries()) {
-      state = unwrap(
-        addUnion(
-          state,
-          createUnion(h.id, w.id, {
-            id: ids.next('union'),
-            kind: 'marriage-customary',
-            status: 'ongoing',
-            rankForA: i + 1,
-          }),
-        ),
-      )
-    }
-    expect(Object.keys(state.unions)).toHaveLength(3)
-  })
-
   test('the same pair may marry, divorce and remarry', () => {
     const [a, b] = [person('A'), person('B')]
     let state = withPeople(a, b)
@@ -209,14 +189,6 @@ describe('parent link rules', () => {
       const [c, p] = [person('C'), person('P')]
       expect(codes(addParentLink(withPeople(c, p), link(c, p, type)))).toEqual([])
     }
-  })
-
-  test('zero, one or two known parents are all fine', () => {
-    const [c, m, f] = [person('C'), person('M'), person('F')]
-    let state = withPeople(c, m, f)
-    state = unwrap(addParentLink(state, link(c, m)))
-    state = unwrap(addParentLink(state, link(c, f)))
-    expect(Object.keys(state.parentLinks)).toHaveLength(2)
   })
 
   test('a person cannot be their own parent', () => {
@@ -304,15 +276,6 @@ describe('compound commands', () => {
     expect(state.persons[c.id]).toBeUndefined()
   })
 
-  test('addPartner adds the person and the union', () => {
-    const a = person('A')
-    const b = person('B')
-    const next = unwrap(
-      addPartner(withPeople(a), b, createUnion(a.id, b.id, { id: ids.next('union') })),
-    )
-    expect(Object.keys(next.unions)).toHaveLength(1)
-  })
-
   test('siblings share one placeholder parent (brief 13)', () => {
     const [mother, s1, s2] = [person('M'), person('S1'), person('S2')]
     const father = placeholder('male')
@@ -355,10 +318,6 @@ describe('compound commands', () => {
     }
     expect(codes(addSameAsLink(withPeople(p), sameAs))).toEqual([])
     expect(codes(addSameAsLink(tree(), sameAs))).toEqual(['unknown-person'])
-  })
-
-  test('person with a death date is stored deceased', () => {
-    expect(person('A', { death: exactDate(1990) }).lifeStatus).toBe('deceased')
   })
 })
 

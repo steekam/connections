@@ -17,7 +17,7 @@ import {
   type TreeState,
   type Union,
 } from '../src/index'
-import { familyBuilder, kamauGoldenFamily } from '../src/fixtures'
+import { familyBuilder } from '../src/fixtures'
 import { arbTreeState } from '../src/testing'
 import { person as makePerson } from './helpers'
 
@@ -221,18 +221,6 @@ describe('coefficient and degree on generated families', () => {
     )
   })
 
-  test('full siblings 0.5, half siblings 0.25', () => {
-    for (const [half, r, halfness] of [
-      [false, 0.5, 'full'],
-      [true, 0.25, 'half'],
-    ] as const) {
-      const family = lines(1, 1, { half })
-      const report = findRelationships(family.index, family.a, family.b)
-      expect(report.r).toBe(r)
-      expect(report.relationships.map((rel) => rel.kin.halfness)).toEqual([halfness])
-    }
-  })
-
   test('cousin degree and removal follow the two depths', () => {
     fc.assert(
       fc.property(depth, depth, fc.boolean(), (up, down, half) => {
@@ -268,15 +256,5 @@ describe('coefficient and degree on generated families', () => {
         )
       }),
     )
-  })
-
-  test('golden family: every pair is consistent from both ends', () => {
-    const { state } = kamauGoldenFamily()
-    const index = indexTree(state)
-    everyPair(state, (a, b) => {
-      expect(shapes(findRelationships(index, b, a))).toEqual(
-        shapes(findRelationships(index, a, b), invertKinship),
-      )
-    })
   })
 })

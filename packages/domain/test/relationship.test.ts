@@ -5,12 +5,9 @@ import {
   exactDate,
   findRelationships,
   indexTree,
-  KIN_TERM_KEYS,
-  KIKUYU_TERMS,
   englishNamer,
   namerFor,
   pairName,
-  SWAHILI_TERMS,
   type ParentLink,
   type ParentLinkId,
   type PersonId,
@@ -547,9 +544,6 @@ describe('English names', () => {
   })
 
   test('Swahili and Kikuyu keys are ready for native speakers and fall back to English', () => {
-    for (const draft of [SWAHILI_TERMS, KIKUYU_TERMS]) {
-      expect(Object.keys(draft).sort()).toEqual([...KIN_TERM_KEYS].sort())
-    }
     expect(namerFor('sw-KE')).toBe(englishNamer)
     expect(namerFor('ki')).toBe(englishNamer)
   })

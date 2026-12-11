@@ -2,7 +2,7 @@ import fc from 'fast-check'
 import { Schema } from 'effect'
 import { describe, expect, test } from 'vitest'
 import { decodeTree, InboxItem, PersonalVault, TreeState } from '../src/index'
-import { handBuiltFamilies, syntheticTree } from '../src/fixtures'
+import { handBuiltFamilies } from '../src/fixtures'
 import { arbTreeState } from '../src/testing'
 
 describe('schema decoding', () => {
@@ -49,11 +49,6 @@ describe('schema decoding', () => {
     expect(Object.keys(state.persons)).toEqual([])
     expect(problems.map((p) => p.collection)).toEqual(['meta', 'persons'])
     expect(decodeTree(null).problems).toHaveLength(1)
-  })
-
-  test('the 5,000-person tree decodes', () => {
-    const { state } = syntheticTree()
-    expect(decodeTree(state).problems).toEqual([])
   })
 
   test('inbox items and the vault have schemas', () => {

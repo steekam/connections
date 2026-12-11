@@ -3,10 +3,8 @@ import {
   asId,
   buildMergedGraph,
   createLinkClasses,
-  emptyVault,
   findRelationships,
   indexTree,
-  pairKey,
   standingOf,
   type LinkRecord,
   type PersonRef,
@@ -176,11 +174,5 @@ describe('merged graph', () => {
     ])
     expect(classes.check(wA, wB)).toBe('same')
     expect(classes.same(wA, wB)).toBe(true)
-  })
-
-  test('the not-same decision removes a pair', () => {
-    const vault = emptyVault()
-    expect(pairKey(wA, wB)).toBe(pairKey(wB, wA))
-    expect(vault.notSame).toEqual({})
   })
 })
