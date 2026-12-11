@@ -8,7 +8,8 @@ import {
   type BackupSecret,
 } from '@tawi/crypto'
 import type { TreeId } from '@tawi/domain'
-import { deviceRecord, exportTree, importTree } from '../state/family'
+import { currentDevice, currentState, deviceRecord, exportTree, importTree } from '../state/family'
+import { packBackup, unpackBackup } from './backup-file'
 
 type BackupData = {
   version: 1
@@ -34,7 +35,10 @@ export const storedSecret = async (): Promise<BackupSecret | undefined> => {
   return kit ? { recoveryKit: recoveryKitFromQrText(kit) } : undefined
 }
 
-export const makeBackup = async (secret: BackupSecret): Promise<File> => {
+/** `missingPhotos`: how many photos could not be fetched, and so are not in the file. */
+export const makeBackup = async (
+  secret: BackupSecret,
+): Promise<{ file: File; missingPhotos: number }> => {
   await init()
   const tree = exportTree()
   if (!tree) throw new Error('nothing-to-back-up')
@@ -48,14 +52,20 @@ export const makeBackup = async (secret: BackupSecret): Promise<File> => {
     recent,
     hidden,
   }
+  const state = currentState()
+  // Loaded only when needed: a family without photos can save a backup before the phone has this.
+  const { photos, missing } = Object.keys(state.media).length
+    ? await (await import('../photos/for-backup')).photosForBackup(state)
+    : { photos: [], missing: 0 }
   const createdAt = Date.now()
-  const file = await encryptBackup(secret, new TextEncoder().encode(JSON.stringify(data)), {
-    createdAt,
-  })
+  const file = await encryptBackup(secret, packBackup(data, photos), { createdAt })
   const day = new Date(createdAt).toISOString().slice(0, 10)
-  return new File([file as BlobPart], `tawi-backup-${day}.tawi`, {
-    type: 'application/octet-stream',
-  })
+  return {
+    file: new File([file as BlobPart], `tawi-backup-${day}.tawi`, {
+      type: 'application/octet-stream',
+    }),
+    missingPhotos: missing,
+  }
 }
 
 /** The share sheet where there is one, otherwise a download. */
@@ -88,7 +98,14 @@ export const restoreBackup = async (
 ): Promise<number | undefined> => {
   await init()
   const { data } = await decryptBackup(secret, new Uint8Array(await file.arrayBuffer()))
-  const backup = JSON.parse(new TextDecoder().decode(data)) as BackupData
+  const { data: backup, photos } = unpackBackup<BackupData>(data)
+  const device = currentDevice()!
+  // Kept before the family opens, so its faces are there at once, and so that this phone can send
+  // up the ones the server does not have. A shared phone refuses another family's backup.
+  if (photos.length > 0 && (!device.shared || device.treeId === backup.treeId)) {
+    const { keepPhoto } = await import('../photos/load')
+    for (const { id, picture } of photos) await keepPhoto(backup.treeId, id, picture)
+  }
   return importTree(
     { treeId: backup.treeId, main: decode(backup.main), details: decode(backup.details) },
     {

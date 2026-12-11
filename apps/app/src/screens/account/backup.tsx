@@ -29,12 +29,17 @@ export const SaveBackup = () => {
       return task.setProblem('Choose a longer password: a few words you can remember.')
     }
     void task.run(async () => {
-      const file = await makeBackup(secret)
+      const { file, missingPhotos } = await makeBackup(secret)
       setSaved(
         (await handOver(file)) === 'shared'
           ? 'Your backup was sent.'
           : `Your backup is in your downloads: ${file.name}`,
       )
+      if (missingPhotos > 0) {
+        task.setProblem(
+          `${missingPhotos === 1 ? '1 photo is' : `${missingPhotos} photos are`} not in this backup, because Tawi could not fetch ${missingPhotos === 1 ? 'it' : 'them'}. Check your internet, then save again.`,
+        )
+      }
     })
   }
 
