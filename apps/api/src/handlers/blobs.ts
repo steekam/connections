@@ -5,10 +5,16 @@ import {
   CurrentSession,
   isPadmeSize,
   maxBlobBytes,
+  maxFamilyBlobBytes,
+  maxUploadsPerDay,
   NotFound,
   NotImplemented,
   PayloadTooLarge,
+  PhotoSpaceFull,
+  RateLimited,
+  TooManyUploadsToday,
   type BlobId,
+  type Session,
   type TreeId,
 } from '@tawi/api-contract'
 import { Effect, Option, Schema } from 'effect'
@@ -22,11 +28,18 @@ import { TreeAccess } from '../tree-access'
 /** R2 key layout from data-schema.md §2.9. Keys carry no names or meaning. */
 export const blobKey = (treeId: TreeId, blobId: BlobId): string => `blob/${treeId}/${blobId}`
 
+const DAY_MS = 24 * 60 * 60 * 1000
+/** How long the file may take to arrive. */
+const UPLOAD_MS = 5 * 60 * 1000
+/** After this an unfinished upload is dead. Longer than `UPLOAD_MS`, so none is still arriving. */
+const LEASE_MS = 15 * 60 * 1000
+
 const lengthError = new BadRequest({ errors: [{ path: ['headers', 'content-length'] }] })
 
 const BlobRow = Schema.Struct({
   padded_bytes: Schema.Number,
   deleted_at: Schema.NullOr(Schema.Number),
+  pending_since: Schema.NullOr(Schema.Number),
 })
 
 export const BlobsHandlers = HttpApiBuilder.group(Api, 'blobs', (handlers) =>
@@ -39,15 +52,73 @@ export const BlobsHandlers = HttpApiBuilder.group(Api, 'blobs', (handlers) =>
       Request: Schema.Struct({ id: Schema.String, treeId: Schema.String }),
       Result: BlobRow,
       execute: ({ id, treeId }) =>
-        sql`SELECT padded_bytes, deleted_at FROM blobs WHERE id = ${id} AND tree_id = ${treeId}`,
+        sql`SELECT padded_bytes, deleted_at, pending_since FROM blobs WHERE id = ${id} AND tree_id = ${treeId}`,
     })
 
-    // Blob ids are unique across trees (the D1 primary key).
-    const blobIdTaken = SqlSchema.findOneOption({
-      Request: Schema.String,
-      Result: Schema.Struct({ id: Schema.String }),
-      execute: (id) => sql`SELECT id FROM blobs WHERE id = ${id}`,
-    })
+    /**
+     * Takes a place for the file before any of it is stored. The caps are checked inside the INSERT,
+     * so uploads sent at once cannot pass them together. Deleted blobs count until they are purged.
+     */
+    const reserve = (treeId: TreeId, blobId: BlobId, bytes: number, session: Session) =>
+      Effect.gen(function* () {
+        const now = Date.now()
+        const used = '(SELECT COALESCE(SUM(padded_bytes), 0) FROM blobs WHERE tree_id = ?)'
+        const uploads = `(SELECT COUNT(*) FROM blobs WHERE created_at > ? AND uploaded_by IN
+          (SELECT id FROM devices WHERE account_id = ?))`
+        const [inserted, state] = yield* Effect.promise(() =>
+          env.DB.batch<{ taken: number; used: number }>([
+            env.DB.prepare(
+              `INSERT INTO blobs (id, tree_id, padded_bytes, uploaded_by, created_at, pending_since)
+               SELECT ?, ?, ?, ?, ?, ? WHERE ${used} + ? <= ? AND ${uploads} < ?
+               ON CONFLICT (id) DO NOTHING`,
+            ).bind(
+              blobId,
+              treeId,
+              bytes,
+              session.deviceId,
+              now,
+              now,
+              treeId,
+              bytes,
+              maxFamilyBlobBytes,
+              now - DAY_MS,
+              session.accountId,
+              maxUploadsPerDay,
+            ),
+            // Blob ids are unique across trees (the D1 primary key), and are never overwritten.
+            env.DB.prepare(
+              `SELECT EXISTS (SELECT 1 FROM blobs WHERE id = ?) AS taken, ${used} AS used`,
+            ).bind(blobId, treeId),
+          ]),
+        )
+        if (inserted!.meta.changes === 1) return
+        const { taken, used: usedBytes } = state!.results[0]!
+        if (taken) return yield* new Conflict()
+        if (usedBytes + bytes > maxFamilyBlobBytes) return yield* new PhotoSpaceFull()
+        return yield* new TooManyUploadsToday()
+      })
+
+    /**
+     * Drops unfinished uploads and whatever they left in R2. Renewing the lease first means that only
+     * one caller deletes a file, and never one whose upload has since finished or started again.
+     */
+    const discard = async (where: string, ...values: (string | number)[]) => {
+      const { results } = await env.DB.prepare(
+        `UPDATE blobs SET pending_since = ? WHERE ${where} AND pending_since IS NOT NULL
+         RETURNING id, tree_id`,
+      )
+        .bind(Date.now(), ...values)
+        .all<{ id: BlobId; tree_id: TreeId }>()
+      if (results.length === 0) return
+      await env.BLOBS.delete(results.map((row) => blobKey(row.tree_id, row.id)))
+      await env.DB.batch(
+        results.map((row) =>
+          env.DB.prepare('DELETE FROM blobs WHERE id = ? AND pending_since IS NOT NULL').bind(
+            row.id,
+          ),
+        ),
+      )
+    }
 
     return handlers
       .handleRaw('upload', ({ params, request }) =>
@@ -61,27 +132,33 @@ export const BlobsHandlers = HttpApiBuilder.group(Api, 'blobs', (handlers) =>
           if (!isPadmeSize(length)) return yield* lengthError
 
           yield* access.require(params.treeId, session.accountId, 'editor')
-          // Blobs are never overwritten.
-          if (Option.isSome(yield* blobIdTaken(params.blobId).pipe(Effect.orDie)))
-            return yield* new Conflict()
-
-          const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie)
-          if (web.body === null) return yield* lengthError
-          const body = web.body.pipeThrough(new FixedLengthStream(length))
-          const stored = yield* Effect.tryPromise(() =>
-            // The condition stops a concurrent upload of the same id from replacing the object.
-            env.BLOBS.put(blobKey(params.treeId, params.blobId), body, {
-              onlyIf: { etagDoesNotMatch: '*' },
-            }),
-          ).pipe(
-            Effect.withSpan('r2.put', { attributes: { store: 'r2', origin: 'api' } }),
-            Effect.mapError(() => lengthError),
+          yield* Effect.promise(() =>
+            discard('tree_id = ? AND pending_since < ?', params.treeId, Date.now() - LEASE_MS),
           )
-          if (stored === null) return yield* new Conflict()
+          yield* reserve(params.treeId, params.blobId, length, session)
 
-          yield* sql`INSERT INTO blobs (id, tree_id, padded_bytes, uploaded_by, created_at)
-            VALUES (${params.blobId}, ${params.treeId}, ${length}, ${session.deviceId}, ${Date.now()})`.pipe(
-            Effect.orDie,
+          yield* Effect.gen(function* () {
+            const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie)
+            const body = web.body
+            if (body === null) return yield* lengthError
+            yield* Effect.tryPromise((signal) =>
+              env.BLOBS.put(
+                blobKey(params.treeId, params.blobId),
+                body.pipeThrough(new FixedLengthStream(length), { signal }),
+              ),
+            ).pipe(
+              Effect.timeout(UPLOAD_MS),
+              Effect.withSpan('r2.put', { attributes: { store: 'r2', origin: 'api' } }),
+              Effect.mapError(() => lengthError),
+            )
+            yield* sql`UPDATE blobs SET pending_since = NULL WHERE id = ${params.blobId}`.pipe(
+              Effect.orDie,
+            )
+          }).pipe(
+            // If this fails too, the next upload to the family clears it once the lease is over.
+            Effect.onError(() =>
+              Effect.ignore(Effect.tryPromise(() => discard('id = ?', params.blobId))),
+            ),
           )
           const treeIdHash = yield* hashTreeId(env.LOG_HASH_KEY, params.treeId, new Date())
           yield* logEvent({ event: 'blob.stored', treeIdHash, bytes: length })
@@ -94,11 +171,20 @@ export const BlobsHandlers = HttpApiBuilder.group(Api, 'blobs', (handlers) =>
       .handleRaw('download', ({ params }) =>
         Effect.gen(function* () {
           const session = yield* CurrentSession
+          const { success } = yield* Effect.promise(() =>
+            env.PHOTO_LIMIT.limit({ key: `PHOTO_LIMIT:${session.accountId}` }),
+          )
+          if (!success) return yield* new RateLimited()
           yield* access.require(params.treeId, session.accountId, 'viewer')
           const row = yield* findBlob({ id: params.blobId, treeId: params.treeId }).pipe(
             Effect.orDie,
           )
-          if (Option.isNone(row) || row.value.deleted_at !== null) return yield* new NotFound()
+          if (
+            Option.isNone(row) ||
+            row.value.deleted_at !== null ||
+            row.value.pending_since !== null
+          )
+            return yield* new NotFound()
           const object = yield* Effect.promise(() =>
             env.BLOBS.get(blobKey(params.treeId, params.blobId)),
           ).pipe(Effect.withSpan('r2.get', { attributes: { store: 'r2', origin: 'api' } }))

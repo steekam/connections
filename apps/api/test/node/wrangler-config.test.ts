@@ -42,6 +42,8 @@ test.each([
   expect(env.ratelimits?.map((r) => r.name)).toEqual([
     'AUTH_LIMIT',
     'API_LIMIT',
+    'PHOTO_LIMIT',
+    'PHOTO_IP_LIMIT',
     'FEEDBACK_LIMIT',
     'TELEMETRY_LIMIT',
   ])

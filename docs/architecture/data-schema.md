@@ -323,7 +323,7 @@ Locking the app wipes `K_local` from memory; data at rest stays encrypted.
 
 ### 2.9 Blobs (R2)
 
-Photos and documents are encrypted on the device with `crypto_secretstream_xchacha20poly1305` in 64 KB chunks, padded to Padmé sizes, and uploaded to R2 at `blob/<treeId>/<blobId>` through a Worker endpoint that checks `editor` role. The blob key, sealed under the tree key, lives only inside the encrypted `MediaAsset` record, next to the hash of the encrypted blob. A reader checks the hash before decrypting, so neither a viewer working with the server nor a removed member can swap a photo or certificate. Blob keys stay sealed under the tree key rather than raw: everyone who reads the document holds the tree key anyway, and moving a photo to another tree is open, then reseal. Downloads check `viewer` role. Thumbnails (max 512 px) are separate blobs so the tree view never downloads originals.
+Photos and documents are encrypted on the device with `crypto_secretstream_xchacha20poly1305` in 64 KB chunks, padded to Padmé sizes, and uploaded to R2 at `blob/<treeId>/<blobId>` through a Worker endpoint that checks `editor` role. The blob key, sealed under the tree key, lives only inside the encrypted `MediaAsset` record, next to the hash of the encrypted blob. A reader checks the hash before decrypting, so neither a viewer working with the server nor a removed member can swap a photo or certificate. Blob keys stay sealed under the tree key rather than raw: everyone who reads the document holds the tree key anyway, and moving a photo to another tree is open, then reseal. Downloads check `viewer` role. An upload first reserves its row in D1 (`pending_since`), then stores the file, then clears `pending_since`. A download ignores a pending row. If an upload fails, the Worker removes its row and file, or the next upload to that family removes them after 15 minutes. The reservation also enforces the limits: 512 kB per file, 100 MB per family, and 500 uploads per account in 24 hours. Thumbnails (max 512 px) are separate blobs so the tree view never downloads originals.
 
 ## 3. Server-side schema (D1)
 
@@ -600,9 +600,12 @@ CREATE TABLE blobs (
   padded_bytes     INTEGER NOT NULL,
   uploaded_by      TEXT NOT NULL REFERENCES devices(id),
   created_at       INTEGER NOT NULL,
-  deleted_at       INTEGER
+  deleted_at       INTEGER,
+  pending_since    INTEGER                      -- NULL once the file is in R2 (migration 0013)
 );
 CREATE INDEX blobs_tree ON blobs(tree_id);
+CREATE INDEX blobs_pending ON blobs(tree_id) WHERE pending_since IS NOT NULL;
+CREATE INDEX blobs_uploader ON blobs(uploaded_by, created_at);
 
 -- Form links: "Ask for their side" (migrations 0010 and 0011) --------------
 CREATE TABLE form_links (

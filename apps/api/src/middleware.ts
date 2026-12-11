@@ -45,7 +45,7 @@ const clientKey = Effect.gen(function* () {
 const limitWith =
   (
     limiter: RateLimit,
-    name: 'AUTH_LIMIT' | 'API_LIMIT',
+    name: 'AUTH_LIMIT' | 'API_LIMIT' | 'PHOTO_IP_LIMIT',
   ): HttpApiMiddleware.HttpApiMiddleware<never, typeof RateLimited, never> =>
   (httpEffect, { endpoint }) =>
     Effect.gen(function* () {
@@ -69,6 +69,13 @@ export const ApiRateLimitLive = Layer.effect(
   ApiRateLimit,
   Effect.gen(function* () {
     const env = yield* WorkerEnv
-    return limitWith(env.API_LIMIT, 'API_LIMIT')
+    const api = limitWith(env.API_LIMIT, 'API_LIMIT')
+    // Many relatives can share one address, so photos have a larger limit of their own here and
+    // a limit for each account in the handler.
+    const photos = limitWith(env.PHOTO_IP_LIMIT, 'PHOTO_IP_LIMIT')
+    return (httpEffect, context) =>
+      context.group.identifier === 'blobs' && context.endpoint.identifier === 'download'
+        ? photos(httpEffect, context)
+        : api(httpEffect, context)
   }),
 )

@@ -74,6 +74,8 @@ export const apiErrorCodes = [
   'NotFound',
   'Conflict',
   'PayloadTooLarge',
+  'PhotoSpaceFull',
+  'TooManyUploadsToday',
   'RateLimited',
   'NotImplemented',
   'HttpClientError',

@@ -55,6 +55,23 @@ export class PayloadTooLarge extends HttpApiError.Problem<PayloadTooLarge>()('Pa
   title: 'The upload is too large.',
 }) {}
 
+// The family's photos have reached `maxFamilyBlobBytes`.
+export class PhotoSpaceFull extends HttpApiError.Problem<PhotoSpaceFull>()('PhotoSpaceFull', {
+  type: 'urn:tawi:problem:photo-space-full',
+  status: 409,
+  title: "The family's photo space is full.",
+}) {}
+
+// The account has reached `maxUploadsPerDay`. Trying again in a minute does not help.
+export class TooManyUploadsToday extends HttpApiError.Problem<TooManyUploadsToday>()(
+  'TooManyUploadsToday',
+  {
+    type: 'urn:tawi:problem:too-many-uploads-today',
+    status: 429,
+    title: 'Too many photos added today. Try again tomorrow.',
+  },
+) {}
+
 export class RateLimited extends HttpApiError.Problem<RateLimited>()('RateLimited', {
   type: 'urn:tawi:problem:rate-limited',
   status: 429,

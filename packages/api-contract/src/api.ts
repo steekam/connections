@@ -8,7 +8,9 @@ import {
   NotImplemented,
   OmittedStreams,
   PayloadTooLarge,
+  PhotoSpaceFull,
   RateLimited,
+  TooManyUploadsToday,
   Unauthorized,
 } from './errors'
 import {
@@ -965,7 +967,11 @@ export class GroupsApi extends HttpApiGroup.make('groups')
 
 // ---------------------------------------------------------------- blobs (WP-07)
 /** The largest blob the Worker accepts. */
-export const maxBlobBytes = 25 * 1024 * 1024
+export const maxBlobBytes = 512 * 1024
+/** The most one family's blobs may take up together. */
+export const maxFamilyBlobBytes = 100 * 1024 * 1024
+/** Blobs one account may upload in any 24 hours, across its families. A photo is two blobs. */
+export const maxUploadsPerDay = 500
 
 export const BlobReceipt = Schema.Struct({ id: BlobId, paddedBytes: Schema.Int })
 
@@ -977,7 +983,15 @@ export class BlobsApi extends HttpApiGroup.make('blobs')
       params: { treeId: TreeId, blobId: BlobId },
       payload: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()),
       success: Created(BlobReceipt),
-      error: [BadRequest, Forbidden, NotFound, Conflict, PayloadTooLarge],
+      error: [
+        BadRequest,
+        Forbidden,
+        NotFound,
+        Conflict,
+        PayloadTooLarge,
+        PhotoSpaceFull,
+        TooManyUploadsToday,
+      ],
     }),
     HttpApiEndpoint.get('download', '/:treeId/blobs/:blobId', {
       params: { treeId: TreeId, blobId: BlobId },

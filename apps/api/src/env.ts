@@ -13,6 +13,10 @@ export interface Env {
   readonly TREE_SYNC: DurableObjectNamespace<TreeSync>
   readonly AUTH_LIMIT: RateLimit
   readonly API_LIMIT: RateLimit
+  /** Photo downloads, for each account and for each address, so that relatives on one Wi-Fi do not
+   * use up API_LIMIT by looking at photos. */
+  readonly PHOTO_LIMIT: RateLimit
+  readonly PHOTO_IP_LIMIT: RateLimit
   readonly FEEDBACK_LIMIT: RateLimit
   /** Its own limit, so a flood of reports cannot use up the 300 a minute (or the daily AE writes). */
   readonly TELEMETRY_LIMIT: RateLimit

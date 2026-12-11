@@ -48,6 +48,8 @@
   "ratelimits": [
     { "name": "AUTH_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
     { "name": "API_LIMIT", "namespace_id": "1002", "simple": { "limit": 300, "period": 60 } },
+    { "name": "PHOTO_LIMIT", "namespace_id": "1005", "simple": { "limit": 600, "period": 60 } },
+    { "name": "PHOTO_IP_LIMIT", "namespace_id": "1006", "simple": { "limit": 3000, "period": 60 } },
     { "name": "FEEDBACK_LIMIT", "namespace_id": "1003", "simple": { "limit": 5, "period": 60 } },
     { "name": "TELEMETRY_LIMIT", "namespace_id": "1004", "simple": { "limit": 30, "period": 60 } },
   ],
@@ -79,6 +81,12 @@
       "ratelimits": [
         { "name": "AUTH_LIMIT", "namespace_id": "2001", "simple": { "limit": 10, "period": 60 } },
         { "name": "API_LIMIT", "namespace_id": "2002", "simple": { "limit": 300, "period": 60 } },
+        { "name": "PHOTO_LIMIT", "namespace_id": "2005", "simple": { "limit": 600, "period": 60 } },
+        {
+          "name": "PHOTO_IP_LIMIT",
+          "namespace_id": "2006",
+          "simple": { "limit": 3000, "period": 60 },
+        },
         {
           "name": "FEEDBACK_LIMIT",
           "namespace_id": "2003",
@@ -125,6 +133,12 @@
       "ratelimits": [
         { "name": "AUTH_LIMIT", "namespace_id": "3001", "simple": { "limit": 10, "period": 60 } },
         { "name": "API_LIMIT", "namespace_id": "3002", "simple": { "limit": 300, "period": 60 } },
+        { "name": "PHOTO_LIMIT", "namespace_id": "3005", "simple": { "limit": 600, "period": 60 } },
+        {
+          "name": "PHOTO_IP_LIMIT",
+          "namespace_id": "3006",
+          "simple": { "limit": 3000, "period": 60 },
+        },
         {
           "name": "FEEDBACK_LIMIT",
           "namespace_id": "3003",

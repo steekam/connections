@@ -23,7 +23,7 @@ import { env } from 'cloudflare:workers'
 import { Result } from 'effect'
 import { describe, expect, test } from 'vitest'
 import { makeApp } from '../../src/app'
-import { b64url, url } from './helpers'
+import { appFor, authHeaders, b64url, newId, url } from './helpers'
 import { concat, fromB64url, random } from './soft-client'
 import {
   approval,
@@ -229,6 +229,17 @@ describe('TreeSync', () => {
     const editing = await connect(editor, tree.treeId)
     const first = await push(own, owner, tree.treeId)
     const theirs = await push(editing, editor, tree.treeId)
+    const photo = `/api/trees/${tree.treeId}/blobs/${newId()}`
+    const uploaded = await appFor(owner).fetch(
+      new Request(url(photo), {
+        method: 'PUT',
+        headers: { ...authHeaders, 'Content-Length': '512' },
+        body: random(512),
+      }),
+    )
+    expect(uploaded.status).toBe(201)
+    const download = async (who: User) => (await appFor(who).fetch(new Request(url(photo)))).status
+    expect(await download(editor)).toBe(200)
 
     const removal = async () => {
       const removed = await tree.entry(owner, {
@@ -274,6 +285,8 @@ describe('TreeSync', () => {
     expect(await editing.closed).toBe(4403)
     expect((await upgrade(editor, tree.treeId)).status).toBe(404)
     expect((await editor.phone.call('GET', `/api/trees/${tree.treeId}`)).status).toBe(404)
+    expect(await download(editor)).toBe(404)
+    expect(await download(viewer)).toBe(200)
 
     const state = await owner.phone.call('GET', `/api/trees/${tree.treeId}`)
     expect(state.body.currentEpoch).toBe(2)
