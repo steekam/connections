@@ -496,17 +496,6 @@ const ParentForm = (props: Props) => {
       problem={form.problem()}
       notice={form.notice()}
     >
-      <ChoiceGroup<Sex>
-        legend="Who are you adding?"
-        value={form.draft().sex}
-        onValueChange={(sex) => form.setDraft((d) => ({ ...d, sex }))}
-        choices={sexChoices('Mother', 'Father', 'Parent')}
-      />
-      <SettingSwitch
-        label="I do not know their name"
-        checked={unnamed()}
-        onCheckedChange={setUnnamed}
-      />
       <Show when={!unnamed()}>
         <PersonFields
           draft={form.draft()}
@@ -516,6 +505,17 @@ const ParentForm = (props: Props) => {
           fold
         />
       </Show>
+      <SettingSwitch
+        label="I do not know their name"
+        checked={unnamed()}
+        onCheckedChange={setUnnamed}
+      />
+      <ChoiceGroup<Sex>
+        legend="Who are you adding?"
+        value={form.draft().sex}
+        onValueChange={(sex) => form.setDraft((d) => ({ ...d, sex }))}
+        choices={sexChoices('Mother', 'Father', 'Parent')}
+      />
       <ChoiceGroup<ParentLinkType>
         legend={`How is ${name} their child?`}
         value={type()}
