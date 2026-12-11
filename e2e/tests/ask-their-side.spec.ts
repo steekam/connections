@@ -5,16 +5,7 @@
 import type { Browser, Page } from 'flashwright/test'
 import { go, written } from './family-data'
 import { expect, test } from './fixtures'
-import {
-  addPerson,
-  heading,
-  makeAccount,
-  notInIt,
-  phone,
-  sees,
-  shareWith,
-  startFamily,
-} from './shared-family'
+import { addPerson, heading, phone, sees, startFamily } from './shared-family'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 /** A search result whose own name starts so; other rows may mention it among their relatives. */
@@ -155,29 +146,6 @@ const answer = async (browser: Browser, link: string, other: string) => {
   await relative.context().close()
 }
 
-/** A second keeper joins, then someone who may only look. Returns the onlooker's phone. */
-const onlooker = async (page: Page, browser: Browser) => {
-  await shareWith(page, browser, 'Njeri')
-  await go(page, '/family')
-  await go(page, '/family/share')
-  await page.getByLabel('Their name').fill('Chege')
-  await page.getByRole('radio', { name: 'Only look' }).click()
-  await button(page, 'Make an invite').click()
-  const link = (await page.getByTestId('invite-link').textContent({ timeout: 30_000 }))!.trim()
-  const viewer = await phone(browser)
-  await viewer.goto(link)
-  await viewer.getByRole('link', { name: 'Create my account' }).click()
-  await makeAccount(viewer, 'Chege')
-  await heading(viewer, 'You are invited')
-  await viewer.getByRole('button', { name: 'Ask to join' }).click()
-  const code = (await viewer.getByTestId('safety-code').textContent({ timeout: 30_000 }))!.trim()
-  await expect(page.getByTestId('safety-code')).toHaveText(code, { timeout: 30_000 })
-  await page.getByRole('button', { name: 'The numbers match, let them in' }).click()
-  await notInIt(viewer)
-  await expect(viewer.getByText(/^You can look\./)).toBeVisible({ timeout: 30_000 })
-  return viewer
-}
-
 test('a relative answers a link with no account, and the keeper adds them @multi', async ({
   page,
   browser,
@@ -238,10 +206,4 @@ test('a relative answers a link with no account, and the keeper adds them @multi
   await expect(found(page, 'Grace')).toHaveCount(0)
   await search.fill('Joseph')
   await expect(found(page, 'Joseph Kamau')).toHaveCount(1)
-
-  const viewer = await onlooker(page, browser)
-  await go(viewer, wanjiru)
-  await heading(viewer, 'Wanjiru')
-  await expect(found(viewer, 'Joseph Kamau')).toBeVisible({ timeout: 30_000 })
-  await expect(viewer.getByRole('button', { name: 'Ask for their side' })).toHaveCount(0)
 })

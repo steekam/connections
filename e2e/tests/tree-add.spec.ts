@@ -240,10 +240,28 @@ test('a relative can be added with no internet', async ({ page, context, problem
   )
 })
 
-test('a member who may only look sees no way to add @multi', async ({ page, browser }) => {
+const HIDDEN = 'Only people who can make changes see a living relative’s dates.'
+
+test('a member who may only look sees no way to add, nor a living relative’s dates @multi', async ({
+  page,
+  browser,
+}) => {
   test.slow()
   await startFamily(page, 'Amina', 'Baraka')
-  await shareWith(page, browser, 'Wanjiru')
+  await go(page, '/search')
+  await page.getByRole('searchbox').fill('Baraka')
+  await page
+    .getByRole('link', { name: /Baraka/ })
+    .first()
+    .click()
+  await heading(page, 'Baraka')
+  const baraka = new URL(page.url()).pathname
+  await go(page, `${baraka}/edit`)
+  await page.getByRole('radio', { name: 'Living', exact: true }).click()
+  await page.getByLabel('Year born').fill('1990')
+  await button(page, 'Save').click()
+  await expect(page.getByText('Born 1990')).toBeVisible()
+  const wanjiru = await shareWith(page, browser, 'Wanjiru')
 
   await go(page, '/family')
   await go(page, '/family/share')
@@ -280,6 +298,19 @@ test('a member who may only look sees no way to add @multi', async ({ page, brow
   await expect(viewer.getByRole('link', { name: /^Add a / })).toHaveCount(0)
   await amina.press('c')
   await expect(viewer.getByRole('textbox', { name: 'First name' })).toHaveCount(0)
+
+  await go(viewer, baraka)
+  await heading(viewer, 'Baraka')
+  await expect(viewer.getByText(HIDDEN)).toBeVisible({ timeout: 30_000 })
+  await expect(viewer.getByText('No dates or places yet.')).toHaveCount(0)
+  await expect(viewer.locator('body')).not.toContainText('1990')
+  await expect(button(viewer, 'Ask for their side')).toHaveCount(0)
+
+  await go(wanjiru, baraka)
+  await heading(wanjiru, 'Baraka')
+  await expect(wanjiru.getByText('Born 1990')).toBeVisible({ timeout: 30_000 })
+  await expect(wanjiru.getByText(HIDDEN)).toHaveCount(0)
+  await expect(button(wanjiru, 'Ask for their side')).toBeVisible()
 
   // Nor do the list, the person page, Home or Search, in either mode.
   const changing = /^(Add |Change |Remove |Bring )/
