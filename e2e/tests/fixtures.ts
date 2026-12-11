@@ -7,6 +7,8 @@ const SETTLE_MS = 5_000
 interface Tracker {
   inFlight: Set<Request>
   cutOff: Map<string, number>
+  /** When the test last reloaded, navigated or went offline: the app may start a request just then. */
+  leftAt: number
 }
 
 const trackers = new WeakMap<Page, Tracker>()
@@ -18,7 +20,7 @@ const isApi = (url: string) => new URL(url).pathname.startsWith('/api/')
 export const track = (page: Page): Tracker => {
   const known = trackers.get(page)
   if (known) return known
-  const tracker: Tracker = { inFlight: new Set(), cutOff: new Map() }
+  const tracker: Tracker = { inFlight: new Set(), cutOff: new Map(), leftAt: 0 }
   trackers.set(page, tracker)
   page.on('request', (request) => {
     if (!isApi(request.url())) return
@@ -48,6 +50,7 @@ const settle = async (pages: Page[]) => {
   const deadline = Date.now() + SETTLE_MS
   while (tracked.some((t) => t.inFlight.size > 0) && Date.now() < deadline) await pause(50)
   for (const tracker of tracked) {
+    tracker.leftAt = Date.now()
     for (const request of tracker.inFlight) tracker.cutOff.set(request.url(), Date.now())
   }
 }
@@ -85,6 +88,8 @@ const CUT_OFF_REPORT =
 export const cutOffByTest = (page: Page, text: string, from = ''): boolean => {
   if (!CUT_OFF_REPORT.test(text)) return false
   const now = Date.now()
+  // The app polls: a request can start in the moment between settling and leaving.
+  if ((text + from).includes('/api/') && now - track(page).leftAt <= SETTLE_MS) return true
   for (const [url, at] of track(page).cutOff) {
     if (now - at <= SETTLE_MS && (text.includes(url) || from === url)) return true
   }
