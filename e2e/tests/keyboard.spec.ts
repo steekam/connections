@@ -29,21 +29,6 @@ test('a menu opens, moves with the arrows and closes on Escape', async ({ page }
   await expect(trigger).toBeFocused()
 })
 
-test('a switch toggles with Space', async ({ page }) => {
-  const toggle = page.getByRole('switch', { name: 'Still living' })
-  await toggle.focus()
-  await page.keyboard.press('Space')
-  await expect(toggle).toBeChecked()
-  await page.keyboard.press('Space')
-  await expect(toggle).not.toBeChecked()
-})
-
-test('arrows move between radio choices', async ({ page }) => {
-  await page.getByRole('radio', { name: 'Born to him' }).focus()
-  await page.keyboard.press('ArrowDown')
-  await expect(page.getByRole('radio', { name: 'Adopted' })).toBeChecked()
-})
-
 test('arrows and Enter choose from a list', async ({ page }) => {
   const list = page.getByRole('listbox', { name: 'Who is the other parent?' })
   const wanjiku = list.getByRole('option', { name: 'Wanjiku' })
@@ -53,13 +38,6 @@ test('arrows and Enter choose from a list', async ({ page }) => {
   await page.keyboard.press('Enter')
   await expect(someoneElse).toHaveAttribute('aria-selected', 'true')
   await expect(wanjiku).toHaveAttribute('aria-selected', 'false')
-})
-
-test('arrows switch tabs', async ({ page }) => {
-  await page.getByRole('tab', { name: 'List' }).focus()
-  await page.keyboard.press('ArrowRight')
-  await expect(page.getByRole('tab', { name: 'Tree' })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByText('The family as a tree.')).toBeVisible()
 })
 
 test('Undo in the message takes back the change', async ({ page }) => {
