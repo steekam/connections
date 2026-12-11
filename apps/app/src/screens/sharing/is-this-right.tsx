@@ -1,6 +1,7 @@
 /** The answer shown back to the relative as a small tree, drawn from exactly what will be sent. */
 import { ANCHOR_KEY, type FormAnswer } from '@tawi/domain'
 import { For, onSettled, Show } from 'solid-js'
+import { possessive } from '../../data/words'
 import { Button } from '../../ui/button'
 import { WHO_SEES, type PhotoToSend } from './their-photos'
 
@@ -20,6 +21,28 @@ const familiesIn = ({ unions = [], children = [] }: FormAnswer): Family[] => {
   return [...families.values()]
 }
 
+/** What someone in the answer is to the person asked about: "Mercy’s father". */
+const tieTo = (firstName: string, { people = [], unions = [], children = [] }: FormAnswer) => {
+  const parentsOf = (key: string) => children.find((each) => each.child === key)?.parents ?? []
+  const parents = parentsOf(ANCHOR_KEY)
+  const sex = (key: string) => people.find((each) => each.key === key)?.sex
+  const married = (a: string, b: string) =>
+    unions.some(({ partners }) => partners.includes(a) && partners.includes(b))
+  return (key: string): string => {
+    const whose = possessive(firstName)
+    if (key === ANCHOR_KEY) return ''
+    if (parents.includes(key)) return `${whose} ${sex(key) === 'male' ? 'father' : 'mother'}`
+    if (married(key, ANCHOR_KEY)) return `${whose} ${sex(key) === 'male' ? 'husband' : 'wife'}`
+    if (parentsOf(key).includes(ANCHOR_KEY)) return `${whose} child`
+    if (parentsOf(key).some((parent) => parents.includes(parent))) {
+      return `${whose} brother or sister`
+    }
+    // What is left is another wife of the father.
+    const father = people.find((each) => parents.includes(each.key) && married(key, each.key))
+    return father ? `Wife of ${father.name}` : ''
+  }
+}
+
 export const IsThisRight = (props: {
   firstName: string
   answer: FormAnswer
@@ -37,11 +60,13 @@ export const IsThisRight = (props: {
   const above = () => families().filter((each) => !each.parents.includes(ANCHOR_KEY))
 
   const person = (key: string) => props.answer.people?.find((each) => each.key === key)
+  const tie = (key: string) => tieTo(props.firstName, props.answer)(key)
   const Name = (name: { of: string }) => (
     <>
       <span class="row-title">
         {name.of === ANCHOR_KEY ? props.firstName : person(name.of)?.name}
       </span>
+      <Show when={tie(name.of)}>{(words) => <span class="row-detail">{words()}</span>}</Show>
       <Show when={person(name.of)?.born}>
         {(born) => <span class="row-detail">Born {born()}</span>}
       </Show>

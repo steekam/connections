@@ -125,6 +125,8 @@ const answer = async (browser: Browser, link: string, other: string) => {
   await expect(answers).toContainText('Joseph Kamau')
   await expect(answers).toContainText('Born 1940')
   await expect(answers).toContainText('Grace')
+  await expect(answers).toContainText('Wanjiru’s husband')
+  await expect(answers).toContainText('Wanjiru’s child')
   await expect(answers).toContainText('Born about 1972')
   await expect(relative.getByRole('region', { name: 'Your note' })).toContainText(
     'Grace lives in Nakuru now.',
