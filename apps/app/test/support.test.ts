@@ -1,4 +1,4 @@
-import { Feedback, TelemetryEvent } from '@tawi/api-contract'
+import { Feedback, TelemetryItem } from '@tawi/api-contract'
 import { Schema } from 'effect'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
@@ -45,7 +45,9 @@ beforeEach(() => {
   })
   vi.stubGlobal('document', { title: 'Amina Wanjiru · Tawi' })
   vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
-    sent.push(String(init.body))
+    for (const event of (JSON.parse(String(init.body)) as { events: unknown[] }).events) {
+      sent.push(JSON.stringify(event))
+    }
     return new Response(null, { status: 204 })
   })
 })
@@ -55,6 +57,7 @@ afterEach(() => {
 })
 
 const strictly = { onExcessProperty: 'error' } as const
+const sendQueued = () => withTelemetry((rt) => rt.t.flush())
 
 test('addresses become route templates, so ids stay on the phone', () => {
   expect(screenTemplate(`/family/person/${ID}/note/${ID}`)).toBe(
@@ -108,11 +111,12 @@ test('an error report has the type and our own files, never the message', async 
     next.stack = `at ${origin}/assets/a.js:${line}:1`
     reportError(next)
   }
+  await sendQueued()
   // Five reports a page load, and the first one above used one of them.
   expect(sent).toHaveLength(4)
   expect(sent.join()).not.toMatch(/Amina|message/)
   for (const body of sent) {
-    expect(() => Schema.decodeUnknownSync(TelemetryEvent)(JSON.parse(body), strictly)).not.toThrow()
+    expect(() => Schema.decodeUnknownSync(TelemetryItem)(JSON.parse(body), strictly)).not.toThrow()
   }
 })
 
@@ -124,6 +128,7 @@ test('an error report carries a fingerprint and the last breadcrumbs, and groups
   crumb('screen', `/family/person/${ID}`) // an id is not a screen name: refused
   // reportError stops after five a page load, and the test above used them.
   trackError({ errorType: 'TypeError', frames: ['assets/crumbs-Ab12CdEf.js:7:7'], screen: '/' })
+  await sendQueued()
   const body = JSON.parse(sent.at(-1)!) as { fingerprint: string; breadcrumbs: unknown[] }
   expect(body.fingerprint).toMatch(/^[0-9a-f]{8}$/)
   expect(body.breadcrumbs.slice(-2)).toEqual([
@@ -158,13 +163,14 @@ test('timings are sent as buckets and kept in the local activity buffer without 
   ).toBe(true)
   setSharing(true)
   timing('first_upload', 1337)
+  await sendQueued()
   expect(JSON.parse(sent.at(-1)!)).toMatchObject({
     event: 'timing',
     name: 'first_upload',
     ms: 2500,
   })
   expect(() =>
-    Schema.decodeUnknownSync(TelemetryEvent)(JSON.parse(sent.at(-1)!), strictly),
+    Schema.decodeUnknownSync(TelemetryItem)(JSON.parse(sent.at(-1)!), strictly),
   ).not.toThrow()
 })
 
@@ -209,6 +215,7 @@ test('module load, update and vault rollback events are sent only with consent, 
   reportModuleLoadFailed('/family/person/:personId', 2)
   reportSwUpdate('failed')
   reportVaultRollbackRefused()
+  await sendQueued()
   const events = sent.map((body) => JSON.parse(body))
   expect(events).toMatchObject([
     { event: 'module_load_failed', screen: '/family/person/:personId', attempt: 2 },
@@ -216,6 +223,6 @@ test('module load, update and vault rollback events are sent only with consent, 
     { event: 'vault_rollback_refused' },
   ])
   for (const event of events) {
-    expect(() => Schema.decodeUnknownSync(TelemetryEvent)(event, strictly)).not.toThrow()
+    expect(() => Schema.decodeUnknownSync(TelemetryItem)(event, strictly)).not.toThrow()
   }
 })
