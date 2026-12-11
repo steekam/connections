@@ -215,7 +215,8 @@ test('a photo added on one phone is seen on another, even offline @multi', async
   await kamau.close()
   kamau = await context.newPage()
   watch(kamau)
-  await kamau.goto('/')
+  // WebKit sometimes drops the first load from the offline copy (see pwa.spec.ts).
+  await expect(() => kamau.goto('/')).toPass({ timeout: 30_000 })
   await kamau.getByLabel('Your password').fill(PASSWORD)
   await kamau.getByRole('button', { name: 'Open', exact: true }).click()
   await heading(kamau, /Wanjiru/)
