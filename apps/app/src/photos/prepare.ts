@@ -1,9 +1,9 @@
 /**
  * Turns a picture from the phone into the two files that are kept: its centre square, redrawn as
- * JPEG. Redrawing leaves behind everything else in the original, such as where it was taken.
+ * WebP, or as JPEG on a phone that cannot make WebP. Redrawing leaves behind everything else in
+ * the original, such as where it was taken. Every photo gets into a family through here.
  */
-export const FULL = { size: 640, maxBytes: 120_000 }
-export const THUMBNAIL = { size: 160, maxBytes: 12_000 }
+import { FULL, photoType, THUMBNAIL, type PhotoType } from './variants'
 
 export type Prepared = { full: Uint8Array; thumbnail: Uint8Array }
 
@@ -29,6 +29,15 @@ const withoutExif = (jpeg: Uint8Array): Uint8Array => {
   return out
 }
 
+const encode = async (
+  canvas: HTMLCanvasElement,
+  type: PhotoType,
+  quality: number,
+): Promise<Uint8Array | undefined> => {
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, type, quality))
+  return blob ? new Uint8Array(await blob.arrayBuffer()) : undefined
+}
+
 const square = async (
   picture: ImageBitmap,
   { size, maxBytes }: typeof FULL,
@@ -44,13 +53,14 @@ const square = async (
   const left = (picture.width - side) / 2
   const top = (picture.height - side) / 2
   context.drawImage(picture, left, top, side, side, 0, 0, size, size)
+  // A phone that cannot make WebP does not say so: it hands back a PNG.
+  const trial = await encode(canvas, 'image/webp', QUALITIES[0]!)
+  const type = trial && photoType(trial) === 'image/webp' ? 'image/webp' : 'image/jpeg'
   for (const quality of QUALITIES) {
-    const blob = await new Promise<Blob | null>((done) =>
-      canvas.toBlob(done, 'image/jpeg', quality),
-    )
-    if (!blob) break
-    const jpeg = withoutExif(new Uint8Array(await blob.arrayBuffer()))
-    if (jpeg.length <= maxBytes) return jpeg
+    const bytes = await encode(canvas, type, quality)
+    if (!bytes) break
+    const picture = type === 'image/jpeg' ? withoutExif(bytes) : bytes
+    if (picture.length <= maxBytes) return picture
   }
   throw new Error('not-a-picture')
 }

@@ -88,6 +88,15 @@ describe('blob upload', () => {
     expect(res.status).toBe(413)
   })
 
+  test('refuses a 200 kB upload', async () => {
+    const owner = await seedAccount()
+    const treeId = await seedTree(owner)
+    const res = await appFor(owner).fetch(
+      put(`/api/trees/${treeId}/blobs/${newId()}`, randomBytes(padme(200_000))),
+    )
+    expect(res.status).toBe(413)
+  })
+
   test('viewers cannot upload and strangers see 404', async () => {
     const owner = await seedAccount()
     const viewer = await seedAccount()

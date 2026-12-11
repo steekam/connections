@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { WAIT_AFTER_REFUSAL, watchThumbnail } from '../src/photos/thumbnails'
+import { KEPT_OFF_SCREEN, WAIT_AFTER_REFUSAL, watchThumbnail } from '../src/photos/thumbnails'
 
 type Request = { id: string; arrive: () => void; refuse: () => void }
 let requests: Request[] = []
@@ -9,7 +9,7 @@ vi.mock('../src/photos/load', () => ({
     new Promise((resolve, reject) => {
       requests.push({
         id: blobId,
-        arrive: () => resolve(new Uint8Array([1])),
+        arrive: () => resolve(new Uint8Array([0xff, 0xd8, 0xff])),
         refuse: () => reject({ _tag: 'RateLimited' }),
       })
     }),
@@ -45,6 +45,30 @@ describe('thumbnails', () => {
     for (const request of requests.slice(1)) request.arrive()
     await settle()
     expect(shown).toEqual(['a', 'b', 'c', 'd', 'f'])
+  })
+
+  it('reuses an address, and gives up those longest off screen', async () => {
+    const revoke = vi.spyOn(URL, 'revokeObjectURL')
+    const urls: string[] = []
+    const look = async (id: string) => {
+      const stop = watchThumbnail(file(id), (url) => urls.push(url))
+      await settle()
+      requests.find((request) => request.id === id)?.arrive()
+      await settle()
+      return stop
+    }
+    const kept = await look('on-screen')
+    for (let n = 0; n <= KEPT_OFF_SCREEN; n++) (await look(`off-${n}`))()
+    expect(revoke.mock.calls).toEqual([[urls[1]]])
+
+    requests = []
+    await look('off-1')
+    await look('on-screen')
+    expect(asked()).toEqual([])
+    expect(urls.at(-1)).toBe(urls[0])
+    await look('off-0')
+    expect(asked()).toEqual(['off-0'])
+    kept()
   })
 
   it('waits after being told there were too many requests, then asks again', async () => {

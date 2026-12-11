@@ -967,7 +967,7 @@ export class GroupsApi extends HttpApiGroup.make('groups')
 
 // ---------------------------------------------------------------- blobs (WP-07)
 /** The largest blob the Worker accepts. */
-export const maxBlobBytes = 512 * 1024
+export const maxBlobBytes = 150 * 1024
 /** The most one family's blobs may take up together. */
 export const maxFamilyBlobBytes = 100 * 1024 * 1024
 /** Blobs one account may upload in any 24 hours, across its families. A photo is two blobs. */

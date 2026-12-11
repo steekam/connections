@@ -4,21 +4,40 @@
  */
 import { createEffect, createSignal, untrack } from 'solid-js'
 import type { PhotoFile } from './load'
-import { jpegUrl } from './portrait'
+import { photoUrl } from './variants'
 
 const AT_ONCE = 4
+/** How many photos no longer on screen are kept ready, for scrolling back to. */
+export const KEPT_OFF_SCREEN = 40
 /** The server counts requests by the minute. */
 export const WAIT_AFTER_REFUSAL = 10_000
 
 type Show = (url: string) => void
 type Job = { file: PhotoFile; watchers: Set<Show> }
 
-/** Kept until the app is locked or closed, which reloads the page. */
 const urls = new Map<string, string>()
+/** Those in `urls` that nothing shows now, the longest unseen first. */
+const offScreen = new Set<string>()
 const waiting = new Map<string, Job>()
 const loading = new Map<string, Job>()
 const failed = new Map<string, Job>()
+/** Who is showing each photo that is on screen. */
+const shown = new Map<string, Set<Show>>()
 let held = false
+
+const setAside = (id: string): void => {
+  offScreen.add(id)
+  if (offScreen.size <= KEPT_OFF_SCREEN) return
+  const [oldest] = offScreen
+  offScreen.delete(oldest!)
+  URL.revokeObjectURL(urls.get(oldest!)!)
+  urls.delete(oldest!)
+}
+
+const release = (id: string): void => {
+  shown.delete(id)
+  setAside(id)
+}
 
 const pump = (): void => {
   for (const [id, job] of waiting) {
@@ -32,9 +51,11 @@ const pump = (): void => {
 const get = async (id: string, job: Job): Promise<void> => {
   try {
     const { loadPhoto } = await import('./load')
-    const url = jpegUrl(await loadPhoto(job.file))
+    const url = photoUrl(await loadPhoto(job.file))
     urls.set(id, url)
+    shown.set(id, job.watchers)
     for (const show of job.watchers) show(url)
+    if (job.watchers.size === 0) release(id)
   } catch (error) {
     const tooMany = (error as { _tag?: string })._tag === 'RateLimited'
     if (!tooMany) console.warn(error)
@@ -63,8 +84,14 @@ export const watchThumbnail = (file: PhotoFile, show: Show): (() => void) => {
   const id = file.blobId
   const url = urls.get(id)
   if (url) {
+    const watchers = shown.get(id) ?? new Set()
+    shown.set(id, watchers.add(show))
+    offScreen.delete(id)
     show(url)
-    return () => {}
+    return () => {
+      watchers.delete(show)
+      if (watchers.size === 0) release(id)
+    }
   }
   const job = loading.get(id) ?? waiting.get(id) ?? failed.get(id) ?? { file, watchers: new Set() }
   job.watchers.add(show)
@@ -78,6 +105,7 @@ export const watchThumbnail = (file: PhotoFile, show: Show): (() => void) => {
     if (job.watchers.size > 0) return
     waiting.delete(id)
     failed.delete(id)
+    if (shown.get(id) === job.watchers) release(id)
   }
 }
 
@@ -89,18 +117,21 @@ export const useThumbnail = (
   const [loaded, setLoaded] = createSignal<{ id: string; url: string }>()
   createEffect(
     () => (onScreen() ? file()?.blobId : undefined),
-    (id) =>
-      id
-        ? watchThumbnail(
-            untrack(() => file()!),
-            (url) => setLoaded({ id, url }),
-          )
-        : undefined,
+    (id) => {
+      if (!id) return undefined
+      const stop = watchThumbnail(
+        untrack(() => file()!),
+        (url) => setLoaded({ id, url }),
+      )
+      return () => {
+        // The address may be given up once nothing shows it.
+        setLoaded(undefined)
+        stop()
+      }
+    },
   )
   return () => {
-    const id = file()?.blobId
-    if (!id) return undefined
     const got = loaded()
-    return got?.id === id ? got.url : urls.get(id)
+    return got && got.id === file()?.blobId ? got.url : undefined
   }
 }

@@ -8,8 +8,8 @@ import { engine } from '../sharing/live'
 import { currentDevice, db, familyVault } from '../state/family'
 
 /** Sealed like everything else on the phone, so it can be shown with no internet. */
-export const keepPhoto = async (treeId: string, blobId: string, jpeg: Uint8Array) => {
-  const sealed = await familyVault().seal('blobs', blobId, jpeg)
+export const keepPhoto = async (treeId: string, blobId: string, picture: Uint8Array) => {
+  const sealed = await familyVault().seal('blobs', blobId, picture)
   await db.blobs.put({ id: blobId, treeId, sealed })
 }
 
@@ -31,9 +31,9 @@ export const loadPhoto = async (file: PhotoFile): Promise<Uint8Array> => {
   const { membership } = await engine()
   const key = openBlobKey(membership.current().keys, blobKey, blobId)
   try {
-    const jpeg = decryptBlob(key, encrypted, { treeId, blobId, hash: blobHash })
-    await keepPhoto(treeId, blobId, jpeg)
-    return jpeg
+    const picture = decryptBlob(key, encrypted, { treeId, blobId, hash: blobHash })
+    await keepPhoto(treeId, blobId, picture)
+    return picture
   } finally {
     key.dispose()
   }

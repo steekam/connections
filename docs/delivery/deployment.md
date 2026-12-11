@@ -99,7 +99,7 @@ Migrations are plain SQL files in `apps/api/migrations/NNNN_name.sql` and are ap
 | `connections-blobs-{env}` | Encrypted photos and encrypted snapshots | `t/<treeId>/b/<random-id>` for photos and `t/<treeId>/s/<seq>` for snapshots. Keys hold no names or meaning |
 | `connections-backups-prod` | Planned: exports of D1 and the DO op logs (see Backups) | `d1/<date>.sql.gz` and `do/<treeId>/<date>.ndjson.gz` |
 
-Uploads use short-lived URLs signed by the Worker, or stream through the Worker with a 512 kB cap. Each blob is padded to a size bucket (64 KB, 256 KB, 1 MB, 4 MB…) so its size reveals less about what it is.
+Uploads use short-lived URLs signed by the Worker, or stream through the Worker with a 150 kB cap. Each blob is padded to a size bucket (64 KB, 256 KB, 1 MB, 4 MB…) so its size reveals less about what it is.
 
 ## Security headers for the app origin
 

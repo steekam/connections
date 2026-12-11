@@ -4,8 +4,10 @@ import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, Show, untrack } from 'solid-js'
 import { nameOf } from '../../data/words'
 import { loadPhoto } from '../../photos/load'
-import { jpegUrl, portraitOf } from '../../photos/portrait'
+import { portraitOf } from '../../photos/portrait'
 import type { Prepared } from '../../photos/prepare'
+import { useThumbnail } from '../../photos/thumbnails'
+import { photoUrl } from '../../photos/variants'
 import { change, mayChange, type Family } from '../../state/family'
 import { refusal } from '../../account/api'
 import { Button } from '../../ui/button'
@@ -19,7 +21,12 @@ const initials = (name: string): string => {
   return ends.map((word) => [...word][0]!.toUpperCase()).join('')
 }
 
+/** The one place that shows the full photo. Its thumbnail stands in until it arrives. */
 const Portrait = (props: { asset: MediaAsset; name: string }) => {
+  const small = useThumbnail(
+    () => props.asset.thumbnail,
+    () => true,
+  )
   const [url, setUrl] = createSignal('')
   const [failed, setFailed] = createSignal<'offline' | 'lost' | undefined>()
   const [attempt, setAttempt] = createSignal(0)
@@ -34,9 +41,9 @@ const Portrait = (props: { asset: MediaAsset; name: string }) => {
       let gone = false
       let made = ''
       loadPhoto(untrack(() => props.asset)).then(
-        (jpeg) => {
+        (picture) => {
           if (gone) return
-          made = jpegUrl(jpeg)
+          made = photoUrl(picture)
           setUrl(made)
         },
         (error: unknown) => {
@@ -58,27 +65,32 @@ const Portrait = (props: { asset: MediaAsset; name: string }) => {
   return (
     <div class="person-photo">
       <Show
-        when={url()}
+        when={url() || small()}
         fallback={
           <>
             <div class="photo-initials" aria-hidden="true">
               {initials(props.name)}
             </div>
-            <Show when={failed()} fallback={<p role="status">Getting the photo…</p>}>
-              <Show
-                when={failed() === 'offline'}
-                fallback={<p role="status">Tawi no longer has this photo.</p>}
-              >
-                <p role="status">The photo needs internet the first time.</p>
-                <Button variant="secondary" onClick={again}>
-                  Try again
-                </Button>
-              </Show>
+            <Show when={!failed()}>
+              <p role="status">Getting the photo…</p>
             </Show>
           </>
         }
       >
-        <img class="photo" src={url()} alt={`Photo of ${props.name}`} width="640" height="640" />
+        {(src) => (
+          <img class="photo" src={src()} alt={`Photo of ${props.name}`} width="640" height="640" />
+        )}
+      </Show>
+      <Show when={failed()}>
+        <Show
+          when={failed() === 'offline'}
+          fallback={<p role="status">Tawi no longer has this photo.</p>}
+        >
+          <p role="status">The photo needs internet the first time.</p>
+          <Button variant="secondary" onClick={again}>
+            Try again
+          </Button>
+        </Show>
       </Show>
     </div>
   )
@@ -139,7 +151,7 @@ const EditPhoto = (props: {
       setFull(false)
       const { preparePhoto } = await import('../../photos/prepare')
       const photo = await preparePhoto(file)
-      setChosen({ photo, url: jpegUrl(photo.full) })
+      setChosen({ photo, url: photoUrl(photo.full) })
       await save(photo)
     })
   }

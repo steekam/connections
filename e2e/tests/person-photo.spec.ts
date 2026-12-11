@@ -1,5 +1,6 @@
 /** A photo of a person, added on one phone and seen on another, with and without internet. */
 import type { Page } from 'flashwright/test'
+import { FULL, photoType } from '../../apps/app/src/photos/variants'
 import { go, written } from './family-data'
 import { expect, test } from './fixtures'
 import { heading, PASSWORD, sees, shareWith, startFamily } from './shared-family'
@@ -10,17 +11,24 @@ const offline =
 
 const NOTE = 'taken-at-our-house'
 
-/** A wide JPEG from "the camera", with an EXIF block that says more than the family should. */
+/** A 12-megapixel JPEG from "the camera", with an EXIF block that says more than it should. */
 const cameraPicture = async (page: Page): Promise<Buffer> => {
   const jpeg = Buffer.from(
     await page.evaluate(() => {
       const canvas = document.createElement('canvas')
-      canvas.width = 1200
-      canvas.height = 900
+      canvas.width = 4032
+      canvas.height = 3024
       const context = canvas.getContext('2d')!
-      context.fillStyle = '#2a6'
-      context.fillRect(0, 0, 1200, 900)
-      return canvas.toDataURL('image/jpeg').split(',')[1]!
+      const pixels = context.createImageData(4032, 3024)
+      // Grain, which is what makes a camera's file large and hard to shrink.
+      let seed = 1
+      for (let at = 0; at < pixels.data.length; at += 4) {
+        seed = (seed * 48271) % 2147483647
+        const grain = seed % 64
+        pixels.data.set([40 + grain, 150 + grain, 90 + grain, 255], at)
+      }
+      context.putImageData(pixels, 0, 0)
+      return canvas.toDataURL('image/jpeg', 0.92).split(',')[1]!
     }),
     'base64',
   )
@@ -74,6 +82,12 @@ test('a photo added on one phone is seen on another, even offline @multi', async
 
   const mama = await openMama(page)
   const picture = await cameraPicture(page)
+  expect(picture.length).toBeGreaterThan(3_000_000)
+  const stored: number[] = []
+  page.on('response', async (response) => {
+    if (response.request().method() !== 'PUT' || !response.url().includes('/blobs/')) return
+    if (response.ok()) stored.push(((await response.json()) as { paddedBytes: number }).paddedBytes)
+  })
   await page.getByRole('button', { name: 'Add a photo' }).click()
   await expect(page.getByRole('button', { name: 'Take a photo' })).toBeVisible()
   const chooser = page.waitForEvent('filechooser')
@@ -88,6 +102,19 @@ test('a photo added on one phone is seen on another, even offline @multi', async
   await page.context().setOffline(false)
   await again.click()
   await seesPhoto(page)
+  await expect.poll(() => stored.length).toBe(2)
+  expect(stored[0]! + stored[1]!).toBeLessThan(130_000)
+
+  // A list of people on the brother's phone downloads the small file only.
+  const downloads: number[] = []
+  kamau.on('response', (response) => {
+    if (response.request().method() !== 'GET' || !/\/blobs\/[^/]+$/.test(response.url())) return
+    if (response.ok()) downloads.push(Number(response.headers()['content-length']))
+  })
+  await sees(kamau, 'Mama')
+  const row = kamau.getByRole('link', { name: /Mama/ }).first()
+  await expect(row.locator('img')).toHaveJSProperty('naturalWidth', 160, { timeout: 30_000 })
+  expect(downloads).toEqual([Math.min(...stored)])
 
   // Keeps every picture the brother's phone shows, to look inside the file that was uploaded.
   await kamau.evaluate(() => {
@@ -99,18 +126,31 @@ test('a photo added on one phone is seen on another, even offline @multi', async
     }
     Object.assign(window, { shown })
   })
+  // While the full photo is on its way, the person page shows the small one.
+  let arrive!: () => void
+  const onItsWay = new Promise<void>((done) => (arrive = done))
+  await kamau.route('**/api/trees/*/blobs/*', async (route) => {
+    await onItsWay
+    await route.continue()
+  })
   expect(await openMama(kamau)).toBe(mama)
+  await expect(kamau.getByRole('img', { name: 'Photo of Mama' })).toHaveJSProperty(
+    'naturalWidth',
+    160,
+  )
+  arrive()
   await seesPhoto(kamau)
+  await kamau.unroute('**/api/trees/*/blobs/*')
   const received = Buffer.from(
     await kamau.evaluate(async () => {
       const { shown } = window as unknown as { shown: Blob[] }
       return Array.from(new Uint8Array(await shown.at(-1)!.arrayBuffer()))
     }),
   )
-  expect(received.subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]))
+  expect(photoType(received)).toBeDefined()
   expect(received.includes('Exif')).toBe(false)
   expect(received.includes(NOTE)).toBe(false)
-  expect(received.length).toBeLessThanOrEqual(120_000)
+  expect(received.length).toBeLessThanOrEqual(FULL.maxBytes)
 
   await seesThumbnails(kamau, mama)
   // Someone with no photo gets nothing extra in their row.

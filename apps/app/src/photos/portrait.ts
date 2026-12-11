@@ -15,6 +15,3 @@ export const hasPortraits = (state: TreeState): boolean =>
   Object.values(state.persons).some(
     (person) => !person.removed && portraitOf(state, person.id) !== undefined,
   )
-
-export const jpegUrl = (jpeg: Uint8Array): string =>
-  URL.createObjectURL(new Blob([jpeg as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' }))

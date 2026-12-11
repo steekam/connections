@@ -10,13 +10,14 @@ import { publishFamily } from '../sharing/invites'
 import { amend, change, currentDevice } from '../state/family'
 import { keepPhoto } from './load'
 import { portraitOf } from './portrait'
-import { FULL, THUMBNAIL, type Prepared } from './prepare'
+import type { Prepared } from './prepare'
+import { FULL, photoType, THUMBNAIL } from './variants'
 
-const upload = async (treeId: string, treeKey: TreeKey, jpeg: Uint8Array) => {
+const upload = async (treeId: string, treeKey: TreeKey, picture: Uint8Array) => {
   const blobId = newId('media')
   const key = generateBlobKey()
   try {
-    const { encrypted, hash } = encryptBlob(key, jpeg, { treeId, blobId })
+    const { encrypted, hash } = encryptBlob(key, picture, { treeId, blobId })
     await api((c) =>
       c.blobs.upload({
         params: {
@@ -47,7 +48,7 @@ const uploadPhoto = async (personId: PersonId, photo: Prepared): Promise<MediaAs
   return {
     id: newId('media'),
     ...full,
-    mime: 'image/jpeg',
+    mime: photoType(photo.full)!,
     byteLength: photo.full.length,
     width: FULL.size,
     height: FULL.size,
