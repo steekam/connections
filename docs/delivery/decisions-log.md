@@ -487,3 +487,10 @@ This replaces points 5 and 6 of the CI speed decisions above.
 1. **The pull-request path and the `plan` job are gone.** The last 50 runs were all pushes.
 2. **Format, lint, typecheck and unit tests share one `check` job.** e2e waits for `build` only.
 3. **Each browser's e2e runs in two shards.** At 2 workers a browser's suite took 5 to 7 minutes on a runner.
+
+## 2026-12-12: passkeys stay the default before release
+
+1. **Passkey sign-up stays the default** where the phone supports it. A passkey is bound to the domain
+   (`app.tawi.steekam.me`), so one made during testing stops working when the domain changes.
+2. **Only the owner's and the client's test accounts are affected.** On release or migration they create their passkeys again.
+   There are no other users, so no code handles the move.
