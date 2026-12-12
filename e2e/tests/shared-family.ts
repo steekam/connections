@@ -194,6 +194,8 @@ export const linkSecondPhone = async (page: Page, browser: Browser, owner: strin
   if (await instead.isVisible()) await instead.click()
   await other.getByLabel('Choose a password').fill(PASSWORD)
   await other.getByRole('button', { name: 'Continue' }).click()
+  // The phone stores the account and opens the family before it leaves; moving on sooner races it.
+  await expect(other).toHaveURL((url) => url.pathname !== '/link-phone', { timeout: 30_000 })
   return other
 }
 
