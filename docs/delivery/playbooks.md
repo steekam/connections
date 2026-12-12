@@ -69,6 +69,7 @@ deploys, leaving stray specs or servers behind, retries added to the config.
 
 1. Push `main`. The pre-push hook runs the affected gate.
 2. `mise run release`. It refuses a dirty tree, an unpushed HEAD or a red CI.
+   A docs-only HEAD gets no CI run, so it stops with "no CI run". Start one with `gh workflow run CI --ref main`, then release again.
 3. Before migrations, bookmark D1 Time Travel: `pnpm --filter @tawi/api exec wrangler d1 time-travel info tawi-prod --env production`.
 4. If smoke fails after the deploy, roll back with `pnpm --filter @tawi/api exec wrangler rollback --env production`, then investigate.
 5. Delete accumulated `smoke-` accounts occasionally.
