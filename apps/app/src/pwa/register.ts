@@ -1,10 +1,15 @@
 import { reportSwUpdate } from '../support/telemetry'
-import { showToast } from '../ui/toast'
+import { dismissToast, showToast } from '../ui/toast'
 import { serviceWorkerUrl } from './trusted-types'
+import { watchForUpdates } from './update-check'
+
+let offerToast: string | undefined
 
 const offerUpdate = (waiting: ServiceWorker): void => {
   reportSwUpdate('offered')
-  showToast('A new version of Tawi is ready.', {
+  // A newer version makes the worker behind an earlier offer redundant.
+  if (offerToast) dismissToast(offerToast)
+  offerToast = showToast('A new version of Tawi is ready.', {
     action: {
       label: 'Update now',
       onAction: () => {
@@ -48,11 +53,17 @@ export const registerServiceWorker = async (): Promise<void> => {
   offer(registration.waiting)
   registration.addEventListener('updatefound', () => {
     const worker = registration.installing
+    let installed = false
     worker?.addEventListener('statechange', () => {
-      if (worker.state === 'installed') offer(worker)
-      if (worker.state === 'redundant' && navigator.serviceWorker.controller) {
+      if (worker.state === 'installed') {
+        installed = true
+        offer(worker)
+      }
+      // An installed worker turns redundant when a newer one replaces it, which is no failure.
+      if (worker.state === 'redundant' && !installed && navigator.serviceWorker.controller) {
         reportSwUpdate('failed')
       }
     })
   })
+  watchForUpdates(registration)
 }

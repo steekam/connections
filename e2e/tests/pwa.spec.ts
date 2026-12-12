@@ -1,5 +1,7 @@
 import type { Page } from 'flashwright/test'
-import { expect, navigate, offline, reload, test } from './fixtures'
+import { expect, navigate, offline, quiet, reload, test } from './fixtures'
+import { test as releasable } from './releasable-app'
+import { addPerson, heading, PASSWORD, sees, startFamily } from './shared-family'
 
 test('the manifest makes Tawi installable', async ({ page, request }) => {
   await page.goto('/')
@@ -73,9 +75,9 @@ const forgetServiceWorker = (page: Page) =>
  * and finishing the install are also separate moments. Both are retried here, with a clear
  * failure when the app itself cannot store its scripts.
  */
-const startOffline = async (page: Page): Promise<void> => {
+const startOffline = async (page: Page, url = '/'): Promise<void> => {
   for (let attempt = 1; attempt <= 2; attempt++) {
-    await page.goto('/')
+    await page.goto(url)
     if (
       await controlled(page)
         .then(() => true)
@@ -102,3 +104,41 @@ test('the app opens without internet after the first visit', async ({ page, cont
   await navigate(page, '/sign-up')
   await expect(page.getByRole('heading', { level: 1, name: 'Create your account' })).toBeVisible()
 })
+
+/** What the browser does when the app goes to the background and comes back. */
+const comeBack = (page: Page) =>
+  page.evaluate(() => {
+    for (const state of ['hidden', 'visible']) {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+  })
+
+releasable(
+  'a new version is offered when the open app comes back, and accepting keeps the last edit',
+  async ({ page, app, browserName }) => {
+    // WebKit does not send the session cookie over the proxy's http.
+    releasable.skip(browserName !== 'chromium', 'the proxy has no https')
+    releasable.slow()
+    await startOffline(page)
+    await quiet(page)
+    await startFamily(page, 'Wanjiru', 'Baraka')
+    await addPerson(page, 'Zawadi')
+    app.release()
+    await comeBack(page)
+    const update = page
+      .locator('.toast')
+      .filter({ hasText: 'A new version of Tawi is ready.' })
+      .getByRole('button', { name: 'Update now' })
+    await expect(update).toBeVisible({ timeout: 30_000 })
+    await quiet(page)
+    const loaded = page.waitForEvent('load')
+    await update.click()
+    await loaded
+    await heading(page, 'Open Tawi')
+    await page.getByLabel('Your password').fill(PASSWORD)
+    await page.getByRole('button', { name: 'Open' }).click()
+    await heading(page, /Wanjiru/)
+    await sees(page, 'Zawadi')
+  },
+)
