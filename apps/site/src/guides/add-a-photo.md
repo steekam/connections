@@ -32,3 +32,5 @@ Each person in your family can have one photo. It shows on the family tree, in l
 - Each person has only one photo.
 - When a family has used all its space for photos, removing one frees the space only after 30 days.
 - We have not yet tried photos on a real phone. If yours does not open, please tell us using **Send feedback**.
+
+<!-- ci trigger check -->
