@@ -16,14 +16,14 @@ git fetch -q origin main
 sha=$(git rev-parse HEAD)
 git merge-base --is-ancestor "$sha" origin/main || die "HEAD ${sha:0:7} is not pushed to origin/main"
 
-# The workflow ignores docs-only pushes, so look for the run a few times before giving up.
+# A new push takes a moment to show a run, and docs-only pushes get none.
 run_id=""
 for _ in $(seq 1 12); do
   run_id=$(gh run list --workflow CI --commit "$sha" --json databaseId --jq '.[0].databaseId // empty')
   [ -n "$run_id" ] && break
   sleep 10
 done
-[ -n "$run_id" ] || die "no CI run for ${sha:0:7}. Docs-only pushes skip CI: push a code change or run the workflow by hand."
+[ -n "$run_id" ] || die "no CI run for ${sha:0:7}. Docs-only pushes skip CI: run \`gh workflow run CI --ref main\`, then release again."
 
 if [ "$dry" = 1 ]; then
   status=$(gh run view "$run_id" --json status,conclusion --jq '.status + "/" + (.conclusion // "-")')

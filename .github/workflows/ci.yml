@@ -1,113 +1,37 @@
 name: CI
 
 on:
-  pull_request:
-    paths-ignore: ['docs/**', '**/*.md']
   push:
     branches: [main]
-    paths-ignore: ['docs/**', '**/*.md']
+    paths: ['**', '!docs/**', '!**/*.md', 'apps/site/src/guides/*.md']
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  plan:
-    name: plan
+  check:
+    name: check
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      scope: ${{ steps.scope.outputs.scope }}
-      site: ${{ steps.scope.outputs.site }}
-      e2e: ${{ steps.scope.outputs.e2e }}
-      e2e-projects: ${{ steps.scope.outputs.e2e-projects }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - id: scope
-        name: Decide what to run
-        shell: bash
-        run: |
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            scope=all site=true e2e=true projects='["chromium","webkit"]'
-          else
-            changed=$(git diff --name-only "origin/$GITHUB_BASE_REF...HEAD")
-            root=$(grep -Ev '^(apps|packages|e2e|docs)/|\.md$' <<< "$changed" || true)
-            scope=affected site=false e2e=false projects='["chromium"]'
-            if [ -n "$root" ]; then scope=all site=true e2e=true; fi
-            if grep -Eq '^apps/site/' <<< "$changed"; then site=true; fi
-            if grep -Eq '^(apps|packages|e2e)/' <<< "$changed"; then e2e=true; fi
-          fi
-          {
-            echo "scope=$scope"
-            echo "site=$site"
-            echo "e2e=$e2e"
-            echo "e2e-projects=$projects"
-          } >> "$GITHUB_OUTPUT"
-
-  format-lint:
-    name: format and lint
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - run: mise run format:check
       - run: mise run lint
-
-  typecheck:
-    name: typecheck
-    needs: plan
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/setup
-      - name: Typecheck the changed packages and their dependents
-        env:
-          SCOPE: ${{ needs.plan.outputs.scope }}
-        run: |
-          if [ "$SCOPE" = all ]; then
-            mise run typecheck
-          else
-            pnpm --no-sort --filter "...[origin/$GITHUB_BASE_REF]" typecheck
-          fi
-
-  test:
-    name: unit tests
-    needs: plan
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/setup
-      - name: Test the changed packages and their dependents
-        env:
-          SCOPE: ${{ needs.plan.outputs.scope }}
-        run: |
-          if [ "$SCOPE" = all ]; then
-            mise run test
-          else
-            pnpm --no-sort --filter "...[origin/$GITHUB_BASE_REF]" test
-          fi
+      - run: mise run typecheck
+      - run: mise run test
 
   build:
     name: build
-    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - run: mise run build
-      - name: Build the landing site
-        if: needs.plan.outputs.site == 'true'
-        run: mise run build:site
+      - run: mise run build:site
       - uses: actions/upload-artifact@v7
         with:
           name: build-output
@@ -118,15 +42,15 @@ jobs:
           retention-days: 1
 
   e2e:
-    name: e2e ${{ matrix.project }}
-    needs: [plan, format-lint, typecheck, test, build]
-    if: needs.plan.outputs.e2e == 'true'
+    name: e2e ${{ matrix.project }} ${{ matrix.shard }}/2
+    needs: [build]
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        project: ${{ fromJSON(needs.plan.outputs.e2e-projects) }}
+        project: [chromium, webkit]
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -140,11 +64,11 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ms-playwright-${{ runner.os }}-${{ matrix.project }}-${{ steps.flashwright.outputs.version }}
       - run: pnpm --filter e2e exec playwright install --with-deps ${{ matrix.project }}
-      - run: pnpm --filter e2e exec playwright test -c flashwright.config.ts --project=${{ matrix.project }}
+      - run: pnpm --filter e2e exec playwright test -c flashwright.config.ts --project=${{ matrix.project }} --shard=${{ matrix.shard }}/2
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report-${{ matrix.project }}
+          name: playwright-report-${{ matrix.project }}-${{ matrix.shard }}
           path: |
             e2e/test-results/
             e2e/.logs/

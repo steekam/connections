@@ -479,3 +479,11 @@ item says so.
 3. **The old single-event `POST /api/telemetry` was removed** (2026-12-12). There are no active users, so no phone runs an older cached app.
 4. **Each item is checked against the shared schema on the phone before it is sent**, and dropped and
    counted locally if it fails. The check lives in the lazy runtime; first load grew by 0.2 kB.
+
+## 2026-12-12: CI runs everything, e2e is sharded
+
+This replaces points 5 and 6 of the CI speed decisions above.
+
+1. **The pull-request path and the `plan` job are gone.** The last 50 runs were all pushes.
+2. **Format, lint, typecheck and unit tests share one `check` job.** e2e waits for `build` only.
+3. **Each browser's e2e runs in two shards.** At 2 workers a browser's suite took 5 to 7 minutes on a runner.

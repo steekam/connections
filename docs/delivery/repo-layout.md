@@ -96,17 +96,16 @@ The judgement calls no rule can make are in `../coding-standards.md`.
 
 ## CI
 
-**`ci.yml`** runs on pull requests and on pushes to `main`, and skips a change that touches only
-`docs/` or Markdown.
+**`ci.yml`** runs on pushes to `main` and by hand (`gh workflow run CI --ref main`). A push that
+touches only `docs/` or Markdown is skipped, except the site guides in `apps/site/src/guides/`,
+which are built pages. Every run runs every job.
 
-1. `plan` decides which packages changed since `origin/main` and which depend on them. A change
-   outside `apps/`, `packages/`, `e2e/` and `docs/` runs everything.
-2. `format and lint`, `typecheck` and `unit tests` run in parallel, each scoped to the changed
-   packages and their dependents.
-3. `build` runs once and uploads `apps/app/dist`, `apps/api/dist` and `dist-manifest.json`. The
-   landing site builds when `apps/site/` changes.
-4. `e2e` waits for the gate and the build, downloads the output, and runs Flashwright. Pull requests
-   run Chromium; `main` also runs WebKit.
+1. `check` runs format, lint, typecheck and unit tests.
+2. `build` builds the app, the API and the landing site, and uploads `apps/app/dist`,
+   `apps/api/dist` and `dist-manifest.json`.
+3. `e2e` waits for `build` only, downloads its output, and runs Flashwright on Chromium and WebKit,
+   each split into two shards. `mise run release` waits for the whole run, so a red `check` blocks a
+   deploy.
 
 The finder, village and search timing suites run by hand: `mise run test:perf`. No workflow runs
 on a schedule.
