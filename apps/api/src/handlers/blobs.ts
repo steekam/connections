@@ -105,7 +105,7 @@ const discard = async (
   return results.length
 }
 
-/** Deletes the blobs that have been marked unused for long enough. Runs once a day. */
+/** Deletes the blobs that have been marked unused for long enough. Run by the cron. */
 export const purgeUnusedBlobs = async (env: Env): Promise<void> => {
   const cutoff = Date.now() - unusedBlobDays * DAY_MS
   let purged = 0

@@ -1,21 +1,13 @@
 /**
- * The two scheduled jobs. `checkNow` reads the last hour or so, emails what crossed a threshold
- * and was not already sent within its cooldown. `sendDigest` emails the daily summary. Both stay
- * silent (one log line) until the API token is set, so deploying before that step is safe.
+ * The scheduled alert check. `checkNow` reads the last hour or so and emails what crossed a
+ * threshold and was not already sent within its cooldown. It stays silent (one log line) until the
+ * API token is set, so deploying before that step is safe.
  */
 import { SUPPORT_SENDER } from '../handlers/telemetry'
 import type { Env } from '../env'
 import { writeLogLine } from '../log'
 import { alertConfig, type AlertConfig } from './config'
-import {
-  alertEmail,
-  digestEmail,
-  dueAlerts,
-  evaluateIncidents,
-  evaluateUsage,
-  usageKeys,
-  type Alert,
-} from './evaluate'
+import { alertEmail, dueAlerts, evaluateIncidents, evaluateUsage, type Alert } from './evaluate'
 import { cloudflareSources, credentialsOf, type Sources } from './sources'
 
 const log = (fields: { reason: string; errorCode?: string }): void =>
@@ -102,39 +94,4 @@ export const checkNow = async (
   }
   await markSent(env, due, now)
   return { fired, sent: due }
-}
-
-export const sendDigest = async (
-  env: Env,
-  { sources = sourcesOf(env), now = Date.now(), config = alertConfig }: RunDeps = {},
-): Promise<boolean> => {
-  if (!sources) {
-    log({ reason: 'not-configured' })
-    return false
-  }
-  const [rows, usage, feedback] = await Promise.all([
-    sources.events(24 * 60),
-    sources.usage(),
-    env.DB.prepare('SELECT COUNT(*) AS n FROM feedback WHERE created_at > ?')
-      .bind(now - 24 * 3_600_000)
-      .first<{ n: number }>()
-      .catch(() => null),
-  ])
-  const unreadable = [
-    ...(rows ? [] : ['event counts']),
-    ...usageKeys(config).filter((key) => usage[key] === undefined),
-  ]
-  const mail = digestEmail(
-    { rows: rows ?? [], usage, feedback: feedback?.n, unreadable },
-    config,
-    now,
-  )
-  const sent = await send(env, mail)
-  if (!sent) log({ reason: 'email-not-sent' })
-  return sent
-}
-
-export const scheduled = async (controller: ScheduledController, env: Env): Promise<void> => {
-  if (controller.cron === alertConfig.digestCron) await sendDigest(env)
-  else await checkNow(env)
 }

@@ -25,7 +25,7 @@ phones, which a person has to do:
 2. Link a second phone by QR, install Tawi, and complete a recovery, on an iPhone and an Android.
 
 New today: any keeper can let an invited relative in, not only the phone that sent the invite
-(crypto-design §7). Usage alerts and the daily summary email are switched on.
+(crypto-design §7). Usage alerts and the daily summary email are switched on. (The summary email was removed on 2026-12-12.)
 
 ## Update, 2026-12-09 (UX audit fixes)
 

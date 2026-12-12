@@ -20,9 +20,9 @@ afterEach(() => {
 
 const daysPass = (days: number) => vi.setSystemTime(Date.now() + days * DAY)
 
-const dailyJob = async (workerEnv: Cloudflare.Env = env) => {
+const cron = async (workerEnv: Cloudflare.Env = env) => {
   const ctx = createExecutionContext()
-  worker.scheduled(createScheduledController({ cron: '0 7 * * *' }), workerEnv, ctx)
+  worker.scheduled(createScheduledController({ cron: '*/30 * * * *' }), workerEnv, ctx)
   await waitOnExecutionContext(ctx)
 }
 
@@ -78,7 +78,7 @@ const mark = async (who: Session, treeId: string, marks: { unused?: string[]; in
 const stored = async (treeId: string, blobId: string) =>
   (await env.BLOBS.head(`blob/${treeId}/${blobId}`)) !== null
 
-test('an unused photo opens for 30 days, then the daily job deletes it and only it', async () => {
+test('an unused photo opens for 30 days, then the cron deletes it and only it', async () => {
   const { owner, treeId } = await family()
   const viewer = await seedAccount()
   await addMember(treeId, viewer, 'viewer')
@@ -90,11 +90,11 @@ test('an unused photo opens for 30 days, then the daily job deletes it and only 
   daysPass(29)
   // Marking it again does not start the 30 days again.
   await mark(owner, treeId, { unused: [gone] })
-  await dailyJob()
+  await cron()
   expect(await opens(viewer, treeId, gone)).toBe(true)
 
   daysPass(1)
-  await dailyJob()
+  await cron()
   expect(await stored(treeId, gone)).toBe(false)
   expect(await list(viewer, treeId)).toEqual({ [kept]: false })
   expect(await opens(viewer, treeId, kept)).toBe(true)
@@ -114,15 +114,15 @@ test('a photo back in use is never deleted, however late it came back', async ()
   await mark(owner, treeId, { unused: [blobId] })
   daysPass(30)
   expect(await mark(editor, treeId, { inUse: [blobId] })).toBe(204)
-  await dailyJob()
+  await cron()
   daysPass(365)
-  await dailyJob()
+  await cron()
   expect(await opens(owner, treeId, blobId)).toBe(true)
 
   // Removed again, it has 30 whole days more.
   await mark(owner, treeId, { unused: [blobId] })
   daysPass(29)
-  await dailyJob()
+  await cron()
   expect(await opens(owner, treeId, blobId)).toBe(true)
 })
 
@@ -153,14 +153,14 @@ test('a purge that R2 interrupts finishes the next day', async () => {
       return (Reflect.get(bucket, key) as () => unknown).bind(bucket)
     },
   })
-  await dailyJob({ ...env, BLOBS }).catch(() => {})
+  await cron({ ...env, BLOBS }).catch(() => {})
   // It cannot come back half way: the file may be gone already.
   await mark(owner, treeId, { inUse: [blobId] })
   expect(await opens(owner, treeId, blobId)).toBe(false)
   expect(await list(owner, treeId)).toEqual({})
 
   daysPass(1)
-  await dailyJob()
+  await cron()
   expect(await stored(treeId, blobId)).toBe(false)
 })
 

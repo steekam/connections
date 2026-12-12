@@ -72,7 +72,7 @@ Hot path: sign up → build the family → edit and fix it → share → relativ
 | Couple check | `screens/relations/couple.tsx` | **Keep visible.** It is a named user in the brief, it reuses the finder, and it was proven live | None |
 | Telemetry ring buffer, breadcrumbs, trace ids | `packages/telemetry`, `support/telemetry*.ts` | **Keep, invisible.** It is how pilot bugs get fixed | None |
 | "Recent activity" screen and opt-in with feedback | `screens/activity.tsx`; `telemetry.spec` | **Keep.** Small, and feedback quality depends on it | None |
-| Alerting and usage watch (daily digest, threshold emails) | merged `feat/alerting-usage-watch` | **Keep, server only.** Protects the free plan limits | None |
+| Alerting and usage watch (threshold emails) | merged `feat/alerting-usage-watch` | **Keep, server only.** Protects the free plan limits | None |
 | Backup foundation (backup targets, scheduler, "last saved" line) | unmerged `feat/backup-google-drive` | **Defer; do not merge.** `main` already has download and restore of a locked copy (`screens/account/backup.tsx`) and keeps every family on the server | None; the branch waits |
 | Canvas editing lab | unmerged `lab/canvas-editing` | **Merge the add sheets** as part of core item 2 below; drop the `/lab` route | n/a |
 | Notes on a person | `screens/note.tsx` | **Keep.** Where a keeper records what someone said; useful bridge for feedback 1 | None |

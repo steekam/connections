@@ -63,9 +63,9 @@ An address can send 30 requests a minute, and a request holds up to 10 events, s
 
 Defined in `packages/telemetry/src/sinks/analytics-engine.ts`: `blob1` name, `blob2` release, `blob3` route or screen, `blob4` outcome or reason, `blob5` bucket label, `blob6` record kind, `blob7` trace id, `blob8` error code, `blob9` status, `blob10` fingerprint, `blob11` frames, `blob12` origin; `double1` duration bucket upper bound, `double2` status.
 
-## Alerts and digest
+## Alerts
 
-`apps/api/src/alerts` runs from two Worker cron triggers (production only). It reads the dataset through the Analytics Engine SQL API and today's free-plan use through the GraphQL API, both with one read-only token, and emails the digest and threshold alerts through `SUPPORT_MAIL`. Thresholds live in `alerts/config.ts`, the pure evaluation in `alerts/evaluate.ts`, and the last send time per alert kind in D1 (`alert_state`). Phone-sourced alerts (first-upload failures, vault rollbacks) only see people who turned reports on. The runbook is in `docs/delivery/playbooks.md`.
+`apps/api/src/alerts` runs from a 30-minute Worker cron trigger (production only). It reads the dataset through the Analytics Engine SQL API and today's free-plan use through the GraphQL API, both with one read-only token, and emails threshold alerts through `SUPPORT_MAIL`. Thresholds live in `alerts/config.ts`, the pure evaluation in `alerts/evaluate.ts`, and the last send time per alert kind in D1 (`alert_state`). Phone-sourced alerts (first-upload failures, vault rollbacks) only see people who turned reports on. The runbook is in `docs/delivery/playbooks.md`.
 
 ## Release and source maps
 

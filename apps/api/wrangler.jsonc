@@ -112,9 +112,9 @@
         "TELEMETRY_SINKS": "analytics-engine",
         "AE_DATASET": "tawi_events",
       },
-      // Alert checks and the daily digest (apps/api/src/alerts, config.ts holds the same crons).
+      // Alert checks and cleanup (config.ts in apps/api/src/alerts holds the same cron).
       // CF_ACCOUNT_ID and CF_API_TOKEN are secrets: docs/delivery/playbooks.md, "Alerts and usage watch".
-      "triggers": { "crons": ["*/30 * * * *", "0 7 * * *"] },
+      "triggers": { "crons": ["*/30 * * * *"] },
       "analytics_engine_datasets": [{ "binding": "EVENTS", "dataset": "tawi_events" }],
       // Email Routing is on for the tawi.steekam.me subdomain only; @steekam.me mail is untouched.
       "send_email": [

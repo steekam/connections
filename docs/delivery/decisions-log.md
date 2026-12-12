@@ -494,3 +494,10 @@ This replaces points 5 and 6 of the CI speed decisions above.
    (`app.tawi.steekam.me`), so one made during testing stops working when the domain changes.
 2. **Only the owner's and the client's test accounts are affected.** On release or migration they create their passkeys again.
    There are no other users, so no code handles the move.
+
+## 2026-12-12: no daily digest, alerts only on thresholds
+
+1. **The 07:00 UTC summary email is gone.** The owner wants mail only when a threshold is crossed.
+   The 30-minute check is unchanged.
+2. **The unused-photo purge moved to the 30-minute cron.** It shared the digest's 07:00 trigger,
+   which is removed. It does nothing until a photo has been unused for 30 days.

@@ -1,7 +1,7 @@
 /**
  * Pure alert logic: rows in, alerts and email text out. Nothing here reads the network, the clock
- * or the database, so the thresholds are tested without a Worker. Rows hold counts and route
- * templates only, never an id or free text, and so do the emails.
+ * or the database, so the thresholds are tested without a Worker. Rows hold counts, never an id or
+ * free text, and so do the emails.
  */
 import type { AlertConfig, UsageKey } from './config'
 
@@ -9,7 +9,6 @@ import type { AlertConfig, UsageKey } from './config'
 export interface EventRow {
   readonly name: string
   readonly kind: string
-  readonly route: string
   readonly detail: string
   readonly origin: string
   readonly status: number
@@ -34,8 +33,6 @@ export interface Alert {
 
 const sum = (rows: readonly EventRow[], keep: (row: EventRow) => boolean): number =>
   rows.reduce((total, row) => (keep(row) ? total + row.n : total), 0)
-
-const trimSlash = (route: string): string => (route.length > 1 ? route.replace(/\/$/, '') : route)
 
 const isApi = (row: EventRow): boolean =>
   row.name === 'api' && row.kind === 'span' && row.origin === 'api'
@@ -105,8 +102,7 @@ export const evaluateIncidents = (windows: IncidentWindows, config: AlertConfig)
   return alerts
 }
 
-export const usageKeys = (config: AlertConfig): UsageKey[] =>
-  Object.keys(config.usage) as UsageKey[]
+const usageKeys = (config: AlertConfig): UsageKey[] => Object.keys(config.usage) as UsageKey[]
 
 export const evaluateUsage = (usage: Usage, config: AlertConfig): Alert[] =>
   usageKeys(config).flatMap((key): Alert[] => {
@@ -159,92 +155,3 @@ export const alertEmail = (
     `Checked ${new Date(now).toISOString().slice(0, 16)}Z. Each kind is sent at most once per cooldown.`,
   ].join('\n'),
 })
-
-// --- Daily digest ----------------------------------------------------------------------------------
-
-export interface DigestInput {
-  /** The last 24 hours of grouped points. */
-  readonly rows: readonly EventRow[]
-  readonly usage: Usage
-  /** Feedback messages in the last 24 hours, or undefined when the count could not be read. */
-  readonly feedback: number | undefined
-  /** Names of sources that could not be read, so a blank is not mistaken for zero. */
-  readonly unreadable: readonly string[]
-}
-
-const count = (rows: readonly EventRow[], name: string, detail?: string): number =>
-  sum(rows, (row) => row.name === name && (detail === undefined || row.detail === detail))
-
-export const digestEmail = (
-  input: DigestInput,
-  config: AlertConfig,
-  now: number,
-): { subject: string; text: string } => {
-  const { rows, usage } = input
-  const errors = serverErrorStats(rows)
-  const uploads = firstUploadStats(rows)
-  const api = rows.filter(isApi)
-  const signUps = sum(
-    api,
-    (row) => trimSlash(row.route) === '/api/accounts' && row.status >= 200 && row.status < 300,
-  )
-  const vault = (keep: (row: EventRow) => boolean) =>
-    sum(api, (row) => trimSlash(row.route) === '/api/vault' && keep(row))
-  const syncFailures = (kind: string) => count(rows, 'sync_failure', kind)
-  const n = (value: number) => value.toLocaleString('en-US')
-
-  const alerts = [
-    ...evaluateIncidents({ errors: rows, rollback: rows, uploads: rows }, config),
-    ...evaluateUsage(usage, config),
-  ]
-
-  const usageLines = usageKeys(config).map((key) => {
-    const { label, limit } = config.usage[key]
-    const used = usage[key]
-    return used === undefined
-      ? `  ${label}: not readable`
-      : `  ${label}: ${n(used)} of ${n(limit)} (${percent(used, limit)})`
-  })
-
-  const text = [
-    `Tawi daily digest, ${new Date(now).toISOString().slice(0, 10)} (last 24 hours)`,
-    '',
-    ...(input.unreadable.length > 0
-      ? [`Could not read: ${input.unreadable.join(', ')}. Missing numbers below are not zero.`, '']
-      : []),
-    alerts.length === 0
-      ? 'Nothing is over a threshold.'
-      : `Over a threshold in the last 24 hours: ${alerts.map((a) => a.title).join('; ')}.`,
-    '',
-    'Requests',
-    `  Total: ${n(errors.total)}`,
-    `  5xx: ${n(errors.failed)} (${percent(errors.failed, errors.total)})`,
-    `  Rate limited (429): ${n(sum(api, (row) => row.status === 429))}`,
-    '',
-    'People',
-    `  Sign-ups: ${n(signUps)}`,
-    `  Feedback messages: ${input.feedback === undefined ? 'not readable' : n(input.feedback)}`,
-    '',
-    'First uploads (phones that send reports)',
-    `  Attempts: ${n(uploads.total)}, failed: ${n(uploads.failed)} (${percent(uploads.failed, uploads.total)})`,
-    '',
-    'Sync and vault',
-    `  Sync failures on phones: network ${n(syncFailures('network'))}, conflict ${n(syncFailures('conflict'))}, refused ${n(syncFailures('refused'))}, storage ${n(syncFailures('storage'))}, unknown ${n(syncFailures('unknown'))}`,
-    `  Messages the sync object refused: ${n(count(rows, 'sync_refused'))}`,
-    `  Vault write conflicts (409): ${n(vault((row) => row.status === 409))}`,
-    `  Vault server errors (5xx): ${n(vault((row) => row.status >= 500))}`,
-    `  Vault rollbacks refused by a phone: ${n(rollbackCount(rows))}`,
-    '',
-    'App',
-    `  Screens that failed to load: ${n(count(rows, 'module_load_failed'))}`,
-    `  Updates offered / applied / failed: ${n(count(rows, 'sw_update', 'offered'))} / ${n(count(rows, 'sw_update', 'applied'))} / ${n(count(rows, 'sw_update', 'failed'))}`,
-    '',
-    'Free plan today (UTC)',
-    ...usageLines,
-  ].join('\n')
-
-  return {
-    subject: `Tawi daily digest${alerts.length > 0 ? ` (${alerts.length} over a threshold)` : ''}`,
-    text,
-  }
-}

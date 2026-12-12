@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers'
 import { beforeEach, expect, test } from 'vitest'
 import { alertConfig } from '../../src/alerts/config'
 import type { EventRow } from '../../src/alerts/evaluate'
-import { checkNow, sendDigest } from '../../src/alerts/run'
+import { checkNow } from '../../src/alerts/run'
 import type { Sources } from '../../src/alerts/sources'
 import type { Env } from '../../src/env'
 
@@ -10,7 +10,6 @@ const failing: EventRow[] = [
   {
     name: 'api',
     kind: 'span',
-    route: '/api/trees',
     detail: 'error',
     origin: 'api',
     status: 500,
@@ -19,7 +18,6 @@ const failing: EventRow[] = [
   {
     name: 'api',
     kind: 'span',
-    route: '/api/trees',
     detail: 'ok',
     origin: 'api',
     status: 200,
@@ -70,7 +68,6 @@ test('alerts that fire together share one email', async () => {
   const rollback: EventRow = {
     name: 'vault_rollback_refused',
     kind: 'event',
-    route: '',
     detail: '',
     origin: 'phone',
     status: 0,
@@ -89,7 +86,6 @@ test('a quiet system sends nothing, and a missing token does nothing', async () 
   expect(sent).toEqual([])
   const mailEnv = withMail()
   expect(await checkNow(mailEnv, { now: t0 })).toEqual({ fired: [], sent: [] })
-  expect(await sendDigest(mailEnv, { now: t0 })).toBe(false)
 })
 
 test('a failed email is not recorded, so the next check tries again', async () => {
@@ -101,16 +97,4 @@ test('a failed email is not recorded, so the next check tries again', async () =
   expect(
     (await checkNow(withMail(), { sources: sources(failing), now: t0 + minutes(30) })).sent,
   ).toHaveLength(1)
-})
-
-test('the digest is emailed with feedback counted from D1', async () => {
-  await env.DB.prepare('DELETE FROM feedback').run()
-  expect(
-    await sendDigest(withMail(), {
-      sources: sources(failing, { doRowsWritten: 10 }),
-      now: Date.now(),
-    }),
-  ).toBe(true)
-  expect(sent[0]?.subject).toContain('Tawi daily digest')
-  expect(sent[0]?.text).toContain('Feedback messages: 0')
 })

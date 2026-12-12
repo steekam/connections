@@ -3,9 +3,8 @@
  * What each alert means and what to do about it: docs/delivery/playbooks.md, "Alerts and usage watch".
  */
 export const alertConfig = {
-  /** The immediate check runs on this cron; the digest on `digestCron`. Keep both in wrangler.jsonc. */
+  /** The check runs on this cron. Keep it the same in wrangler.jsonc. */
   checkCron: '*/30 * * * *',
-  digestCron: '0 7 * * *',
 
   /** 5xx responses as a share of all `api` requests. Too few requests means too little to judge. */
   serverErrors: { windowMinutes: 60, maxRate: 0.02, minRequests: 25 },

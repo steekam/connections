@@ -12,15 +12,7 @@ import type { EventRow, Usage } from './evaluate'
 
 const API = 'https://api.cloudflare.com/client/v4'
 
-const eventNames = [
-  'api',
-  'first_upload',
-  'sync_failure',
-  'sync_refused',
-  'vault_rollback_refused',
-  'module_load_failed',
-  'sw_update',
-] as const
+const eventNames = ['api', 'first_upload', 'vault_rollback_refused'] as const
 
 export interface Credentials {
   readonly token: string
@@ -35,7 +27,7 @@ export const credentialsOf = (env: Env): Credentials | undefined =>
     : undefined
 
 export interface Sources {
-  /** Points grouped by name, kind, route, detail, origin and status over the last `minutes`. */
+  /** Points grouped by name, kind, detail, origin and status over the last `minutes`. */
   readonly events: (minutes: number) => Promise<EventRow[] | undefined>
   /** Today's use of the free plan; each missing field could not be read. */
   readonly usage: () => Promise<Usage>
@@ -46,10 +38,10 @@ const eventsSql = (dataset: string, minutes: number): string => {
     throw new Error('invalid dataset or window')
   }
   const names = eventNames.map((name) => `'${name}'`).join(', ')
-  return `SELECT blob1 AS name, blob6 AS kind, blob3 AS route, blob4 AS detail, blob12 AS origin, double2 AS status, SUM(_sample_interval) AS n
+  return `SELECT blob1 AS name, blob6 AS kind, blob4 AS detail, blob12 AS origin, double2 AS status, SUM(_sample_interval) AS n
 FROM ${dataset}
 WHERE timestamp > NOW() - INTERVAL '${minutes}' MINUTE AND blob1 IN (${names})
-GROUP BY name, kind, route, detail, origin, status`
+GROUP BY name, kind, detail, origin, status`
 }
 
 export const writesTodaySql = (dataset: string): string => {
@@ -60,7 +52,6 @@ export const writesTodaySql = (dataset: string): string => {
 const asRow = (row: Record<string, unknown>): EventRow => ({
   name: String(row['name'] ?? ''),
   kind: String(row['kind'] ?? ''),
-  route: String(row['route'] ?? ''),
   detail: String(row['detail'] ?? ''),
   origin: String(row['origin'] ?? ''),
   status: Number(row['status'] ?? 0),

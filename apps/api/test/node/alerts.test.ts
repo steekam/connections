@@ -4,7 +4,6 @@ import { expect, test } from 'vitest'
 import { alertConfig } from '../../src/alerts/config'
 import {
   alertEmail,
-  digestEmail,
   dueAlerts,
   evaluateIncidents,
   evaluateUsage,
@@ -14,22 +13,20 @@ import {
 const row = (overrides: Partial<EventRow>): EventRow => ({
   name: 'api',
   kind: 'span',
-  route: '/api/vault',
   detail: 'ok',
   origin: 'api',
   status: 200,
   n: 1,
   ...overrides,
 })
-const api = (status: number, n: number, route = '/api/trees'): EventRow =>
-  row({ status, n, route, detail: status >= 500 ? 'error' : 'ok' })
+const api = (status: number, n: number): EventRow =>
+  row({ status, n, detail: status >= 500 ? 'error' : 'ok' })
 const upload = (outcome: 'ok' | 'fail', n: number): EventRow =>
   row({
     name: 'first_upload',
     kind: 'timing',
     origin: 'phone',
     detail: outcome,
-    route: '',
     status: 0,
     n,
   })
@@ -127,53 +124,10 @@ test('the alert email names each kind and carries only counts', () => {
   expect(mail.text).toContain('2026-12-06T08:30Z')
 })
 
-test('the digest summarises the day and says what it could not read', () => {
-  const rows = [
-    api(200, 900),
-    api(500, 10),
-    api(429, 4),
-    api(201, 3, '/api/accounts'),
-    api(409, 2, '/api/vault'),
-    upload('ok', 6),
-    upload('fail', 1),
-    row({ name: 'sync_failure', kind: 'event', origin: 'phone', detail: 'network', n: 5 }),
-    row({ name: 'sync_refused', kind: 'event', origin: 'treesync', detail: 'refused', n: 2 }),
-    row({ name: 'module_load_failed', kind: 'event', origin: 'phone', n: 1 }),
-    row({ name: 'sw_update', kind: 'event', origin: 'phone', detail: 'offered', n: 4 }),
-  ]
-  const mail = digestEmail(
-    { rows, usage: { doRowsWritten: 61_000 }, feedback: 2, unreadable: ['Workers requests'] },
-    alertConfig,
-    Date.UTC(2026, 11, 6, 7),
-  )
-  expect(mail.subject).toBe('Tawi daily digest (2 over a threshold)')
-  for (const line of [
-    'Total: 919',
-    '5xx: 10 (1.1%)',
-    'Rate limited (429): 4',
-    'Sign-ups: 3',
-    'Feedback messages: 2',
-    'Attempts: 7, failed: 1 (14.3%)',
-    'network 5',
-    'Messages the sync object refused: 2',
-    'Vault write conflicts (409): 2',
-    'Screens that failed to load: 1',
-    'offered / applied / failed: 4 / 0 / 0',
-    'Durable Object rows written: 61,000 of 100,000 (61.0%)',
-    'D1 rows read: not readable',
-    'Could not read: Workers requests',
-  ]) {
-    expect(mail.text).toContain(line)
-  }
-})
-
-test('the production cron triggers are the ones config.ts names', () => {
+test('the production cron trigger is the one config.ts names', () => {
   const text = readFileSync(join(import.meta.dirname, '../../wrangler.jsonc'), 'utf8')
   const config = JSON.parse(text.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1')) as {
     env: { production: { triggers: { crons: string[] } } }
   }
-  expect(config.env.production.triggers.crons).toEqual([
-    alertConfig.checkCron,
-    alertConfig.digestCron,
-  ])
+  expect(config.env.production.triggers.crons).toEqual([alertConfig.checkCron])
 })
