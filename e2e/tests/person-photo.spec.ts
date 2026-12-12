@@ -1,4 +1,5 @@
 /** A photo of a person, added on one phone and seen on another, with and without internet. */
+import { writeFile } from 'node:fs/promises'
 import type { Page } from 'flashwright/test'
 import { FULL, photoType } from '../../apps/app/src/photos/variants'
 import { go, written } from './family-data'
@@ -93,6 +94,60 @@ const seesThumbnails = async (page: Page, mama: string) => {
   const card = page.getByRole('button', { name: /^Mama/ })
   await expect(card.locator('image')).toBeVisible({ timeout: 30_000 })
 }
+
+/**
+ * What a page that did not open from the offline copy holds: whether the service worker controls
+ * it, how much of the page arrived, and whether the stored copy of / can still be read.
+ */
+const offlineCopy = (page: Page): Promise<object> =>
+  Promise.race([
+    page
+      .evaluate(async () => {
+        const here = {
+          url: location.href,
+          readyState: document.readyState,
+          page: `${document.documentElement.outerHTML.length} characters, ${document.scripts.length} scripts`,
+        }
+        // The browser's own error page has no service worker and no caches.
+        if (!('serviceWorker' in navigator) || !('caches' in window)) return here
+        const within = (work: Promise<string>) =>
+          Promise.race([
+            work,
+            new Promise<string>((done) => setTimeout(() => done('no answer in 3 s'), 3_000)),
+          ])
+        const stored = async () => {
+          const name = (await caches.keys()).find((key) => key.startsWith('workbox-precache'))
+          if (!name) return 'no precache'
+          const cache = await caches.open(name)
+          const keys = await cache.keys()
+          const home = keys.find((request) => new URL(request.url).pathname === '/')
+          if (!home) return `${keys.length} files, without /`
+          const body = await within(
+            cache
+              .match(home)
+              .then(async (response) => `${(await response!.text()).length} characters`),
+          )
+          return `${keys.length} files; / reads ${body}`
+        }
+        const registration = navigator.serviceWorker
+          .getRegistration()
+          .then((found) =>
+            found
+              ? `active ${found.active?.state}, waiting ${found.waiting?.state}, installing ${found.installing?.state}`
+              : 'none',
+          )
+        return {
+          ...here,
+          controller: navigator.serviceWorker.controller?.state ?? 'none',
+          registration: await within(registration),
+          precache: await within(stored()),
+        }
+      })
+      .catch((error: unknown) => ({ evaluate: String(error).split('\n')[0] })),
+    new Promise<object>((done) =>
+      setTimeout(() => done({ page: 'did not answer in 10 s' }), 10_000),
+    ),
+  ])
 
 test('a photo added on one phone is seen on another, even offline @multi', async ({
   page,
@@ -212,11 +267,31 @@ test('a photo added on one phone is seen on another, even offline @multi', async
   await written(kamau)
   const context = kamau.context()
   await offline(context, true)
+  const beforeClosing = await offlineCopy(kamau)
   await kamau.close()
   kamau = await context.newPage()
   watch(kamau)
-  // WebKit sometimes drops the first load from the offline copy (see pwa.spec.ts).
-  await expect(() => kamau.goto('/')).toPass({ timeout: 30_000 })
+  const reopens: object[] = []
+  const note = async (error: unknown) =>
+    reopens.push({ error: String(error).split('\n')[0], ...(await offlineCopy(kamau)) })
+  try {
+    // WebKit sometimes drops the first load from the offline copy (see pwa.spec.ts).
+    await expect(async () => {
+      await kamau.goto('/').catch(async (error: unknown) => {
+        await note(error)
+        throw error
+      })
+    }).toPass({ timeout: 30_000 })
+  } catch (error) {
+    await note(error)
+    throw error
+  } finally {
+    if (reopens.length > 0) {
+      const path = test.info().outputPath('offline-reopen.json')
+      await writeFile(path, JSON.stringify({ beforeClosing, reopens }, null, 2))
+      await test.info().attach('offline reopen', { path, contentType: 'application/json' })
+    }
+  }
   await kamau.getByLabel('Your password').fill(PASSWORD)
   await kamau.getByRole('button', { name: 'Open', exact: true }).click()
   await heading(kamau, /Wanjiru/)

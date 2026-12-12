@@ -50,10 +50,10 @@ const dirty = run('git', ['status', '--porcelain', '--untracked-files=no']) ? '+
 const label = `${sha}${dirty}`
 
 mkdirSync('.wrangler/verify', { recursive: true })
-const logPath = join(
-  process.cwd(),
-  `.wrangler/verify/${new Date().toISOString().replace(/[:.]/g, '-')}-${sha}.log`,
-)
+const runName = `.wrangler/verify/${new Date().toISOString().replace(/[:.]/g, '-')}-${sha}`
+const logPath = join(process.cwd(), `${runName}.log`)
+// Each run keeps the traces and videos of its own failures, which the next run would delete.
+const resultsPath = join(process.cwd(), runName)
 const log = createWriteStream(logPath)
 const say = (text) => {
   console.error(text)
@@ -200,10 +200,13 @@ const playwright = [
   '-c',
   'flashwright.config.ts',
   '--reporter=line,json',
+  `--output=${resultsPath}`,
   ...projects.map((name) => `--project=${name}`),
   ...(fast ? ['--grep-invert', '@multi'] : []),
 ]
-say(`e2e ports ${port}/${port + 1}${fast ? ' (--fast: no @multi)' : ''}`)
+say(
+  `e2e ports ${port}/${port + 1}${fast ? ' (--fast: no @multi)' : ''}, failures kept in ${resultsPath}`,
+)
 const code = await step('e2e', 'pnpm', playwright, {
   detached: true,
   env: {
