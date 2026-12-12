@@ -25,13 +25,17 @@ const detail = (family: Family, id: PersonId): string =>
 
 const Results = (props: { family: Family; hits: SearchHit[]; label: string }) => (
   <List label={props.label}>
-    <For each={props.hits.filter((hit) => props.family.index.person(hit.personId))}>
-      {({ personId: id }) => (
+    {/* By person: a family that changes asks again, and its rows must stay where they are. */}
+    <For
+      each={props.hits.filter((hit) => props.family.index.person(hit.personId))}
+      keyed={(hit) => hit.personId}
+    >
+      {(hit) => (
         <ListRow
-          href={`/family/person/${id}`}
-          title={nameOf(props.family.state, id)}
-          detail={detail(props.family, id) || undefined}
-          trailing={<RowPhoto state={props.family.state} id={id} />}
+          href={`/family/person/${hit().personId}`}
+          title={nameOf(props.family.state, hit().personId)}
+          detail={detail(props.family, hit().personId) || undefined}
+          trailing={<RowPhoto state={props.family.state} id={hit().personId} />}
         />
       )}
     </For>
