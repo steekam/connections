@@ -1,7 +1,16 @@
 /** Changing and removing a person's photo, and keeping the server's files in step with it. */
 import type { Page, Route } from 'flashwright/test'
+import { lock } from './family-data'
 import { expect, test } from './fixtures'
-import { heading, lockAndOpen, savePhoto, sees, shareWith, startFamily } from './shared-family'
+import {
+  heading,
+  lockAndOpen,
+  PASSWORD,
+  savePhoto,
+  sees,
+  shareWith,
+  startFamily,
+} from './shared-family'
 
 const picture = async (page: Page, colour: string): Promise<Buffer> =>
   Buffer.from(
@@ -173,10 +182,14 @@ test('a phone tells the server which photo files are unused, rescues one in use,
   expect(said('inUse')).toEqual(stored.toSorted())
   expect(uploads).toEqual([])
 
-  // The server has deleted the photo's files, but the family still shows it.
+  // The server has deleted the photo's files, but the family still shows it. The answer changes
+  // only once the phone is locked: a check still under way would otherwise hear it and send a file.
+  await lock(page)
+  await heading(page, 'Open Tawi')
   const lost = new Set(stored)
   pretend = (files) => files.filter((file) => !lost.has(file.id))
-  await lockAndOpen(page)
+  await page.getByLabel('Your password').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Open', exact: true }).click()
   await expect.poll(() => uploads.length, { timeout: 30_000 }).toBe(2)
   await openMama(page)
   await seesColour(page, 0)
