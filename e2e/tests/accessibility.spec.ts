@@ -99,7 +99,7 @@ test('the writing size is kept after closing the app', async ({ page }) => {
   await expect(page.locator('body')).toHaveCSS('font-size', '28px')
 })
 
-test('simple mode keeps two tabs', async ({ page }) => {
+test('simple mode keeps all four tabs', async ({ page }) => {
   await use(page, { simpleMode: true })
   await seedFamily(page)
   await openApp(page, '/family')
@@ -107,7 +107,7 @@ test('simple mode keeps two tabs', async ({ page }) => {
   const tabs = page.getByRole('navigation', { name: 'Main' }).getByRole('link', {
     name: /^(Family|Search|Connections|Me)$/,
   })
-  await expect(tabs).toHaveText(['Family', 'Me'])
+  await expect(tabs).toHaveText(['Family', 'Search', 'Connections', 'Me'])
 })
 
 // The screens a phone without an account sees.

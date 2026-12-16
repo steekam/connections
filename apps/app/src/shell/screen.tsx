@@ -8,7 +8,7 @@ import { HeaderMenu } from './header-menu'
 import { hasNavigated, useBack } from './history'
 import { SaveStatusButton } from './save-status'
 import { status } from '../state/family'
-import { inTabBar, TabBar, type TabId } from './tab-bar'
+import { TabBar, type TabId } from './tab-bar'
 
 export type ScreenProps = ParentProps<{
   title: string
@@ -16,7 +16,7 @@ export type ScreenProps = ParentProps<{
   crumbs?: string[]
   /** Where Back goes when this screen was opened directly. Leave out on Home. */
   parent?: string
-  /** The first screen of a tab: it shows the wordmark, not Back, unless the bar has no such tab. */
+  /** The first screen of a tab: it shows the wordmark, not Back. */
   root?: boolean
   tab?: TabId
   /** Lines under the title, inside the header. */
@@ -37,8 +37,7 @@ export type ScreenProps = ParentProps<{
 export const Screen = (props: ScreenProps) => {
   const back = useBack()
   const isHome = () => props.parent === undefined
-  const hasBack = () =>
-    !isHome() && (!props.root || (props.tab !== undefined && !inTabBar(props.tab)))
+  const hasBack = () => !isHome() && !props.root
   let heading: HTMLHeadingElement | undefined
   let footer: HTMLElement | undefined
 
