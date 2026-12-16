@@ -176,7 +176,7 @@ The design is in `crypto-design.md`, the layouts in `packages/crypto/FORMATS.md`
 
 ## WP-12 Tree editor and simple list view (2026-11-29)
 
-Screenshots from this work were retired in the 2026-12-01 docs cleanup; see `docs/design/applied/` for the current screens.
+Screenshots from this work were retired in the 2026-12-01 docs cleanup. `docs/design/screens/` holds the current screens.
 
 **Storage**
 
@@ -237,7 +237,7 @@ Screenshots from this work were retired in the 2026-12-01 docs cleanup; see `doc
 
 ## WP-13 Tree view (2026-11-29)
 
-Screenshots from this work were retired in the 2026-12-01 docs cleanup; see `docs/design/applied/` for the current screens.
+Screenshots from this work were retired in the 2026-12-01 docs cleanup. `docs/design/screens/` holds the current screens.
 
 **Layout**
 
@@ -269,7 +269,7 @@ Screenshots from this work were retired in the 2026-12-01 docs cleanup; see `doc
 
 ## WP-16 Search and "How are we related?" (2026-11-29)
 
-Screenshots from this work were retired in the 2026-12-01 docs cleanup; see `docs/design/applied/` for the current screens.
+Screenshots from this work were retired in the 2026-12-01 docs cleanup. `docs/design/screens/` holds the current screens.
 
 **Finder**
 

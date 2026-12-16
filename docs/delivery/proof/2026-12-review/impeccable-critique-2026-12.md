@@ -1,3 +1,5 @@
+> This describes an earlier build of the app. Open items are tracked in issue #48. The screenshots it cites are not in the repo.
+
 # Impeccable critique and audit, December 2026
 
 ⚠️ DEGRADED: single-context (delegated read-only run). One reviewer did the design review and the detector pass in the same context, so the two passes were not independent.
