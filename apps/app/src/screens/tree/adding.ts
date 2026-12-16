@@ -15,6 +15,7 @@ import {
   type TreeState,
 } from '@tawi/domain'
 import { Result } from 'effect'
+import { newParentType } from '../../data/relatives'
 import { stamp, type Family } from '../../state/family'
 import type { Relative } from '../add-relative'
 
@@ -96,7 +97,7 @@ export const draft = (family: Family, adding: Adding): Draft | undefined => {
             partners.length + 1,
           )
         : relative === 'parent'
-          ? addParentOf(state, id, { parent: person, type: 'biological' }, randomIds)
+          ? addParentOf(state, id, { parent: person, type: newParentType(family, id) }, randomIds)
           : addSiblingOf(
               state,
               id,

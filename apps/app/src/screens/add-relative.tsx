@@ -29,7 +29,7 @@ import { Result } from 'effect'
 import { createSignal, Match, Show, Switch, untrack } from 'solid-js'
 import { parseDate, emptyDate, type DateForm } from '../data/forms'
 import { draftOf, newPerson, type DraftErrors, type PersonDraft } from '../data/person-draft'
-import { childRole, parentRole, siblingRole } from '../data/relatives'
+import { childRole, newParentType, parentRole, siblingRole } from '../data/relatives'
 import {
   explain,
   nameOf,
@@ -451,7 +451,7 @@ const ParentForm = (props: Props) => {
     sex: has('female') && !has('male') ? 'male' : 'female',
   })
   const [unnamed, setUnnamed] = createSignal(false)
-  const [type, setType] = createSignal<ParentLinkType>('biological')
+  const [type, setType] = createSignal<ParentLinkType>(newParentType(props.family, props.id))
   const [couple, setCouple] = createSignal('')
   const [coupleError, setCoupleError] = createSignal('')
   const others = parents.slice(0, 2)
@@ -516,6 +516,11 @@ const ParentForm = (props: Props) => {
         onValueChange={(sex) => form.setDraft((d) => ({ ...d, sex }))}
         choices={sexChoices('Mother', 'Father', 'Parent')}
       />
+      <Show when={newParentType(props.family, props.id) !== 'biological'}>
+        <p class="hint-card">
+          {name} already has two birth parents, so this person is added another way.
+        </p>
+      </Show>
       <ChoiceGroup<ParentLinkType>
         legend={`How is ${name} their child?`}
         value={type()}
@@ -524,7 +529,7 @@ const ParentForm = (props: Props) => {
           c.value === 'guardian'
             ? { value: c.value, label: 'They are the guardian' }
             : c.value === 'step'
-              ? { value: c.value, label: c.label, detail: 'Not born to them' }
+              ? { value: c.value, label: 'Step-parent', detail: 'Not born to them' }
               : c,
         )}
       />

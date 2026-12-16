@@ -19,6 +19,12 @@ import {
 import type { Family } from '../state/family'
 import { partnersHeading, partnerTitle, shortName } from './words'
 
+/** How a new parent is linked unless the keeper says otherwise: step once two birth parents are recorded. */
+export const newParentType = (family: Family, id: PersonId): ParentLinkType =>
+  parentsOf(family.index, id).filter((entry) => entry.link.type === 'biological').length >= 2
+    ? 'step'
+    : 'biological'
+
 export type Relation = {
   id: PersonId
   /** What they are to the person in focus: "mother", "second wife". */

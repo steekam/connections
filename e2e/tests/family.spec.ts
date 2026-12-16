@@ -111,6 +111,31 @@ test('saying whose child it is cannot be skipped when there are several wives', 
   await expect(heading(page, 'Add a child of Ochieng')).toBeVisible()
 })
 
+test('a parent added to someone with two birth parents starts as a step-parent and saves', async ({
+  page,
+}) => {
+  await seedFamily(page)
+  await openApp(page, `${personPath('otieno')}/add/parent`)
+  await expect(
+    page.getByText('Otieno already has two birth parents, so this person is added'),
+  ).toBeVisible()
+  await expect(page.getByRole('radio', { name: /^Step-parent/ })).toBeChecked()
+  await typeFirstName(page, 'Zawadi')
+  await page.getByRole('radio', { name: 'No, or not sure' }).click()
+  await save(page)
+  await expect(page.getByText('already has two birth parents. Choose')).toHaveCount(0)
+  await expect(heading(page, 'Otieno Ochieng')).toBeVisible()
+})
+
+test('a parent added to someone with no parents starts as born to them, with no extra line', async ({
+  page,
+}) => {
+  await seedFamily(page)
+  await openApp(page, `${personPath('ochieng')}/add/parent`)
+  await expect(page.getByRole('radio', { name: /^Born to them/ })).toBeChecked()
+  await expect(page.getByText('already has two birth parents')).toHaveCount(0)
+})
+
 /** Just after a load the page is drawn again, and slow WebKit can lose the first tap. */
 const changeDetails = (page: Page) =>
   expect(async () => {
