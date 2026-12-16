@@ -266,7 +266,7 @@ Radio choices and listbox items are bordered tiles (1.5px Control Edge, 4px corn
 
 ### Navigation
 - **Header:** a light bar with a 1px Rule bottom edge, holding the title and its summary. Home alone wears the night field, with Pale text; in Simple mode Home's header is light like every other screen.
-- **Tab bar:** Family, Search, Connections, Me (Family and Me only in Simple mode). A Soot bar with Pale words and no icons; the current tab is set in 600 with a 2px underline.
+- **Tab bar:** Family, Search, Connections, Me. A Soot bar with Pale words and no icons; the current tab is set in 600 with a 2px underline.
 - **View switch:** List | Tree, with a 3px Madder underline on the current view.
 - **Tabs inside a screen:** equal-width words over a 1px rule, with a 3px Madder underline on the selected tab.
 
@@ -280,7 +280,7 @@ A full-width 48px row with a 1.5px Control Edge border and the label in Label ty
 A Clay panel with a Madder headline in Headline type, one or two plain sentences and its actions, the main one first. It carries one thing the person should do soon, such as "Save your recovery page" on Home.
 
 ### Simple-mode Home
-In Simple mode Home is the family list itself (`ListScreen` with `home`): the "Find a relative" field and a "How are we related?" row on top, then one person and their relatives grouped by house, with "See all about" that person below.
+In Simple mode Home is the family list itself (`ListScreen` with `home`): the "Find a relative" field, the "Save your recovery page" notice and answers waiting when they apply, and "How are we related?" and "Share with a relative" rows (the latter for keepers) on top, then one person and their relatives grouped by house, with "See all about" that person below.
 
 ### Toast with Undo
 A night-green bar with Pale text, a hairline edge and an underlined Undo action. It sits above the action bar, moves to the top on the tree, and hides while a menu or sheet is open so it never covers a choice.

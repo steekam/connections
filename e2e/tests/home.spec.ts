@@ -1,4 +1,4 @@
-import { personPath, seedFamily, openApp } from './family-data'
+import { chooseFromMenu, personPath, seedFamily, openApp } from './family-data'
 import { expect, test } from './fixtures'
 
 test.beforeEach(async ({ page }) => {
@@ -150,17 +150,42 @@ test.describe('in Simple mode', () => {
     await expect(page.getByRole('link', { name: /Omondi Ochieng/ }).first()).toBeVisible()
   })
 
-  test('Back from Search and from the finder returns to the Home list', async ({ page }) => {
-    for (const open of [
-      () => page.getByRole('searchbox', { name: 'Find a relative' }).press('Enter'),
-      () => page.getByRole('link', { name: 'How are we related?' }).click(),
-    ]) {
-      await openApp(page, '/')
-      await open()
-      await expect(page).not.toHaveURL(/\/$/)
-      await page.getByRole('button', { name: 'Back' }).click()
-      await expect(page.getByRole('heading', { level: 1, name: 'Otieno Ochieng' })).toBeVisible()
+  test('Back from the finder returns to the Home list', async ({ page }) => {
+    await openApp(page, '/')
+    await page.getByRole('link', { name: 'How are we related?' }).click()
+    await expect(page).not.toHaveURL(/\/$/)
+    await page.getByRole('button', { name: 'Back' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Otieno Ochieng' })).toBeVisible()
+  })
+
+  test('all four tabs show, and Connections opens the couple check and other families', async ({
+    page,
+  }) => {
+    await openApp(page, '/')
+    const tabs = page.getByRole('navigation', { name: 'Main' })
+    for (const name of ['Family', 'Search', 'Connections', 'Me']) {
+      await expect(tabs.getByRole('link', { name })).toBeVisible()
     }
+    await tabs.getByRole('link', { name: 'Connections' }).click()
+    await page.getByRole('link', { name: /^Couple check/ }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Couple check' })).toBeVisible()
+    await page.getByRole('button', { name: 'Back' }).click()
+    await page.getByRole('link', { name: /^Other families/ }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Other families' })).toBeVisible()
+  })
+
+  test('the family list offers the tree, and it opens', async ({ page }) => {
+    await openApp(page, '/family')
+    await expect(page.getByRole('link', { name: 'Tree' })).toBeVisible()
+    await chooseFromMenu(page, 'Show the tree')
+    await expect(page).toHaveURL(/\/family\/tree/)
+  })
+
+  test('Home shows the recovery page notice and a Share with a relative row', async ({ page }) => {
+    await openApp(page, '/')
+    await expect(page.getByRole('heading', { name: 'Save your recovery page' })).toBeVisible()
+    await page.getByRole('link', { name: 'Share with a relative' }).click()
+    await expect(page).toHaveURL(/\/family\/share$/)
   })
 
   test('Home asks how two people are related', async ({ page }) => {

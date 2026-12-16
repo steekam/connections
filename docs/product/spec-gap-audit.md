@@ -35,7 +35,7 @@ find how they are related), and defer everything else until about three months o
 | Fuzzy search across visible trees | Built | `packages/search`, `screens/search.tsx`; `relations.spec` "finds Ndũta by typing 'nduta'" |
 | Offline editing and sync | Partial | App loads and edits offline (`pwa.spec` "the app opens without internet"). WP-15's two-people-offline-then-reconnect test does not exist |
 | Undo and "Recently removed" | Built | `state/undo.ts`, `screens/removed.tsx`; `family.spec` "remove and undo, then remove and bring back later" |
-| Larger text, Simple mode | Built | `screens/writing-settings.tsx`; `accessibility.spec` "the writing size is kept", "simple mode keeps two tabs" |
+| Larger text, Simple mode | Built | `screens/writing-settings.tsx`; `accessibility.spec` "the writing size is kept", "simple mode keeps all four tabs" |
 
 ### Should have
 

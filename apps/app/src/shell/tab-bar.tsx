@@ -1,6 +1,5 @@
 import type { JSX } from '@solidjs/web'
 import { For } from 'solid-js'
-import { settings } from '../state/settings'
 import { FamilyIcon, PersonIcon, SearchIcon } from '../ui/icons'
 import { ForkIcon, Wordmark } from '../ui/mark'
 
@@ -15,20 +14,13 @@ const tabs: Tab[] = [
   { id: 'me', label: 'Me', href: '/me', icon: PersonIcon },
 ]
 
-// Simple mode keeps two tabs; Home has the search field and "How are we related?" instead.
-const simpleTabs = tabs.filter((tab) => tab.id === 'family' || tab.id === 'me')
-
-/** Whether the bar has this tab, which Simple mode shortens. */
-export const inTabBar = (id: TabId) =>
-  !settings().simpleMode || simpleTabs.some((tab) => tab.id === id)
-
 /** Icon plus words, never an icon alone. A bar at the bottom; a rail on wide screens. */
 export const TabBar = (props: { current?: TabId }) => (
   <nav class="tabbar" aria-label="Main">
     <a class="tabbar-home" href="/" aria-label="tawi, home">
       <Wordmark />
     </a>
-    <For each={settings().simpleMode ? simpleTabs : tabs}>
+    <For each={tabs}>
       {(tab) => (
         <a
           class="tab"
