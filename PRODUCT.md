@@ -24,7 +24,7 @@ Success is a family record that is accurate, that elders can read and correct, t
 
 ## Positioning
 
-A private family record, built for real households: only the people you share it with can open it, not even the Tawi team; it models large and polygamous families with every house given equal standing; and it names how any two people are related. A neighbouring genealogy product could not truthfully copy all of this: mainstream ones are public or upsell DNA and paid plans, and none combines end-to-end encryption, polygamous households, elder-first use and a couple check.
+Know your people. Three promises, in this order: it is private, easy enough for grandparents, and it shows how you are related. Real families are the proof behind them. It is a private family record, built for real households: only the people you share it with can open it, not even the Tawi team; it models large and polygamous families with every house given equal standing; and it names how any two people are related. A neighbouring genealogy product could not truthfully copy all of this: mainstream ones are public or upsell DNA and paid plans, and none combines end-to-end encryption, polygamous households, elder-first use and a couple check.
 
 ## Operating Context
 

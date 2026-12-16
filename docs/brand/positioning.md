@@ -28,7 +28,7 @@ Recommended: **Know your people.**
 | **Know your people.** | Main line. Short, warm, and it covers both "who is in my family" and "how am I related to this person". |
 | Who is this to me? | Hero headline on the relationship finder; it states the question users already ask. |
 | Your family, kept private. | Privacy-led pages and app store copy. |
-| Mtu ni watu. *(A person is people.)* | Swahili proverb as a brand line on print, flipbooks and the about page. |
+| Mtu ni watu. *(A person is people.)* | Swahili proverb as a brand line on the about page. |
 | Every branch, in one family. | Group and clan-association pages. |
 
 ## Value propositions
@@ -37,7 +37,6 @@ Recommended: **Know your people.**
 2. **Easy enough for Shosho.** Big writing, one question per screen, plain words, and an undo button on every step.
 3. **Find how you are related.** Add your tree, see trees shared with you, and the app tells you: "Wanjiru is your second cousin. You share a great-grandfather, Kamau."
 4. **Made for real families.** Several wives, children from different unions, adopted and step children, "born around 1940". Record the family as it is.
-5. **Keep it on paper too.** Print a family book on your phone and take it to the reunion.
 
 ## Tone of voice
 

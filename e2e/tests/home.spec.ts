@@ -33,7 +33,12 @@ test('the finder opens from Home, and Back returns', async ({ page }) => {
 
 test('welcome sends a phone that already has an account to that account', async ({ page }) => {
   await openApp(page, '/welcome')
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Know your people.')
+  await expect(page.getByRole('heading', { level: 1, name: 'Know your people.' })).toBeVisible()
+  await expect(
+    page.getByText(
+      'A private family tree that shows how you are related. Only the people you choose can open it, not even us.',
+    ),
+  ).toBeVisible()
   await page.getByRole('link', { name: 'Start my family' }).click()
   await expect(
     page.getByRole('heading', { level: 1, name: 'This phone has an account' }),
