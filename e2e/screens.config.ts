@@ -1,6 +1,6 @@
 import { defineConfig, devices } from 'flashwright/test'
 
-// Draws docs/design/screens (`mise run screens`). Not part of ci, verify or test:e2e.
+// Draws docs/design/screens and the pictures of the Help guides (`mise run screens`). Not part of ci, verify or test:e2e.
 const port = Number(process.env.SCREENS_PORT ?? 8797)
 const state = '.wrangler/screens'
 
@@ -8,9 +8,9 @@ export default defineConfig({
   testDir: './screens',
   timeout: 600_000,
   workers: 1,
-  // The pictures are the product: new or visibly different ones replace the files in docs.
+  // The pictures are the product: new or visibly different ones replace the files in docs and Help.
   updateSnapshots: 'changed',
-  snapshotPathTemplate: `${new URL('../docs/design/screens/', import.meta.url).pathname}{arg}{ext}`,
+  snapshotPathTemplate: `${new URL('../', import.meta.url).pathname}{arg}{ext}`,
   retries: 0,
   reporter: [['list']],
   use: {

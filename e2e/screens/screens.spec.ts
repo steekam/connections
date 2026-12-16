@@ -1,14 +1,29 @@
-/** Draws every main screen of the app and the site into docs/design/screens, with an invented family. */
+/**
+ * Draws every main screen of the app and the site into docs/design/screens, with an invented family.
+ * Also draws the pictures of the Help guides into apps/site/public/help, one for each `Image:` line.
+ */
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname, join, normalize } from 'node:path'
+import type { Fixture } from '@tawi/domain/fixtures'
 import type { Browser, BrowserContext, Page } from 'flashwright/test'
 import { go, lock, PASSWORD, personPath, sample, seedFamily, written } from '../tests/family-data'
 import { expect, quiet, test } from '../tests/fixtures'
-import { addPerson, heading, makeAccount, startFamily } from '../tests/shared-family'
+import {
+  addPerson,
+  heading,
+  makeAccount,
+  noShareSheet,
+  saveBackup,
+  savePhoto,
+  startFamily,
+} from '../tests/shared-family'
+import { guideFamily } from './guide-family'
 
 const out = new URL('../../docs/design/screens/', import.meta.url).pathname
+const helpDir = new URL('../../apps/site/public/help/', import.meta.url).pathname
+const guidesDir = new URL('../../apps/site/src/guides/', import.meta.url).pathname
 const SETTINGS_KEY = 'tawi.settings'
 const NOW = new Date('2026-06-15T09:00:00')
 
@@ -104,7 +119,7 @@ const shoot = async (
     const file = `${name}-${look.file}.png`
     // A picture is written only when it is new or visibly different: a pixel that is one shade off
     // on another run is not a change.
-    await expect(page).toHaveScreenshot([dir, file], {
+    await expect(page).toHaveScreenshot(['docs', 'design', 'screens', dir, file], {
       animations: 'disabled',
       caret: 'hide',
       fullPage: true,
@@ -439,6 +454,381 @@ test('the site, as a visitor sees it', async ({ browser }) => {
   server.close()
 })
 
+/** The pictures the Help guides name, one for each `Image:` line. */
+const pictures = readdirSync(guidesDir).flatMap((guide) =>
+  [
+    ...readFileSync(join(guidesDir, guide), 'utf8').matchAll(/^\s*[-*]\s+Image:\s*(\S+)\s*\|/gm),
+  ].map((line) => line[1]!),
+)
+const drawn = new Set<string>()
+
+/** Draws what the phone shows into the Help folder: 390 wide, light, normal writing size. */
+const draw = async (page: Page, file: string, hideSquare = false) => {
+  expect(pictures, file).toContain(file)
+  await dress(page, looks[0]!, false)
+  // A square code opens an account, so the picture shows a grey square in its place.
+  if (hideSquare) {
+    await page.evaluate(() => {
+      for (const path of document.querySelectorAll('svg.qr path')) path.remove()
+      for (const back of document.querySelectorAll('svg.qr rect'))
+        back.setAttribute('fill', '#cfc7bd')
+    })
+  }
+  await still(page)
+  await expect(page).toHaveScreenshot(['apps', 'site', 'public', 'help', file], {
+    animations: 'disabled',
+    caret: 'hide',
+  })
+  drawn.add(file)
+}
+
+/** A plain drawing of a face, as the phone's camera would hand it over. */
+const face = async (page: Page, backdrop: string, skin: string, shirt: string) => {
+  const address = await page.evaluate(
+    ([back, head, clothes]) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 1200
+      canvas.height = 1600
+      const context = canvas.getContext('2d')!
+      const spot = (color: string, x: number, y: number, size: number) => {
+        context.fillStyle = color
+        context.beginPath()
+        context.arc(x, y, size, 0, 7)
+        context.fill()
+      }
+      context.fillStyle = back!
+      context.fillRect(0, 0, 1200, 1600)
+      spot(clothes!, 600, 1500, 420)
+      spot(head!, 600, 800, 330)
+      spot('#1b1b1b', 480, 740, 36)
+      spot('#1b1b1b', 720, 740, 36)
+      return canvas.toDataURL('image/jpeg', 0.92)
+    },
+    [backdrop, skin, shirt],
+  )
+  return {
+    name: 'face.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from(address.split(',')[1]!, 'base64'),
+  }
+}
+
+const faces: Record<'amina' | 'kipchumba' | 'grace' | 'peter', [string, string, string]> = {
+  amina: ['#9cc5a1', '#7b4a2d', '#2b4c7e'],
+  kipchumba: ['#d8b26a', '#5e3a22', '#2b4c7e'],
+  grace: ['#e3a6a0', '#8a5a3a', '#7a2f4f'],
+  peter: ['#a7bfd8', '#6b4228', '#444444'],
+}
+
+const choosePhoto = async (page: Page, who: keyof typeof faces, frame = false) => {
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Choose a photo' }).click()
+  await (await chooser).setFiles(await face(page, ...faces[who]))
+  await expect(page.getByRole('button', { name: 'Save photo' })).toBeEnabled({
+    timeout: 30_000,
+  })
+  if (frame) return
+  await savePhoto(page)
+}
+
+/** A message that has done its job would sit over the buttons at the foot of the screen. */
+const dismissMessages = async (page: Page) => {
+  const close = page.getByRole('button', { name: 'Close this message' })
+  while (await close.count()) await close.first().click()
+  await expect(page.locator('.toast')).toHaveCount(0)
+}
+
+/** The tree draws again when a photo arrives, and moves a little; a picture waits until it stops. */
+const treeSettled = async (page: Page) => {
+  const cards = page.locator('.chart-card')
+  let before = ''
+  for (let steady = 0; steady < 5;) {
+    await pause(200)
+    const now = await cards.evaluateAll((all) =>
+      JSON.stringify(all.map((card) => card.getBoundingClientRect())),
+    )
+    steady = now === before ? steady + 1 : 0
+    before = now
+  }
+}
+
+const guideId = (family: Fixture, label: string) => family.people[label]!
+
+const guideCard = (page: Page, family: Fixture, label: string) =>
+  page.locator(`.chart-card[data-person="${guideId(family, label)}"]`)
+
+test('the guides, as a new account', async ({ browser }) => {
+  test.setTimeout(300_000)
+  const context = await steadyContext(browser, { theme: 'light' })
+  await seedRandom(context, 13)
+  const page = await context.newPage()
+  await page.goto('/welcome')
+  await page.getByRole('link', { name: 'Start my family' }).click()
+  await expect(page.getByLabel('Your first name')).toBeVisible()
+  await draw(page, '01-sign-up.png')
+  await page.getByLabel('Your first name').fill('Amina')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Lock your family' })).toBeVisible()
+  const instead = page.getByRole('button', { name: 'Use a password instead' })
+  const password = page.getByLabel('Choose a password')
+  await expect(instead.or(password)).toBeVisible()
+  if (await instead.isVisible()) await instead.click()
+  await page.getByLabel('Phone number or email').fill('amina@example.org')
+  await password.fill(PASSWORD)
+  await draw(page, '02-lock.png')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await heading(page, 'Your recovery page')
+  await draw(page, '03-recovery-page.png', true)
+  await page.getByRole('switch', { name: 'I have printed or saved this page' }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await heading(page, 'Add your name')
+  await page.getByLabel('First name').fill('Amina')
+  await page.getByLabel('Family name').fill('Kiptoo')
+  await page.getByText('More about you', { exact: true }).click()
+  await page.getByRole('radio', { name: 'Female', exact: true }).click()
+  await page.getByLabel('Year born').fill('1968')
+  const clan = page.getByLabel('Clan', { exact: true })
+  await clan.fill('Kakello')
+  await clan.scrollIntoViewIfNeeded()
+  await draw(page, '04-first-person.png')
+  await context.close()
+})
+
+const guideContext = async (browser: Browser, fixture: Fixture, fixedClock = true) => {
+  const context = await steadyContext(browser, { theme: 'light' }, fixedClock)
+  await context.addInitScript(noShareSheet)
+  const page = await context.newPage()
+  await seedFamily(page, fixture, 'amina')
+  await go(page, '/')
+  return { context, page }
+}
+
+/** The recovery page is saved first, as a keeper does before sharing or taking a backup. */
+const saveRecoveryPage = async (page: Page) => {
+  await visit(page, '/recovery-kit')
+  await page.getByRole('switch', { name: 'I have printed or saved this page' }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(page).toHaveURL((url) => url.pathname !== '/recovery-kit')
+}
+
+test('the guides, with the family on the phone', async ({ browser }) => {
+  test.setTimeout(600_000)
+  const family = guideFamily()
+  const who = (label: string) => guideId(family, label)
+  const { context, page } = await guideContext(browser, family)
+
+  await visit(page, '/search?q=mercy')
+  await expect(page.getByRole('link', { name: /^Mercy Chebet/ })).toBeVisible()
+  await draw(page, '09-search.png')
+
+  await visit(page, `/connections/finder?a=${who('amina')}&b=${who('mercy')}`)
+  await expect(page.locator('.verdict[role="status"]')).toBeVisible()
+  await draw(page, '10-related.png')
+
+  await visit(page, `/connections/couple?a=${who('amina')}&b=${who('mercy')}`)
+  await page.getByRole('button', { name: 'We are both here. Show us' }).click()
+  await expect(page.getByRole('button', { name: 'We are both here. Show us' })).toBeHidden()
+  await draw(page, '11-couple-check.png')
+
+  await visit(page, '/feedback')
+  await page.getByText('How is Tawi for you?').scrollIntoViewIfNeeded()
+  // The build's version changes with every commit, and a picture should not.
+  await page.evaluate(() => {
+    for (const value of document.querySelectorAll('.sent-details dd')) {
+      if (/^\d+\.\d+\.\d+ \(/.test(value.textContent ?? '')) value.textContent = '1.0.0 (3f9c2a1e)'
+    }
+  })
+  await draw(page, '12-feedback.png')
+  await page
+    .getByLabel('Tell us in your own words')
+    .fill('The writing on the tree is small for me.')
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByText('Thank you. Your message was sent.')).toBeVisible()
+  await draw(page, '13-feedback-sent.png')
+
+  await saveRecoveryPage(page)
+  await visit(page, '/me/export')
+  await draw(page, '19-backup.png')
+  await visit(page, '/me/add-phone')
+  await draw(page, '24-add-phone-old.png')
+
+  const backup = await saveBackup(page)
+  const fresh = await steadyContext(browser, { theme: 'light' })
+  await seedRandom(fresh, 7)
+  const newPhone = await fresh.newPage()
+  await newPhone.goto('/sign-up')
+  await makeAccount(newPhone, 'Amina', 'amina.again@example.org')
+  await heading(newPhone, 'Add your name')
+  await go(newPhone, '/me/restore')
+  await newPhone.getByLabel('Backup file').setInputFiles({
+    name: 'tawi-backup-2026-06-15.tawi',
+    mimeType: 'application/octet-stream',
+    buffer: readFileSync(backup),
+  })
+  await expect(newPhone.getByText(/^Saved on \d{1,2} [A-Z][a-z]+ \d{4}\.$/)).toBeVisible()
+  await draw(newPhone, '20-restore.png')
+  await newPhone.getByRole('button', { name: 'Restore' }).click()
+  await expect(newPhone.getByLabel('The 24 words on your recovery page')).toBeVisible()
+  await draw(newPhone, '21-restore-words.png')
+  await fresh.close()
+
+  const faceOf = (label: string) => page.getByRole('img', { name: `Photo of ${label}` })
+  for (const [label, who] of [
+    ['Kipchumba', 'kipchumba'],
+    ['Amina', 'amina'],
+  ] as const) {
+    await visit(page, `/family/person/${guideId(family, who)}`)
+    await page.getByRole('button', { name: 'Add a photo' }).click()
+    await choosePhoto(page, who)
+    await expect(faceOf(label)).toBeVisible({ timeout: 30_000 })
+    await written(page)
+  }
+  await dismissMessages(page)
+  await visit(page, `/family/person/${who('grace')}`)
+  await page.getByRole('button', { name: 'Add a photo' }).click()
+  await expect(page.getByRole('button', { name: 'Take a photo' })).toBeVisible()
+  await draw(page, '25-photo-add.png')
+  await choosePhoto(page, 'grace', true)
+  await draw(page, '26-photo-frame.png')
+  await savePhoto(page)
+  await expect(faceOf('Grace')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
+  await page.evaluate(() => document.scrollingElement?.scrollTo(0, 0))
+  await draw(page, '27-photo-saved.png')
+  await written(page)
+  await dismissMessages(page)
+  await visit(page, '/family/tree')
+  await page.getByRole('button', { name: 'Whole family' }).click()
+  await expect(page.locator('.chart-card image')).toHaveCount(3, { timeout: 30_000 })
+  await treeSettled(page)
+  await draw(page, '31-photos-on-tree.png')
+
+  await context.close()
+
+  const lost = await steadyContext(browser, { theme: 'light' })
+  await seedRandom(lost, 11)
+  const away = await lost.newPage()
+  await away.goto('/link-phone')
+  await expect(away.getByRole('img', { name: 'Code for your old phone to scan' })).toBeVisible()
+  await draw(away, '22-new-phone.png', true)
+  await away.goto('/recover')
+  await away.getByRole('link', { name: 'Use my recovery page' }).click()
+  await heading(away, 'Use your recovery page')
+  await draw(away, '23-recovery-page-entry.png')
+  await lost.close()
+})
+
+test('the guides, before Grace is added', async ({ browser }) => {
+  test.setTimeout(300_000)
+  const family = guideFamily(false)
+  const { context, page } = await guideContext(browser, family)
+
+  await visit(page, `/family/tree/${guideId(family, 'amina')}`)
+  await guideCard(page, family, 'amina').click()
+  await expect(guideCard(page, family, 'amina')).toHaveAttribute('aria-pressed', 'true')
+  await draw(page, '08-family-tree-zoomed.png')
+
+  await visit(page, `/family/person/${guideId(family, 'kipchumba')}/add/partner`)
+  await page.getByLabel('First name').fill('Grace')
+  await page.getByLabel('Family name').fill('Chebet')
+  await page.getByRole('radio', { name: 'Second wife' }).scrollIntoViewIfNeeded()
+  await draw(page, '05-second-wife.png')
+  await context.close()
+})
+
+test('the guides, as a relative who joins sees them', async ({ browser }) => {
+  test.setTimeout(600_000)
+  const family = guideFamily()
+  const { context, page: keeper } = await guideContext(browser, family, false)
+  await saveRecoveryPage(keeper)
+  await go(keeper, '/family/share')
+  await expect(keeper.getByRole('list', { name: 'Members' })).toBeVisible({
+    timeout: 30_000,
+  })
+  await keeper.getByLabel('Their name').fill('Faith')
+  await keeper.getByRole('button', { name: 'Make an invite' }).click()
+  const link = (await keeper.getByTestId('invite-link').textContent({ timeout: 30_000 }))!.trim()
+
+  const joining = await steadyContext(browser, {}, false)
+  await seedRandom(joining, 5)
+  const faith = await joining.newPage()
+  await faith.goto(link)
+  await faith.getByRole('link', { name: 'Create my account' }).click()
+  await makeAccount(faith, 'Faith', 'faith.joins@example.org')
+  await heading(faith, 'You are invited')
+  await faith.getByRole('button', { name: 'Ask to join' }).click()
+  await expect(faith.getByRole('heading', { name: 'Waiting for them to let you in' })).toBeVisible({
+    timeout: 30_000,
+  })
+  await expect(faith.getByTestId('safety-code')).toBeVisible()
+  await draw(faith, '15-join-waiting.png')
+
+  await go(keeper, '/')
+  const waiting = keeper.getByRole('region', { name: /^Faith wants to join/ })
+  await waiting.getByRole('link', { name: 'Check and let them in' }).click({ timeout: 45_000 })
+  await keeper.getByRole('button', { name: 'The numbers match, let them in' }).click()
+  await expect(keeper.getByRole('list', { name: 'Members' })).toContainText('Faith', {
+    timeout: 30_000,
+  })
+  await heading(faith, 'Which one is you?')
+  await faith.getByRole('link', { name: /^Faith/ }).click({ timeout: 30_000 })
+  await visit(faith, '/family/tree')
+  await faith.getByRole('button', { name: 'Whole family' }).click()
+  await written(faith)
+  await treeSettled(faith)
+  await draw(faith, '17-shared-tree.png')
+  await joining.close()
+  await context.close()
+})
+
+test('the guides, as a relative answers a link', async ({ browser }) => {
+  test.setTimeout(600_000)
+  const family = guideFamily()
+  const { context, page: keeper } = await guideContext(browser, family, false)
+  await visit(keeper, `/family/person/${guideId(family, 'grace')}`)
+  await keeper.getByRole('button', { name: 'Ask for their side', exact: true }).click()
+  const link = (await keeper.getByTestId('form-link').textContent({ timeout: 30_000 }))!.trim()
+
+  const visiting = await steadyContext(browser, {}, false)
+  const mary = await visiting.newPage()
+  await mary.goto(link)
+  await heading(mary, 'Tell us about your family')
+  await mary.getByRole('textbox', { name: 'Your name', exact: true }).fill('Mary')
+  await mary.getByRole('radio', { name: 'Yes, one or both' }).click()
+  await mary.getByRole('textbox', { name: 'Grace’s father', exact: true }).fill('Peter Chebet')
+  await mary.getByRole('button', { name: 'Add a photo of Peter Chebet', exact: true }).click()
+  const chooser = mary.waitForEvent('filechooser')
+  await mary.getByRole('button', { name: 'Choose a photo', exact: true }).click()
+  await (await chooser).setFiles(await face(mary, ...faces.peter))
+  const father = mary.getByRole('img', { name: 'Photo of Peter Chebet' })
+  await expect(father).toHaveJSProperty('naturalWidth', 640)
+  await mary
+    .getByRole('textbox', { name: 'Grace’s father', exact: true })
+    .evaluate((box) => box.parentElement!.scrollIntoView({ block: 'start' }))
+  await draw(mary, '28-relative-photo.png')
+  await mary.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(mary.getByRole('heading', { name: 'Is this right?' })).toBeVisible()
+  await expect(mary.getByRole('region', { name: 'Your photos' }).getByRole('img')).toBeVisible()
+  await draw(mary, '29-is-this-right.png')
+  await mary.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(mary.getByRole('status').filter({ hasText: /^Sent\./ })).toBeVisible({
+    timeout: 30_000,
+  })
+  await visiting.close()
+
+  await go(keeper, '/')
+  await expect(keeper.getByRole('heading', { name: '1 answer waiting from Mary' })).toBeVisible({
+    timeout: 30_000,
+  })
+  await keeper.getByRole('link', { name: 'Review suggestions' }).click()
+  await heading(keeper, 'Review suggestions')
+  await expect(keeper.getByRole('img', { name: 'Photo of Peter Chebet' })).toBeVisible({
+    timeout: 30_000,
+  })
+  await draw(keeper, '30-review.png')
+  await context.close()
+})
+
 test.afterAll(() => {
   // A screen that is no longer drawn leaves no picture behind.
   const kept = new Set(listed.map(({ file }) => file))
@@ -467,4 +857,9 @@ test.afterAll(() => {
       '',
     ].join('\n'),
   )
+  // Every picture a guide names is drawn, and the Help folder holds no other.
+  expect([...drawn].sort()).toEqual([...new Set(pictures)].sort())
+  for (const file of readdirSync(helpDir)) {
+    if (!drawn.has(file)) rmSync(`${helpDir}${file}`)
+  }
 })

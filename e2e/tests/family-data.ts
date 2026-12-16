@@ -13,7 +13,7 @@ import {
   wrapLocalKey,
   wrapUserMasterKey,
 } from '@tawi/crypto'
-import { polygamousFamily } from '@tawi/domain/fixtures'
+import { polygamousFamily, type Fixture } from '@tawi/domain/fixtures'
 import { createTreeDocs, encodeDoc } from '@tawi/sync'
 import type { Page } from 'flashwright/test'
 import { expect, navigate, reload } from './fixtures'
@@ -43,7 +43,7 @@ const base64url = (data: Uint8Array): string => Buffer.from(data).toString('base
  * A new account whose phone opens with `PASSWORD`, one per test: the server keeps every family
  * (and the account that owns it), so each test needs an account of its own.
  */
-const sealedAccount = async () => {
+const sealedAccount = async (fixture: Fixture, me: string) => {
   const { unlockKey, authKey, params } = await stretched
   const accountId = newId()
   const deviceId = newId()
@@ -53,11 +53,11 @@ const sealedAccount = async () => {
   const identity = generateIdentity()
   const deviceKey = generateDeviceKey()
   const localKey = generateLocalKey()
-  const docs = createTreeDocs(sample.state)
+  const docs = createTreeDocs(fixture.state)
   const device = JSON.stringify({
     accountId,
     treeId,
-    meId: sample.people['otieno'],
+    meId: fixture.people[me],
     recent: [],
     hidden: [],
   })
@@ -194,8 +194,13 @@ export const go = async (page: Page, path: string): Promise<void> => {
   await page.mouse.move(0, 0)
 }
 
-const write = async (page: Page, family: boolean): Promise<void> => {
-  const { docs, device, emptyDevice, registration, ...account } = await sealedAccount()
+const write = async (
+  page: Page,
+  family: boolean,
+  fixture: Fixture = sample,
+  me = 'otieno',
+): Promise<void> => {
+  const { docs, device, emptyDevice, registration, ...account } = await sealedAccount(fixture, me)
   await page.goto('/')
   // The first screen shows only once the database is open.
   await expect(page).toHaveURL(/\/welcome$/)
@@ -220,7 +225,8 @@ export const seedAccount = (page: Page): Promise<void> => write(page, false)
  * Writes the family into the app's own database, sealed as the app seals it, with Otieno
  * (first son of the first wife) as the person holding the phone.
  */
-export const seedFamily = (page: Page): Promise<void> => write(page, true)
+export const seedFamily = (page: Page, fixture: Fixture = sample, me = 'otieno'): Promise<void> =>
+  write(page, true, fixture, me)
 
 const put = async (
   page: Page,
