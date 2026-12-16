@@ -164,6 +164,38 @@
   --text-scale: 1.4;
 }
 
+/* Browsers without light-dark() (Safari before 17.5, Chrome before 123) get the light palette. */
+@supports not (color: light-dark(#000, #fff)) {
+  :root {
+    --color-bg: var(--pd-cotton);
+    --color-surface: #ffffff;
+    --color-surface-sunk: var(--pd-clay);
+    --color-text: var(--pd-soot);
+    --color-text-muted: #55464a;
+    --color-border: #d3c3ba;
+    --color-border-strong: var(--pd-soot);
+    --color-accent: var(--pd-madder);
+    --color-primary: var(--pd-madder);
+    --color-on-primary: var(--pd-cotton);
+    --color-primary-hover: #561823;
+    --color-success: #1d6347;
+    --color-on-success: #ffffff;
+    --color-success-soft: #dfeae2;
+    --color-danger: #a3151b;
+    --color-on-danger: #ffffff;
+    --color-danger-soft: #f6dcd9;
+    --color-focus: #0b5fff;
+    --color-selection: #ebc98e;
+    --line-biological: var(--pd-soot);
+    --line-partner: var(--pd-madder);
+    --line-adopted: #1d6347;
+    --line-unknown: #7d6a6e;
+    --shadow-1: 0 1px 2px rgba(34, 26, 27, 0.08), 0 2px 6px rgba(34, 26, 27, 0.06);
+    --shadow-2: 0 4px 12px rgba(34, 26, 27, 0.1), 0 2px 4px rgba(34, 26, 27, 0.06);
+    --shadow-3: 0 12px 32px rgba(34, 26, 27, 0.16), 0 4px 8px rgba(34, 26, 27, 0.08);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-fast: 0ms;

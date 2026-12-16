@@ -36,7 +36,7 @@ back in.
 people and has "Save and add another", is one tab away and never offered. The add form on a
 person's page has no "Save and add another", so the five children took five round trips.
 
-![Wanjiru's page right after sign-up: two buttons and blank space](ux-audit-2026-12/01-first-person-page.png)
+*(Screenshot removed: Wanjiru's page right after sign-up: two buttons and blank space.)*
 
 **Fix (the smallest guided first family): medium.** After "Add your name", open the tree with the
 person's own card selected, and show one line above the bottom panel that changes as they go:
@@ -56,7 +56,7 @@ the app were ready (screenshot 2). Tapping "Add my name" then jumps to the dark 
 asks them to start again with "Start my family". The sign-up screens also show "Saved on this phone"
 and the tab bar, though nothing is saved yet.
 
-![The empty family a visitor sees before signing up](ux-audit-2026-12/02-visitor-empty-family.png)
+*(Screenshot removed: The empty family a visitor sees before signing up.)*
 
 **Fix: small.** Send anyone without an account to `/welcome` first. Hide the save chip and the tab
 bar until the account exists. Ask the Simple mode question after sign-up, on the "Add your name"
@@ -70,9 +70,9 @@ labels and on each other; "SECOND HOUSE" and "Wambui" become unreadable (screens
 card, the "Child" button covers the next sibling's name, and "Parent" covers the house label. This
 is the main action for the families Tawi is built for. It happens at 1280 too (screenshot 16).
 
-![Kamau selected: the three Child-with buttons overlap the house labels](ux-audit-2026-12/03-canvas-buttons-collide.png)
+*(Screenshot removed: Kamau selected: the three Child-with buttons overlap the house labels.)*
 
-![At 1280: the Parent and Child buttons cover the house label and Mwangi](ux-audit-2026-12/16-wide-tree.png)
+*(Screenshot removed: At 1280: the Parent and Child buttons cover the house label and Mwangi.)*
 
 **Fix: medium.** When a person has more than one partner, do not draw the "Child with …" buttons on
 the canvas. Put one "Add a child" button on the card, and ask "Who is the other parent?" in the form,
@@ -85,7 +85,7 @@ as the person page already does. Keep the other buttons clear of house labels an
 next label (screenshot 4). It reads as if the wives' order is unknown, which contradicts the
 "second wife" the person just chose. The "?" key does not explain it.
 
-![House labels with "order not known" cut off](ux-audit-2026-12/04-order-not-known.png)
+*(Screenshot removed: House labels with "order not known" cut off.)*
 
 **Fix: small.** If it means the children's birth order, say "birth order not known" once in the "?"
 key and drop it from the labels. At the least, keep it inside the house's width.
@@ -97,7 +97,7 @@ key and drop it from the labels. At the least, keep it inside the house's width.
 under Menu, then "Share this tree". The invite text says "come back here", but people will not
 remember where "here" was.
 
-![Keeper's Home while Kariuki waits: no sign of the request](ux-audit-2026-12/05-keeper-home.png)
+*(Screenshot removed: Keeper's Home while Kariuki waits: no sign of the request.)*
 
 **Fix: small.** Put a card at the top of Home: "Kariuki wants to join. Call them and check the
 numbers." It opens the share page.
@@ -110,7 +110,7 @@ numbers." It opens the share page.
 is you?", so "your sister" and the relation finder never work for him. The only way is a "This is
 me" item hidden in a person's Menu. The view-only member gets the same.
 
-![Kariuki's first screen after joining](ux-audit-2026-12/06-joiner-home.png)
+*(Screenshot removed: Kariuki's first screen after joining.)*
 
 **Fix: small.** After joining, show one screen: "You can now see Wanjiru's family. Which one is
 you?", with the search box and "I am not in it yet". Then open the tree on their card.
@@ -124,7 +124,7 @@ who printed the first page, then tapped "Remind me later" because they were unsu
 page and is told nothing (screenshot 7). If they later lose the phone and the password, the family
 is gone.
 
-![The recovery page at sign-up](ux-audit-2026-12/07-recovery-page.png)
+*(Screenshot removed: The recovery page at sign-up.)*
 
 **Fix: small.** Keep the first page on the phone until it is confirmed, and show the same words
 again. If a new page must be made, say so: "This is a new page. Throw away any earlier one."
@@ -137,7 +137,7 @@ everything" (screenshot 8). It says to do it "only if you have your passkey, you
 recovery page", which a person who forgot the password cannot judge. The real choices (recovery
 page, other phone) come only after deleting. Changes not yet sent from the phone could be lost.
 
-![The lock screen's "I cannot get in" sheet](ux-audit-2026-12/08-cannot-get-in.png)
+*(Screenshot removed: The lock screen's "I cannot get in" sheet.)*
 
 **Fix: medium.** Make "I cannot get in" open the "Get back in" choices first. Use the recovery page
 or the other phone while the local copy is still there, and delete the local copy only as the last
@@ -150,7 +150,7 @@ step. Show the delete choice only when the header said "Saved everywhere".
 says "First, save your recovery page … then share" (screenshot 9). Nyokabi cannot share at all.
 Nothing tells her she can look but not change.
 
-![The share page as a view-only member](ux-audit-2026-12/09-viewer-share.png)
+*(Screenshot removed: The share page as a view-only member.)*
 
 **Fix: small.** Hide "Share with a relative" and "Share this tree" for view-only members. Put one
 line under the family name on Home: "You can look. Wanjiru and Kariuki can make changes."
@@ -164,21 +164,21 @@ Ranked by how much they hurt.
     "already has two birth parents" shows only after Save. Fix: hide the Parent button, or default to
     "Step-parent" and say why. Small.
 
-    ![Add Otieno's mother, while his mother is on screen](ux-audit-2026-12/10-third-parent.png)
+    *(Screenshot removed: Add Otieno's mother, while his mother is on screen.)*
 
 11. **Remove and bring back are hard to find.** Remove is the last item in a person's Menu, next to
     "This is me". Bring back is under Me, then "Recently removed". Searching for a removed person
     says "No one called Amani in this family" (screenshot 11). Fix: in that empty search, add
     "Amani was removed on 9 December. Bring back". Small.
 
-    ![Search for a removed person](ux-audit-2026-12/11-search-removed.png)
+    *(Screenshot removed: Search for a removed person.)*
 
 12. **Simple mode is barely larger and drops the main question.** Simple mode raises list text from
     18 to 20 px, keeps "Writing size: Normal", and removes Search and Connections, so an elder cannot
     find a person or ask "How are we related?" (screenshot 13). Fix: turn on "Bigger" with Simple
     mode, and keep a search box and "How are we related?" on its Home list. Small.
 
-    ![Simple mode Home](ux-audit-2026-12/13-simple-home.png)
+    *(Screenshot removed: Simple mode Home.)*
 
 13. **Home has no tab.** "Family" opens the tree. Home (recent people, next steps) appears after
     sign-up and some "Done" buttons, with no tab highlighted, and no tab leads back to it. Decide whether Home is the Family tab's first screen or goes away. Medium.
@@ -186,19 +186,19 @@ Ranked by how much they hurt.
     "Added Achieng" message from Kamau's page reappears over the tree's heading. Fix: clear toasts on
     navigation, or keep them at the bottom everywhere. Small.
 
-    ![A toast covering the tree's heading](ux-audit-2026-12/12-toast-covers-title.png)
+    *(Screenshot removed: A toast covering the tree's heading.)*
 
 15. **With a person selected, the tree gets about 40% of a phone screen** (screenshot 15). The
     selected-person panel, the zoom bar and the tab bar stack up. Fix: fold the zoom bar into the
     panel while someone is selected. Medium.
 
-    ![Otieno selected on a phone](ux-audit-2026-12/15-selected-panel.png)
+    *(Screenshot removed: Otieno selected on a phone.)*
 
 16. **"Ways back in" talks about a passkey the person does not have** (screenshot 14). With only a
     password, it says "On a new phone you sign in with your passkey". Fix: name the way they set up.
     Small.
 
-    ![Ways back in](ux-audit-2026-12/14-ways-passkey.png)
+    *(Screenshot removed: Ways back in.)*
 
 17. **"Done" on the recovery page goes Home, not back to Share.** From Share, "Make the page" leads
     to the recovery page; after "Done" the person is on Home and must find Share again. The button
