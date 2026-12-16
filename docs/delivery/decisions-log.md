@@ -97,7 +97,7 @@ byte and keep the old reader.
 6. **The offline page is cached as `/`, not `/index.html`.** Workers Static Assets redirects `/index.html`, and the redirect made the service worker's install fail on localhost.
 7. **Nothing can be stored unencrypted.** `data/vault.ts` is the seam for `@tawi/crypto`. Until WP-08 supplies a real vault, `lockedVault` refuses every write. The Dexie stores follow `data-schema.md` 2.8.
 8. **Settings live in `localStorage`** (writing size, light or dark, less movement, simple mode). They are device preferences, never family data. `public/boot.js` reads them before the app starts.
-9. **Simple mode is partial.** It cuts the tabs to Family and Me and opens Family as a list. `screens.md` also makes Home the list itself; WP-12 should do that once the list shows real people.
+9. **Simple mode is partial.** It cuts the tabs to Family and Me, opens Family as a list, and makes Home the list too, with a search field and "How are we related?". Connections and Couple check are not reachable in Simple mode.
 10. **`@solidjs/web` templates and UI SDK styles work under `style-src 'self'`.** The empty `<meta property="csp-nonce">` in `index.html` makes UI SDK use constructed stylesheets. `vite.config.ts` excludes `@ui-sdk/core` from dev pre-bundling so there is one copy of it.
 11. **Lint no longer loads the `react` plugin.** Nothing in the repo uses React, and its immutability rule rejects Solid refs.
 12. **End-to-end tests.** Flashwright runs Chromium against `http://localhost:8787` and WebKit against `https://localhost:8788`, because WebKit applies `upgrade-insecure-requests` to localhost. Accessibility checks use `axe-core` directly instead of `@axe-core/playwright`. A test measures every target instead of the roadmap's component tests. Lighthouse was not run.
@@ -183,7 +183,7 @@ Screenshots from this work were retired in the 2026-12-01 docs cleanup. `docs/de
 1. **Dexie, not y-indexeddb.** y-indexeddb writes Yjs updates itself, so it has no place to encrypt them. The app seals the whole document state into `docs`, and the account id, tree id, "which person is me", recent people and hidden cards into `device`. Each save merges the stored state first, so two tabs do not erase each other. Every change rewrites the whole document; WP-06 and WP-09 should store updates instead.
 2. **Nothing is encrypted yet.** `apps/app/src/data/vault.ts` sets `deviceVault = plaintextVault`. No real family may use a build until WP-11 replaces it, and WP-11 must migrate or discard the plain rows.
 3. **Restricted fields (brief 29) go through `packages/domain/src/details.ts`.** Screens read dates, places, notes and cited sources through `personDetails` and `unionDetails`, and write life events through `setLifeMoment`. Union dates and citations are still written with `editUnion` and `editPerson`. `validateTree`, the finder and search read events directly, which works if the details document is laid over the main one as `data-schema.md` 2.2 describes.
-4. **Undo writes the opposite difference.** Undoing an addition marks the added people and links removed instead of deleting them (`data-schema.md` 2.2), so they also show in "Recently removed". Places, notes and sources are deleted. Only the newest message has an Undo button; "Undo the last change" in the header menu walks further back. The undo stack lasts until the app closes.
+4. **Undo writes the opposite difference.** Undoing an addition marks the added people and links removed instead of deleting them (`data-schema.md` 2.2); an undone addition does not show in "Recently removed", only a deliberate removal does. Places, notes and sources are deleted. Only the newest message has an Undo button; "Undo the last change" in the header menu walks further back. The undo stack lasts until the app closes.
 5. **A production build starts empty** ("Add my name"). Only the dev server seeds the polygamous sample family. The e2e tests write that family straight into IndexedDB (`e2e/tests/family-data.ts`), so WP-11 must update them when the vault encrypts.
 6. **"Me" is a device setting**, not part of the tree. A person's menu has "This is me".
 
@@ -464,8 +464,8 @@ item says so.
    the suggestion id from the link secret and the answer id.
 6. **Form suggestions go to the `details-inbox`**, never the main inbox, which viewers can read.
    Only owners and editors may ask, collect or review; viewers see no controls.
-7. **Undo does not change**: the review record is posted on accept, and after Undo the people sit in
-   "Recently removed".
+7. **Undo does not change**: the review record is posted on accept, and after Undo the people are removed
+   again but do not show in "Recently removed".
 8. **The feature stays behind a build flag** until cancel, expiry and rate limits are in.
 
 ## 2026-12-11: telemetry is sent in batches

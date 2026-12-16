@@ -9,7 +9,7 @@ Each person in your family can have one photo. It shows on the family tree, in l
 ## Steps
 
 1. Tap **Search**, type the person's name and tap them.
-   - See: Their page, with their initials and the words **Add a photo**.
+   - See: Their page, with the words **Add a photo**.
 2. Tap **Add a photo**.
    - See: Two buttons, **Take a photo** and **Choose a photo**.
    - Image: 25-photo-add.png | A person's page with the buttons Take a photo and Choose a photo.
@@ -22,7 +22,7 @@ Each person in your family can have one photo. It shows on the family tree, in l
    - See: The person's page shows the photo you saved.
    - Image: 27-photo-saved.png | A person's photo with the buttons Change photo and Remove photo under it, and a message with an Undo button.
 6. To take a photo away, tap **Remove photo**. If that was a mistake, tap **Undo** within ten seconds.
-   - See: Their initials come back.
+   - See: The words **Add a photo** come back.
 7. Tap **Family** to see the photos on the tree.
    - See: A small photo on each card that has one.
    - Image: 31-photos-on-tree.png | The whole family tree, with small photos on three of the cards.

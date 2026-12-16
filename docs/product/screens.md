@@ -57,7 +57,7 @@ Deep links (outside the app):
    /group/<token>#<key>   ──► Join group
 ```
 
-The bottom bar has four tabs with icon plus label (never icon only). An elder can turn on "Simple mode" (Settings, or offered on first run if they choose "Someone is helping me"), which hides Connections and Search behind the Me tab and opens Family in the simple list.
+The bottom bar has four tabs with icon plus label (never icon only). An elder can turn on "Simple mode" (Settings, or offered on first run if they choose "Someone is helping me"), which cuts the bar to Family and Me, opens Family in the simple list, and puts a search field and "How are we related?" on Home.
 
 ## Screen inventory
 
@@ -90,7 +90,7 @@ Format: **Purpose** · **Key elements** · **Primary action** · **Empty / error
 - **Primary:** Open the family.
 - **Also:** A card says "Mercy wants to join" while an invited relative waits. A member who may only look reads "You can look" and who can make changes.
 - **Empty:** No tree yet → "Add your name".
-- **Elder:** In Simple mode, Home is the simple list itself.
+- **Elder:** In Simple mode, Home is the simple list itself, with a search field and "How are we related?" above it.
 
 ### 5. Tree view (graph)
 - **Purpose:** See the shape of the family.

@@ -10,7 +10,7 @@ Each person in your family can have one photo. It shows on the family tree, in l
 
 Tap **Search**, type the person's name and tap them.
 
-**Expected result:** Their page, with their initials and the words **Add a photo**.
+**Expected result:** Their page, with the words **Add a photo**.
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
@@ -61,7 +61,7 @@ To use a different photo, tap **Change photo**, then take or choose the new one.
 
 To take a photo away, tap **Remove photo**. If that was a mistake, tap **Undo** within ten seconds.
 
-**Expected result:** Their initials come back.
+**Expected result:** The words **Add a photo** come back.
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:

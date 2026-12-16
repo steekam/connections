@@ -30,13 +30,14 @@ connections/
 │  ├─ illustrations/         # @tawi/illustrations  built at build time, vendored drawing kit
 │  ├─ print-templates/       # @tawi/print-templates  stub until printing is built
 │  ├─ search/                # @tawi/search  on-device name search, spelling variants
-│  └─ sync/                  # @tawi/sync   Yjs document per tree, encrypted updates, protocol
+│  ├─ sync/                  # @tawi/sync   Yjs document per tree, encrypted updates, protocol
+│  └─ tokens/                # @tawi/tokens  colour and type tokens and fonts, shared by app and site
 ├─ e2e/                      # Flashwright specs and fixtures
 └─ scripts/                  # build-manifest, check-bundle, verify-build, lint/tawi.js
 ```
 
 Three packages deploy (`app`, `api`, `site`), so they live in `apps/`. The rest are libraries.
-`crypto`, `domain`, `sync` and `api-contract` are real boundaries; `search` and `illustrations` earn
+`crypto`, `domain`, `sync` and `api-contract` are real boundaries; `search`, `tokens` and `illustrations` earn
 their place; `print-templates` is a one-line stub that should be built or deleted
 (`stack.md` records the choices behind each).
 
@@ -51,7 +52,8 @@ their place; `print-templates` is a one-line stub that should be built or delete
 | `api-contract` | The `HttpApi` definition, its errors and payload schemas | `effect` | `@tawi/crypto`, `cloudflare:*`, `@effect/sql-d1`, `effect/sql` |
 | `api` | The HTTP handlers, auth, D1 queries through `@effect/sql-d1`, the `TreeSync` DO, migrations, the app's assets | `effect`, `@simplewebauthn/server`, `@tawi/crypto/wire` | the rest of `@tawi/crypto` |
 | `app` | Screens, the vault and Dexie schema, the tree renderer, the service worker, PWA install | everything above | server-only code |
-| `site` | Marketing pages | — | app |
+| `site` | Marketing pages | `@tawi/tokens` | app |
+| `tokens` | `tokens.css` (colour, type, light and dark through `light-dark()`) and `fonts.css` (Archivo, IBM Plex Sans, the hooked letters) | the two fontsource packages | app code |
 | `illustrations` | The twelve isometric drawings and their build scripts | — | app at runtime |
 | `print-templates` | Intended: wall chart, flipbook, recovery kit | `@tawi/domain` | app internals |
 
