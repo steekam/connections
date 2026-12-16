@@ -19,7 +19,7 @@ On the welcome page, tap **Start my family**.
 
 ### Step 2
 
-Type your first name. Leave **Send reports** as you like: it never sends names or family details. Tap **Continue**.
+Type your first name. **Send reports** starts switched on. Leave it on or turn it off: it never sends names or family details. Tap **Continue**.
 
 **Expected result:** A page called **Lock your family**.
 
