@@ -15,9 +15,7 @@ import { deviceRecord, family } from '../../state/family'
 import { saveStatus } from '../../state/save-status'
 import { Button } from '../../ui/button'
 import { trackWay } from '../../support/telemetry'
-
-const day = (time: number) =>
-  new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })
+import { dayLine } from '../../data/format'
 
 /** Each kind is counted once per phone. */
 const countOnce = (kind: Parameters<typeof trackWay>[0]) => {
@@ -158,7 +156,7 @@ const WaysBackIn = () => {
                 <For each={trusted()}>
                   {(person) => (
                     <li>
-                      {person.name}, confirmed {day(person.confirmedAt)}
+                      {person.name}, confirmed {dayLine(person.confirmedAt)}
                     </li>
                   )}
                 </For>

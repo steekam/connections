@@ -7,7 +7,7 @@ import { openIssues } from '../data/relatives'
 import { nameOf } from '../data/words'
 import { Screen } from '../shell/screen'
 import { deviceRecord, mayChange, updateDevice, type Family } from '../state/family'
-import { memberCount } from '../state/save-status'
+import { memberCount, sharingWording } from '../state/save-status'
 import { settings } from '../state/settings'
 import { Button } from '../ui/button'
 import { SearchField } from '../ui/search-field'
@@ -92,7 +92,7 @@ const Dashboard = (props: { family: Family }) => {
         <>
           <p class="summary">
             {people().length === 1 ? '1 person' : `${people().length} people`} ·{' '}
-            {memberCount() > 1 ? 'shared' : 'only you so far'}
+            {sharingWording(memberCount())}
           </p>
           <ViewOnlyNote />
         </>

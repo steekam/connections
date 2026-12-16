@@ -40,6 +40,12 @@ const words = (date: FuzzyDate, show: (p: PartialDate) => string): string => {
   }
 }
 
+/** "9 December 2026", in English whatever the phone's language. */
+export const dayLine = (time: number | string): string => {
+  const date = new Date(time)
+  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`
+}
+
 /** "about 1940", "12 March 1940", "between 1957 and 1959". */
 export const formatDate = (date: FuzzyDate): string => words(date, (p) => part(p, date.calendar))
 

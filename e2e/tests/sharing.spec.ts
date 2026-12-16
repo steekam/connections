@@ -30,6 +30,10 @@ test('invite, approve, sync both ways, then remove @multi', async ({ page, brows
   await page.getByLabel('Their name').fill('Wanjiru')
   await page.getByRole('button', { name: 'Make an invite' }).click()
   const link = (await page.getByTestId('invite-link').textContent({ timeout: 30_000 }))!.trim()
+  const whatsapp = decodeURIComponent(
+    (await page.getByRole('link', { name: 'Send by WhatsApp' }).getAttribute('href'))!,
+  )
+  expect(whatsapp).toMatch(/Amina invites you to the .+ on Tawi\. Open this link: /)
 
   const other = await phone(browser)
   const problems: string[] = []

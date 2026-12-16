@@ -16,3 +16,10 @@ export const writing = (): boolean => deviceWriting() || sharedWriting()
 
 /** How many people can open the family: 1 until someone is let in. */
 export const [memberCount, setMemberCount] = createSignal(1)
+
+/** The sharing half of Home's summary line, for a family of `members` people who can open it. */
+export const sharingWording = (members: number): string => {
+  const others = members - 1
+  if (others < 1) return 'only you can open it'
+  return `shared with ${others} ${others === 1 ? 'other' : 'others'}`
+}

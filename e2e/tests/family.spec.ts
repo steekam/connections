@@ -46,7 +46,7 @@ test('a person is added, and is still there after closing the app', async ({ pag
   await expect(page.locator('.toast').getByText('Added Kamau to the family.')).toBeVisible()
   await written(page)
   await openApp(page, '/')
-  await expect(page.getByText('2 people · only you so far')).toBeVisible()
+  await expect(page.getByText('2 people · only you can open it')).toBeVisible()
 })
 
 test('a second wife and her children, grouped under their mother', async ({ page }) => {

@@ -91,6 +91,7 @@ export const saveBackup = async (page: Page): Promise<string> => {
 export const restoreFrom = async (page: Page, file: string, words: string) => {
   await go(page, '/me/restore')
   await page.getByLabel('Backup file').setInputFiles(file)
+  await expect(page.getByText(/^Saved on \d{1,2} [A-Z][a-z]+ \d{4}\.$/)).toBeVisible()
   await page.getByRole('button', { name: 'Restore' }).click()
   await page.getByLabel('The 24 words on your recovery page').fill(words)
   await page.getByRole('button', { name: 'Restore' }).click()
