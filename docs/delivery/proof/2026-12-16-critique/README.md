@@ -175,3 +175,63 @@ Size: small is a few hours, medium one to three days, large more.
 ## 10. Run notes
 
 Method: single reviewer, read-only, no browser or devices. Snapshot persistence skipped (delegated run). The detector ran on `apps/app/src` (exit 0, 3 advisories). Questions skipped: delegated run.
+
+## Round 2 (16 December 2026)
+
+Read-only review of `design/cohesion` at 7d6c704, after the round-one fixes (#49 to #58, #63) and the redraw. Method: the redrawn pictures in `docs/design/screens/app/` for the touched screens (first-person, home with simple, view-only and waiting, search, related, couple-check, person, add-relative, tree-person, tree-selected, tree-add-wives, connections, join-who, share), the diffs of each fix, and `DESIGN.md`. Still single reviewer, no browser or device driven. Not pictured, so read from code only: the parent form with two birth parents (#51), Search's "Bring back" (#52), Recently removed (#53), the invite text (#55; `share` shows the form before an invite exists), the Restore and Ways back in dates (#56).
+
+### Per-fix verdicts
+
+| Issue | Verdict | Evidence |
+|---|---|---|
+| #49 Simple mode: search and "How are we related?" | Holds | `home-390-simple.png`: "Find a relative" field (about 60px) and a "How are we related?" row above the relatives; tabs are Family and Me; Search shows Back; the "inside Me" comments are gone (`grep` finds none). Two limits: Simple mode still has no way to Couple check or Other families (only the finder), and the three Simple pictures of the joiner states are not real Simple mode (see N2). |
+| #50 Add your name | Holds | `first-person-390-light/dark/simple.png`: two names, then the Simple mode switch on screen with Save; "More about you" is closed; "Who told you this?" is skipped for `self` (`person-fields.tsx`). At 390x844 the disclosure sits under the pinned Save, so it needs a scroll to find, as intended. |
+| #51 Parent form with two birth parents | Holds (code only) | `newParentType` sets "Step-parent" and a line says why; the tree and panel use the same helper (`tree/adding.ts`). No picture of this form. |
+| #52 Search finds a removed person | Holds (code only) | `RemovedMatches` in `search.tsx` lists people removed in 30 days with "Bring back" for keepers only. No picture of the empty result. It reuses `.check-card`, which has a shadow (N3). |
+| #53 Undone adds out of Recently removed | Holds, with debt | The undone add is tombstoned at `1970-01-01` (`tree-session.ts`), so the 30-day filter skips it. Works, but a made-up date in a sync record is a trap for any later code that reads `removed.at` (purge, "removed on", audit). Issue's own comment says so. |
+| #54 Home says who can open the family | Holds | "16 people · only you can open it" (`home-390-light/dark.png`); "4 people · shared with 2 others" for the view-only member, who counts the two others correctly. No leftover "only you so far". |
+| #55 Invite names the sender | Partial | The sender is named, but the text reads "<name> invites you to the Wanjiru’s family on Tawi." because the default title is "<name>’s family" (`add-person.tsx:49`) and the code adds "the". Found in `share.tsx:54` (N1). |
+| #56 One date format | Holds | `grep toLocaleDateString apps/app/src` finds nothing; `dayLine` in `data/format.ts` is used by Search, Removed and the account screens. |
+| #57 Reveal size | Holds | `related-390-light/dark.png`: "Omondi is your half-brother." at 44px on two lines, no clipping; `related-390-simple.png` and `couple-check-390-simple.png` at Biggest wrap with no sideways scroll. The long couple-check verdict ("Related: half-brother and half-sister") takes five lines and breaks after "half-" at Biggest. Readable, so not filed. |
+| #58 No initials tile | Holds | `person-390-light/simple.png`: only the "Add a photo" link, 48px or larger; no `photo-initials` or `initials(` left in `apps/app/src`. |
+| #63 Missing screens | Holds, one flaw | Seven new screens drawn and they show the named states (selected panel, add panel with "Child with …", Connections, Which one is you?, waiting, view-only, "wants to join"). Flaw: the `-simple` files for `join-*`, `home-waiting` and `home-view-only` show the ordinary Home and four tabs in Simple type, not Simple mode (N2). |
+
+Nothing regressed. Dark mode and 390 layouts of the touched screens hold (`home`, `first-person`, `related` checked in dark).
+
+### New findings
+
+- **N1 · P2 · The invite message says "the Wanjiru’s family" · small** (issue filed). Every keeper who used the default family name sends this to relatives.
+- **N2 · P3 · The Simple pictures of the join and Home states are not Simple mode · small, not filed.** `screens.spec.ts` dresses the second-phone pages with the Simple type but not the Simple setting, so a real Simple Home with a waiting relative or a view-only note is still unpictured. No person hits it; it only weakens the regression check. Cheap to fix when the spec is next touched.
+- **N3 · P3 · `.check-card` casts `--shadow-2` on a page card · small, not filed.** The Search empty state now puts it on screen beside plain text; DESIGN.md says in-page cards never cast a shadow. Decide with the DESIGN.md edit below.
+- **N4 · P3 · Simple mode reaches no Couple check or Other families · not filed.** The finder row covers the elder's main question; the two others are keeper tasks. Revisit if a keeper hands the phone over mid-task.
+
+Not new, still open: the owner decisions #59, #60, #61 and the Connections tab and Home "Next steps" repeating the tabs (section 7).
+
+### Score: 32/40, Very good
+
+Up from 29/40.
+
+| # | Heuristic | Round 1 | Round 2 | Why |
+|---|-----------|---|---|---|
+| 1 | Visibility of system status | 3 | 3 | Joiner and waiting states are now pictured and read well; no change in behaviour. |
+| 2 | Match system and real world | 3 | 3 | "only you can open it" fixes the Home line; "the Wanjiru’s family" (N1) and "step-mother" (#59) remain. |
+| 3 | User control and freedom | 3 | 4 | Undone adds no longer appear as removals; removed people can be found and brought back. |
+| 4 | Consistency and standards | 3 | 3 | Answer at Reveal size, one date format, no initials tile; the shadowed check card (N3) and the Simple pictures (N2) are small drift. |
+| 5 | Error prevention | 3 | 3 | Parent form no longer starts as an error; sign-up report switch still starts on (#60). |
+| 6 | Recognition rather than recall | 3 | 3 | Simple Home has the search and the question; Couple check and Other families are still out of reach there (N4). |
+| 7 | Flexibility and efficiency | 2 | 3 | A name or a relation is one step from Simple Home; short first form. |
+| 8 | Aesthetic and minimalist design | 3 | 3 | "Add your name" is now short; Home "Next steps" still repeats the tabs. |
+| 9 | Error recovery | 3 | 4 | A removed person is findable with a way back. |
+| 10 | Help and documentation | 3 | 3 | Unchanged. |
+| | **Total** | 29 | **32** | |
+
+### DESIGN.md edits needed (not made)
+
+1. **Navigation, Header:** "Home alone wears the night field" is false in Simple mode, where Home is the list with a light header and the person's name (`home-390-simple.png`). Add: "In Simple mode Home is the family list and uses the ordinary light header."
+2. **Navigation, Tab bar:** it lists "Family, Search, Connections, Me". Add: "Simple mode keeps Family and Me; Home carries the search field and the 'How are we related?' row."
+3. **Components, Lists and rows:** name the Simple-mode Home pattern: search field, one "How are we related?" row, then relatives grouped by house under section headings, with a primary "Add a relative of <name>" and a quiet "See all about <name>" pinned above the tab bar.
+4. **Elevation, Float Only Rule:** `.check-card` (white card with `--shadow-2`) is used for "Please check" items and now in Search's empty state. Either add it to the shadow list as a raised card or remove its shadow in code and keep the rule as written.
+5. **Typography, Reveal:** "the relationship answer" should read "the relationship answer and the couple-check verdict". Add that at Biggest the verdict may wrap to five lines and that this is accepted.
+6. **Components (new):** a Notice panel: Clay ground, madder headline, one action. Used for Save your recovery page, "<name> wants to join" and "Will someone older use this phone?". Colors only mentions "quiet panels".
+7. **Inputs (new line):** the Disclosure ("Other names", "More about you", "More about them"): a bordered 48px row with a chevron that opens extra fields.
+8. **Do's:** add "Do show a quiet 'Add a photo' link where a photo would go, never a tile or initials" to back the Don't on initials.
