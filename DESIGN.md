@@ -135,7 +135,7 @@ components:
 
 # Design System: Tawi
 
-This file is the shared base for every Tawi surface and the full record for the app (`apps/app`). The marketing site and Help pages layer their own rules on top in `apps/site/DESIGN.md`. Colour and type tokens come from `docs/brand/tokens.css` ("Pindo"), copied into `apps/app/src/ui/tokens.css` and `apps/site/src/styles/tokens.css`; app-only tokens live in `apps/app/src/ui/base.css`. The code is the record where this file and a screen disagree.
+This file is the shared base for every Tawi surface and the full record for the app (`apps/app`). The marketing site and Help pages layer their own rules on top in `apps/site/DESIGN.md`. Colour and type tokens come from `packages/tokens/tokens.css` ("Pindo"), which `apps/app` and `apps/site` both import; app-only tokens live in `apps/app/src/ui/base.css`. The code is the record where this file and a screen disagree.
 
 ## Overview
 

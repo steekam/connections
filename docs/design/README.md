@@ -1,7 +1,7 @@
 # Design record
 
 How the interface got its look. Two rounds: the Kanga identity, then the Pindo revision after a
-critique of the built screens. `tokens.css` in `docs/brand/` is the authority for colour and type;
+critique of the built screens. `packages/tokens/tokens.css` is the authority for colour and type;
 the screenshots in `applied/` show the shipped screens (the tree, in `applied/tree-v2/`, after its 2026-12 redesign).
 
 1. **Brand direction chosen, 2026-11-28.** Kanga: a framed field, one centre, one line of words.

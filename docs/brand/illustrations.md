@@ -39,7 +39,7 @@ the finished picture.
 
 ## Colours
 
-The stylesheet reads the app's tokens from `docs/brand/tokens.css` and falls back to the same
+The stylesheet reads the app's tokens from `packages/tokens/tokens.css` and falls back to the same
 values if they are missing. It follows `data-theme` on `<html>`, then the operating system.
 
 | Material | Source | Used for |

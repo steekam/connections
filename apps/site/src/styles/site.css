@@ -1,6 +1,6 @@
 @import '@fontsource-variable/archivo/wdth.css';
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
-@import './tokens.css';
+@import '@tawi/tokens/tokens.css';
 
 *,
 *::before,
@@ -10,6 +10,34 @@
 
 :root {
   color-scheme: light dark;
+}
+
+/* The site reads at the elder's size: Atkinson, a 20px body and 56px targets. */
+:root {
+  --font-body:
+    'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --stretch-display: 112%;
+  --text-md: calc(20px * var(--text-scale));
+  --text-lg: calc(25px * var(--text-scale));
+  --text-xl: calc(31px * var(--text-scale));
+  --text-2xl: calc(39px * var(--text-scale));
+  --text-3xl: calc(49px * var(--text-scale));
+  --text-4xl: calc(61px * var(--text-scale));
+  --leading-tight: 1.14;
+  --leading-body: 1.55;
+  --tracking-display: -0.012em;
+  --weight-strong: 700;
+  --weight-display: 520;
+  --measure: 34em;
+  --tap-min: 56px;
+  --tap-gap: 12px;
+  --band-height: 30px; /* the printed pindo, used along one edge only */
+}
+:root[data-text='bigger'] {
+  --text-scale: 1.2;
+}
+:root[data-text='biggest'] {
+  --text-scale: 1.4;
 }
 
 html {

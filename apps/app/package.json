@@ -26,6 +26,7 @@
     "@tawi/search": "workspace:*",
     "@tawi/sync": "workspace:*",
     "@tawi/telemetry": "workspace:*",
+    "@tawi/tokens": "workspace:*",
     "@ui-sdk/core": "0.1.0-beta.17",
     "@ui-sdk/solid": "0.1.0-beta.17",
     "dexie": "4.4.7",

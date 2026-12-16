@@ -1,0 +1,11 @@
+{
+  "name": "@tawi/tokens",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "The Pindo design tokens, shared by the app and the site",
+  "exports": {
+    "./tokens.css": "./tokens.css"
+  }
+}

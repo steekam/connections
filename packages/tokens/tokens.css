@@ -1,6 +1,8 @@
 /*
-  Copy of docs/brand/tokens.css ("Pindo"). Only the font family names differ:
-  they match the self-hosted @fontsource-variable packages. App-only tokens live in base.css.
+  Tawi design tokens, "Pindo" (DESIGN.md). Shared by apps/app and apps/site; each keeps its own
+  roles in base.css and site.css. Font family names match the self-hosted @fontsource-variable packages.
+  Light is the default. Dark values sit beside the light ones in light-dark(), so each is written once;
+  it follows the OS, or the app's data-theme through color-scheme.
   The default is the keeper's profile: 18px text and 48px targets. Simple mode (data-simple) is
   the elder's: 20px text, 56px targets, Atkinson Hyperlegible Next.
 */
@@ -15,42 +17,42 @@
   --pd-ochre: #d29a3a; /* ornament only, never text on light ground */
   --pd-pale: #f6ece4;
 
-  /* Older names, kept so screens written for them pick up the new palette. */
-  --nb-indigo: var(--pd-soot);
-  --nb-paper: var(--pd-cotton);
-  --nb-saffron: var(--pd-ochre);
-  --nb-mist: var(--pd-clay);
+  /* The dark palette's shared values, each written once. */
+  --pd-ink-dark: #f4eae3;
+  --pd-muted-dark: #c7b6b4;
+  --pd-rose-dark: #edb4ae;
+  --pd-leaf-dark: #78c9a3;
 
   /* ---------- Colour: roles (light) ---------- */
-  --color-bg: var(--pd-cotton);
-  --color-surface: #ffffff;
-  --color-surface-sunk: var(--pd-clay);
-  --color-text: var(--pd-soot); /* 16.1:1 on bg */
-  --color-text-muted: #55464a; /* 8.4:1 on bg */
-  --color-border: #d3c3ba;
-  --color-border-strong: var(--pd-soot);
+  --color-bg: light-dark(var(--pd-cotton), #191314);
+  --color-surface: light-dark(#ffffff, #231b1c);
+  --color-surface-sunk: light-dark(var(--pd-clay), #2d2223);
+  --color-text: light-dark(var(--pd-soot), var(--pd-ink-dark)); /* 16.1:1 on bg */
+  --color-text-muted: light-dark(#55464a, var(--pd-muted-dark)); /* 8.4:1 on bg */
+  --color-border: light-dark(#d3c3ba, #4a393b);
+  --color-border-strong: light-dark(var(--pd-soot), var(--pd-ink-dark));
   --color-frame: var(--pd-madder);
   --color-on-frame: var(--pd-pale); /* 10:1 on madder */
-  --color-accent: var(--pd-madder); /* 10.5:1 on bg */
+  --color-accent: light-dark(var(--pd-madder), var(--pd-rose-dark)); /* 10.5:1 on bg */
   --color-house: var(--pd-madder); /* one colour for every co-wife, so colour never ranks them */
   --color-on-house: var(--pd-pale);
-  --color-primary: var(--pd-madder);
-  --color-on-primary: var(--pd-cotton);
-  --color-primary-hover: #561823;
-  --color-success: #1d6347;
-  --color-on-success: #ffffff;
-  --color-success-soft: #dfeae2;
-  --color-danger: #a3151b;
-  --color-on-danger: #ffffff;
-  --color-danger-soft: #f6dcd9;
-  --color-focus: #0b5fff;
-  --color-selection: #ebc98e;
+  --color-primary: light-dark(var(--pd-madder), var(--pd-rose-dark));
+  --color-on-primary: light-dark(var(--pd-cotton), #2b0b12);
+  --color-primary-hover: light-dark(#561823, #f6c9c4);
+  --color-success: light-dark(#1d6347, var(--pd-leaf-dark));
+  --color-on-success: light-dark(#ffffff, #0d1f17);
+  --color-success-soft: light-dark(#dfeae2, #1c352a);
+  --color-danger: light-dark(#a3151b, #ff8a80);
+  --color-on-danger: light-dark(#ffffff, #2b0907);
+  --color-danger-soft: light-dark(#f6dcd9, #43201d);
+  --color-focus: light-dark(#0b5fff, #7fb0ff);
+  --color-selection: light-dark(#ebc98e, #6b4d1c);
 
   /* Relationship lines: colour plus line style, never colour alone */
-  --line-biological: var(--pd-soot);
-  --line-partner: var(--pd-madder);
-  --line-adopted: #1d6347;
-  --line-unknown: #7d6a6e;
+  --line-biological: light-dark(var(--pd-soot), var(--pd-ink-dark));
+  --line-partner: light-dark(var(--pd-madder), var(--pd-rose-dark));
+  --line-adopted: light-dark(#1d6347, var(--pd-leaf-dark));
+  --line-unknown: light-dark(#7d6a6e, var(--pd-muted-dark));
   --line-width: 2px;
 
   /* ---------- Type ---------- */
@@ -106,9 +108,15 @@
   --radius-pill: 999px; /* small toggles only */
 
   /* ---------- Shadows (offset + soft blur, tinted with soot) ---------- */
-  --shadow-1: 0 1px 2px rgba(34, 26, 27, 0.08), 0 2px 6px rgba(34, 26, 27, 0.06);
-  --shadow-2: 0 4px 12px rgba(34, 26, 27, 0.1), 0 2px 4px rgba(34, 26, 27, 0.06);
-  --shadow-3: 0 12px 32px rgba(34, 26, 27, 0.16), 0 4px 8px rgba(34, 26, 27, 0.08);
+  --shadow-1:
+    0 1px 2px light-dark(rgba(34, 26, 27, 0.08), rgba(0, 0, 0, 0.4)),
+    0 2px 6px light-dark(rgba(34, 26, 27, 0.06), transparent);
+  --shadow-2:
+    0 4px 12px light-dark(rgba(34, 26, 27, 0.1), rgba(0, 0, 0, 0.45)),
+    0 2px 4px light-dark(rgba(34, 26, 27, 0.06), transparent);
+  --shadow-3:
+    0 12px 32px light-dark(rgba(34, 26, 27, 0.16), rgba(0, 0, 0, 0.55)),
+    0 4px 8px light-dark(rgba(34, 26, 27, 0.08), transparent);
 
   /* ---------- Motion ---------- */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* exponential ease-out */
@@ -154,74 +162,6 @@
 }
 :root[data-simple][data-text='biggest'] {
   --text-scale: 1.4;
-}
-
-/* ---------- Dark mode ---------- */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --color-bg: #191314;
-    --color-surface: #231b1c;
-    --color-surface-sunk: #2d2223;
-    --color-text: #f4eae3;
-    --color-text-muted: #c7b6b4;
-    --color-border: #4a393b;
-    --color-border-strong: #f4eae3;
-    --color-frame: var(--pd-madder);
-    --color-on-frame: var(--pd-pale);
-    --color-accent: #edb4ae;
-    --color-house: #6d1f2e;
-    --color-on-house: var(--pd-pale);
-    --color-primary: #edb4ae;
-    --color-on-primary: #2b0b12;
-    --color-primary-hover: #f6c9c4;
-    --color-success: #78c9a3;
-    --color-on-success: #0d1f17;
-    --color-success-soft: #1c352a;
-    --color-danger: #ff8a80;
-    --color-on-danger: #2b0907;
-    --color-danger-soft: #43201d;
-    --color-focus: #7fb0ff;
-    --color-selection: #6b4d1c;
-    --line-biological: #f4eae3;
-    --line-partner: #edb4ae;
-    --line-adopted: #78c9a3;
-    --line-unknown: #c7b6b4;
-    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.45);
-    --shadow-3: 0 12px 32px rgba(0, 0, 0, 0.55);
-  }
-}
-:root[data-theme='dark'] {
-  --color-bg: #191314;
-  --color-surface: #231b1c;
-  --color-surface-sunk: #2d2223;
-  --color-text: #f4eae3;
-  --color-text-muted: #c7b6b4;
-  --color-border: #4a393b;
-  --color-border-strong: #f4eae3;
-  --color-frame: var(--pd-madder);
-  --color-on-frame: var(--pd-pale);
-  --color-accent: #edb4ae;
-  --color-house: #6d1f2e;
-  --color-on-house: var(--pd-pale);
-  --color-primary: #edb4ae;
-  --color-on-primary: #2b0b12;
-  --color-primary-hover: #f6c9c4;
-  --color-success: #78c9a3;
-  --color-on-success: #0d1f17;
-  --color-success-soft: #1c352a;
-  --color-danger: #ff8a80;
-  --color-on-danger: #2b0907;
-  --color-danger-soft: #43201d;
-  --color-focus: #7fb0ff;
-  --color-selection: #6b4d1c;
-  --line-biological: #f4eae3;
-  --line-partner: #edb4ae;
-  --line-adopted: #78c9a3;
-  --line-unknown: #c7b6b4;
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.45);
-  --shadow-3: 0 12px 32px rgba(0, 0, 0, 0.55);
 }
 
 @media (prefers-reduced-motion: reduce) {

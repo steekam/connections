@@ -94,7 +94,7 @@ components:
 
 # Design System: Tawi site (landing page and Help)
 
-This file layers on the root `DESIGN.md`. Everything there holds here (palette, the Equal Houses, One Diamond and Words Too rules, radii, focus ring, the 4px grid, the shadow vocabulary) unless this file says otherwise. Tokens live in `apps/site/src/styles/tokens.css`; site-only styles in `site.css` (landing) and `help.css` (Help pages).
+This file layers on the root `DESIGN.md`. Everything there holds here (palette, the Equal Houses, One Diamond and Words Too rules, radii, focus ring, the 4px grid, the shadow vocabulary) unless this file says otherwise. Tokens live in `packages/tokens/tokens.css`, with the site's type overrides at the top of `site.css`; site-only styles in `site.css` (landing) and `help.css` (Help pages).
 
 ## Overview
 

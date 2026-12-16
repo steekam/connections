@@ -3,7 +3,7 @@
 
 @import '@fontsource-variable/archivo/wght.css';
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
-@import './tokens.css';
+@import '@tawi/tokens/tokens.css';
 
 /*
   IBM Plex Sans, the body face. Written out here, not imported, so the build ships only the Latin
