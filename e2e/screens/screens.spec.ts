@@ -84,6 +84,21 @@ const still = async (page: Page) => {
   })
   await quiet(page)
   await pause(800)
+  // The tree scrolls to its first house after it draws; wait until nothing scrolls any more.
+  const offsets = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('*')]
+        .filter((el) => el.scrollTop || el.scrollLeft)
+        .map((el) => `${el.scrollTop},${el.scrollLeft}`)
+        .join(' '),
+    )
+  let before = await offsets()
+  for (;;) {
+    await pause(250)
+    const now = await offsets()
+    if (now === before) break
+    before = now
+  }
 }
 
 const dress = async (page: Page, look: Look, simpleMode: boolean) => {
