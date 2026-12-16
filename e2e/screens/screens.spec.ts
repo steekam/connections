@@ -99,7 +99,11 @@ const shoot = async (
     const file = `${name}-${look.file}.png`
     // A picture is written only when it is new or visibly different: a pixel that is one shade off
     // on another run is not a change.
-    await expect(page).toHaveScreenshot([dir, file], { animations: 'disabled', caret: 'hide' })
+    await expect(page).toHaveScreenshot([dir, file], {
+      animations: 'disabled',
+      caret: 'hide',
+      fullPage: true,
+    })
     listed.push({ file: `${dir}/${file}`, says: `${says}; ${look.says}.` })
   }
 }
