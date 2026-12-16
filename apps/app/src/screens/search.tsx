@@ -2,6 +2,9 @@ import { useSearchParams } from '@solidjs/router'
 import { personDetails, type PersonId } from '@tawi/domain'
 import type { SearchHit } from '@tawi/search'
 import { createSignal, For, Show, untrack } from 'solid-js'
+import { recentlyRemoved } from '../data/recently-removed'
+import { dayLine } from '../data/format'
+import { bringBack } from './removed'
 import { lifeYears } from '../data/format'
 import { nameOf } from '../data/words'
 import { useAnswer } from '../finder/client'
@@ -41,6 +44,47 @@ const Results = (props: { family: Family; hits: SearchHit[]; label: string }) =>
     </For>
   </List>
 )
+
+/** People removed in the last 30 days whose name has every word of the query. */
+const removedMatches = (family: Family, query: string) => {
+  const words = query.toLowerCase().split(/\s+/)
+  return recentlyRemoved(family.state, new Date()).filter(
+    (item) =>
+      item.kind === 'person' && words.every((word) => item.title.toLowerCase().includes(word)),
+  )
+}
+
+const RemovedMatches = (props: { family: Family; query: string }) => {
+  const [problem, setProblem] = createSignal('')
+  return (
+    <>
+      <Show when={problem()}>
+        <p class="problem" role="alert">
+          {problem()}
+        </p>
+      </Show>
+      <For each={removedMatches(props.family, props.query)}>
+        {(item) => (
+          <div class="check-card">
+            <p>
+              {item.title} was removed on {dayLine(item.removed.at)}.
+            </p>
+            <Show when={mayChange()}>
+              <Button
+                variant="secondary"
+                block
+                aria-label={`Bring back ${item.title}`}
+                onClick={() => setProblem(bringBack(item))}
+              >
+                Bring back
+              </Button>
+            </Show>
+          </div>
+        )}
+      </For>
+    </>
+  )
+}
 
 const Finder = (props: { family: Family }) => {
   const [params, setParams] = useSearchParams()
@@ -90,6 +134,7 @@ const Finder = (props: { family: Family }) => {
                 illustration="no-results"
                 title={`No one called “${result().question.query}” in this family`}
               >
+                <RemovedMatches family={props.family} query={result().question.query} />
                 <Show when={mayChange()}>
                   <Button variant="secondary" href="/family/add/new">
                     Add someone new
