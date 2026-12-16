@@ -1,4 +1,4 @@
-/** At the top of a person's page: their photo, or their initials and a way to add one. */
+/** At the top of a person's page: their photo, or a way to add one. */
 import { removePortrait, type MediaAsset, type PersonId } from '@tawi/domain'
 import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, lazy, Loading, Show, untrack } from 'solid-js'
@@ -18,12 +18,6 @@ import { useTask } from '../account/task'
 import { explainSharing } from '../sharing/explain'
 
 const FramePhoto = lazy(() => import('./frame-photo'))
-
-const initials = (name: string): string => {
-  const words = name.split(/\s+/).filter(Boolean)
-  const ends = words.length > 1 ? [words[0]!, words.at(-1)!] : words
-  return ends.map((word) => [...word][0]!.toUpperCase()).join('')
-}
 
 /** The one place that shows the full photo. Its thumbnail stands in until it arrives. */
 const Portrait = (props: { asset: MediaAsset; name: string }) => {
@@ -71,14 +65,9 @@ const Portrait = (props: { asset: MediaAsset; name: string }) => {
       <Show
         when={url() || small()}
         fallback={
-          <>
-            <div class="photo-initials" aria-hidden="true">
-              {initials(props.name)}
-            </div>
-            <Show when={!failed()}>
-              <p role="status">Getting the photo…</p>
-            </Show>
-          </>
+          <Show when={!failed()}>
+            <p role="status">Getting the photo…</p>
+          </Show>
         }
       >
         {(src) => (
@@ -223,9 +212,6 @@ const EditPhoto = (props: {
                       aria-expanded={open() ? 'true' : 'false'}
                       onClick={() => setOpen(!open())}
                     >
-                      <span class="photo-initials" aria-hidden="true">
-                        {initials(props.name)}
-                      </span>
                       <span>Add a photo</span>
                     </button>
                   }
@@ -286,21 +272,7 @@ const PersonPhoto = (props: { id: PersonId; family: Family }) => {
     <Show when={asset()}>{(shown) => <Portrait asset={shown()} name={name()} />}</Show>
   )
   return (
-    <Show
-      when={mayChange()}
-      fallback={
-        <Show
-          when={asset()}
-          fallback={
-            <div class="photo-initials" aria-hidden="true">
-              {initials(name())}
-            </div>
-          }
-        >
-          {portrait()}
-        </Show>
-      }
-    >
+    <Show when={mayChange()} fallback={portrait()}>
       <EditPhoto id={props.id} name={name()} hasPhoto={asset() !== undefined}>
         {portrait()}
       </EditPhoto>
