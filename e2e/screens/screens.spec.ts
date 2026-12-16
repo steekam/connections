@@ -6,6 +6,7 @@ import { extname, join, normalize } from 'node:path'
 import type { Browser, BrowserContext, Page } from 'flashwright/test'
 import { go, lock, PASSWORD, personPath, sample, seedFamily, written } from '../tests/family-data'
 import { expect, quiet, test } from '../tests/fixtures'
+import { addPerson, heading, makeAccount, startFamily } from '../tests/shared-family'
 
 const out = new URL('../../docs/design/screens/', import.meta.url).pathname
 const SETTINGS_KEY = 'tawi.settings'
@@ -39,8 +40,12 @@ const id = (label: string) => sample.people[label]!
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** A fixed clock, and no motion, so two runs draw the same pictures. */
-const steadyContext = async (browser: Browser, settings: object): Promise<BrowserContext> => {
+/** A fixed clock, and no motion, so two runs draw the same pictures. The server refuses a keeper whose clock is far off, so sharing needs the real one. */
+const steadyContext = async (
+  browser: Browser,
+  settings: object,
+  fixedClock = true,
+): Promise<BrowserContext> => {
   const context = await browser.newContext({
     baseURL: test.info().project.use.baseURL!,
     viewport: { width: 390, height: 844 },
@@ -52,7 +57,7 @@ const steadyContext = async (browser: Browser, settings: object): Promise<Browse
     ([key, value]) => localStorage.setItem(key!, value!),
     [SETTINGS_KEY, JSON.stringify({ reducedMotion: true, ...settings })],
   )
-  await context.clock.setFixedTime(NOW)
+  if (fixedClock) await context.clock.setFixedTime(NOW)
   return context
 }
 
@@ -126,6 +131,8 @@ interface Screen {
   show: (page: Page) => Promise<void>
 }
 
+const card = (page: Page, label: string) => page.locator(`.chart-card[data-person="${id(label)}"]`)
+
 const pair = (path: string, a: string, b: string) => `${path}?a=${id(a)}&b=${id(b)}`
 
 const family: Screen[] = [
@@ -145,6 +152,28 @@ const family: Screen[] = [
     says: 'The tree with Ochieng, a man with three wives, picked',
     show: (p) => visit(p, `/family/tree/${id('ochieng')}`),
   },
+  {
+    name: 'tree-selected',
+    says: 'The tree with Akoth selected, and the selected-person panel',
+    show: async (p) => {
+      await p.setViewportSize({ width: 1280, height: 800 })
+      await visit(p, `/family/tree/${id('akoth')}`)
+      await card(p, 'akoth').click()
+      await expect(card(p, 'akoth')).toHaveAttribute('aria-pressed', 'true')
+    },
+  },
+  {
+    name: 'tree-add-wives',
+    says: 'The tree with Ochieng selected and the add panel open, asking whose child',
+    show: async (p) => {
+      await p.setViewportSize({ width: 1280, height: 800 })
+      await visit(p, `/family/tree/${id('ochieng')}`)
+      await card(p, 'ochieng').click()
+      await p.getByRole('button', { name: 'Child with Awino' }).click()
+      await expect(p.getByRole('heading', { name: /Add a child of Ochieng/ })).toBeVisible()
+    },
+  },
+  { name: 'connections', says: 'The Connections tab', show: (p) => visit(p, '/connections') },
   { name: 'list', says: 'The family as a list', show: (p) => visit(p, '/family/list') },
   { name: 'person', says: 'Akoth’s page', show: (p) => visit(p, personPath('akoth')) },
   {
@@ -225,9 +254,9 @@ const walkFamily = async (browser: Browser, settings: object, views: Look[]) => 
 }
 
 /** Seeds the random numbers, so the recovery words are the same on every run. */
-const seedRandom = (context: BrowserContext) =>
-  context.addInitScript(() => {
-    let state = 0x2545f491
+const seedRandom = (context: BrowserContext, seed = 0x2545f491) =>
+  context.addInitScript((start) => {
+    let state = start
     const next = () => {
       state = (state + 0x6d2b79f5) | 0
       let t = Math.imul(state ^ (state >>> 15), 1 | state)
@@ -239,7 +268,7 @@ const seedRandom = (context: BrowserContext) =>
       for (let i = 0; i < bytes.length; i += 1) bytes[i] = next()
       return array
     }) as typeof crypto.getRandomValues
-  })
+  }, seed)
 
 test('the app, as a keeper sees it', async ({ browser }) => {
   test.setTimeout(900_000)
@@ -286,6 +315,79 @@ test('the app, as a keeper sees it', async ({ browser }) => {
 
   await walkFamily(browser, { theme: 'light' }, looks)
   await walkFamily(browser, { simpleMode: true, textSize: 'biggest' }, [simple])
+})
+
+test('the app, as relatives who join see it', async ({ browser }) => {
+  test.setTimeout(900_000)
+  const views = [...looks, simple]
+
+  // Sharing needs an account the server knows as the family's keeper, so this family is made in the app.
+  const keeperContext = await steadyContext(browser, {}, false)
+  const keeper = await keeperContext.newPage()
+  await startFamily(keeper, 'Otieno', 'Akoth')
+  await addPerson(keeper, 'Adhiambo')
+  await addPerson(keeper, 'Omondi')
+
+  const invite = async (name: string, only?: string) => {
+    await go(keeper, '/family/share')
+    await expect(keeper.getByRole('list', { name: 'Members' })).toBeVisible({ timeout: 30_000 })
+    await keeper.getByLabel('Their name').fill(name)
+    if (only) await keeper.getByRole('radio', { name: only }).click()
+    await keeper.getByRole('button', { name: 'Make an invite' }).click()
+    return (await keeper.getByTestId('invite-link').textContent({ timeout: 30_000 }))!.trim()
+  }
+
+  const join = async (link: string, name: string, seed: number) => {
+    const context = await steadyContext(browser, {}, false)
+    await seedRandom(context, seed)
+    const page = await context.newPage()
+    await page.goto(link)
+    await page.getByRole('link', { name: 'Create my account' }).click()
+    await makeAccount(page, name, `${name.toLowerCase()}.joins@example.org`)
+    await heading(page, 'You are invited')
+    await page.getByRole('button', { name: 'Ask to join' }).click()
+    await expect(page.getByRole('heading', { name: 'Waiting for them to let you in' })).toBeVisible(
+      {
+        timeout: 30_000,
+      },
+    )
+    return page
+  }
+
+  const letIn = async (name: string) => {
+    await go(keeper, '/')
+    const waiting = keeper.getByRole('region', { name: new RegExp(`^${name} wants to join`) })
+    await waiting.getByRole('link', { name: 'Check and let them in' }).click({ timeout: 45_000 })
+    await keeper.getByRole('button', { name: 'The numbers match, let them in' }).click()
+    await expect(keeper.getByRole('list', { name: 'Members' })).toContainText(name, {
+      timeout: 30_000,
+    })
+  }
+
+  const wanjiru = await join(await invite('Wanjiru'), 'Wanjiru', 2)
+  await shoot(wanjiru, 'app', 'join-waiting', 'A relative who asked to join, waiting', views)
+
+  await go(keeper, '/')
+  await expect(keeper.getByRole('region', { name: 'Wanjiru wants to join' })).toBeVisible({
+    timeout: 45_000,
+  })
+  await written(keeper)
+  await shoot(keeper, 'app', 'home-waiting', 'The keeper’s Home, with a relative waiting', views)
+
+  await letIn('Wanjiru')
+  await heading(wanjiru, 'Which one is you?')
+  await expect(wanjiru.getByRole('link', { name: /^Otieno/ })).toBeVisible({ timeout: 30_000 })
+  await shoot(wanjiru, 'app', 'join-who', 'A relative just let in, asked who they are', views)
+
+  const chege = await join(await invite('Chege', 'Only look'), 'Chege', 3)
+  await letIn('Chege')
+  await heading(chege, 'Which one is you?')
+  await chege.getByRole('button', { name: 'I am not in it yet' }).click()
+  await expect(chege.getByText('You can look.')).toBeVisible({ timeout: 30_000 })
+  await written(chege)
+  await shoot(chege, 'app', 'home-view-only', 'Home for a member who may only look', views)
+
+  await keeperContext.close()
 })
 
 test('the site, as a visitor sees it', async ({ browser }) => {

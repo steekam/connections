@@ -13,6 +13,11 @@ File names read `<screen>-<width>-<light|dark|simple>.png`. `simple` is 390 wide
 - `app/add-relative-390-dark.png`: The form to add a child to Akoth; phone, dark.
 - `app/add-relative-390-light.png`: The form to add a child to Akoth; phone, light.
 - `app/add-relative-390-simple.png`: The form to add a child to Akoth; phone, Simple mode, Biggest text.
+- `app/connections-1280-dark.png`: The Connections tab; desktop, dark.
+- `app/connections-1280-light.png`: The Connections tab; desktop, light.
+- `app/connections-390-dark.png`: The Connections tab; phone, dark.
+- `app/connections-390-light.png`: The Connections tab; phone, light.
+- `app/connections-390-simple.png`: The Connections tab; phone, Simple mode, Biggest text.
 - `app/couple-check-1280-dark.png`: The check before a marriage, answered for Atieno and Omondi; desktop, dark.
 - `app/couple-check-1280-light.png`: The check before a marriage, answered for Atieno and Omondi; desktop, light.
 - `app/couple-check-390-dark.png`: The check before a marriage, answered for Atieno and Omondi; phone, dark.
@@ -33,6 +38,26 @@ File names read `<screen>-<width>-<light|dark|simple>.png`. `simple` is 390 wide
 - `app/home-390-dark.png`: Home, the keeper’s first screen; phone, dark.
 - `app/home-390-light.png`: Home, the keeper’s first screen; phone, light.
 - `app/home-390-simple.png`: Home, the keeper’s first screen; phone, Simple mode, Biggest text.
+- `app/home-view-only-1280-dark.png`: Home for a member who may only look; desktop, dark.
+- `app/home-view-only-1280-light.png`: Home for a member who may only look; desktop, light.
+- `app/home-view-only-390-dark.png`: Home for a member who may only look; phone, dark.
+- `app/home-view-only-390-light.png`: Home for a member who may only look; phone, light.
+- `app/home-view-only-390-simple.png`: Home for a member who may only look; phone, Simple mode, Biggest text.
+- `app/home-waiting-1280-dark.png`: The keeper’s Home, with a relative waiting; desktop, dark.
+- `app/home-waiting-1280-light.png`: The keeper’s Home, with a relative waiting; desktop, light.
+- `app/home-waiting-390-dark.png`: The keeper’s Home, with a relative waiting; phone, dark.
+- `app/home-waiting-390-light.png`: The keeper’s Home, with a relative waiting; phone, light.
+- `app/home-waiting-390-simple.png`: The keeper’s Home, with a relative waiting; phone, Simple mode, Biggest text.
+- `app/join-waiting-1280-dark.png`: A relative who asked to join, waiting; desktop, dark.
+- `app/join-waiting-1280-light.png`: A relative who asked to join, waiting; desktop, light.
+- `app/join-waiting-390-dark.png`: A relative who asked to join, waiting; phone, dark.
+- `app/join-waiting-390-light.png`: A relative who asked to join, waiting; phone, light.
+- `app/join-waiting-390-simple.png`: A relative who asked to join, waiting; phone, Simple mode, Biggest text.
+- `app/join-who-1280-dark.png`: A relative just let in, asked who they are; desktop, dark.
+- `app/join-who-1280-light.png`: A relative just let in, asked who they are; desktop, light.
+- `app/join-who-390-dark.png`: A relative just let in, asked who they are; phone, dark.
+- `app/join-who-390-light.png`: A relative just let in, asked who they are; phone, light.
+- `app/join-who-390-simple.png`: A relative just let in, asked who they are; phone, Simple mode, Biggest text.
 - `app/list-1280-dark.png`: The family as a list; desktop, dark.
 - `app/list-1280-light.png`: The family as a list; desktop, light.
 - `app/list-390-dark.png`: The family as a list; phone, dark.
@@ -103,6 +128,11 @@ File names read `<screen>-<width>-<light|dark|simple>.png`. `simple` is 390 wide
 - `app/tree-390-dark.png`: The tree as it opens, nothing picked; phone, dark.
 - `app/tree-390-light.png`: The tree as it opens, nothing picked; phone, light.
 - `app/tree-390-simple.png`: The tree as it opens, nothing picked; phone, Simple mode, Biggest text.
+- `app/tree-add-wives-1280-dark.png`: The tree with Ochieng selected and the add panel open, asking whose child; desktop, dark.
+- `app/tree-add-wives-1280-light.png`: The tree with Ochieng selected and the add panel open, asking whose child; desktop, light.
+- `app/tree-add-wives-390-dark.png`: The tree with Ochieng selected and the add panel open, asking whose child; phone, dark.
+- `app/tree-add-wives-390-light.png`: The tree with Ochieng selected and the add panel open, asking whose child; phone, light.
+- `app/tree-add-wives-390-simple.png`: The tree with Ochieng selected and the add panel open, asking whose child; phone, Simple mode, Biggest text.
 - `app/tree-man-with-wives-1280-dark.png`: The tree with Ochieng, a man with three wives, picked; desktop, dark.
 - `app/tree-man-with-wives-1280-light.png`: The tree with Ochieng, a man with three wives, picked; desktop, light.
 - `app/tree-man-with-wives-390-dark.png`: The tree with Ochieng, a man with three wives, picked; phone, dark.
@@ -113,6 +143,11 @@ File names read `<screen>-<width>-<light|dark|simple>.png`. `simple` is 390 wide
 - `app/tree-person-390-dark.png`: The tree with Akoth (a wife) picked; phone, dark.
 - `app/tree-person-390-light.png`: The tree with Akoth (a wife) picked; phone, light.
 - `app/tree-person-390-simple.png`: The tree with Akoth (a wife) picked; phone, Simple mode, Biggest text.
+- `app/tree-selected-1280-dark.png`: The tree with Akoth selected, and the selected-person panel; desktop, dark.
+- `app/tree-selected-1280-light.png`: The tree with Akoth selected, and the selected-person panel; desktop, light.
+- `app/tree-selected-390-dark.png`: The tree with Akoth selected, and the selected-person panel; phone, dark.
+- `app/tree-selected-390-light.png`: The tree with Akoth selected, and the selected-person panel; phone, light.
+- `app/tree-selected-390-simple.png`: The tree with Akoth selected, and the selected-person panel; phone, Simple mode, Biggest text.
 - `app/ways-back-in-1280-dark.png`: Ways back in; desktop, dark.
 - `app/ways-back-in-1280-light.png`: Ways back in; desktop, light.
 - `app/ways-back-in-390-dark.png`: Ways back in; phone, dark.
