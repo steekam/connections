@@ -108,6 +108,8 @@ const shoot = async (
       animations: 'disabled',
       caret: 'hide',
       fullPage: true,
+      // The feedback form shows the build's version and a live event count, which change every commit.
+      mask: [page.locator('.sent-details, .activity-list, .activity-raw')],
     })
     listed.push({ file: `${dir}/${file}`, says: `${says}; ${look.says}.` })
   }
