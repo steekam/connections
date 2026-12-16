@@ -33,7 +33,7 @@ test('invite, approve, sync both ways, then remove @multi', async ({ page, brows
   const whatsapp = decodeURIComponent(
     (await page.getByRole('link', { name: 'Send by WhatsApp' }).getAttribute('href'))!,
   )
-  expect(whatsapp).toMatch(/Amina invites you to the .+ on Tawi\. Open this link: /)
+  expect(whatsapp).toMatch(/Amina invites you to join .+ on Tawi\. Open this link: /)
 
   const other = await phone(browser)
   const problems: string[] = []

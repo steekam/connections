@@ -170,7 +170,7 @@ A muted, cloth-dyed palette: soot ink on cotton, madder for action and the "you"
 ### Neutral
 - **Cotton** (#fbf8f5): the page ground.
 - **Surface** (#ffffff): inputs, dialogs, menus, chart cards.
-- **Clay** (#eee2da): the sunk surface; selected choices, highlighted menu items, quiet panels such as "Keep a way back in".
+- **Clay** (#eee2da): the sunk surface; selected choices, highlighted menu items, quiet panels such as "Save your recovery page".
 - **Soot** (#221a1b): body text (16.1:1 on cotton), strong borders, the tab bar.
 - **Soot Muted** (#55464a): secondary text (8.4:1 on cotton).
 - **Rule** (#d3c3ba): list dividers and the header's bottom edge.
@@ -198,7 +198,7 @@ A muted, cloth-dyed palette: soot ink on cotton, madder for action and the "you"
 
 ### Hierarchy
 - **Display** (640, 28px, 1.15, -0.01em): the screen title, one per screen.
-- **Reveal** (640, 44px, 1.15): the relationship answer, the one authored moment.
+- **Reveal** (640, 44px, 1.15): the relationship answer and the couple-check verdict, the one authored moment. At Biggest a long verdict may wrap to five lines; it never scrolls sideways.
 - **Headline** (600, 20px, 1.3): section headings, in the body face.
 - **Body** (400, 18px, 1.5, measure 36em): all reading text.
 - **Label** (600, 18px): names, buttons, form labels. Tabs and toolbar words use 500.
@@ -265,13 +265,22 @@ The main way information is laid out. A row is at least 64px, divided by 1px Rul
 Radio choices and listbox items are bordered tiles (1.5px Control Edge, 4px corners) that wrap side by side, and stack full-width in Simple mode with larger radios. Selected: Soot border, Clay ground, inset 2px Soot ring. The switch is the one pill: an 80px track that fills Leaf when on.
 
 ### Navigation
-- **Header:** a light bar with a 1px Rule bottom edge, holding the title and its summary. Home alone wears the night field, with Pale text.
-- **Tab bar:** Family, Search, Connections, Me. A Soot bar with Pale words and no icons; the current tab is set in 600 with a 2px underline.
+- **Header:** a light bar with a 1px Rule bottom edge, holding the title and its summary. Home alone wears the night field, with Pale text; in Simple mode Home's header is light like every other screen.
+- **Tab bar:** Family, Search, Connections, Me (Family and Me only in Simple mode). A Soot bar with Pale words and no icons; the current tab is set in 600 with a 2px underline.
 - **View switch:** List | Tree, with a 3px Madder underline on the current view.
 - **Tabs inside a screen:** equal-width words over a 1px rule, with a 3px Madder underline on the selected tab.
 
 ### Dialogs, sheets and menus
 White, 8px corners, `--shadow-3`. On a phone they arrive as bottom sheets with square bottom corners and safe-area padding; on wider screens dialogs centre and fade up 12px. Dialog titles use Headline type.
+
+### Disclosure
+A full-width 48px row with a 1.5px Control Edge border and the label in Label type, with a chevron that turns when open. It folds the less-used fields of a form ("More about you", "More about them"), closed by default.
+
+### Notice panel
+A Clay panel with a Madder headline in Headline type, one or two plain sentences and its actions, the main one first. It carries one thing the person should do soon, such as "Save your recovery page" on Home.
+
+### Simple-mode Home
+In Simple mode Home is the family list itself (`ListScreen` with `home`): the "Find a relative" field and a "How are we related?" row on top, then one person and their relatives grouped by house, with "See all about" that person below.
 
 ### Toast with Undo
 A night-green bar with Pale text, a hairline edge and an underlined Undo action. It sits above the action bar, moves to the top on the tree, and hides while a menu or sheet is open so it never covers a choice.
@@ -297,6 +306,7 @@ Twelve small isometric drawings from `@tawi/illustrations`, recoloured to Pindo 
 - **Do** lay out people and choices as ruled lists before reaching for cards.
 - **Do** pair every colour signal with a word or a line style.
 - **Do** lead a result with its sentence and keep percentages in body text.
+- **Do** show a plain "Add a photo" action where a photo would go, never a placeholder picture or initials.
 - **Do** keep reading text at 18px or larger; only tree-card dates go to 16px.
 
 ### Don't:

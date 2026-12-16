@@ -51,7 +51,7 @@ const Invitation = (props: { invite: PendingInvite }) => {
   const text = () => {
     const keeper = deviceRecord()?.name
     const opening = keeper
-      ? `${keeper} invites you to the ${family()!.state.meta.title} on Tawi.`
+      ? `${keeper} invites you to join ${family()!.state.meta.title} on Tawi.`
       : 'You are invited to a family on Tawi.'
     return (
       `${opening} Open this link: ${share().link}` +
