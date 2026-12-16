@@ -196,6 +196,26 @@ test('remove and undo, then remove and bring back later', async ({ page }) => {
   await expect(section(page, 'Children').getByRole('link')).toHaveCount(4)
 })
 
+test('a search that finds nobody offers to bring back a removed person', async ({ page }) => {
+  await seedFamily(page)
+  await openApp(page, personPath('anyango'))
+  await chooseFromMenu(page, 'Remove from this family')
+  await expect(page.locator('.toast').getByText('Removed Anyango from this family.')).toBeVisible()
+  await written(page)
+
+  await openApp(page, '/search?q=Anyango')
+  await expect(page.getByText(/Anyango was removed on /)).toBeVisible()
+  await page.getByRole('button', { name: 'Bring back Anyango' }).click()
+  await expect(page.locator('.toast').getByText('Brought back: Anyango.')).toBeVisible()
+  await expect(page.getByRole('list', { name: 'People found' })).toContainText('Anyango')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByText(/Anyango was removed on /)).toBeVisible()
+
+  await openApp(page, '/search?q=Zzyzx')
+  await expect(page.getByText('No one called “Zzyzx” in this family')).toBeVisible()
+  await expect(page.getByText(/was removed on/)).toHaveCount(0)
+})
+
 test('the last changes can be undone one after another from the menu', async ({ page }) => {
   await addFirstPerson(page, 'Ochieng', 'Male')
   for (const name of ['Akoth', 'Anyango']) {

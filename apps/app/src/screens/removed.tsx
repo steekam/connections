@@ -16,7 +16,7 @@ import { Button } from '../ui/button'
 
 const KEPT_DAYS = 30
 
-type Gone = { kind: RecordKind; id: string; title: string; removed: Tombstone }
+export type Gone = { kind: RecordKind; id: string; title: string; removed: Tombstone }
 
 export const recentlyRemoved = (state: TreeState, now: Date): Gone[] => {
   const since = now.getTime() - KEPT_DAYS * 24 * 60 * 60 * 1000
@@ -46,7 +46,7 @@ export const recentlyRemoved = (state: TreeState, now: Date): Gone[] => {
   return gone.sort((a, b) => b.removed.at.localeCompare(a.removed.at))
 }
 
-const day = (instant: string): string => {
+export const day = (instant: string): string => {
   const date = new Date(instant)
   return formatDate({
     kind: 'exact',
@@ -55,20 +55,21 @@ const day = (instant: string): string => {
   })
 }
 
+/** Brings one removed record back; returns what went wrong, or nothing. */
+export const bringBack = (item: Gone): string => {
+  const before = currentState()
+  const result = change(`Brought back: ${item.title}.`, (state) =>
+    restoreRecord(state, item.kind, item.id),
+  )
+  return Result.isSuccess(result) ? '' : explain(before, result.failure)
+}
+
 export const Removed = () => {
   const [problem, setProblem] = createSignal('')
   const gone = createMemo(() => {
     const current = family()
     return current ? recentlyRemoved(current.state, new Date()) : []
   })
-
-  const bringBack = (item: Gone) => {
-    const before = currentState()
-    const result = change(`Brought back: ${item.title}.`, (state) =>
-      restoreRecord(state, item.kind, item.id),
-    )
-    setProblem(Result.isSuccess(result) ? '' : explain(before, result.failure))
-  }
 
   return (
     <Screen
@@ -104,7 +105,7 @@ export const Removed = () => {
                   variant="secondary"
                   block
                   aria-label={`Bring back ${item.title}`}
-                  onClick={() => bringBack(item)}
+                  onClick={() => setProblem(bringBack(item))}
                 >
                   Bring back
                 </Button>
