@@ -59,3 +59,47 @@ test('a first family is guided on the tree, and children are added in a row', as
   await me.dispatchEvent('click')
   await expect(branch).toBeVisible()
 })
+
+test('"Add your name" fits one phone screen and folds the rest away', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/sign-up')
+  await makeAccount(page, 'Wanjiru')
+  await heading(page, 'Add your name')
+  for (const control of [
+    page.getByRole('textbox', { name: 'First name' }),
+    page.getByRole('textbox', { name: 'Family name' }),
+    page.getByRole('switch', { name: 'Simple mode' }),
+    page.getByRole('button', { name: 'Save', exact: true }),
+  ]) {
+    await expect(control).toBeInViewport({ ratio: 1 })
+  }
+  await expect(page.getByLabel('Who told you this?')).toHaveCount(0)
+  const more = page.getByRole('button', { name: 'More about you' })
+  await expect(more).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByLabel('Clan')).toBeHidden()
+  await more.click()
+  await expect(page.getByLabel('Who told you this?')).toHaveCount(0)
+  await page.getByLabel('Where you were born').fill('Kisumu')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page).toHaveURL(/\/family\/tree$/)
+  await page.getByRole('link', { name: 'Open page' }).click()
+  await expect(page.getByText('Kisumu')).toBeVisible()
+})
+
+test('Simple mode chosen on "Add your name" lands on the person page', async ({ page }) => {
+  await page.goto('/sign-up')
+  await makeAccount(page, 'Wanjiru')
+  await heading(page, 'Add your name')
+  await page.getByRole('switch', { name: 'Simple mode' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page).toHaveURL(/\/family\/person\//)
+})
+
+test('adding a relative still asks who told you', async ({ page }) => {
+  await page.goto('/sign-up')
+  await makeAccount(page, 'Wanjiru')
+  await heading(page, 'Add your name')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await go(page, '/family/add/new')
+  await expect(page.getByLabel('Who told you this?')).toBeVisible()
+})

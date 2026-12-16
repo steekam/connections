@@ -11,8 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@fontsource-variable/archivo": "5.3.0",
-    "@fontsource-variable/atkinson-hyperlegible-next": "5.3.0",
+    "@tawi/tokens": "workspace:*",
     "astro": "7.4.13"
   }
 }

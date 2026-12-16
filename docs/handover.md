@@ -29,8 +29,8 @@ New today: any keeper can let an invited relative in, not only the phone that se
 
 ## Update, 2026-12-09 (UX audit fixes)
 
-The nine "Fix before this release" findings of `docs/design/ux-audit-2026-12.md` are fixed on
-`main`, not pushed or deployed. Screenshots are in `docs/design/ux-audit-2026-12/fixed/`.
+The nine "Fix before this release" findings of `docs/delivery/proof/2026-12-review/ux-audit-2026-12.md` are fixed on
+`main`, not pushed or deployed.
 
 - A new family opens on the tree with the person's own card chosen and one hint line that can be
   dismissed. Simple mode opens the person page instead, with no hint.

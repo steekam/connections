@@ -60,9 +60,12 @@ export const Welcome = () => {
           <div class="welcome-copy">
             <IllustrationSlot name="welcome" />
             <h1 ref={(el) => (heading = el)} tabindex="-1">
-              Know your people. <span>Find how you are related.</span>
+              Know your people.
             </h1>
-            <p>Keep your family’s story. Only the people you choose can see it, not even us.</p>
+            <p>
+              A private family tree that shows how you are related. Only the people you choose can
+              open it, not even us.
+            </p>
           </div>
 
           <div class="welcome-actions">

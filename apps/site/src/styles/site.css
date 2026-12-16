@@ -1,6 +1,5 @@
-@import '@fontsource-variable/archivo/wdth.css';
-@import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
-@import './tokens.css';
+@import '@tawi/tokens/fonts.css';
+@import '@tawi/tokens/tokens.css';
 
 *,
 *::before,
@@ -10,6 +9,10 @@
 
 :root {
   color-scheme: light dark;
+}
+
+:root {
+  --band-height: 30px; /* the printed pindo, used along one edge only */
 }
 
 html {
@@ -22,7 +25,7 @@ body {
   color: var(--color-text);
   font-family: var(--font-body);
   font-size: var(--text-md);
-  line-height: 1.6;
+  line-height: var(--leading-body);
   overflow-wrap: break-word;
 }
 
@@ -44,24 +47,27 @@ h1,
 h2,
 h3 {
   margin: 0;
-  font-family: var(--font-display);
-  font-stretch: var(--stretch-display);
-  font-weight: var(--weight-display);
-  letter-spacing: var(--tracking-display);
-  line-height: var(--leading-tight);
   text-wrap: balance;
 }
 
+h1,
+h2 {
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-tight);
+}
+
 h1 {
-  font-size: clamp(38px, 5.4vw, 68px);
+  font-size: clamp(var(--text-2xl), 5.4vw, var(--text-4xl));
 }
 
 h2 {
-  font-size: clamp(30px, 3.6vw, 46px);
+  font-size: clamp(var(--text-xl), 3.6vw, var(--text-2xl));
 }
 
 h3 {
-  font-size: 23px;
+  font-size: var(--text-lg);
   font-weight: var(--weight-heading);
   line-height: var(--leading-snug);
 }
@@ -106,7 +112,7 @@ ol {
   background: var(--pd-madder) url('./pindo.svg') repeat-x;
 }
 
-/* Night green carries the opening, the couple check and the close, in both themes. */
+/* Night green carries the opening only, in both themes. */
 .night {
   --color-text: var(--pd-pale);
   --color-text-muted: #c9d5d0;
@@ -129,9 +135,10 @@ ol {
   gap: var(--space-3);
   min-height: var(--tap-min);
   font-family: var(--font-display);
-  font-stretch: var(--stretch-display);
-  font-size: 27px;
-  font-weight: var(--weight-heading);
+  font-size: 26px;
+  font-weight: var(--weight-display);
+  letter-spacing: var(--tracking-display);
+  line-height: 1;
   text-decoration: none;
 }
 
@@ -186,13 +193,13 @@ ol {
 
 .lead {
   margin-block: var(--space-5) var(--space-6);
-  font-size: 22px;
+  font-size: var(--text-lg);
 }
 
 .row {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3) var(--space-4);
+  gap: var(--tap-gap);
 }
 
 .button {
@@ -208,6 +215,12 @@ ol {
 }
 
 .button.fill {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.night .button.fill {
   border-color: var(--pd-pale);
   background: var(--pd-pale);
   color: var(--pd-night);
@@ -237,11 +250,9 @@ ol {
 }
 
 .say {
-  font-family: var(--font-display);
-  font-stretch: var(--stretch-display);
-  font-size: clamp(30px, 3.2vw, 40px);
-  font-weight: var(--weight-display);
-  line-height: 1.2;
+  font-size: clamp(var(--text-xl), 3.2vw, var(--text-2xl));
+  font-weight: var(--weight-heading);
+  line-height: var(--leading-snug);
   text-wrap: balance;
 }
 
@@ -250,11 +261,9 @@ ol {
   padding: var(--space-4) var(--space-5);
   background: var(--pd-soot);
   color: var(--pd-pale);
-  font-family: var(--font-display);
-  font-stretch: 125%;
-  font-size: 18px;
+  font-size: var(--text-sm);
   font-weight: var(--weight-heading);
-  letter-spacing: 0.09em;
+  letter-spacing: var(--tracking-caps);
   text-align: center;
   text-transform: uppercase;
 }
@@ -336,6 +345,7 @@ ol {
 
 .clay {
   --rule: var(--color-border);
+  border-block: 1px solid var(--color-border);
   background: var(--color-surface-sunk);
 }
 
@@ -356,7 +366,7 @@ ol {
 
 .facts li {
   padding-block: var(--space-4);
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule, var(--color-border));
 }
 
 .art {
@@ -369,16 +379,6 @@ ol {
   width: 100%;
 }
 
-.book {
-  display: grid;
-  gap: var(--space-5);
-  align-items: center;
-}
-
-.book p {
-  margin-top: var(--space-4);
-}
-
 .faq dt {
   padding-top: var(--space-4);
   border-top: 1px solid var(--rule);
@@ -388,6 +388,10 @@ ol {
 .faq dd {
   max-width: var(--measure);
   padding-block: var(--space-2) var(--space-5);
+}
+
+.closing {
+  border-top: 1px solid var(--color-border);
 }
 
 .foot {
@@ -419,11 +423,6 @@ ol {
     grid-template-columns: 5fr 6fr;
     column-gap: var(--space-8);
     align-items: start;
-  }
-
-  .book {
-    grid-template-columns: 5fr 6fr;
-    column-gap: var(--space-8);
   }
 }
 

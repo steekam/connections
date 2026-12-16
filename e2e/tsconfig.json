@@ -4,5 +4,12 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node"]
   },
-  "include": ["tests", "flashwright.config.ts", "smoke.config.ts", "smoke.spec.ts"]
+  "include": [
+    "tests",
+    "screens",
+    "screens.config.ts",
+    "flashwright.config.ts",
+    "smoke.config.ts",
+    "smoke.spec.ts"
+  ]
 }

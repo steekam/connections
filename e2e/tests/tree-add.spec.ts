@@ -122,6 +122,21 @@ test('a marriage diamond offers a child of that couple', async ({ page }) => {
   await expect(parents).toContainText('Adhiambo')
 })
 
+test('the tree’s parent form starts as a step-parent for someone with two birth parents', async ({
+  page,
+}) => {
+  await open(page)
+  await card(page, 'otieno').dispatchEvent('click')
+  await button(page, 'Add a parent of Otieno').click()
+  await ready(page)
+  await expect(panel(page).getByText('Otieno already has two birth parents')).toBeVisible()
+  await expect(panel(page).getByRole('radio', { name: /^Step-parent/ })).toBeChecked()
+  await panel(page).getByRole('radio', { name: 'No, or not sure' }).click()
+  await page.getByRole('textbox', { name: 'First name' }).fill('Zawadi')
+  await button(page, 'Save').click()
+  await expect(page.locator('.chart-card[aria-label^="Zawadi."]')).toBeVisible()
+})
+
 test('on a wide window the panel holds the add form beside the chart', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await open(page)

@@ -62,7 +62,7 @@ interface LifeEvent {
 }
 interface MediaRef { mediaId: MediaId; role: 'portrait' | 'document' | 'photo' | 'audio';
                      regions?: { box: [number, number, number, number] }[] }  // normalised x,y,w,h
-interface Tombstone { by: AccountId; at: IsoInstant }
+interface Tombstone { by: AccountId; at: IsoInstant; undone?: true }  // undone: an add that was undone
 
 interface Person {
   id: PersonId;

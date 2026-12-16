@@ -21,7 +21,7 @@ function card(figure, number) {
       ? `<figure class="panel saffron light">${svg(figure, 'light')}<figcaption>on the saffron reveal screen: force theme="light"</figcaption></figure>`
       : ''
   const framed =
-    figure.id === 'welcome'
+    figure.id === 'private'
       ? `<figure class="panel light">${svg(figure, 'light', { width: 300, framed: true })}<figcaption>the framed prop: a kanga border for cards</figcaption></figure>`
       : ''
   return `<section class="card" id="${figure.id}">

@@ -1,4 +1,4 @@
-import { personPath, seedFamily, openApp } from './family-data'
+import { chooseFromMenu, personPath, seedFamily, openApp } from './family-data'
 import { expect, test } from './fixtures'
 
 test.beforeEach(async ({ page }) => {
@@ -33,7 +33,12 @@ test('the finder opens from Home, and Back returns', async ({ page }) => {
 
 test('welcome sends a phone that already has an account to that account', async ({ page }) => {
   await openApp(page, '/welcome')
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Know your people.')
+  await expect(page.getByRole('heading', { level: 1, name: 'Know your people.' })).toBeVisible()
+  await expect(
+    page.getByText(
+      'A private family tree that shows how you are related. Only the people you choose can open it, not even us.',
+    ),
+  ).toBeVisible()
   await page.getByRole('link', { name: 'Start my family' }).click()
   await expect(
     page.getByRole('heading', { level: 1, name: 'This phone has an account' }),
@@ -122,8 +127,9 @@ test('an unknown address says so and offers the way home', async ({ page }) => {
 
 // The test fixtures fail on any Content Security Policy message, so this covers the real policy.
 test('the pictures draw under the Content Security Policy', async ({ page }) => {
+  await openApp(page, '/welcome')
+  await expect(page.locator('.illustration svg.welcome-thread')).toBeVisible()
   for (const [path, name] of [
-    ['/welcome', 'welcome'],
     ['/search', 'no-results'],
     ['/nowhere', 'error'],
   ]) {
@@ -132,4 +138,77 @@ test('the pictures draw under the Content Security Policy', async ({ page }) => 
     await expect(picture, name).toBeVisible()
     await expect(picture).toHaveCSS('overflow', 'visible')
   }
+})
+
+test.describe('in Simple mode', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem('tawi.settings', JSON.stringify({ simpleMode: true })),
+    )
+  })
+
+  test('Home finds a relative by name', async ({ page }) => {
+    await openApp(page, '/')
+    const box = page.getByRole('searchbox', { name: 'Find a relative' })
+    await box.fill('Omondi')
+    await box.press('Enter')
+    await expect(page).toHaveURL(/\/search\?q=Omondi$/)
+    await expect(page.getByRole('link', { name: /Omondi Ochieng/ }).first()).toBeVisible()
+  })
+
+  test('Back from the finder returns to the Home list', async ({ page }) => {
+    await openApp(page, '/')
+    await page.getByRole('link', { name: 'How are we related?' }).click()
+    await expect(page).not.toHaveURL(/\/$/)
+    await page.getByRole('button', { name: 'Back' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Otieno Ochieng' })).toBeVisible()
+  })
+
+  test('all four tabs show, and Connections opens the couple check and other families', async ({
+    page,
+  }) => {
+    await openApp(page, '/')
+    const tabs = page.getByRole('navigation', { name: 'Main' })
+    for (const name of ['Family', 'Search', 'Connections', 'Me']) {
+      await expect(tabs.getByRole('link', { name })).toBeVisible()
+    }
+    await tabs.getByRole('link', { name: 'Connections' }).click()
+    await page.getByRole('link', { name: /^Couple check/ }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Couple check' })).toBeVisible()
+    await page.getByRole('button', { name: 'Back' }).click()
+    await page.getByRole('link', { name: /^Other families/ }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Other families' })).toBeVisible()
+  })
+
+  test('the family list offers the tree, and it opens', async ({ page }) => {
+    await openApp(page, '/family')
+    await expect(page.getByRole('link', { name: 'Tree' })).toBeVisible()
+    await chooseFromMenu(page, 'Show the tree')
+    await expect(page).toHaveURL(/\/family\/tree/)
+  })
+
+  test('Home shows the recovery page notice and a Share with a relative row', async ({ page }) => {
+    await openApp(page, '/')
+    await expect(page.getByRole('heading', { name: 'Save your recovery page' })).toBeVisible()
+    await page.getByRole('link', { name: 'Share with a relative' }).click()
+    await expect(page).toHaveURL(/\/family\/share$/)
+  })
+
+  test('Home asks how two people are related', async ({ page }) => {
+    await openApp(page, '/')
+    await page.getByRole('link', { name: 'How are we related?' }).click()
+    const second = page.getByRole('region', { name: 'Second person' })
+    await second.getByRole('searchbox', { name: 'Find by name' }).fill('omondi')
+    await second.getByRole('link', { name: /^.*Omondi Ochieng/ }).click()
+    await expect(page.locator('.verdict[role="status"]')).toHaveText('Omondi is your half-brother.')
+  })
+
+  test('the new entries are 56px tall with 12px between them', async ({ page }) => {
+    await openApp(page, '/')
+    const field = await page.locator('.search-field-group').boundingBox()
+    const row = await page.getByRole('link', { name: 'How are we related?' }).boundingBox()
+    expect(field!.height).toBeGreaterThanOrEqual(56)
+    expect(row!.height).toBeGreaterThanOrEqual(56)
+    expect(row!.y - (field!.y + field!.height)).toBeGreaterThanOrEqual(12)
+  })
 })

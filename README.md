@@ -21,6 +21,7 @@ Status: early development, pilot build. Start at [docs/](docs/README.md): the de
 | `packages/search` | `@tawi/search` | On-device name search, spelling variants and fuzzy matching |
 | `packages/api-contract` | `@tawi/api-contract` | The HTTP API contract shared by the app and the Worker |
 | `packages/sync` | `@tawi/sync` | Yjs document per tree, encrypted updates, protocol types |
+| `packages/tokens` | `@tawi/tokens` | Colour and type tokens and fonts, shared by the app and the site |
 | `packages/print-templates` | `@tawi/print-templates` | On-device PDF templates (stub; printing is not built yet) |
 | `packages/illustrations` | `@tawi/illustrations` | Isometric illustrations, built at build time |
 | `e2e` | `e2e` | Flashwright tests (Chromium and WebKit) |

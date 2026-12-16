@@ -1,0 +1,16 @@
+{
+  "name": "@tawi/tokens",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "The Pindo design tokens, shared by the app and the site",
+  "exports": {
+    "./tokens.css": "./tokens.css",
+    "./fonts.css": "./fonts.css"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "5.3.0",
+    "@fontsource-variable/ibm-plex-sans": "5.3.0"
+  }
+}

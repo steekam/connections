@@ -84,19 +84,26 @@ const NewPersonScreen = (props: { me: boolean }) => {
           : 'A first name is enough. Everything else can come later.'}
       </p>
       <TaskForm onSave={save} problem={problem()} notice={checks.card()}>
-        <PersonFields draft={draft()} onChange={setDraft} errors={errors()} self={props.me} />
+        <PersonFields
+          draft={draft()}
+          onChange={setDraft}
+          errors={errors()}
+          self={props.me}
+          fold={props.me}
+        >
+          <Show when={props.me}>
+            <section class="notice" aria-labelledby="simple-title">
+              <h2 id="simple-title">Will someone older use this phone?</h2>
+              <SettingSwitch
+                label="Simple mode"
+                hint="Larger writing and buttons, words under every button, and your family as a list. You can change it later in Me."
+                checked={settings().simpleMode}
+                onCheckedChange={(simpleMode) => updateSettings({ simpleMode })}
+              />
+            </section>
+          </Show>
+        </PersonFields>
       </TaskForm>
-      <Show when={props.me}>
-        <section class="notice" aria-labelledby="simple-title">
-          <h2 id="simple-title">Will someone older use this phone?</h2>
-          <SettingSwitch
-            label="Simple mode"
-            hint="Larger writing and buttons, words under every button, and your family as a list. You can change it later in Me."
-            checked={settings().simpleMode}
-            onCheckedChange={(simpleMode) => updateSettings({ simpleMode })}
-          />
-        </section>
-      </Show>
     </Screen>
   )
 }

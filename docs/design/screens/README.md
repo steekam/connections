@@ -1,0 +1,177 @@
+# Screens
+
+Every main screen of the app and the site, drawn with an invented family (the Ochieng family) and invented dates. Redraw them all with:
+
+```
+mise run screens
+```
+
+File names read `<screen>-<width>-<light|dark|simple>.png`. `simple` is 390 wide in Simple mode with Biggest text. The site has no Simple mode, so it has the first four only.
+
+- `app/add-relative-1280-dark.png`: The form to add a child to Akoth; desktop, dark.
+- `app/add-relative-1280-light.png`: The form to add a child to Akoth; desktop, light.
+- `app/add-relative-390-dark.png`: The form to add a child to Akoth; phone, dark.
+- `app/add-relative-390-light.png`: The form to add a child to Akoth; phone, light.
+- `app/add-relative-390-simple.png`: The form to add a child to Akoth; phone, Simple mode, Biggest text.
+- `app/connections-1280-dark.png`: The Connections tab; desktop, dark.
+- `app/connections-1280-light.png`: The Connections tab; desktop, light.
+- `app/connections-390-dark.png`: The Connections tab; phone, dark.
+- `app/connections-390-light.png`: The Connections tab; phone, light.
+- `app/connections-390-simple.png`: The Connections tab; phone, Simple mode, Biggest text.
+- `app/couple-check-1280-dark.png`: The check before a marriage, answered for Atieno and Omondi; desktop, dark.
+- `app/couple-check-1280-light.png`: The check before a marriage, answered for Atieno and Omondi; desktop, light.
+- `app/couple-check-390-dark.png`: The check before a marriage, answered for Atieno and Omondi; phone, dark.
+- `app/couple-check-390-light.png`: The check before a marriage, answered for Atieno and Omondi; phone, light.
+- `app/couple-check-390-simple.png`: The check before a marriage, answered for Atieno and Omondi; phone, Simple mode, Biggest text.
+- `app/feedback-1280-dark.png`: The feedback form; desktop, dark.
+- `app/feedback-1280-light.png`: The feedback form; desktop, light.
+- `app/feedback-390-dark.png`: The feedback form; phone, dark.
+- `app/feedback-390-light.png`: The feedback form; phone, light.
+- `app/feedback-390-simple.png`: The feedback form; phone, Simple mode, Biggest text.
+- `app/first-person-1280-dark.png`: Adding your own name to a new family; desktop, dark.
+- `app/first-person-1280-light.png`: Adding your own name to a new family; desktop, light.
+- `app/first-person-390-dark.png`: Adding your own name to a new family; phone, dark.
+- `app/first-person-390-light.png`: Adding your own name to a new family; phone, light.
+- `app/first-person-390-simple.png`: Adding your own name to a new family; phone, Simple mode, Biggest text.
+- `app/home-1280-dark.png`: Home, the keeper’s first screen; desktop, dark.
+- `app/home-1280-light.png`: Home, the keeper’s first screen; desktop, light.
+- `app/home-390-dark.png`: Home, the keeper’s first screen; phone, dark.
+- `app/home-390-light.png`: Home, the keeper’s first screen; phone, light.
+- `app/home-390-simple.png`: Home, the keeper’s first screen; phone, Simple mode, Biggest text.
+- `app/home-view-only-1280-dark.png`: Home for a member who may only look; desktop, dark.
+- `app/home-view-only-1280-light.png`: Home for a member who may only look; desktop, light.
+- `app/home-view-only-390-dark.png`: Home for a member who may only look; phone, dark.
+- `app/home-view-only-390-light.png`: Home for a member who may only look; phone, light.
+- `app/home-view-only-390-simple.png`: Home for a member who may only look; phone, Simple mode, Biggest text.
+- `app/home-waiting-1280-dark.png`: The keeper’s Home, with a relative waiting; desktop, dark.
+- `app/home-waiting-1280-light.png`: The keeper’s Home, with a relative waiting; desktop, light.
+- `app/home-waiting-390-dark.png`: The keeper’s Home, with a relative waiting; phone, dark.
+- `app/home-waiting-390-light.png`: The keeper’s Home, with a relative waiting; phone, light.
+- `app/home-waiting-390-simple.png`: The keeper’s Home, with a relative waiting; phone, Simple mode, Biggest text.
+- `app/join-waiting-1280-dark.png`: A relative who asked to join, waiting; desktop, dark.
+- `app/join-waiting-1280-light.png`: A relative who asked to join, waiting; desktop, light.
+- `app/join-waiting-390-dark.png`: A relative who asked to join, waiting; phone, dark.
+- `app/join-waiting-390-light.png`: A relative who asked to join, waiting; phone, light.
+- `app/join-waiting-390-simple.png`: A relative who asked to join, waiting; phone, Simple mode, Biggest text.
+- `app/join-who-1280-dark.png`: A relative just let in, asked who they are; desktop, dark.
+- `app/join-who-1280-light.png`: A relative just let in, asked who they are; desktop, light.
+- `app/join-who-390-dark.png`: A relative just let in, asked who they are; phone, dark.
+- `app/join-who-390-light.png`: A relative just let in, asked who they are; phone, light.
+- `app/join-who-390-simple.png`: A relative just let in, asked who they are; phone, Simple mode, Biggest text.
+- `app/list-1280-dark.png`: The family as a list; desktop, dark.
+- `app/list-1280-light.png`: The family as a list; desktop, light.
+- `app/list-390-dark.png`: The family as a list; phone, dark.
+- `app/list-390-light.png`: The family as a list; phone, light.
+- `app/list-390-simple.png`: The family as a list; phone, Simple mode, Biggest text.
+- `app/lock-1280-dark.png`: The lock screen, asking for the password; desktop, dark.
+- `app/lock-1280-light.png`: The lock screen, asking for the password; desktop, light.
+- `app/lock-390-dark.png`: The lock screen, asking for the password; phone, dark.
+- `app/lock-390-light.png`: The lock screen, asking for the password; phone, light.
+- `app/lock-390-simple.png`: The lock screen, asking for the password; phone, Simple mode, Biggest text.
+- `app/me-1280-dark.png`: Me, the keeper’s own page; desktop, dark.
+- `app/me-1280-light.png`: Me, the keeper’s own page; desktop, light.
+- `app/me-390-dark.png`: Me, the keeper’s own page; phone, dark.
+- `app/me-390-light.png`: Me, the keeper’s own page; phone, light.
+- `app/me-390-simple.png`: Me, the keeper’s own page; phone, Simple mode, Biggest text.
+- `app/person-1280-dark.png`: Akoth’s page; desktop, dark.
+- `app/person-1280-light.png`: Akoth’s page; desktop, light.
+- `app/person-390-dark.png`: Akoth’s page; phone, dark.
+- `app/person-390-light.png`: Akoth’s page; phone, light.
+- `app/person-390-simple.png`: Akoth’s page; phone, Simple mode, Biggest text.
+- `app/recover-1280-dark.png`: Getting back in with the recovery words; desktop, dark.
+- `app/recover-1280-light.png`: Getting back in with the recovery words; desktop, light.
+- `app/recover-390-dark.png`: Getting back in with the recovery words; phone, dark.
+- `app/recover-390-light.png`: Getting back in with the recovery words; phone, light.
+- `app/recover-390-simple.png`: Getting back in with the recovery words; phone, Simple mode, Biggest text.
+- `app/recovery-page-1280-dark.png`: The recovery page with its 24 words; desktop, dark.
+- `app/recovery-page-1280-light.png`: The recovery page with its 24 words; desktop, light.
+- `app/recovery-page-390-dark.png`: The recovery page with its 24 words; phone, dark.
+- `app/recovery-page-390-light.png`: The recovery page with its 24 words; phone, light.
+- `app/recovery-page-390-simple.png`: The recovery page with its 24 words; phone, Simple mode, Biggest text.
+- `app/related-1280-dark.png`: “How are we related?” answered for Otieno and Omondi, half-brothers; desktop, dark.
+- `app/related-1280-light.png`: “How are we related?” answered for Otieno and Omondi, half-brothers; desktop, light.
+- `app/related-390-dark.png`: “How are we related?” answered for Otieno and Omondi, half-brothers; phone, dark.
+- `app/related-390-light.png`: “How are we related?” answered for Otieno and Omondi, half-brothers; phone, light.
+- `app/related-390-simple.png`: “How are we related?” answered for Otieno and Omondi, half-brothers; phone, Simple mode, Biggest text.
+- `app/search-1280-dark.png`: Search for “Omondi”, with results; desktop, dark.
+- `app/search-1280-light.png`: Search for “Omondi”, with results; desktop, light.
+- `app/search-390-dark.png`: Search for “Omondi”, with results; phone, dark.
+- `app/search-390-light.png`: Search for “Omondi”, with results; phone, light.
+- `app/search-390-simple.png`: Search for “Omondi”, with results; phone, Simple mode, Biggest text.
+- `app/share-1280-dark.png`: Sharing the family, before anyone is invited; desktop, dark.
+- `app/share-1280-light.png`: Sharing the family, before anyone is invited; desktop, light.
+- `app/share-390-dark.png`: Sharing the family, before anyone is invited; phone, dark.
+- `app/share-390-light.png`: Sharing the family, before anyone is invited; phone, light.
+- `app/share-390-simple.png`: Sharing the family, before anyone is invited; phone, Simple mode, Biggest text.
+- `app/sign-in-1280-dark.png`: Opening the family on a phone that has no account; desktop, dark.
+- `app/sign-in-1280-light.png`: Opening the family on a phone that has no account; desktop, light.
+- `app/sign-in-390-dark.png`: Opening the family on a phone that has no account; phone, dark.
+- `app/sign-in-390-light.png`: Opening the family on a phone that has no account; phone, light.
+- `app/sign-in-390-simple.png`: Opening the family on a phone that has no account; phone, Simple mode, Biggest text.
+- `app/sign-up-lock-1280-dark.png`: Sign-up, step two: locking the family; desktop, dark.
+- `app/sign-up-lock-1280-light.png`: Sign-up, step two: locking the family; desktop, light.
+- `app/sign-up-lock-390-dark.png`: Sign-up, step two: locking the family; phone, dark.
+- `app/sign-up-lock-390-light.png`: Sign-up, step two: locking the family; phone, light.
+- `app/sign-up-lock-390-simple.png`: Sign-up, step two: locking the family; phone, Simple mode, Biggest text.
+- `app/sign-up-name-1280-dark.png`: Sign-up, step one: your first name; desktop, dark.
+- `app/sign-up-name-1280-light.png`: Sign-up, step one: your first name; desktop, light.
+- `app/sign-up-name-390-dark.png`: Sign-up, step one: your first name; phone, dark.
+- `app/sign-up-name-390-light.png`: Sign-up, step one: your first name; phone, light.
+- `app/sign-up-name-390-simple.png`: Sign-up, step one: your first name; phone, Simple mode, Biggest text.
+- `app/sign-up-password-1280-dark.png`: Sign-up, step two with a password typed; desktop, dark.
+- `app/sign-up-password-1280-light.png`: Sign-up, step two with a password typed; desktop, light.
+- `app/sign-up-password-390-dark.png`: Sign-up, step two with a password typed; phone, dark.
+- `app/sign-up-password-390-light.png`: Sign-up, step two with a password typed; phone, light.
+- `app/sign-up-password-390-simple.png`: Sign-up, step two with a password typed; phone, Simple mode, Biggest text.
+- `app/tree-1280-dark.png`: The tree as it opens, nothing picked; desktop, dark.
+- `app/tree-1280-light.png`: The tree as it opens, nothing picked; desktop, light.
+- `app/tree-390-dark.png`: The tree as it opens, nothing picked; phone, dark.
+- `app/tree-390-light.png`: The tree as it opens, nothing picked; phone, light.
+- `app/tree-390-simple.png`: The tree as it opens, nothing picked; phone, Simple mode, Biggest text.
+- `app/tree-add-wives-1280-dark.png`: The tree with Ochieng selected and the add panel open, asking whose child; desktop, dark.
+- `app/tree-add-wives-1280-light.png`: The tree with Ochieng selected and the add panel open, asking whose child; desktop, light.
+- `app/tree-add-wives-390-dark.png`: The tree with Ochieng selected and the add panel open, asking whose child; phone, dark.
+- `app/tree-add-wives-390-light.png`: The tree with Ochieng selected and the add panel open, asking whose child; phone, light.
+- `app/tree-add-wives-390-simple.png`: The tree with Ochieng selected and the add panel open, asking whose child; phone, Simple mode, Biggest text.
+- `app/tree-man-with-wives-1280-dark.png`: The tree with Ochieng, a man with three wives, picked; desktop, dark.
+- `app/tree-man-with-wives-1280-light.png`: The tree with Ochieng, a man with three wives, picked; desktop, light.
+- `app/tree-man-with-wives-390-dark.png`: The tree with Ochieng, a man with three wives, picked; phone, dark.
+- `app/tree-man-with-wives-390-light.png`: The tree with Ochieng, a man with three wives, picked; phone, light.
+- `app/tree-man-with-wives-390-simple.png`: The tree with Ochieng, a man with three wives, picked; phone, Simple mode, Biggest text.
+- `app/tree-person-1280-dark.png`: The tree with Akoth (a wife) picked; desktop, dark.
+- `app/tree-person-1280-light.png`: The tree with Akoth (a wife) picked; desktop, light.
+- `app/tree-person-390-dark.png`: The tree with Akoth (a wife) picked; phone, dark.
+- `app/tree-person-390-light.png`: The tree with Akoth (a wife) picked; phone, light.
+- `app/tree-person-390-simple.png`: The tree with Akoth (a wife) picked; phone, Simple mode, Biggest text.
+- `app/tree-selected-1280-dark.png`: The tree with Akoth selected, and the selected-person panel; desktop, dark.
+- `app/tree-selected-1280-light.png`: The tree with Akoth selected, and the selected-person panel; desktop, light.
+- `app/tree-selected-390-dark.png`: The tree with Akoth selected, and the selected-person panel; phone, dark.
+- `app/tree-selected-390-light.png`: The tree with Akoth selected, and the selected-person panel; phone, light.
+- `app/tree-selected-390-simple.png`: The tree with Akoth selected, and the selected-person panel; phone, Simple mode, Biggest text.
+- `app/ways-back-in-1280-dark.png`: Ways back in; desktop, dark.
+- `app/ways-back-in-1280-light.png`: Ways back in; desktop, light.
+- `app/ways-back-in-390-dark.png`: Ways back in; phone, dark.
+- `app/ways-back-in-390-light.png`: Ways back in; phone, light.
+- `app/ways-back-in-390-simple.png`: Ways back in; phone, Simple mode, Biggest text.
+- `app/welcome-1280-dark.png`: The welcome page of someone with no account; desktop, dark.
+- `app/welcome-1280-light.png`: The welcome page of someone with no account; desktop, light.
+- `app/welcome-390-dark.png`: The welcome page of someone with no account; phone, dark.
+- `app/welcome-390-light.png`: The welcome page of someone with no account; phone, light.
+- `app/welcome-390-simple.png`: The welcome page of someone with no account; phone, Simple mode, Biggest text.
+- `app/writing-size-1280-dark.png`: Writing size and Simple mode; desktop, dark.
+- `app/writing-size-1280-light.png`: Writing size and Simple mode; desktop, light.
+- `app/writing-size-390-dark.png`: Writing size and Simple mode; phone, dark.
+- `app/writing-size-390-light.png`: Writing size and Simple mode; phone, light.
+- `app/writing-size-390-simple.png`: Writing size and Simple mode; phone, Simple mode, Biggest text.
+- `site/guide-1280-dark.png`: One Help guide, “create account”; desktop, dark.
+- `site/guide-1280-light.png`: One Help guide, “create account”; desktop, light.
+- `site/guide-390-dark.png`: One Help guide, “create account”; phone, dark.
+- `site/guide-390-light.png`: One Help guide, “create account”; phone, light.
+- `site/help-1280-dark.png`: The Help index; desktop, dark.
+- `site/help-1280-light.png`: The Help index; desktop, light.
+- `site/help-390-dark.png`: The Help index; phone, dark.
+- `site/help-390-light.png`: The Help index; phone, light.
+- `site/landing-1280-dark.png`: The landing page; desktop, dark.
+- `site/landing-1280-light.png`: The landing page; desktop, light.
+- `site/landing-390-dark.png`: The landing page; phone, dark.
+- `site/landing-390-light.png`: The landing page; phone, light.

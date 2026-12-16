@@ -52,6 +52,7 @@ const keeper = async (page: Page, first: string) => {
   await heading(page, 'Add your name')
   await page.getByRole('textbox', { name: 'First name' }).fill(first)
   await page.getByRole('textbox', { name: 'Family name' }).fill('Otieno')
+  await page.getByRole('button', { name: 'More about you' }).click()
   await page.getByRole('radio', { name: 'Female' }).click()
   await save(page)
   await page.getByRole('link', { name: 'Open page' }).click()

@@ -2,7 +2,7 @@
 import { warningText } from '@tawi/sync/engine'
 import { createSignal, For, onSettled, Show } from 'solid-js'
 import { Screen } from '../../shell/screen'
-import { deviceRecord, mayChange } from '../../state/family'
+import { deviceRecord, family, mayChange } from '../../state/family'
 import {
   approve,
   approveByCode,
@@ -48,9 +48,16 @@ const nameOfMember = (member: Member): string => (member.me ? 'You' : (member.na
 
 const Invitation = (props: { invite: PendingInvite }) => {
   const share = () => invitationOf(props.invite)
-  const text = () =>
-    `Join our family tree on Tawi. Open this link: ${share().link}` +
-    (share().spokenCode ? ' I will tell you the code.' : '')
+  const text = () => {
+    const keeper = deviceRecord()?.name
+    const opening = keeper
+      ? `${keeper} invites you to join ${family()!.state.meta.title} on Tawi.`
+      : 'You are invited to a family on Tawi.'
+    return (
+      `${opening} Open this link: ${share().link}` +
+      (share().spokenCode ? ' I will tell you the code.' : '')
+    )
+  }
   const [copied, setCopied] = createSignal(false)
   const task = useTask(explainSharing)
 

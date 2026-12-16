@@ -29,6 +29,7 @@ const addFirstPerson = async (page: Page, name: string, sex: string) => {
   await seedAccount(page)
   await page.getByRole('link', { name: 'Add my name' }).click()
   await typeFirstName(page, name)
+  await page.getByRole('button', { name: 'More about you' }).click()
   await page.getByRole('radio', { name: sex, exact: true }).click()
   await save(page)
   await openOwnPage(page)
@@ -45,7 +46,7 @@ test('a person is added, and is still there after closing the app', async ({ pag
   await expect(page.locator('.toast').getByText('Added Kamau to the family.')).toBeVisible()
   await written(page)
   await openApp(page, '/')
-  await expect(page.getByText('2 people · only you so far')).toBeVisible()
+  await expect(page.getByText('2 people · only you can open it')).toBeVisible()
 })
 
 test('a second wife and her children, grouped under their mother', async ({ page }) => {
@@ -110,6 +111,31 @@ test('saying whose child it is cannot be skipped when there are several wives', 
   await expect(heading(page, 'Add a child of Ochieng')).toBeVisible()
 })
 
+test('a parent added to someone with two birth parents starts as a step-parent and saves', async ({
+  page,
+}) => {
+  await seedFamily(page)
+  await openApp(page, `${personPath('otieno')}/add/parent`)
+  await expect(
+    page.getByText('Otieno already has two birth parents, so this person is added'),
+  ).toBeVisible()
+  await expect(page.getByRole('radio', { name: /^Step-parent/ })).toBeChecked()
+  await typeFirstName(page, 'Zawadi')
+  await page.getByRole('radio', { name: 'No, or not sure' }).click()
+  await save(page)
+  await expect(page.getByText('already has two birth parents. Choose')).toHaveCount(0)
+  await expect(heading(page, 'Otieno Ochieng')).toBeVisible()
+})
+
+test('a parent added to someone with no parents starts as born to them, with no extra line', async ({
+  page,
+}) => {
+  await seedFamily(page)
+  await openApp(page, `${personPath('ochieng')}/add/parent`)
+  await expect(page.getByRole('radio', { name: /^Born to them/ })).toBeChecked()
+  await expect(page.getByText('already has two birth parents')).toHaveCount(0)
+})
+
 /** Just after a load the page is drawn again, and slow WebKit can lose the first tap. */
 const changeDetails = (page: Page) =>
   expect(async () => {
@@ -168,6 +194,26 @@ test('remove and undo, then remove and bring back later', async ({ page }) => {
   await openApp(page, personPath('anyango'))
   await expect(section(page, 'Husband').getByRole('link')).toContainText(['Ochieng Odhiambo'])
   await expect(section(page, 'Children').getByRole('link')).toHaveCount(4)
+})
+
+test('a search that finds nobody offers to bring back a removed person', async ({ page }) => {
+  await seedFamily(page)
+  await openApp(page, personPath('anyango'))
+  await chooseFromMenu(page, 'Remove from this family')
+  await expect(page.locator('.toast').getByText('Removed Anyango from this family.')).toBeVisible()
+  await written(page)
+
+  await openApp(page, '/search?q=Anyango')
+  await expect(page.getByText(/Anyango was removed on /)).toBeVisible()
+  await page.getByRole('button', { name: 'Bring back Anyango' }).click()
+  await expect(page.locator('.toast').getByText('Brought back: Anyango.')).toBeVisible()
+  await expect(page.getByRole('list', { name: 'People found' })).toContainText('Anyango')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByText(/Anyango was removed on /)).toBeVisible()
+
+  await openApp(page, '/search?q=Zzyzx')
+  await expect(page.getByText('No one called “Zzyzx” in this family')).toBeVisible()
+  await expect(page.getByText(/was removed on/)).toHaveCount(0)
 })
 
 test('the last changes can be undone one after another from the menu', async ({ page }) => {

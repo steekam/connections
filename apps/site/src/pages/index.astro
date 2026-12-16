@@ -3,7 +3,6 @@ import '../styles/site.css'
 import '../../../../packages/illustrations/src/illustration.css'
 import privateArt from '../../../../packages/illustrations/src/svg/private.svg?raw'
 import recoveryArt from '../../../../packages/illustrations/src/svg/recovery.svg?raw'
-import bookArt from '../../../../packages/illustrations/src/svg/print-book.svg?raw'
 
 const appUrl = 'https://app.tawi.steekam.me'
 
@@ -28,7 +27,7 @@ const houses = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Know your people. Tawi is a family record for lineage, households and how you are related."
+      content="Know your people. Tawi is a private family tree that shows how you are related. Free, on any phone."
     />
     <meta name="theme-color" content="#172f2c" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -52,10 +51,9 @@ const houses = [
 
       <section class="wrap hero" aria-labelledby="tagline">
         <div>
-          <h1 id="tagline">Know your people, while those who know can still tell you.</h1>
+          <h1 id="tagline">Know your people.</h1>
           <p class="lead">
-            A private family record for lineage, households and those who have gone before. Free,
-            on any phone.
+            A private family tree that shows how you are related. Free, on any phone.
           </p>
           <div class="row">
             <a class="button fill" href={appUrl}>Start your family</a>
@@ -76,11 +74,106 @@ const houses = [
     </div>
 
     <main>
+      <section class="wrap split" aria-labelledby="privacy-title">
+        <div>
+          <h2 id="privacy-title">Only the people you share with can open it. Not even us.</h2>
+          <p>
+            Inheritance, second households and old quarrels are nobody else’s business. Not even
+            the Tawi team can open your family.
+          </p>
+          <div class="art" set:html={art(privateArt)} />
+        </div>
+        <div>
+          <ul class="facts">
+            <li>
+              Your family is kept safely on our servers, locked so only you and the relatives you
+              share with can open it.
+            </li>
+            <li>
+              If you lose your phone, sign in on a new one and your family comes back. If you also
+              lose your passkey, your password and your recovery page, nobody can open it.
+            </li>
+            <li>You can add a second phone and save a locked backup file as an extra copy.</li>
+            <li>
+              You choose which relatives read it, whether they may add and change or only look,
+              and you can take that away again.
+            </li>
+          </ul>
+          <div class="art" set:html={art(recoveryArt)} />
+        </div>
+      </section>
+
+      <section class="clay" aria-labelledby="easy-title">
+        <div class="wrap section">
+          <h2 id="easy-title">Easy enough for grandparents.</h2>
+          <p>A grandmother can use Tawi on her own, or with a relative sitting beside her.</p>
+          <div class="three">
+            <div>
+              <h3>Bigger writing</h3>
+              <p>Tawi asks first if the writing is easy to read. Make it bigger at any time.</p>
+            </div>
+            <div>
+              <h3>Simple mode</h3>
+              <p>
+                Bigger buttons, a word under every icon and the family as a list. Every feature
+                stays.
+              </p>
+            </div>
+            <div>
+              <h3>Undo</h3>
+              <p>Made a mistake? Tap Undo. Any change can be taken back.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap section" aria-labelledby="how-title">
+        <h2 id="how-title">Find how you are related.</h2>
+        <p>
+          Tawi looks across every family that has shared with you, and names the relationship.
+        </p>
+        <ol class="three steps">
+          <li>
+            <h3>Start with yourself</h3>
+            <p>Your name, your mother, your father. One question at a time, in large type.</p>
+          </li>
+          <li>
+            <h3>Ask your elders</h3>
+            <p>
+              Add each house and each child. “About 1946” is a good answer, and any change can be
+              undone.
+            </p>
+          </li>
+          <li>
+            <h3>Ask who someone is</h3>
+            <p>
+              Choose two people. Tawi names the relationship and shows who they both come from. It
+              works without internet.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="clay" aria-labelledby="couple-title">
+        <div class="wrap split">
+          <div>
+            <h2 id="couple-title">Before a marriage, ask the record together.</h2>
+            <p>Both people are present, and both agree to see the answer.</p>
+          </div>
+          <ul class="facts">
+            <li>First it says whether the family record connects you, and through whom.</li>
+            <li>It tells you if you share a clan name.</li>
+            <li>It says how far back each side is recorded, because older links may be missing.</li>
+            <li>It is not a DNA test or medical advice. It does not decide anything for you.</li>
+          </ul>
+        </div>
+      </section>
+
       <section class="wrap section" aria-labelledby="houses-title">
         <h2 id="houses-title">One father. Three houses. Every child in their place.</h2>
         <p>
-          Tawi records a family the way the family tells it, without ranking anyone by how they
-          arrived.
+          Tawi is made for real families. It records a family the way the family tells it, without
+          ranking anyone by how they arrived.
         </p>
         <figure class="household">
           <p class="father"><strong>Ochieng Odhiambo</strong><span class="meta">the father</span></p>
@@ -121,88 +214,6 @@ const houses = [
         </div>
       </section>
 
-      <section class="clay" aria-labelledby="privacy-title">
-        <div class="wrap split">
-          <div>
-            <h2 id="privacy-title">What is said in the family stays in the family.</h2>
-            <p>
-              Inheritance, second households and old quarrels are nobody else’s business. Not ours
-              either.
-            </p>
-            <div class="art" set:html={art(privateArt)} />
-          </div>
-          <div>
-            <ul class="facts">
-              <li>
-                Your family is kept safely on our servers, locked so only you and the relatives you
-                share with can open it. Not even the Tawi team can.
-              </li>
-              <li>
-                If you lose your phone, sign in on a new one and your family comes back. If you also
-                lose your passkey, your password and your recovery page, nobody can open it.
-              </li>
-              <li>You can add a second phone and save a locked backup file as an extra copy.</li>
-              <li>
-                You choose which relatives read it, whether they may add and change or only look,
-                and you can take that away again.
-              </li>
-              <li>Find how you are related across families that have shared with you.</li>
-            </ul>
-            <div class="art" set:html={art(recoveryArt)} />
-          </div>
-        </div>
-      </section>
-
-      <section class="wrap section" aria-labelledby="how-title">
-        <h2 id="how-title">How it works</h2>
-        <ol class="three steps">
-          <li>
-            <h3>Start with yourself</h3>
-            <p>Your name, your mother, your father. One question at a time, in large type.</p>
-          </li>
-          <li>
-            <h3>Ask your elders</h3>
-            <p>
-              Add each house and each child. “About 1946” is a good answer, and any change can be
-              undone.
-            </p>
-          </li>
-          <li>
-            <h3>Ask who someone is</h3>
-            <p>
-              Choose two people. Tawi names the relationship and shows who they both come from. It
-              works without internet.
-            </p>
-          </li>
-        </ol>
-      </section>
-
-      <section class="night" aria-labelledby="couple-title">
-        <div class="wrap split">
-          <div>
-            <h2 id="couple-title">Before a marriage, ask the record together.</h2>
-            <p>Both people are present, and both agree to see the answer.</p>
-          </div>
-          <ul class="facts">
-            <li>First it says whether the family record connects you, and through whom.</li>
-            <li>It tells you if you share a clan name.</li>
-            <li>It says how far back each side is recorded, because older links may be missing.</li>
-            <li>It is not a DNA test or medical advice. It does not decide anything for you.</li>
-          </ul>
-        </div>
-      </section>
-
-      <section class="wrap section book" aria-labelledby="book-title">
-        <div>
-          <h2 id="book-title">The family book, on paper</h2>
-          <p>
-            One household on each page, to print for a gathering or a memorial and to hand to those
-            who do not use a phone.
-          </p>
-        </div>
-        <div class="art" set:html={art(bookArt)} />
-      </section>
-
       <section class="clay" id="faq" aria-labelledby="faq-title">
         <div class="wrap split">
           <div>
@@ -221,7 +232,7 @@ const houses = [
             </dd>
             <dt>What happens if I lose my phone?</dt>
             <dd>
-              Sign in on a new phone with your passkey, your password or your printed recovery
+              Sign in on a new phone with your passkey, your password or your recovery
               page, and your family comes back. If you lose all three, nobody can open it. Not
               even us.
             </dd>
@@ -234,8 +245,7 @@ const houses = [
       </section>
     </main>
 
-    <footer class="night">
-      <div class="band" aria-hidden="true"></div>
+    <footer class="closing">
       <div class="wrap foot">
         <p class="say">Know your people.</p>
         <div class="row">

@@ -10,7 +10,7 @@ If you use Simple mode, **Family** opens a list instead of the tree. Tap **Add a
 
 ### Step 1
 
-After the recovery page, Tawi opens **Add your name**. Type your first name, add what you know, then tap **Save**. If someone older will use this phone, switch on **Simple mode** on the same page.
+After the recovery page, Tawi opens **Add your name**. Type your first name, add what you know under **More about you**, then tap **Save**. If someone older will use this phone, switch on **Simple mode** on the same page.
 
 **Expected result:** The tree opens with your card chosen, and boxes around it such as **+ Add a parent** and **+ Add a child**. One line at the bottom says what to add next, starting with your mother and father. Tap **Not now** to hide it. In Simple mode your own page opens instead.
 
@@ -23,9 +23,9 @@ After the recovery page, Tawi opens **Add your name**. Type your first name, add
 
 Later, tap **Family** to open the tree, then tap a card.
 
-**Expected result:** Round **+** buttons around the card, named **Parent**, **Partner**, **Sibling** and **Child**. At the bottom of a phone are **Open page** and **Edit**, and often **Focus on this branch**. On a computer these are on the right, with the same choices under **Add a relative**.
+**Expected result:** Round **+** buttons around the card, named **Parent**, **Partner**, **Sibling** and **Child**. On a phone, a button with no room beside the card is at the bottom instead, with **Open page** and **Edit**, and often **Focus on this branch**. On a computer these are on the right, with the same choices under **Add a relative**.
 
-![The family tree with one card chosen, round plus buttons named Sibling, Partner and Child around it, and a Parent button at the bottom.](../../apps/site/public/help/08-family-tree-zoomed.png)
+![The family tree with one card chosen, round plus buttons named Parent, Partner and Child around it, and a Sibling button at the bottom with Open page, Edit and Focus on this branch.](../../apps/site/public/help/08-family-tree-zoomed.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:

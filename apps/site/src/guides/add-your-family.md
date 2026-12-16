@@ -10,12 +10,12 @@ If you use Simple mode, **Family** opens a list instead of the tree. Tap **Add a
 
 ## Steps
 
-1. After the recovery page, Tawi opens **Add your name**. Type your first name, add what you know, then tap **Save**. If someone older will use this phone, switch on **Simple mode** on the same page.
+1. After the recovery page, Tawi opens **Add your name**. Type your first name, add what you know under **More about you**, then tap **Save**. If someone older will use this phone, switch on **Simple mode** on the same page.
    - See: The tree opens with your card chosen, and boxes around it such as **+ Add a parent** and **+ Add a child**. One line at the bottom says what to add next, starting with your mother and father. Tap **Not now** to hide it. In Simple mode your own page opens instead.
    - Image: 04-first-person.png | A person form with Year born 1968 and a Clan box being filled in, and a Save button.
 2. Later, tap **Family** to open the tree, then tap a card.
-   - See: Round **+** buttons around the card, named **Parent**, **Partner**, **Sibling** and **Child**. At the bottom of a phone are **Open page** and **Edit**, and often **Focus on this branch**. On a computer these are on the right, with the same choices under **Add a relative**.
-   - Image: 08-family-tree-zoomed.png | The family tree with one card chosen, round plus buttons named Sibling, Partner and Child around it, and a Parent button at the bottom.
+   - See: Round **+** buttons around the card, named **Parent**, **Partner**, **Sibling** and **Child**. On a phone, a button with no room beside the card is at the bottom instead, with **Open page** and **Edit**, and often **Focus on this branch**. On a computer these are on the right, with the same choices under **Add a relative**.
+   - Image: 08-family-tree-zoomed.png | The family tree with one card chosen, round plus buttons named Parent, Partner and Child around it, and a Sibling button at the bottom with Open page, Edit and Focus on this branch.
 3. Tap **Partner** to add a husband, wife or partner. Type their name. If this is not the first one, choose the right answer under **Which wife is this?** (or **Which husband is this?**), such as **Second wife**. Tap **Save**.
    - See: The new person appears in the tree. A message says who was added. If it was a mistake, tap **Undo** within ten seconds.
    - Image: 05-second-wife.png | A form that asks Which wife is this?, with First wife and Second wife to choose from, and a Save button.

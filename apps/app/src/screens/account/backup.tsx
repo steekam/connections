@@ -15,6 +15,7 @@ import { showToast } from '../../ui/toast'
 import { TextArea } from '../../ui/text-area'
 import { PasswordField, Problem, Working } from './parts'
 import { explainFailure, useTask } from './task'
+import { dayLine } from '../../data/format'
 
 export const SaveBackup = () => {
   const [kit, setKit] = createSignal<BackupSecret>()
@@ -186,7 +187,7 @@ export const RestoreBackup = () => {
       <Show when={info()}>
         {(current) => (
           <>
-            <p>Saved on {new Date(current().createdAt).toLocaleDateString()}.</p>
+            <p>Saved on {dayLine(current().createdAt)}.</p>
             <Show when={current().keySource === 'password'}>
               <PasswordField
                 label="Backup password"

@@ -2,7 +2,7 @@
  * The simple list view (screens.md, 6): one person at the top, then the family around them.
  * Tapping a row puts that person at the top. Nothing to do but scroll and tap.
  */
-import { useParams } from '@solidjs/router'
+import { useNavigate, useParams } from '@solidjs/router'
 import { personDetails, valuesOf, type PersonId } from '@tawi/domain'
 import { createMemo, For, onSettled, Show } from 'solid-js'
 import { tieToMe } from '../finder/client'
@@ -16,11 +16,13 @@ import { settings } from '../state/settings'
 import { Button } from '../ui/button'
 import { PlusIcon, WarningIcon } from '../ui/icons'
 import { List, ListRow } from '../ui/list'
+import { SearchField } from '../ui/search-field'
 import { WithFamily } from './guards'
 import { PersonRow } from './person-row'
 import { AddRelativeButton } from './relative-choices'
 import { familyMenu } from './family-menu'
-import { ViewOnlyNote, WaitingNotice } from './home-sharing'
+import { AnswersWaiting, ViewOnlyNote, WaitingNotice } from './home-sharing'
+import { WaysPrompt } from './ways-prompt'
 
 /** Who the list starts with: the phone's owner, else the first person recorded. */
 export const startingPerson = (family: Family): PersonId => {
@@ -32,6 +34,7 @@ export const startingPerson = (family: Family): PersonId => {
 }
 
 export const ListScreen = (props: { id: PersonId; family: Family; home?: boolean }) => {
+  const navigate = useNavigate()
   const state = () => props.family.state
   const groups = createMemo(() => relativeGroups(props.family, props.id))
   const hasChildren = () => groups().some((group) => group.key.startsWith('children-'))
@@ -62,17 +65,10 @@ export const ListScreen = (props: { id: PersonId; family: Family; home?: boolean
           <Show when={props.home}>
             <ViewOnlyNote />
           </Show>
-          <Show when={!settings().simpleMode}>
-            <ViewSwitch view="list" personId={props.home ? undefined : props.id} />
-          </Show>
+          <ViewSwitch view="list" personId={props.home ? undefined : props.id} />
         </>
       }
-      menu={[
-        ...(settings().simpleMode
-          ? []
-          : [{ label: 'Show the tree', href: `/family/tree/${props.id}` }]),
-        ...familyMenu(),
-      ]}
+      menu={[{ label: 'Show the tree', href: `/family/tree/${props.id}` }, ...familyMenu()]}
       actions={
         <Show when={settings().simpleMode}>
           <Show when={mayChange()}>
@@ -92,6 +88,20 @@ export const ListScreen = (props: { id: PersonId; family: Family; home?: boolean
     >
       <Show when={props.home}>
         <WaitingNotice />
+        <AnswersWaiting />
+      </Show>
+      <Show when={props.home && settings().simpleMode}>
+        <SearchField
+          label="Find a relative"
+          onSearch={(query) => navigate(`/search?q=${encodeURIComponent(query)}`)}
+        />
+        <WaysPrompt people={valuesOf(state().persons).filter((p) => !p.removed).length} />
+        <List>
+          <ListRow href="/connections/finder" title="How are we related?" />
+          <Show when={mayChange()}>
+            <ListRow href="/family/share" title="Share with a relative" />
+          </Show>
+        </List>
       </Show>
       <Show when={toCheck() > 0}>
         <List>

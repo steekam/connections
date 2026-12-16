@@ -10,7 +10,6 @@ export type Commit = Result.Result<{ undo: () => void }, Refusal[]>
 /**
  * `before`, plus a tombstone on every record the change added: records are marked removed,
  * never deleted, so a link made elsewhere in the meantime does not dangle (data-schema.md 2.2).
- * "Recently removed" can then bring an undone addition back.
  */
 const reverted = (before: TreeState, after: TreeState, removed: Tombstone): TreeState => {
   const keep = <T extends object>(old: Record<string, T>, next: Record<string, T>) => ({
@@ -79,7 +78,7 @@ export const createTreeSession = (
       refresh()
       return Result.succeed({
         undo: () => {
-          writeTreeChange(target, after, reverted(before, after, tombstone()))
+          writeTreeChange(target, after, reverted(before, after, { ...tombstone(), undone: true }))
           refresh()
         },
       })

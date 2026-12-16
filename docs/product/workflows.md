@@ -42,7 +42,7 @@ Deferred by brief decision 11. The future flow is: record → process (on device
 
 1. Family header menu → "Share this tree" (screen 13).
 2. Choose "Send a link", permission ("See"), duration.
-3. App creates the invite: the link carries a token (for the server) and a key fragment after `#` (never sent to the server). Opens the system share sheet with a prefilled WhatsApp message: "I've put our family on [App]. Open this to see it: <link>".
+3. App creates the invite: the link carries a token (for the server) and a key fragment after `#` (never sent to the server). Opens the system share sheet with a prefilled message: "<Name> invites you to join <family> on Tawi. Open this link: <link>".
 4. Brian taps the link → Accept invite (screen 14): "Achieng invited you to see 'Ochieng family'".
 5. Sign up inline (name + passkey), recovery kit (deferrable).
 6. App uses the key fragment to unlock the tree key and downloads the tree.

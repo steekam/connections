@@ -1,4 +1,4 @@
-// The shared stylesheet: muted Pindo colours from docs/brand/tokens.css, four face tones per material.
+// The shared stylesheet: muted Pindo colours from packages/tokens/tokens.css, four face tones per material.
 // Each material has three base tones (top, lit side, shaded side); the two middle shades are mixes.
 
 const mix = (a, share, b) => `color-mix(in srgb,${a} ${share}%,${b})`

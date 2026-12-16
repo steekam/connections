@@ -1,0 +1,206 @@
+/*
+  Tawi design tokens, "Pindo" (DESIGN.md). Shared by apps/app and apps/site; each keeps its own
+  roles in base.css and site.css. Font family names match the self-hosted @fontsource-variable packages.
+  Light is the default. Dark values sit beside the light ones in light-dark(), so each is written once;
+  it follows the OS, or the app's data-theme through color-scheme.
+  The default is the keeper's profile: 18px text and 48px targets. Simple mode (data-simple) is
+  the elder's: 20px text, 56px targets, Atkinson Hyperlegible Next.
+*/
+
+:root {
+  /* ---------- Colour: brand ---------- */
+  --pd-cotton: #fbf8f5;
+  --pd-clay: #eee2da;
+  --pd-soot: #221a1b;
+  --pd-madder: #6d1f2e;
+  --pd-night: #172f2c;
+  --pd-ochre: #d29a3a; /* ornament only, never text on light ground */
+  --pd-pale: #f6ece4;
+
+  /* The dark palette's shared values, each written once. */
+  --pd-ink-dark: #f4eae3;
+  --pd-muted-dark: #c7b6b4;
+  --pd-rose-dark: #edb4ae;
+  --pd-leaf-dark: #78c9a3;
+
+  /* ---------- Colour: roles (light) ---------- */
+  --color-bg: light-dark(var(--pd-cotton), #191314);
+  --color-surface: light-dark(#ffffff, #231b1c);
+  --color-surface-sunk: light-dark(var(--pd-clay), #2d2223);
+  --color-text: light-dark(var(--pd-soot), var(--pd-ink-dark)); /* 16.1:1 on bg */
+  --color-text-muted: light-dark(#55464a, var(--pd-muted-dark)); /* 8.4:1 on bg */
+  --color-border: light-dark(#d3c3ba, #4a393b);
+  --color-border-strong: light-dark(var(--pd-soot), var(--pd-ink-dark));
+  --color-frame: var(--pd-madder);
+  --color-on-frame: var(--pd-pale); /* 10:1 on madder */
+  --color-accent: light-dark(var(--pd-madder), var(--pd-rose-dark)); /* 10.5:1 on bg */
+  --color-house: var(--pd-madder); /* one colour for every co-wife, so colour never ranks them */
+  --color-on-house: var(--pd-pale);
+  --color-primary: light-dark(var(--pd-madder), var(--pd-rose-dark));
+  --color-on-primary: light-dark(var(--pd-cotton), #2b0b12);
+  --color-primary-hover: light-dark(#561823, #f6c9c4);
+  --color-success: light-dark(#1d6347, var(--pd-leaf-dark));
+  --color-on-success: light-dark(#ffffff, #0d1f17);
+  --color-success-soft: light-dark(#dfeae2, #1c352a);
+  --color-danger: light-dark(#a3151b, #ff8a80);
+  --color-on-danger: light-dark(#ffffff, #2b0907);
+  --color-danger-soft: light-dark(#f6dcd9, #43201d);
+  --color-focus: light-dark(#0b5fff, #7fb0ff);
+  --color-selection: light-dark(#ebc98e, #6b4d1c);
+
+  /* Relationship lines: colour plus line style, never colour alone */
+  --line-biological: light-dark(var(--pd-soot), var(--pd-ink-dark));
+  --line-partner: light-dark(var(--pd-madder), var(--pd-rose-dark));
+  --line-adopted: light-dark(#1d6347, var(--pd-leaf-dark));
+  --line-unknown: light-dark(#7d6a6e, var(--pd-muted-dark));
+  --line-width: 2px;
+
+  /* ---------- Type ---------- */
+  --font-display: 'Archivo Variable', 'Arial Narrow', sans-serif;
+  /* The hooked letters Plex lacks (ɓ ɗ ƙ ƴ, ṣ) come from a small Noto Sans subset. */
+  --font-body: 'IBM Plex Sans Variable', 'Tawi Hooked Letters', system-ui, sans-serif;
+  --stretch-display: 100%;
+
+  /* Base is 18px. Nothing a person must read goes below --text-sm; --text-xs is for the dates on chart cards. */
+  --text-scale: 1;
+  --text-xs: calc(16px * var(--text-scale));
+  --text-sm: calc(18px * var(--text-scale));
+  --text-md: calc(18px * var(--text-scale)); /* body */
+  --text-lg: calc(20px * var(--text-scale)); /* section headings, in the body face */
+  --text-xl: calc(28px * var(--text-scale)); /* screen titles */
+  --text-2xl: calc(34px * var(--text-scale));
+  --text-3xl: calc(44px * var(--text-scale)); /* relationship reveal */
+  --text-4xl: calc(56px * var(--text-scale)); /* marketing hero */
+
+  --leading-tight: 1.15;
+  --leading-snug: 1.3;
+  --leading-body: 1.5;
+  --tracking-display: -0.01em;
+  --tracking-caps: 0.04em;
+  --weight-body: 400;
+  --weight-medium: 500;
+  --weight-strong: 600; /* names, buttons, form labels */
+  --weight-display: 640;
+  --weight-heading: 600;
+  --measure: 36em; /* ~65ch at body size */
+
+  /* ---------- Spacing (4px grid) ---------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+
+  --tap-min: 48px; /* minimum touch target (56px in Simple mode) */
+  --tap-gap: 8px; /* minimum gap between targets (12px in Simple mode) */
+  --row-min: 64px; /* a list row */
+  --gutter: 16px;
+  --frame-band: 10px;
+
+  /* ---------- Radius ---------- */
+  --radius-sm: 4px; /* inputs, chips */
+  --radius-md: 4px; /* buttons */
+  --radius-lg: 8px; /* cards, sheets */
+  --radius-pill: 999px; /* small toggles only */
+
+  /* ---------- Shadows (offset + soft blur, tinted with soot) ---------- */
+  --shadow-1:
+    0 1px 2px light-dark(rgba(34, 26, 27, 0.08), rgba(0, 0, 0, 0.4)),
+    0 2px 6px light-dark(rgba(34, 26, 27, 0.06), transparent);
+  --shadow-2:
+    0 4px 12px light-dark(rgba(34, 26, 27, 0.1), rgba(0, 0, 0, 0.45)),
+    0 2px 4px light-dark(rgba(34, 26, 27, 0.06), transparent);
+  --shadow-3:
+    0 12px 32px light-dark(rgba(34, 26, 27, 0.16), rgba(0, 0, 0, 0.55)),
+    0 4px 8px light-dark(rgba(34, 26, 27, 0.08), transparent);
+
+  /* ---------- Motion ---------- */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* exponential ease-out */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 120ms; /* presses, toggles */
+  --dur-base: 220ms; /* screen changes */
+  --dur-slow: 420ms; /* the relationship path drawing in */
+  --dur-reveal: 900ms; /* the one authored moment: "you are related" */
+}
+
+/* Writing size. Normal is 18px; Bigger and Biggest give a body of 24px and 28px. */
+:root[data-text='bigger'] {
+  --text-scale: calc(24 / 18);
+}
+:root[data-text='biggest'] {
+  --text-scale: calc(28 / 18);
+}
+
+/*
+  Simple mode is the profile for an elder: Atkinson Hyperlegible Next, a body of 20px, 56px targets
+  with 12px between them, and words under every icon. Bigger and Biggest give 24px and 28px.
+*/
+:root[data-simple] {
+  --font-body:
+    'Plex Figures', 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible',
+    'IBM Plex Sans Variable', 'Tawi Hooked Letters', system-ui, sans-serif;
+  --text-xs: calc(16px * var(--text-scale));
+  --text-sm: calc(18px * var(--text-scale));
+  --text-md: calc(20px * var(--text-scale));
+  --text-lg: calc(25px * var(--text-scale));
+  --text-xl: calc(31px * var(--text-scale));
+  --text-2xl: calc(39px * var(--text-scale));
+  --text-3xl: calc(49px * var(--text-scale));
+  --text-4xl: calc(61px * var(--text-scale));
+  --leading-body: 1.55;
+  --weight-strong: 700;
+  --tap-min: 56px;
+  --tap-gap: 12px;
+  --row-min: 72px;
+}
+:root[data-simple][data-text='bigger'] {
+  --text-scale: 1.2;
+}
+:root[data-simple][data-text='biggest'] {
+  --text-scale: 1.4;
+}
+
+/* Browsers without light-dark() (Safari before 17.5, Chrome before 123) get the light palette. */
+@supports not (color: light-dark(#000, #fff)) {
+  :root {
+    --color-bg: var(--pd-cotton);
+    --color-surface: #ffffff;
+    --color-surface-sunk: var(--pd-clay);
+    --color-text: var(--pd-soot);
+    --color-text-muted: #55464a;
+    --color-border: #d3c3ba;
+    --color-border-strong: var(--pd-soot);
+    --color-accent: var(--pd-madder);
+    --color-primary: var(--pd-madder);
+    --color-on-primary: var(--pd-cotton);
+    --color-primary-hover: #561823;
+    --color-success: #1d6347;
+    --color-on-success: #ffffff;
+    --color-success-soft: #dfeae2;
+    --color-danger: #a3151b;
+    --color-on-danger: #ffffff;
+    --color-danger-soft: #f6dcd9;
+    --color-focus: #0b5fff;
+    --color-selection: #ebc98e;
+    --line-biological: var(--pd-soot);
+    --line-partner: var(--pd-madder);
+    --line-adopted: #1d6347;
+    --line-unknown: #7d6a6e;
+    --shadow-1: 0 1px 2px rgba(34, 26, 27, 0.08), 0 2px 6px rgba(34, 26, 27, 0.06);
+    --shadow-2: 0 4px 12px rgba(34, 26, 27, 0.1), 0 2px 4px rgba(34, 26, 27, 0.06);
+    --shadow-3: 0 12px 32px rgba(34, 26, 27, 0.16), 0 4px 8px rgba(34, 26, 27, 0.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-slow: 0ms;
+    --dur-reveal: 0ms;
+  }
+}
