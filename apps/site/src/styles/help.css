@@ -47,9 +47,8 @@
 
 .guide-list strong {
   display: block;
-  font-family: var(--font-display);
-  font-stretch: var(--stretch-display);
   font-size: var(--text-lg);
+  font-weight: var(--weight-heading);
   line-height: var(--leading-snug);
 }
 
@@ -62,7 +61,6 @@
   border-radius: var(--radius-pill);
   background: var(--color-frame);
   color: var(--color-on-frame);
-  font-family: var(--font-display);
   font-weight: var(--weight-strong);
   font-size: var(--text-md);
 }
@@ -93,8 +91,6 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-4);
-  font-family: var(--font-body);
-  font-stretch: 100%;
   font-size: var(--text-lg);
   font-weight: 500;
   letter-spacing: 0;
