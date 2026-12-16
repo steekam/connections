@@ -829,7 +829,16 @@ test('the guides, as a relative answers a link', async ({ browser }) => {
   await context.close()
 })
 
+// Only a full run that passed may prune pictures or rewrite the list: a failed or filtered run
+// has not drawn every screen. `mise run screens` sets SCREENS_FULL.
+let failed = false
+test.afterEach(() => {
+  const info = test.info()
+  if (info.status !== info.expectedStatus) failed = true
+})
+
 test.afterAll(() => {
+  if (failed || process.env.SCREENS_FULL !== '1') return
   // A screen that is no longer drawn leaves no picture behind.
   const kept = new Set(listed.map(({ file }) => file))
   for (const dir of ['app', 'site']) {
