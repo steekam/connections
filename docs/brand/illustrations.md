@@ -4,7 +4,6 @@ Eleven isometric drawings, one per idea the app has to explain. Each is a real o
 explains the idea. They live in `packages/illustrations` (`@tawi/illustrations`).
 
 - Gallery: [`packages/illustrations/preview.html`](../../packages/illustrations/preview.html) (open it in a browser)
-- Screenshots: [light](illustrations/light.png), [dark](illustrations/dark.png), [offline and proposed states](illustrations/states.png)
 
 ## How they were made
 
