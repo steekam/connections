@@ -8,7 +8,7 @@ import {
 } from '@tawi/domain'
 import { Result } from 'effect'
 import { createMemo, createSignal, For, Show } from 'solid-js'
-import { formatDate } from '../data/format'
+import { dayLine } from '../data/format'
 import { explain, nameOf, shortName } from '../data/words'
 import { Screen } from '../shell/screen'
 import { change, currentState, family } from '../state/family'
@@ -44,15 +44,6 @@ export const recentlyRemoved = (state: TreeState, now: Date): Gone[] => {
     gone.push({ kind: 'parentLink', id, title, removed })
   }
   return gone.sort((a, b) => b.removed.at.localeCompare(a.removed.at))
-}
-
-const day = (instant: string): string => {
-  const date = new Date(instant)
-  return formatDate({
-    kind: 'exact',
-    calendar: 'gregorian',
-    start: { y: date.getFullYear(), m: date.getMonth() + 1, d: date.getDate() },
-  })
 }
 
 export const Removed = () => {
@@ -98,7 +89,7 @@ export const Removed = () => {
               <li class="check-card">
                 <p>
                   <span class="row-title">{item.title}</span>
-                  <span class="row-detail">Removed {day(item.removed.at)}</span>
+                  <span class="row-detail">Removed {dayLine(item.removed.at)}</span>
                 </p>
                 <Button
                   variant="secondary"

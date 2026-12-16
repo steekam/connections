@@ -5,11 +5,9 @@ import { Button } from '../../ui/button'
 import { Sheet, SheetClose } from '../../ui/dialog'
 import { Problem, Working } from './parts'
 import { useTask } from './task'
+import { dayLine } from '../../data/format'
 
 type Phone = Awaited<ReturnType<typeof myPhones>>[number]
-
-const day = (at: number) =>
-  new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
 
 const Phones = () => {
   const [phones, setPhones] = createSignal<Phone[]>([])
@@ -36,7 +34,7 @@ const Phones = () => {
             <li>
               <p>
                 <strong>{phone.current ? 'This phone' : 'Another phone'}</strong>, added{' '}
-                {day(phone.createdAt)}
+                {dayLine(phone.createdAt)}
               </p>
               <Show when={!phone.current}>
                 <Button variant="danger" onClick={() => setRemoving(phone)}>

@@ -24,11 +24,9 @@ import { Button } from '../../ui/button'
 import { TextField } from '../../ui/text-field'
 import { explainFailure, useTask } from './task'
 import { PasswordField, Problem, Working } from './parts'
+import { dayLine } from '../../data/format'
 
 const explain = (error: unknown) => explainTrusted(error) ?? explainFailure(error)
-
-const day = (time: number) =>
-  new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })
 
 const Invitation = (props: { invite: HelperInviteLocal; changed: () => void }) => {
   const task = useTask(explain)
@@ -231,7 +229,7 @@ const PeopleITrust = () => {
               <li class="member">
                 <p class="row-title">{person.name}</p>
                 <p class="row-detail">
-                  Confirmed on {day(person.confirmedAt)}
+                  Confirmed on {dayLine(person.confirmedAt)}
                   <Show when={status()?.set}>
                     {(set) =>
                       set().trustees.find((t) => t.trusteeId === person.record.accountId)?.accepted

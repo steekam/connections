@@ -7,6 +7,7 @@ import { Button } from '../../ui/button'
 import { Problem, Working } from '../account/parts'
 import { useTask } from '../account/task'
 import { explainSharing } from './explain'
+import { dayLine } from '../../data/format'
 
 const AskTheirSide = (props: { id: PersonId; name: string }) => {
   const [link, setLink] = createSignal('')
@@ -63,14 +64,7 @@ const AskTheirSide = (props: { id: PersonId; name: string }) => {
         {(record) => (
           <>
             <Show when={!link()}>
-              <p>
-                A link you made works until{' '}
-                {new Date(record().expiresAt).toLocaleDateString(undefined, {
-                  day: 'numeric',
-                  month: 'long',
-                })}
-                .
-              </p>
+              <p>A link you made works until {dayLine(record().expiresAt)}.</p>
             </Show>
             <Button
               variant="quiet"
