@@ -368,7 +368,7 @@
   font-family: var(--font-display);
   font-stretch: var(--stretch-display);
   font-weight: var(--weight-display);
-  font-size: var(--text-xl);
+  font-size: var(--text-3xl);
   line-height: var(--leading-tight);
 }
 
@@ -676,7 +676,7 @@
   font-family: var(--font-display);
   font-stretch: var(--stretch-display);
   font-weight: var(--weight-display);
-  font-size: var(--text-2xl);
+  font-size: var(--text-3xl);
   line-height: var(--leading-tight);
   letter-spacing: var(--tracking-display);
   text-wrap: balance;
