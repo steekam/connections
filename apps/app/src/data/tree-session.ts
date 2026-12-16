@@ -8,12 +8,6 @@ export type Refusal = RuleViolation | WriteError | { code: 'view-only' }
 export type Commit = Result.Result<{ undo: () => void }, Refusal[]>
 
 /**
- * Dated long ago, so that "Recently removed" (which lists the last 30 days) does not offer an
- * undone add. Tombstones have no field for a reason, and another phone reads this one as it is.
- */
-const UNDONE_AT = '1970-01-01T00:00:00.000Z'
-
-/**
  * `before`, plus a tombstone on every record the change added: records are marked removed,
  * never deleted, so a link made elsewhere in the meantime does not dangle (data-schema.md 2.2).
  */
@@ -84,7 +78,7 @@ export const createTreeSession = (
       refresh()
       return Result.succeed({
         undo: () => {
-          writeTreeChange(target, after, reverted(before, after, { ...tombstone(), at: UNDONE_AT }))
+          writeTreeChange(target, after, reverted(before, after, { ...tombstone(), undone: true }))
           refresh()
         },
       })

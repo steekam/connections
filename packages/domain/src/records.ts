@@ -73,7 +73,12 @@ export const MediaRef = Schema.Struct({
 })
 export type MediaRef = typeof MediaRef.Type
 
-export const Tombstone = Schema.Struct({ by: AccountId, at: IsoInstant })
+/** `undone`: the record was added and then undone, so it was never really part of the family. */
+export const Tombstone = Schema.Struct({
+  by: AccountId,
+  at: IsoInstant,
+  undone: Schema.optionalKey(Schema.Literal(true)),
+})
 export type Tombstone = typeof Tombstone.Type
 
 /** Well-known keys of Person.facts. Other keys are allowed. */

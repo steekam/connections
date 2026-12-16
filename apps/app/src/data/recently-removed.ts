@@ -9,7 +9,7 @@ export const recentlyRemoved = (state: TreeState, now: Date): Gone[] => {
   const since = now.getTime() - KEPT_DAYS * 24 * 60 * 60 * 1000
   const present = (id: keyof TreeState['persons']) => !state.persons[id]?.removed
   const recent = (removed: Tombstone | undefined): removed is Tombstone =>
-    removed !== undefined && Date.parse(removed.at) >= since
+    removed !== undefined && !removed.undone && Date.parse(removed.at) >= since
 
   const gone: Gone[] = []
   for (const person of valuesOf(state.persons)) {
