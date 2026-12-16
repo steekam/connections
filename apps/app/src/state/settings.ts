@@ -9,7 +9,7 @@ export type Settings = {
   reducedMotion: boolean
   /**
    * The elder's profile: Atkinson Hyperlegible Next at 20px, 56px targets, words under icons, the
-   * chooser page for adding a relative, Connections and Search behind "Me", and Family as a list.
+   * chooser page for adding a relative, a search field and "How are we related?" on Home, and Family as a list.
    */
   simpleMode: boolean
 }

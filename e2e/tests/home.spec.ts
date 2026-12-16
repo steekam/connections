@@ -133,3 +133,51 @@ test('the pictures draw under the Content Security Policy', async ({ page }) => 
     await expect(picture).toHaveCSS('overflow', 'visible')
   }
 })
+
+test.describe('in Simple mode', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem('tawi.settings', JSON.stringify({ simpleMode: true })),
+    )
+  })
+
+  test('Home finds a relative by name', async ({ page }) => {
+    await openApp(page, '/')
+    const box = page.getByRole('searchbox', { name: 'Find a relative' })
+    await box.fill('Omondi')
+    await box.press('Enter')
+    await expect(page).toHaveURL(/\/search\?q=Omondi$/)
+    await expect(page.getByRole('link', { name: /Omondi Ochieng/ }).first()).toBeVisible()
+  })
+
+  test('Back from Search and from the finder returns to the Home list', async ({ page }) => {
+    for (const open of [
+      () => page.getByRole('searchbox', { name: 'Find a relative' }).press('Enter'),
+      () => page.getByRole('link', { name: 'How are we related?' }).click(),
+    ]) {
+      await openApp(page, '/')
+      await open()
+      await expect(page).not.toHaveURL(/\/$/)
+      await page.getByRole('button', { name: 'Back' }).click()
+      await expect(page.getByRole('heading', { level: 1, name: 'Otieno Ochieng' })).toBeVisible()
+    }
+  })
+
+  test('Home asks how two people are related', async ({ page }) => {
+    await openApp(page, '/')
+    await page.getByRole('link', { name: 'How are we related?' }).click()
+    const second = page.getByRole('region', { name: 'Second person' })
+    await second.getByRole('searchbox', { name: 'Find by name' }).fill('omondi')
+    await second.getByRole('link', { name: /^.*Omondi Ochieng/ }).click()
+    await expect(page.locator('.verdict[role="status"]')).toHaveText('Omondi is your half-brother.')
+  })
+
+  test('the new entries are 56px tall with 12px between them', async ({ page }) => {
+    await openApp(page, '/')
+    const field = await page.locator('.search-field-group').boundingBox()
+    const row = await page.getByRole('link', { name: 'How are we related?' }).boundingBox()
+    expect(field!.height).toBeGreaterThanOrEqual(56)
+    expect(row!.height).toBeGreaterThanOrEqual(56)
+    expect(row!.y - (field!.y + field!.height)).toBeGreaterThanOrEqual(12)
+  })
+})

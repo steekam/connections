@@ -15,8 +15,12 @@ const tabs: Tab[] = [
   { id: 'me', label: 'Me', href: '/me', icon: PersonIcon },
 ]
 
-// Simple mode keeps two tabs; Search and Connections move inside "Me".
+// Simple mode keeps two tabs; Home has the search field and "How are we related?" instead.
 const simpleTabs = tabs.filter((tab) => tab.id === 'family' || tab.id === 'me')
+
+/** Whether the bar has this tab, which Simple mode shortens. */
+export const inTabBar = (id: TabId) =>
+  !settings().simpleMode || simpleTabs.some((tab) => tab.id === id)
 
 /** Icon plus words, never an icon alone. A bar at the bottom; a rail on wide screens. */
 export const TabBar = (props: { current?: TabId }) => (
