@@ -25,7 +25,7 @@ export type PersonFieldsProps = {
   onChange: (update: (draft: PersonDraft) => PersonDraft) => void
   errors: DraftErrors
   stored?: PersonDetails
-  /** Puts everything but the name and sex behind "More about them". */
+  /** Puts everything but the name and sex behind "More about them"; for `self`, the sex too. */
   fold?: boolean
   /** The question above the sex choices; left out when the screen already knows. */
   askSex?: boolean
@@ -41,7 +41,7 @@ const Folded = (props: ParentProps<{ fold: boolean; wrong: boolean; self: boolea
   </Show>
 )
 
-export const PersonFields = (props: PersonFieldsProps) => {
+export const PersonFields = (props: ParentProps<PersonFieldsProps>) => {
   // The boxes keep what is typed; the draft only gives them their first value.
   const first = untrack(() => props.draft)
   const set = (patch: Partial<PersonDraft>) => props.onChange((d) => ({ ...d, ...patch }))
@@ -50,22 +50,8 @@ export const PersonFields = (props: PersonFieldsProps) => {
   const setDate = (moment: 'birth' | 'death', patch: Partial<DateForm>) =>
     props.onChange((d) => ({ ...d, [moment]: { ...d[moment], ...patch } }))
 
-  return (
+  const more = () => (
     <>
-      <TextField
-        label="First name"
-        hint="Write it the way your family says it."
-        error={props.errors.name}
-        autocomplete="off"
-        defaultValue={first.name.given}
-        onValueChange={(value) => setName('given', value)}
-      />
-      <TextField
-        label="Family name"
-        autocomplete="off"
-        defaultValue={first.name.family}
-        onValueChange={(value) => setName('family', value)}
-      />
       <Disclosure
         label="Other names"
         open={OTHER_NAMES.some(({ type }) => Boolean(first.name[type]))}
@@ -96,12 +82,34 @@ export const PersonFields = (props: PersonFieldsProps) => {
           ]}
         />
       </Show>
+    </>
+  )
+  const folded = () => props.fold === true && props.self === true
 
+  return (
+    <>
+      <TextField
+        label="First name"
+        hint="Write it the way your family says it."
+        error={props.errors.name}
+        autocomplete="off"
+        defaultValue={first.name.given}
+        onValueChange={(value) => setName('given', value)}
+      />
+      <TextField
+        label="Family name"
+        autocomplete="off"
+        defaultValue={first.name.family}
+        onValueChange={(value) => setName('family', value)}
+      />
+      {props.children}
+      <Show when={!folded()}>{more()}</Show>
       <Folded
         fold={props.fold === true}
         self={props.self === true}
         wrong={Boolean(props.errors.birth ?? props.errors.death)}
       >
+        <Show when={folded()}>{more()}</Show>
         <Show when={!props.self}>
           <ChoiceGroup<LifeStatus>
             legend="Living or deceased"
@@ -148,13 +156,15 @@ export const PersonFields = (props: PersonFieldsProps) => {
           defaultValue={first.clan}
           onValueChange={(clan) => set({ clan })}
         />
-        <TextField
-          label="Who told you this?"
-          hint="So the family knows where it came from."
-          autocomplete="off"
-          defaultValue={first.toldBy}
-          onValueChange={(toldBy) => set({ toldBy })}
-        />
+        <Show when={!props.self}>
+          <TextField
+            label="Who told you this?"
+            hint="So the family knows where it came from."
+            autocomplete="off"
+            defaultValue={first.toldBy}
+            onValueChange={(toldBy) => set({ toldBy })}
+          />
+        </Show>
       </Folded>
     </>
   )

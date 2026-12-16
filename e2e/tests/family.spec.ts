@@ -29,6 +29,7 @@ const addFirstPerson = async (page: Page, name: string, sex: string) => {
   await seedAccount(page)
   await page.getByRole('link', { name: 'Add my name' }).click()
   await typeFirstName(page, name)
+  await page.getByRole('button', { name: 'More about you' }).click()
   await page.getByRole('radio', { name: sex, exact: true }).click()
   await save(page)
   await openOwnPage(page)
