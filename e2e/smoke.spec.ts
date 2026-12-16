@@ -74,8 +74,7 @@ test('a new family signs up and is saved everywhere', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Your recovery page' })).toBeVisible()
   await page.getByRole('switch', { name: 'I have printed or saved this page' }).click()
   await page.getByRole('button', { name: 'Done' }).click()
-  await expect(page.getByLabel('First name')).toHaveValue(tag)
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('button', { name: 'Add my name' }).click()
   await expect(page.getByRole('heading', { level: 1, name: new RegExp(tag) })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Saved everywhere' })).toBeVisible({
     timeout: 30_000,
