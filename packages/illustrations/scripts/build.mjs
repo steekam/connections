@@ -13,7 +13,6 @@ const MARGIN = 6
 
 // The order of the brief's set.
 const FILES = [
-  'welcome',
   'private',
   'recovery',
   'invite',

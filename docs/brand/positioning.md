@@ -2,7 +2,7 @@
 
 Written for **Tawi**, the chosen name (Swahili for "branch").
 
-Scope, as set by the orchestrator: the app is free and has no plans or pricing, so no copy mentions price. Voice entry is deferred, so no copy promises "talk and it builds itself". The three promises are **private**, **easy enough for grandparents**, and **find how you are related**.
+Scope, as set by the orchestrator: the app is free and has no plans or pricing. Copy may say "Free" plainly (owner, 2026-12-16), but never mentions plans, prices or upgrades. Voice entry is deferred, so no copy promises "talk and it builds itself". The three promises are **private**, **easy enough for grandparents**, and **find how you are related**.
 
 ## Positioning statement
 

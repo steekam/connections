@@ -1,11 +1,6 @@
-import {
-  EmptyTree,
-  NoResults,
-  NoSharedTrees,
-  SomethingWentWrong,
-  WelcomeTree,
-} from '@tawi/illustrations'
+import { EmptyTree, NoResults, NoSharedTrees, SomethingWentWrong } from '@tawi/illustrations'
 import type { JSX } from '@solidjs/web'
+import { WelcomeThread } from './welcome-thread'
 
 export type IllustrationName =
   | 'welcome'
@@ -18,8 +13,7 @@ export type IllustrationName =
 const SIZE = 280
 
 const art: Partial<Record<IllustrationName, () => JSX.Element>> = {
-  // The welcome screen is an indigo field in both themes, so the drawing is too.
-  welcome: () => <WelcomeTree size={SIZE} theme="dark" />,
+  welcome: () => <WelcomeThread size={SIZE} />,
   'empty-family': () => <EmptyTree size={SIZE} />,
   'no-results': () => <NoResults size={SIZE} />,
   'no-shared': () => <NoSharedTrees size={SIZE} />,

@@ -27,8 +27,8 @@ afterEach(() => {
 })
 
 describe('components', () => {
-  it('exports the twelve figures of the set', () => {
-    expect(figures).toHaveLength(12)
+  it('exports the eleven figures of the set', () => {
+    expect(figures).toHaveLength(11)
   })
 
   it.each(figures)('%s renders a decorative drawing', (_, Figure) => {
@@ -74,7 +74,7 @@ describe('SVG files', () => {
   const files = readdirSync(svgDir)
 
   it('has one file per figure plus one per extra state', () => {
-    expect(files).toHaveLength(14)
+    expect(files).toHaveLength(13)
   })
 
   it.each(files)('%s is vector only and within budget', (file) => {
