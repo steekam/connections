@@ -109,8 +109,7 @@ test('after losing the account, a backup brings back the family and its faces @m
   const fresh = await phone(browser)
   await fresh.addInitScript(fakeCamera)
   await fresh.goto('/sign-up')
-  await makeAccount(fresh, 'Kamau')
-  await heading(fresh, 'Add your name')
+  await makeAccount(fresh, 'Kamau', undefined, { start: false })
   const uploads: number[] = []
   fresh.on('response', (response) => {
     if (response.request().method() === 'PUT' && blobs.test(response.url())) {

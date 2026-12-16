@@ -1,4 +1,4 @@
-import type { AccountId, PersonId, ReviewRecord, Suggestion, TreeId } from '@tawi/domain'
+import type { AccountId, PersonId, ReviewRecord, Sex, Suggestion, TreeId } from '@tawi/domain'
 import { compactUpdates, mergeIntoDoc, openTreeDocs, type DocName, type TreeDocs } from '@tawi/sync'
 import type { TawiDb } from './db'
 import { createLocalStore } from './local-store'
@@ -16,6 +16,8 @@ export type DeviceRecord = {
   hidden: string[]
   /** The account holder's name. */
   name?: string
+  /** Chosen at sign-up, used to make the account holder's own person in one tap. */
+  selfSex?: Sex
   /** The hint line on the tree for a first family, until it is dismissed. */
   guide?: boolean
   /** Whether the recovery page has been saved. */

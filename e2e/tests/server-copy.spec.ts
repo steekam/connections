@@ -132,8 +132,7 @@ test('a family comes back with the passkey', async ({ page, context, browserName
   await page.getByRole('button', { name: 'Use my fingerprint or face' }).click()
   await heading(page, 'Your recovery page')
   await page.getByRole('button', { name: 'Remind me later' }).click()
-  await heading(page, 'Add your name')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('button', { name: 'Add my name' }).click()
   await heading(page, /Amina/)
   await addPerson(page, 'Baraka')
   await keptOnServer(page)
@@ -148,9 +147,17 @@ test('a family comes back with the passkey', async ({ page, context, browserName
 test('an account with no family on the server asks for a backup file instead', async ({ page }) => {
   const login = `${randomBytes(6).toString('hex')}@example.org`
   await page.goto('/sign-up')
-  const words = await makeAccount(page, 'Amina', login)
-  expect(words.split(' ')).toHaveLength(24)
-  // The phone is lost before any family was made.
+  await page.getByLabel('Your first name').fill('Amina')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await heading(page, 'Lock your family')
+  const instead = page.getByRole('button', { name: 'Use a password instead' })
+  await expect(instead.or(page.getByLabel('Choose a password'))).toBeVisible()
+  if (await instead.isVisible()) await instead.click()
+  await page.getByLabel('Phone number or email').fill(login)
+  await page.getByLabel('Choose a password').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await heading(page, 'Your recovery page')
+  // The phone is lost on the recovery page, before the family is made.
   await wipe(page)
   await navigate(page, '/sign-in')
   await page.getByLabel('Phone number or email').fill(login)
@@ -162,13 +169,17 @@ test('an account with no family on the server asks for a backup file instead', a
   ).toBeVisible()
 })
 
-test('a phone cleared while its last save is pending can still sign in again', async ({ page }) => {
+test('a phone cleared while its last save is pending can still sign in again', async ({
+  page,
+  problems,
+}) => {
   const login = `${randomBytes(6).toString('hex')}@example.org`
   const pending = '**/api/accounts/me/recovery-kit'
   await page.route(pending, async (route) => {
     await new Promise<void>((resolve) => setTimeout(resolve, 400))
     await route.continue()
   })
+  await page.route('**/api/trees', (route) => route.abort())
   await page.goto('/sign-up')
   await makeAccount(page, 'Amina', login)
   // The save of the recovery page is still queued: clearing the site's data now deletes the
@@ -184,4 +195,6 @@ test('a phone cleared while its last save is pending can still sign in again', a
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in with password' }).click()
   await heading(page, 'Bring your family back')
+  // The refused family upload is reported by the browser, as intended.
+  problems.splice(0, problems.length, ...problems.filter((p) => !p.includes('/api/trees')))
 })

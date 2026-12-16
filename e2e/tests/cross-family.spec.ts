@@ -26,7 +26,7 @@ const phone = async (browser: Browser) => {
 const heading = (page: Page, name: string | RegExp) =>
   expect(page.getByRole('heading', { level: 1, name })).toBeVisible({ timeout: 30_000 })
 
-const makeAccount = async (page: Page, name: string) => {
+const makeAccount = async (page: Page, name: string, start = true) => {
   await page.getByLabel('Your first name').fill(name)
   await page.getByRole('button', { name: 'Continue' }).click()
   await heading(page, 'Lock your family')
@@ -41,6 +41,7 @@ const makeAccount = async (page: Page, name: string) => {
   await heading(page, 'Your recovery page')
   await page.getByRole('switch', { name: 'I have printed or saved this page' }).click()
   await page.getByRole('button', { name: 'Done' }).click()
+  if (start) await page.getByRole('button', { name: 'Add my name' }).click()
 }
 
 const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -49,19 +50,16 @@ const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: tru
 const keeper = async (page: Page, first: string) => {
   await page.goto('/sign-up')
   await makeAccount(page, first)
-  await heading(page, 'Add your name')
-  await page.getByRole('textbox', { name: 'First name' }).fill(first)
-  await page.getByRole('textbox', { name: 'Family name' }).fill('Otieno')
-  await page.getByRole('button', { name: 'More about you' }).click()
-  await page.getByRole('radio', { name: 'Female' }).click()
-  await save(page)
   await page.getByRole('link', { name: 'Open page' }).click()
+  await page.getByRole('link', { name: 'Change details' }).click()
+  await page.getByRole('textbox', { name: 'Family name' }).fill('Otieno')
+  await save(page)
   await addRelative(page, 'A parent')
   await page.getByRole('textbox', { name: 'First name' }).fill('Baraka')
   await page.getByRole('textbox', { name: 'Family name' }).fill('Otieno')
   await page.getByRole('radio', { name: 'Father' }).click()
-  await page.getByText('More about them').click()
-  await page.getByRole('radio', { name: 'Deceased' }).click()
+  await page.getByRole('switch', { name: 'They have died' }).click()
+  await page.getByRole('button', { name: 'Add a year, if you know it' }).click()
   await page.getByRole('textbox', { name: 'Year born' }).fill('1920')
   await page.getByRole('textbox', { name: 'Year they died' }).fill('1990')
   await save(page)
@@ -91,7 +89,7 @@ const letIn = async (owner: Page, guest: Page, name: string, fresh: boolean) => 
   await expect(guest.getByText('has asked you to join')).toBeVisible({ timeout: 30_000 })
   if (fresh) {
     await guest.getByRole('link', { name: 'Create my account' }).click()
-    await makeAccount(guest, name)
+    await makeAccount(guest, name, false)
   }
   await heading(guest, 'You are invited')
   await guest.getByRole('button', { name: 'Ask to join' }).click()

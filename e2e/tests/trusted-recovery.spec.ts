@@ -33,7 +33,7 @@ const trustedFamily = async (page: Page, browser: Browser) => {
     const helper = await phone(browser)
     await helper.goto(link)
     await helper.getByRole('link', { name: 'Create my account' }).click()
-    await makeAccount(helper, name)
+    await makeAccount(helper, name, undefined, { start: false })
     await heading(helper, 'Be someone’s helper')
     await helper.getByLabel('The code they tell you on the phone').fill(code)
     await helper.getByRole('button', { name: 'Continue' }).click()

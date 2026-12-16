@@ -84,13 +84,7 @@ const NewPersonScreen = (props: { me: boolean }) => {
           : 'A first name is enough. Everything else can come later.'}
       </p>
       <TaskForm onSave={save} problem={problem()} notice={checks.card()}>
-        <PersonFields
-          draft={draft()}
-          onChange={setDraft}
-          errors={errors()}
-          self={props.me}
-          fold={props.me}
-        >
+        <PersonFields draft={draft()} onChange={setDraft} errors={errors()} self={props.me} short>
           <Show when={props.me}>
             <section class="notice" aria-labelledby="simple-title">
               <h2 id="simple-title">Will someone older use this phone?</h2>

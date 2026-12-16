@@ -41,10 +41,8 @@ const signUp = async (page: Page, lock: 'password' | 'passkey' = 'password') => 
   expect(words.split(' ')).toHaveLength(24)
   await page.getByRole('switch', { name: 'I have printed or saved this page' }).click()
   await done.click()
+  await page.getByRole('button', { name: 'Add my name' }).click()
 
-  await heading(page, 'Add your name')
-  await expect(page.getByLabel('First name')).toHaveValue('Amina')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: /Amina/ })).toBeVisible()
   return { login, words }
 }
@@ -181,7 +179,8 @@ test('the recovery page keeps its words until it is saved', async ({ page }) => 
   await expect(words).toHaveCount(24)
   const first = await words.allTextContents()
   await page.getByRole('button', { name: 'Remind me later' }).click()
-  await heading(page, 'Add your name')
+  await page.getByRole('button', { name: 'Add my name' }).click()
+  await expect(page).toHaveURL(/\/family\/tree$/)
   await go(page, '/recovery-kit')
   await expect(words).toHaveText(first)
 })

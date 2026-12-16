@@ -341,8 +341,14 @@ test('the app, as a keeper sees it', async ({ browser }) => {
   await shoot(page, 'app', 'recovery-page', 'The recovery page with its 24 words', views)
   await page.getByRole('switch', { name: 'I have printed or saved this page' }).click()
   await page.getByRole('button', { name: 'Done' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Add your name' })).toBeVisible()
-  await shoot(page, 'app', 'first-person', 'Adding your own name to a new family', views)
+  await expect(page.getByRole('heading', { level: 1, name: 'Your family' })).toBeVisible()
+  await shoot(
+    page,
+    'app',
+    'first-run',
+    'Home before the first name, with one button to add it',
+    views,
+  )
   await visitor.close()
 
   await walkFamily(browser, { theme: 'light' }, looks)
@@ -375,7 +381,7 @@ test('the app, as relatives who join see it', async ({ browser }) => {
     const page = await context.newPage()
     await page.goto(link)
     await page.getByRole('link', { name: 'Create my account' }).click()
-    await makeAccount(page, name, `${name.toLowerCase()}.joins@example.org`)
+    await makeAccount(page, name, `${name.toLowerCase()}.joins@example.org`, { start: false })
     await heading(page, 'You are invited')
     await page.getByRole('button', { name: 'Ask to join' }).click()
     await expect(page.getByRole('heading', { name: 'Waiting for them to let you in' })).toBeVisible(
@@ -596,15 +602,7 @@ test('the guides, as a new account', async ({ browser }) => {
   await draw(page, '03-recovery-page.png', true)
   await page.getByRole('switch', { name: 'I have printed or saved this page' }).click()
   await page.getByRole('button', { name: 'Done' }).click()
-  await heading(page, 'Add your name')
-  await page.getByLabel('First name').fill('Amina')
-  await page.getByLabel('Family name').fill('Kiptoo')
-  await page.getByText('More about you', { exact: true }).click()
-  await page.getByRole('radio', { name: 'Female', exact: true }).click()
-  await page.getByLabel('Year born').fill('1968')
-  const clan = page.getByLabel('Clan', { exact: true })
-  await clan.fill('Kakello')
-  await clan.scrollIntoViewIfNeeded()
+  await heading(page, 'Your family')
   await draw(page, '04-first-person.png')
   await context.close()
 })
@@ -672,8 +670,7 @@ test('the guides, with the family on the phone', async ({ browser }) => {
   await seedRandom(fresh, 7)
   const newPhone = await fresh.newPage()
   await newPhone.goto('/sign-up')
-  await makeAccount(newPhone, 'Amina', 'amina.again@example.org')
-  await heading(newPhone, 'Add your name')
+  await makeAccount(newPhone, 'Amina', 'amina.again@example.org', { start: false })
   await go(newPhone, '/me/restore')
   await newPhone.getByLabel('Backup file').setInputFiles({
     name: 'tawi-backup-2026-06-15.tawi',
@@ -769,7 +766,7 @@ test('the guides, as a relative who joins sees them', async ({ browser }) => {
   const faith = await joining.newPage()
   await faith.goto(link)
   await faith.getByRole('link', { name: 'Create my account' }).click()
-  await makeAccount(faith, 'Faith', 'faith.joins@example.org')
+  await makeAccount(faith, 'Faith', 'faith.joins@example.org', { start: false })
   await heading(faith, 'You are invited')
   await faith.getByRole('button', { name: 'Ask to join' }).click()
   await expect(faith.getByRole('heading', { name: 'Waiting for them to let you in' })).toBeVisible({

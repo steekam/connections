@@ -274,7 +274,7 @@ Radio choices and listbox items are bordered tiles (1.5px Control Edge, 4px corn
 White, 8px corners, `--shadow-3`. On a phone they arrive as bottom sheets with square bottom corners and safe-area padding; on wider screens dialogs centre and fade up 12px. Dialog titles use Headline type.
 
 ### Disclosure
-A full-width 48px row with a 1.5px Control Edge border and the label in Label type, with a chevron that turns when open. It folds the less-used fields of a form ("More about you", "More about them"), closed by default.
+A full-width 48px row with a 1.5px Control Edge border and the label in Label type, with a chevron that turns when open. It folds the less-used fields of a form ("Other names", "How they are together", "Adopted, step or foster child?"), closed by default.
 
 ### Notice panel
 A Clay panel with a Madder headline in Headline type, one or two plain sentences and its actions, the main one first. It carries one thing the person should do soon, such as "Save your recovery page" on Home.

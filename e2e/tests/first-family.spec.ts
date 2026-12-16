@@ -15,9 +15,6 @@ test('a visitor with no account starts at the welcome page', async ({ page }) =>
 test('a first family is guided on the tree, and children are added in a row', async ({ page }) => {
   await page.goto('/sign-up')
   await makeAccount(page, 'Wanjiru')
-  await heading(page, 'Add your name')
-  await expect(page.getByRole('switch', { name: 'Simple mode' })).toBeVisible()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page).toHaveURL(/\/family\/tree$/)
   const me = page.locator('.chart-card[data-me]')
   await expect(me).toHaveAttribute('aria-pressed', 'true')
@@ -60,46 +57,40 @@ test('a first family is guided on the tree, and children are added in a row', as
   await expect(branch).toBeVisible()
 })
 
-test('"Add your name" fits one phone screen and folds the rest away', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
+test('sign-up asks one first name, sex and Simple mode, then opens the tree', async ({ page }) => {
   await page.goto('/sign-up')
-  await makeAccount(page, 'Wanjiru')
-  await heading(page, 'Add your name')
-  for (const control of [
-    page.getByRole('textbox', { name: 'First name' }),
-    page.getByRole('textbox', { name: 'Family name' }),
-    page.getByRole('switch', { name: 'Simple mode' }),
-    page.getByRole('button', { name: 'Save', exact: true }),
-  ]) {
-    await expect(control).toBeInViewport({ ratio: 1 })
-  }
-  await expect(page.getByLabel('Who told you this?')).toHaveCount(0)
-  const more = page.getByRole('button', { name: 'More about you' })
-  await expect(more).toHaveAttribute('aria-expanded', 'false')
-  await expect(page.getByLabel('Clan')).toBeHidden()
-  await more.click()
-  await expect(page.getByLabel('Who told you this?')).toHaveCount(0)
-  await page.getByLabel('Where you were born').fill('Kisumu')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('textbox')).toHaveCount(1)
+  await expect(page.getByRole('radio')).toHaveCount(2)
+  await expect(page.getByRole('switch', { name: 'Simple mode' })).toBeVisible()
+  await makeAccount(page, 'Wanjiru', undefined, { sex: 'Female' })
   await expect(page).toHaveURL(/\/family\/tree$/)
+  // The first spouse is worded by the sex given at sign-up.
+  await go(page, '/family/tree')
   await page.getByRole('link', { name: 'Open page' }).click()
-  await expect(page.getByText('Kisumu')).toBeVisible()
+  await page.getByRole('button', { name: 'Add a relative' }).click()
+  await page.getByRole('link', { name: 'A husband, wife or partner' }).click()
+  await heading(page, 'Add Wanjiru’s husband')
 })
 
-test('Simple mode chosen on "Add your name" lands on the person page', async ({ page }) => {
+test('Simple mode chosen at sign-up lands on the person page', async ({ page }) => {
   await page.goto('/sign-up')
-  await makeAccount(page, 'Wanjiru')
-  await heading(page, 'Add your name')
-  await page.getByRole('switch', { name: 'Simple mode' }).click()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await makeAccount(page, 'Wanjiru', undefined, { simple: true })
   await expect(page).toHaveURL(/\/family\/person\//)
 })
 
-test('adding a relative still asks who told you', async ({ page }) => {
+test('adding a relative asks for a name, sex and whether they died', async ({ page }) => {
   await page.goto('/sign-up')
   await makeAccount(page, 'Wanjiru')
-  await heading(page, 'Add your name')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await go(page, '/family/add/new')
-  await expect(page.getByLabel('Who told you this?')).toBeVisible()
+  for (const name of ['First name', 'Family name']) {
+    await expect(page.getByRole('textbox', { name })).toBeVisible()
+  }
+  await expect(page.getByRole('textbox')).toHaveCount(2)
+  await expect(page.getByRole('radio')).toHaveCount(2)
+  await expect(page.getByRole('switch', { name: 'They have died' })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Year born' })).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Add a year, if you know it' })).toBeVisible()
+  for (const gone of ['Who told you this?', 'Clan', 'Where they were born', 'Other names']) {
+    await expect(page.getByText(gone, { exact: true })).toHaveCount(0)
+  }
 })

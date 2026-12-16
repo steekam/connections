@@ -205,7 +205,6 @@ test('one person is offered places to add relatives', async ({ page }) => {
   await seedAccount(page)
   await page.getByRole('link', { name: 'Add my name' }).click()
   await page.getByRole('textbox', { name: 'First name' }).fill('Wanjiru')
-  await page.getByRole('button', { name: 'More about you' }).click()
   await page.getByRole('radio', { name: 'Female' }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Wanjiru' })).toBeVisible()

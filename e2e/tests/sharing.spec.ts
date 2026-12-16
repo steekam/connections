@@ -17,8 +17,6 @@ test('invite, approve, sync both ways, then remove @multi', async ({ page, brows
   test.slow()
   await page.goto('/sign-up')
   await makeAccount(page, 'Amina')
-  await heading(page, 'Add your name')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await heading(page, /Amina/)
   await addPerson(page, 'Baraka')
 
@@ -41,7 +39,7 @@ test('invite, approve, sync both ways, then remove @multi', async ({ page, brows
   await other.goto(link)
   await expect(other.getByText('has asked you to join')).toBeVisible({ timeout: 30_000 })
   await other.getByRole('link', { name: 'Create my account' }).click()
-  await makeAccount(other, 'Wanjiru')
+  await makeAccount(other, 'Wanjiru', undefined, { start: false })
   await heading(other, 'You are invited')
   await other.getByRole('button', { name: 'Ask to join' }).click()
   const code = (await other.getByTestId('safety-code').textContent({ timeout: 30_000 }))!.trim()
@@ -117,7 +115,7 @@ test('another keeper lets a relative in by the numbers they read out @multi', as
   const chege = page
   await chege.goto(link)
   await chege.getByRole('link', { name: 'Create my account' }).click()
-  await makeAccount(chege, 'Chege')
+  await makeAccount(chege, 'Chege', undefined, { start: false })
   await heading(chege, 'You are invited')
   await chege.getByRole('button', { name: 'Ask to join' }).click()
   const code = (await chege.getByTestId('safety-code').textContent({ timeout: 30_000 }))!.trim()

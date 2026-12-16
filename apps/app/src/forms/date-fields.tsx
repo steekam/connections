@@ -1,4 +1,5 @@
 import type { FuzzyDate } from '@tawi/domain'
+import { untrack } from 'solid-js'
 import { formatDate } from '../data/format'
 import { isEditableDate, type DateForm } from '../data/forms'
 import { Disclosure } from '../ui/disclosure'
@@ -61,3 +62,21 @@ export const DateFields = (props: DateFieldsProps) => {
     </div>
   )
 }
+
+/** Only a year, which also takes "about 1950". For adding someone; Edit has the month and day. */
+export const YearField = (props: {
+  label: string
+  hint?: string
+  value: DateForm
+  onChange: (patch: Partial<DateForm>) => void
+  error?: string
+}) => (
+  <TextField
+    label={props.label}
+    hint={props.hint ?? 'Leave empty if you do not know.'}
+    error={props.error}
+    autocomplete="off"
+    defaultValue={untrack(() => props.value.year)}
+    onValueChange={(year) => props.onChange({ year })}
+  />
+)

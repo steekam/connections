@@ -29,8 +29,11 @@ export const makeAccount = async (
   page: Page,
   name: string,
   login = `${randomBytes(6).toString('hex')}@example.org`,
+  options: { sex?: 'Female' | 'Male'; simple?: boolean; start?: boolean } = {},
 ): Promise<string> => {
   await page.getByLabel('Your first name').fill(name)
+  if (options.sex) await page.getByRole('radio', { name: options.sex, exact: true }).click()
+  if (options.simple) await page.getByRole('switch', { name: 'Simple mode' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
   await heading(page, 'Lock your family')
   const instead = page.getByRole('button', { name: 'Use a password instead' })
@@ -43,6 +46,11 @@ export const makeAccount = async (
   const words = (await page.locator('.recovery-words li').allTextContents()).join(' ')
   await page.getByRole('switch', { name: 'I have printed or saved this page' }).click()
   await page.getByRole('button', { name: 'Done' }).click()
+  // Joining, helping and restoring carry on elsewhere; everyone else starts their family here.
+  if (options.start !== false) {
+    await page.getByRole('button', { name: 'Add my name' }).click()
+    await expect(page).not.toHaveURL((url) => url.pathname === '/')
+  } else await expect(page).not.toHaveURL(/recovery-kit/)
   return words
 }
 
@@ -68,8 +76,6 @@ export const sees = async (page: Page, name: string) => {
 export const startFamily = async (page: Page, name: string, relative: string, login?: string) => {
   await page.goto('/sign-up')
   const words = await makeAccount(page, name, login)
-  await heading(page, 'Add your name')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await heading(page, new RegExp(name))
   await addPerson(page, relative)
   return words
@@ -115,7 +121,7 @@ export const shareWith = async (page: Page, browser: Browser, keeper: string) =>
   await other.goto(link)
   await expect(other.getByText('has asked you to join')).toBeVisible({ timeout: 30_000 })
   await other.getByRole('link', { name: 'Create my account' }).click()
-  await makeAccount(other, keeper)
+  await makeAccount(other, keeper, undefined, { start: false })
   await heading(other, 'You are invited')
   await other.getByRole('button', { name: 'Ask to join' }).click()
   const code = (await other.getByTestId('safety-code').textContent({ timeout: 30_000 }))!.trim()

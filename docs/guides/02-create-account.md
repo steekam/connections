@@ -12,14 +12,14 @@ On the welcome page, tap **Start my family**.
 
 **Expected result:** A page called **Create your account**.
 
-![The Create your account page, with a box for your first name, a switch called Send reports, and a Continue button.](../../apps/site/public/help/01-sign-up.png)
+![The Create your account page, with a box for your first name, Female and Male, switches called Simple mode and Send reports, and a Continue button.](../../apps/site/public/help/01-sign-up.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
 
 ### Step 2
 
-Type your first name. **Send reports** starts switched on. Leave it on or turn it off: it never sends names or family details. Tap **Continue**.
+Type your first name and choose **Female** or **Male**. If someone older will use this phone, switch on **Simple mode**. **Send reports** starts switched on. Leave it on or turn it off: it never sends names or family details. Tap **Continue**.
 
 **Expected result:** A page called **Lock your family**.
 
@@ -52,7 +52,7 @@ Tap **Print the page**, or **Save it as a file**. Keep it somewhere safe and pri
 
 Turn on the switch that says you have saved it, then tap **Done**. If you cannot save it now, tap **Remind me later**: the page keeps the same 24 words for next time.
 
-**Expected result:** A page called **Add your name**. The **Done** button is dimmed until you turn the switch on.
+**Expected result:** A page called **Start with your own name**. The **Done** button is dimmed until you turn the switch on.
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:

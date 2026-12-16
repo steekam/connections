@@ -42,7 +42,7 @@ import {
   UNION_STATUSES,
 } from '../data/words'
 import { useChecks } from '../forms/checks'
-import { DateFields } from '../forms/date-fields'
+import { YearField } from '../forms/date-fields'
 import { FORM_ID, TaskForm } from '../forms/task-form'
 import { PersonFields } from '../forms/person-fields'
 import { useReturn } from '../shell/history'
@@ -293,7 +293,7 @@ const ChildForm = (props: Props) => {
       problem={form.problem()}
       notice={form.notice()}
     >
-      <PersonFields draft={form.draft()} onChange={form.setDraft} errors={form.errors()} fold />
+      <PersonFields draft={form.draft()} onChange={form.setDraft} errors={form.errors()} short />
       <Show when={!tapped}>
         <ChoiceGroup<string>
           legend="Who is the other parent?"
@@ -322,12 +322,14 @@ const ChildForm = (props: Props) => {
           onValueChange={setOtherName}
         />
       </Show>
-      <ChoiceGroup<ParentLinkType>
-        legend={`How is this child ${possessive(name)}?`}
-        value={type()}
-        onValueChange={setType}
-        choices={linkChoices(name)}
-      />
+      <Disclosure label="Adopted, step or foster child?" open={type() !== 'biological'}>
+        <ChoiceGroup<ParentLinkType>
+          legend={`How is this child ${possessive(name)}?`}
+          value={type()}
+          onValueChange={setType}
+          choices={linkChoices(name)}
+        />
+      </Disclosure>
     </FormShell>
   )
 }
@@ -389,19 +391,7 @@ const PartnerForm = (props: Props) => {
       problem={form.problem()}
       notice={form.notice()}
     >
-      <PersonFields
-        draft={form.draft()}
-        onChange={form.setDraft}
-        errors={form.errors()}
-        askSex={false}
-        fold
-      />
-      <ChoiceGroup<Sex>
-        legend="Sex"
-        value={form.draft().sex}
-        onValueChange={(sex) => form.setDraft((d) => ({ ...d, sex }))}
-        choices={sexChoices('Female', 'Male', 'Not recorded')}
-      />
+      <PersonFields draft={form.draft()} onChange={form.setDraft} errors={form.errors()} short />
       <Show when={existing > 0}>
         <ChoiceGroup<string>
           legend={`Which ${word()} is this?`}
@@ -413,16 +403,16 @@ const PartnerForm = (props: Props) => {
           }))}
         />
       </Show>
-      <ChoiceGroup<UnionKind>
-        legend="How are they together?"
-        value={kind()}
-        onValueChange={setKind}
-        choices={Object.entries(UNION_KINDS).map(([value, label]) => ({
-          value: value as UnionKind,
-          label,
-        }))}
-      />
-      <Disclosure label="More about them together" open={startError() !== ''}>
+      <Disclosure label="How they are together" open={startError() !== ''}>
+        <ChoiceGroup<UnionKind>
+          legend="How are they together?"
+          value={kind()}
+          onValueChange={setKind}
+          choices={Object.entries(UNION_KINDS).map(([value, label]) => ({
+            value: value as UnionKind,
+            label,
+          }))}
+        />
         <ChoiceGroup<UnionStatus>
           legend="And now?"
           value={status()}
@@ -431,7 +421,7 @@ const PartnerForm = (props: Props) => {
             .filter(([value]) => value !== 'annulled')
             .map(([value, label]) => ({ value: value as UnionStatus, label }))}
         />
-        <DateFields
+        <YearField
           label="Year they came together"
           value={start()}
           error={startError()}
@@ -452,24 +442,30 @@ const ParentForm = (props: Props) => {
   })
   const [unnamed, setUnnamed] = createSignal(false)
   const [type, setType] = createSignal<ParentLinkType>(newParentType(props.family, props.id))
-  const [couple, setCouple] = createSignal('')
-  const [coupleError, setCoupleError] = createSignal('')
+  const [couple, setCouple] = createSignal(UNKNOWN)
   const others = parents.slice(0, 2)
 
   const word = () =>
     parentRole({ ...state.persons[props.id]!, sex: form.draft().sex }, 'biological')
 
+  const who = () => (
+    <ChoiceGroup<Sex>
+      legend="Who are you adding?"
+      value={form.draft().sex}
+      onValueChange={(sex) => form.setDraft((d) => ({ ...d, sex }))}
+      choices={sexChoices('Mother', 'Father', 'Parent')}
+    />
+  )
+
   const save = () => {
     const entry = unnamed() ? undefined : newPerson(form.draft(), stamp())
     form.setErrors(entry && Result.isFailure(entry) ? entry.failure : {})
-    const ask = others.length > 0 && couple() === ''
-    setCoupleError(ask ? 'Choose one, or “No, or not sure”.' : '')
-    if ((entry && Result.isFailure(entry)) || ask) return
+    if (entry && Result.isFailure(entry)) return
     const parent =
       entry && Result.isSuccess(entry)
         ? entry.success.person
         : createPlaceholder({ ...stamp(), sex: form.draft().sex })
-    const coupleWith = couple() && couple() !== UNKNOWN ? (couple() as PersonId) : undefined
+    const coupleWith = couple() !== UNKNOWN ? (couple() as PersonId) : undefined
     const added = entry ? form.draft().name.given!.trim() : `an unknown ${word()}`
     form.finish(
       `Added ${added} as ${possessive(name)} ${word()}.`,
@@ -496,52 +492,61 @@ const ParentForm = (props: Props) => {
       problem={form.problem()}
       notice={form.notice()}
     >
-      <Show when={!unnamed()}>
+      <Show
+        when={!unnamed()}
+        fallback={
+          <>
+            {who()}
+            <SettingSwitch
+              label="I do not know their name"
+              checked={unnamed()}
+              onCheckedChange={setUnnamed}
+            />
+          </>
+        }
+      >
         <PersonFields
           draft={form.draft()}
           onChange={form.setDraft}
           errors={form.errors()}
           askSex={false}
-          fold
+          short
+        >
+          {who()}
+        </PersonFields>
+        <SettingSwitch
+          label="I do not know their name"
+          checked={unnamed()}
+          onCheckedChange={setUnnamed}
         />
       </Show>
-      <SettingSwitch
-        label="I do not know their name"
-        checked={unnamed()}
-        onCheckedChange={setUnnamed}
-      />
-      <ChoiceGroup<Sex>
-        legend="Who are you adding?"
-        value={form.draft().sex}
-        onValueChange={(sex) => form.setDraft((d) => ({ ...d, sex }))}
-        choices={sexChoices('Mother', 'Father', 'Parent')}
-      />
       <Show when={newParentType(props.family, props.id) !== 'biological'}>
         <p class="hint-card">
           {name} already has two birth parents, so this person is added another way.
         </p>
       </Show>
-      <ChoiceGroup<ParentLinkType>
-        legend={`How is ${name} their child?`}
-        value={type()}
-        onValueChange={setType}
-        choices={linkChoices('them').map((c) =>
-          c.value === 'guardian'
-            ? { value: c.value, label: 'They are the guardian' }
-            : c.value === 'step'
-              ? { value: c.value, label: 'Step-parent', detail: 'Not born to them' }
-              : c,
-        )}
-      />
+      <Disclosure
+        label="Adopted, step or foster parent?"
+        open={type() !== 'biological' || newParentType(props.family, props.id) !== 'biological'}
+      >
+        <ChoiceGroup<ParentLinkType>
+          legend={`How is ${name} their child?`}
+          value={type()}
+          onValueChange={setType}
+          choices={linkChoices('them').map((c) =>
+            c.value === 'guardian'
+              ? { value: c.value, label: 'They are the guardian' }
+              : c.value === 'step'
+                ? { value: c.value, label: 'Step-parent', detail: 'Not born to them' }
+                : c,
+          )}
+        />
+      </Disclosure>
       <Show when={others.length > 0}>
         <ChoiceGroup<string>
           legend="Are they a couple with a parent already here?"
-          error={coupleError()}
           value={couple()}
-          onValueChange={(value) => {
-            setCouple(value)
-            setCoupleError('')
-          }}
+          onValueChange={setCouple}
           choices={[
             ...others.map((p) => ({
               value: p.parent.id as string,
@@ -589,7 +594,7 @@ const SiblingForm = (props: Props) => {
       problem={form.problem()}
       notice={form.notice()}
     >
-      <PersonFields draft={form.draft()} onChange={form.setDraft} errors={form.errors()} fold />
+      <PersonFields draft={form.draft()} onChange={form.setDraft} errors={form.errors()} short />
       <Show
         when={parents.length > 0}
         fallback={

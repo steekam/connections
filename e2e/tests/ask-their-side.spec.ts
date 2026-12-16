@@ -34,7 +34,7 @@ const wanjiruAndJoseph = async (page: Page) => {
   await type(page, 'Family name', 'Kamau')
   await page.getByRole('radio', { name: 'Male', exact: true }).click()
   await expect(page.getByRole('radio', { name: 'Male', exact: true })).toBeChecked()
-  await page.getByText('More about them', { exact: true }).click()
+  await page.getByRole('button', { name: 'Add a year, if you know it' }).click()
   await type(page, 'Year born', '1940')
   await button(page, 'Save').click()
   await expect(page).toHaveURL((url) => url.pathname === path)

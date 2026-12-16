@@ -1,6 +1,7 @@
 /** Print or save the recovery page, then say it is saved (screens.md, 3). */
 import { useNavigate } from '@solidjs/router'
 import type { RecoveryKit } from '@tawi/crypto'
+import { canStartWithMe } from '../../data/start-me'
 import { createSignal, For, onSettled, Show } from 'solid-js'
 import {
   accountRow,
@@ -51,7 +52,9 @@ const RecoveryPage = () => {
     if (showing()) return navigate('/me/ways', { replace: true })
     const joining = pendingJoin() ?? deviceRecord()?.join
     const helping = TRUSTED_RECOVERY ? pendingHelperLink() : undefined
-    navigate(joining ? '/j' : helping ? '/h' : family() ? '/' : '/first-person', { replace: true })
+    // Sign-up already asked for a name, so Home offers one tap to start; a backup can still be restored there.
+    const home = family() || canStartWithMe() ? '/' : '/first-person'
+    navigate(joining ? '/j' : helping ? '/h' : home, { replace: true })
   }
 
   /** True once a fresh page was asked for: any copy of an earlier one is useless. */

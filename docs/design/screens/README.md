@@ -28,11 +28,11 @@ File names read `<screen>-<width>-<light|dark|simple>.png`. `simple` is 390 wide
 - `app/feedback-390-dark.png`: The feedback form; phone, dark.
 - `app/feedback-390-light.png`: The feedback form; phone, light.
 - `app/feedback-390-simple.png`: The feedback form; phone, Simple mode, Biggest text.
-- `app/first-person-1280-dark.png`: Adding your own name to a new family; desktop, dark.
-- `app/first-person-1280-light.png`: Adding your own name to a new family; desktop, light.
-- `app/first-person-390-dark.png`: Adding your own name to a new family; phone, dark.
-- `app/first-person-390-light.png`: Adding your own name to a new family; phone, light.
-- `app/first-person-390-simple.png`: Adding your own name to a new family; phone, Simple mode, Biggest text.
+- `app/first-run-1280-dark.png`: Home before the first name, with one button to add it; desktop, dark.
+- `app/first-run-1280-light.png`: Home before the first name, with one button to add it; desktop, light.
+- `app/first-run-390-dark.png`: Home before the first name, with one button to add it; phone, dark.
+- `app/first-run-390-light.png`: Home before the first name, with one button to add it; phone, light.
+- `app/first-run-390-simple.png`: Home before the first name, with one button to add it; phone, Simple mode, Biggest text.
 - `app/home-1280-dark.png`: Home, the keeper’s first screen; desktop, dark.
 - `app/home-1280-light.png`: Home, the keeper’s first screen; desktop, light.
 - `app/home-390-dark.png`: Home, the keeper’s first screen; phone, dark.

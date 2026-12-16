@@ -80,8 +80,6 @@ test('a backup of another family is refused, and the shared family stays as it w
   await stranger.addInitScript(noShareSheet)
   await stranger.goto('/sign-up')
   const strangerWords = await makeAccount(stranger, 'Neema')
-  await heading(stranger, 'Add your name')
-  await stranger.getByRole('button', { name: 'Save', exact: true }).click()
   await heading(stranger, /Neema/)
   await addPerson(stranger, 'Ouma')
   const file = await saveBackup(stranger)

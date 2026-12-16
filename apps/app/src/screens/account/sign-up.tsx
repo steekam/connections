@@ -1,12 +1,15 @@
 /** Making an account: your name, then how to lock your family. */
 import { useNavigate } from '@solidjs/router'
+import type { Sex } from '@tawi/domain'
 import { createSignal, Show } from 'solid-js'
 import { createAccount } from '../../account/account'
 import { CONSENT_SENTENCE, offeredAtSignUp, setSharing } from '../../support/consent'
 import { timing, trackSignUp } from '../../support/telemetry'
 import { Screen } from '../../shell/screen'
-import { status } from '../../state/family'
+import { status, updateDevice } from '../../state/family'
+import { settings, updateSettings } from '../../state/settings'
 import { Button } from '../../ui/button'
+import { ChoiceGroup } from '../../ui/choice-group'
 import { SettingSwitch } from '../../ui/switch'
 import { TextField } from '../../ui/text-field'
 import { ChooseLock } from './choose-lock'
@@ -15,6 +18,7 @@ import { AlreadyHere } from './sign-in'
 const SignUp = () => {
   const navigate = useNavigate()
   const [name, setName] = createSignal('')
+  const [sex, setSex] = createSignal<Sex>('unknown')
   const [named, setNamed] = createSignal(false)
   const [error, setError] = createSignal('')
   // Decided on arrival: making the account must not swap the screen under the person.
@@ -23,6 +27,7 @@ const SignUp = () => {
   const make = async (account: Parameters<typeof createAccount>[0]) => {
     const started = Date.now()
     await createAccount(account)
+    updateDevice({ selfSex: sex() })
     trackSignUp('passkey' in account ? 'passkey' : 'password')
     timing('signup', Date.now() - started)
     navigate('/recovery-kit', { replace: true })
@@ -53,6 +58,21 @@ const SignUp = () => {
                 onValueChange={setName}
                 autocomplete="given-name"
                 error={error()}
+              />
+              <ChoiceGroup<Sex>
+                legend="Sex"
+                value={sex()}
+                onValueChange={setSex}
+                choices={[
+                  { value: 'female', label: 'Female' },
+                  { value: 'male', label: 'Male' },
+                ]}
+              />
+              <SettingSwitch
+                label="Simple mode"
+                hint="For someone older: larger writing and buttons, and your family as a list."
+                checked={settings().simpleMode}
+                onCheckedChange={(simpleMode) => updateSettings({ simpleMode })}
               />
               <SettingSwitch
                 label="Send reports"
