@@ -184,8 +184,11 @@ ol {
   align-items: center;
   gap: var(--space-3);
   min-height: var(--tap-min);
-  font-size: var(--text-lg);
-  font-weight: var(--weight-heading);
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: var(--weight-display);
+  letter-spacing: var(--tracking-display);
+  line-height: 1;
   text-decoration: none;
 }
 
