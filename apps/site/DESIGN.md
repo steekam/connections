@@ -7,51 +7,37 @@ colors:
   soot: "#221a1b"
   madder: "#6d1f2e"
   night: "#172f2c"
-  ochre: "#d29a3a"
   pale: "#f6ece4"
   soot-muted: "#55464a"
   night-muted: "#c9d5d0"
 typography:
   hero:
     fontFamily: "Archivo Variable, Arial Narrow, sans-serif"
-    fontSize: "clamp(38px, 5.4vw, 68px)"
-    fontWeight: 520
-    lineHeight: 1.14
-    letterSpacing: "-0.012em"
-    fontVariation: "'wdth' 112"
+    fontSize: "clamp(34px, 5.4vw, 56px)"
+    fontWeight: 640
+    lineHeight: 1.15
+    letterSpacing: "-0.01em"
   section:
     fontFamily: "Archivo Variable, Arial Narrow, sans-serif"
-    fontSize: "clamp(30px, 3.6vw, 46px)"
-    fontWeight: 520
-    lineHeight: 1.14
-    letterSpacing: "-0.012em"
-    fontVariation: "'wdth' 112"
+    fontSize: "clamp(28px, 3.6vw, 34px)"
+    fontWeight: 640
+    lineHeight: 1.15
+    letterSpacing: "-0.01em"
   say:
-    fontFamily: "Archivo Variable, Arial Narrow, sans-serif"
-    fontSize: "clamp(30px, 3.2vw, 40px)"
-    fontWeight: 520
-    lineHeight: 1.2
-  title:
-    fontFamily: "Archivo Variable, Arial Narrow, sans-serif"
-    fontSize: "23px"
+    fontFamily: "IBM Plex Sans Variable, Tawi Hooked Letters, system-ui, sans-serif"
+    fontSize: "clamp(28px, 3.2vw, 34px)"
     fontWeight: 600
-    lineHeight: 1.3
+    lineHeight: 1.2
   lead:
-    fontFamily: "Atkinson Hyperlegible Next Variable, Atkinson Hyperlegible, system-ui, sans-serif"
-    fontSize: "22px"
-    fontWeight: 400
-    lineHeight: 1.6
-  body:
-    fontFamily: "Atkinson Hyperlegible Next Variable, Atkinson Hyperlegible, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans Variable, Tawi Hooked Letters, system-ui, sans-serif"
     fontSize: "20px"
     fontWeight: 400
-    lineHeight: 1.6
+    lineHeight: 1.5
   jina:
-    fontFamily: "Archivo Variable, Arial Narrow, sans-serif"
+    fontFamily: "IBM Plex Sans Variable, Tawi Hooked Letters, system-ui, sans-serif"
     fontSize: "18px"
     fontWeight: 600
     letterSpacing: "0.09em"
-    fontVariation: "'wdth' 125"
 rounded:
   md: "4px"
 spacing:
@@ -60,21 +46,18 @@ spacing:
   wrap-gutter-wide: "40px"
 components:
   button-fill:
+    backgroundColor: "{colors.madder}"
+    textColor: "{colors.cotton}"
+    rounded: "{rounded.md}"
+    padding: "8px 24px"
+    height: "48px"
+  button-fill-on-night:
     backgroundColor: "{colors.pale}"
     textColor: "{colors.night}"
-    rounded: "{rounded.md}"
-    padding: "8px 24px"
-    height: "56px"
-  button-outline:
-    backgroundColor: "transparent"
-    textColor: "{colors.pale}"
-    rounded: "{rounded.md}"
-    padding: "8px 24px"
-    height: "56px"
-  night-section:
+  hero:
     backgroundColor: "{colors.night}"
     textColor: "{colors.pale}"
-  clay-section:
+  clay-band:
     backgroundColor: "{colors.clay}"
     textColor: "{colors.soot}"
   answer-card:
@@ -94,78 +77,66 @@ components:
 
 # Design System: Tawi site (landing page and Help)
 
-This file layers on the root `DESIGN.md`. Everything there holds here (palette, the Equal Houses, One Diamond and Words Too rules, radii, focus ring, the 4px grid, the shadow vocabulary) unless this file says otherwise. Tokens live in `packages/tokens/tokens.css`, with the site's type overrides at the top of `site.css`; site-only styles in `site.css` (landing) and `help.css` (Help pages).
+This file adds the site's few rules to the root `DESIGN.md`. Everything there holds here: tokens and fonts (`packages/tokens/`), type, targets, palette, radii, rules and components. Site styles are in `apps/site/src/styles/site.css` (landing) and `help.css` (Help). Current pictures: `docs/design/screens/site/`.
 
 ## Overview
 
 **Creative North Star: "The Kept Cloth", at the front door.**
 
-The site shows the cloth unfolded once: it is where the pindo band, the night field and the one printed line (*jina*) are allowed to appear, because a visitor has not yet met the product. Its job is to earn trust from a keeper deciding whether to put their family into Tawi, and from an elder being shown the page on someone's phone. It proves the product with a real-looking answer ("Wanjiru is your second cousin.") and a real household (one father, three houses, every child in its place), both marked as invented, rather than with claims.
+The site is the app's calm front door, in the app's type and colours. It shows the cloth once: the hero's night field and a single pindo band over an example answer. Then it proves the product with a real-looking answer and a real household, both marked as invented, rather than with claims. A keeper deciding whether to trust Tawi, and an elder shown the page on someone's phone, should both recognise the app when they tap "Start your family".
 
-**Direction (agreed 2026-12-16, not yet built): quieter, like the app.** The site should read as the calm front door to the app, not a separate, louder voice. That means fewer fields of colour, the pindo band used once, and the app's type. The messaging is being rethought at the same time, so this file records what ships today and marks where it is expected to move.
-
-**Key Characteristics (as shipped):**
-- Alternating full-width bands: night green for the opening, the couple check and the close; cotton and clay between.
-- The hero pairs the headline with an answer card framed by the pindo band and a jina strip.
+**Key Characteristics:**
+- Night green for the hero only; the rest alternates Cotton and Clay bands with rules.
+- One pindo band per page, above the hero's answer card.
+- The app's type: Archivo at 640 for the hero and each band's heading, Plex for everything else.
 - Ruled lists and three-column ruled grids carry facts, steps and the FAQ; no cards.
-- Isometric illustrations, small (220px), one per section at most.
+- Small isometric illustrations (220px), one per band at most.
 
 ## Colors
 
-The root palette, used in larger fields than the app allows.
-
-### Primary
-- **Night Green** (#172f2c): whole sections (`.night`): the hero, the couple check and the closing call to action, in both themes. Text on it is Pale (#f6ece4), secondary text Night Muted (#c9d5d0), and rules Pale at 28%.
-- **Clay** (#eee2da): alternate sections (`.clay`) and the body of each house.
-- **Madder** (#6d1f2e): house headers and the answer sentence on the hero card.
+The root palette. Night Green (#172f2c) fills the hero (`.night`) in both themes, with Pale text, Night Muted secondary text and Pale rules at 28%. Clay (#eee2da) fills alternate bands, with a rule at top and bottom. Madder (#6d1f2e) marks house headers, the answer sentence and the fill button.
 
 ### Named Rules
 **The Fixed Answer Rule.** The hero answer card keeps light colours (Cotton ground, Soot text, Madder sentence) in both themes, because it stands in for a screen from the app.
 
+**The One Field Rule.** Night green is the hero's ground and nowhere else on a page.
+
 ## Typography
 
-**Display Font:** Archivo Variable at 112% width and weight 520, for every heading (h1, h2, h3, the answer sentence, the brand).
-**Body Font:** Atkinson Hyperlegible Next at 20px with 1.6 leading; the lead paragraph is 22px.
+The app's faces and scale. Two site-only roles:
+- **Hero** (Archivo 640, clamp 34 to 56px) and **Section** (Archivo 640, clamp 28 to 34px): the page's one opening headline and each band's heading. Smaller headings, grid titles and guide-list titles use the body face at 600.
+- **Jina** (Plex 600, 18px, 0.09em tracking, uppercase): the line under the answer card, and nowhere else.
 
-### Hierarchy
-- **Hero** (520, clamp 38 to 68px, 1.14): the one opening headline.
-- **Section** (520, clamp 30 to 46px): one per band.
-- **Say** (520, clamp 30 to 40px, 1.2): the answer sentence.
-- **Title** (600, 23px, 1.3): items within a three-column grid.
-- **Body** (400, 20px, 1.6, measure 34em) and **Lead** (22px).
-- **Meta** (18px, Soot Muted): captions and "Example with invented names."
-- **Jina** (600, 18px, 125% width, 0.09em tracking, uppercase): the printed line under the answer card only.
-
-**Known drift (recorded 2026-12-16).** The site's type predates the app's polish pass of 2026-12-06 and still uses the old elder-first profile: Atkinson at 20px, and Archivo stretched to 112% at weight 520 for every heading. The root `DESIGN.md` rejects stretched Archivo and puts headings below the title in the body face. Bringing the site to the app's type (Plex body at 18px, Archivo at 100% and 640 for the one headline per band) is part of the quieter direction and has not been done.
+The answer sentence (**Say**, Plex 600 up to 34px) and the lead paragraph (20px) sit one step above body text.
 
 ## Layout
 
-A single 1160px column (`.wrap`) with 20px side padding, 40px from 900px up. Sections stand 64px apart vertically; the hero has 48px to 96px. From 900px: the hero splits 7:5 (headline and answer card), split sections 5:6, and facts, steps and the three houses sit in three equal columns. Below 900px everything stacks. Targets are 56px throughout, matching Simple mode, not the app's 48px default. Smooth scrolling is on unless reduced motion is set.
+One 1160px column (`.wrap`), 20px side padding, 40px from 900px up. Bands stand 64px apart. From 900px the hero splits 7:5 (headline, answer card), split bands 5:6, and facts, steps and houses sit in three equal columns; below 900px everything stacks. Targets are 48px with 8px gaps, as in the app.
 
 ## Elevation & Depth
 
-Flat. The site uses no shadows; depth comes from the alternating section grounds and the night field.
+Flat: no shadows. Depth comes from the hero's field and the Clay bands.
 
 ## Shapes
 
-The root radii, with one addition: the **pindo band** (`.band`), a 30px madder strip printed with ochre diamonds and pale chevrons (`pindo.svg`), used along one edge only. It currently appears twice: above the hero answer card and above the closing section.
+The root radii. The **pindo band** (`.band`, `pindo.svg`) is a 30px madder strip printed with ochre diamonds and pale chevrons. It sits once per page, above the hero's answer card; Help pages have none.
 
 ## Components
 
 ### Buttons
-On night ground: **Fill** is Pale with Night Green text; **Outline** is a 1.5px Pale border on transparent. Both 56px tall, 4px corners, Label weight. The site has no Madder button.
+The fill button is Madder with Cotton text (rose with dark text in dark mode); inside the hero it turns Pale with Night Green text. The outline button is a 1.5px border in the current text colour. Both are 48px tall with 4px corners.
 
 ### Answer card (signature)
-The hero's proof: the pindo band on top, a Cotton panel with the question in Meta ("Who is Wanjiru to me?"), the answer in Say type and Madder, one plain sentence explaining the link, and the invented-names caption; then the Jina strip in Soot with the tagline "Know your people" in uppercase.
+The hero's proof: the pindo band, then a Cotton panel with the question in muted text, the answer in Say type and Madder, one plain sentence explaining the link and the invented-names caption, then the Jina strip in Soot.
 
 ### Household
-The father's name centred over a 1.5px Soot rule, then three equal houses: each a Madder header (house name, then "first wife", "second wife", "third wife") over a Clay body listing the children between 1px rules.
+The father's name centred over a 1.5px rule, then three equal houses: a Madder header (house name, "first wife", "second wife", "third wife") over a Clay list of children between 1px rules.
 
 ### Ruled grids and fact lists
-Three columns, each opened by a 1.5px rule in the text colour with a Title-type heading. Steps number themselves through a CSS counter ("1. ", "2. "). Fact lists and the FAQ use 1px rules between items.
+Three columns, each opened by a 1.5px rule with a body-face heading. Steps number themselves through a CSS counter. Fact lists and the FAQ use 1px rules between items.
 
 ### Help pages
-Built on the same tokens. A guide list of bordered links with Archivo titles, numbered steps whose number sits in a Madder square, one screenshot per step capped at 320px, a Leaf Soft "what you should see" note, and a Clay "limits" panel.
+A guide list of bordered links, numbered steps with the number in a Madder square, one screenshot per step capped at 320px, a Leaf Soft "what you should see" note, and a Clay "limits" panel. The footer sits on Cotton with a top rule.
 
 ## Do's and Don'ts
 
@@ -173,11 +144,10 @@ Built on the same tokens. A guide list of bordered links with Archivo titles, nu
 - **Do** mark every sample name, household and answer as invented.
 - **Do** show a real answer and a real household before making a claim.
 - **Do** keep the hero answer card in its light colours in both themes.
-- **Do** keep 56px targets on the site.
-- **Do** move toward the app's type and fewer fields of colour when a section is reworked.
+- **Do** use the app's tokens and components; add a site rule only for something the app has no use for.
 
 ### Don't:
-- **Don't** claim anything the root PRODUCT.md lists as not built (printing, photos, voice, read aloud, cross-family matching).
-- **Don't** use the pindo band more than once per page in new work.
+- **Don't** claim anything the root `PRODUCT.md` lists as not built.
+- **Don't** add a second pindo band or a second night-green band.
 - **Don't** bring back "Mtu ni watu"; the jina carries the tagline.
-- **Don't** use stock photos or drawn people; illustrations are objects, at most one per section.
+- **Don't** use stock photos or drawn people; illustrations are objects, at most one per band.

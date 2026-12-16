@@ -135,7 +135,7 @@ components:
 
 # Design System: Tawi
 
-This file is the shared base for every Tawi surface and the full record for the app (`apps/app`). The marketing site and Help pages layer their own rules on top in `apps/site/DESIGN.md`. Colour and type tokens come from `packages/tokens/tokens.css` ("Pindo"), which `apps/app` and `apps/site` both import; app-only tokens live in `apps/app/src/ui/base.css`. The code is the record where this file and a screen disagree.
+This file is the shared base for every Tawi surface and the full record for the app (`apps/app`). The marketing site and Help pages layer their own rules on top in `apps/site/DESIGN.md`. Colour and type tokens come from `packages/tokens/tokens.css` ("Pindo") and the shared font faces from `packages/tokens/fonts.css`, which `apps/app` and `apps/site` both import; app-only tokens live in `apps/app/src/ui/base.css`. Current pictures of every screen are in `docs/design/screens/` (`mise run screens` redraws them). The code is the record where this file and a screen disagree.
 
 ## Overview
 
@@ -156,7 +156,7 @@ Rejected looks, confirmed in `docs/design/`: saffron as a block colour; a frame 
 
 ## Colors
 
-A muted, cloth-dyed palette: soot ink on cotton, madder for action and the "you" accent, night green for the few deep fields, ochre kept to a single diamond.
+A muted, cloth-dyed palette: soot ink on cotton, madder for action and the "you" accent, night green for the few deep fields, ochre kept to a single diamond. Each role token holds its light and dark value in one `light-dark()` pair; browsers without `light-dark()` get the light palette.
 
 ### Primary
 - **Madder** (#6d1f2e): primary buttons, links that act, the selected tab underline, the "you" card on the tree, and every house header. Deepens to **Madder Deep** (#561823) on hover. In dark mode the accent role becomes a pale rose (#edb4ae) while house headers stay madder.
@@ -275,6 +275,9 @@ White, 8px corners, `--shadow-3`. On a phone they arrive as bottom sheets with s
 
 ### Toast with Undo
 A night-green bar with Pale text, a hairline edge and an underlined Undo action. It sits above the action bar, moves to the top on the tree, and hides while a menu or sheet is open so it never covers a choice.
+
+### Welcome example
+The welcome screen's relationship example sits on the night field with hairline Pale rules and no shadow. The shared relative is a Clay chip with a Madder left edge; the fork and the connecting lines are thin Pale rules.
 
 ### Tree chart (signature)
 A document, not a diagram of heavy boxes. Each person is a white card with a 1px Control Edge outline and 6px corners: the name in Label type, years in Chart date type. The current person gets a 2.5px Soot outline, "you" a 3px Madder outline, and the head of a household a faint madder tint (`color-mix` 9% accent into surface). People unrelated to the selected person turn muted in colour, not in opacity, so the words stay readable. Each house is a column under a ruled household line; all house labels look the same. Lines follow the relationship-line colours and styles, and the key explains them in words.
