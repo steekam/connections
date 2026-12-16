@@ -295,7 +295,7 @@ A document, not a diagram of heavy boxes. Each person is a white card with a 1px
 48px bordered chips (1.5px Control Edge, 4px corners) in a scrolling row, one per house. The pressed chip takes a Madder border on the faint madder tint.
 
 ### Illustrations
-Twelve small isometric drawings from `@tawi/illustrations`, recoloured to Pindo with thin lines and muted two-tone fills. Each is a real object that explains one idea. They appear only on empty screens and capped at 320px wide, never as decoration on working screens and never as people.
+Eleven small isometric drawings from `@tawi/illustrations`, recoloured to Pindo with thin lines and muted two-tone fills. Each is a real object that explains one idea. They appear only on empty screens and capped at 320px wide, never as decoration on working screens and never as people. The one exception is the Welcome thread (`apps/app/src/ui/welcome-thread.tsx`). Welcome is the first screen and is not empty, so it gets one ochre thread through three generations of plain cards: it says "family" without drawing anyone's relatives.
 
 ## Do's and Don'ts
 

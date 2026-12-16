@@ -501,3 +501,12 @@ This replaces points 5 and 6 of the CI speed decisions above.
    The 30-minute check is unchanged.
 2. **The unused-photo purge moved to the 30-minute cron.** It shared the digest's 07:00 trigger,
    which is removed. It does nothing until a photo has been unused for 30 days.
+
+## 2026-12-16: the owner's decisions after the cohesion pass
+
+1. **Simple mode keeps every feature (#67).** It keeps all four tabs and the tree. It still opens Family as a list and adds the search field, "How are we related?", "Share with a relative" and the recovery and answers notices to Home.
+2. **Welcome shows a thread, not the portrait tree (#61).** `WelcomeTree` is gone from `@tawi/illustrations`; Welcome draws `apps/app/src/ui/welcome-thread.tsx`.
+3. **Copy may say "Free" (owner, 2026-12-16).** It still never mentions plans, prices or upgrades.
+4. **The step-parent words stay (#59).** "Your step-mother" and "half-brother" are unchanged.
+5. **Reports start on at sign-up (#60).** The "Send reports" switch is on when the page opens; nothing changed in the app.
+6. **An undone add carries `undone: true` on its removal mark (#53).** It replaces the old 1970 date, and "Recently removed" skips it.

@@ -1,6 +1,6 @@
 # Illustrations
 
-Twelve isometric drawings, one per idea the app has to explain. Each is a real object whose form
+Eleven isometric drawings, one per idea the app has to explain. Each is a real object whose form
 explains the idea. They live in `packages/illustrations` (`@tawi/illustrations`).
 
 - Gallery: [`packages/illustrations/preview.html`](../../packages/illustrations/preview.html) (open it in a browser)
@@ -91,16 +91,19 @@ import { EmptyTree, SyncSorter, YouAreRelated } from '@tawi/illustrations'
 ## Size on the wire
 
 Each SVG file is 6 to 16 KB gzipped (the budget is 25 KB, and a test enforces it). Each component
-is 4 to 14 KB gzipped and only imported ones are bundled; all twelve together are about 92 KB.
+is 4 to 14 KB gzipped and only imported ones are bundled; all eleven together are about 92 KB.
 The shared stylesheet is about 4 KB gzipped. No raster images and no WebGL.
 
 ## The pieces
 
-### 1. `WelcomeTree` (`welcome`)
-- **Object:** a wooden family tree on a two-tier stand, with a framed portrait on each branch.
-- **Why:** the family is something you build and keep, not a diagram. The saffron frame is you.
-- **Screens:** 1 Welcome; marketing "how it works". Also the best candidate for the marketing hero.
-- **Motion:** portraits settle onto the branches, one generation at a time.
+### Welcome thread (not in the package)
+- **Drawing:** one ochre thread strung through three generations of small cards, like beadwork. The
+  madder diamond is you. It is not an isometric object and has no animation.
+- **Code:** `apps/app/src/ui/welcome-thread.tsx`, shown by `IllustrationSlot name="welcome"`. It
+  is drawn for the night field, so its colours are the same in both themes.
+- **Why:** the family is a line that runs through people, and the first screen should not show
+  portraits of people who are not yours (DESIGN.md, Illustrations).
+- **Screens:** 1 Welcome.
 
 ### 2. `PrivateBasket` (`private`)
 - **Object:** a kiondo basket with its lid padlocked.
@@ -183,7 +186,6 @@ edit the generated files.
 ## Still open
 
 - The cultural review in `identity.md` should include these: the kiondo, stool, gate and kanga tie.
-- A WebGL version of the welcome tree for the marketing hero was optional and has not been made.
 - Weakest pieces: the invite gate (the busiest at small sizes), the error branch (the crack itself
   does not show, only the tie and prop) and the search magnifier (its empty frames become dots
   when small).
