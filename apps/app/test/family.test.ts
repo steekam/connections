@@ -1,4 +1,11 @@
-import { addPerson, createPerson, emptyTree, personName, type TreeState } from '@tawi/domain'
+import {
+  addPerson,
+  createPerson,
+  emptyTree,
+  personName,
+  removeRecord,
+  type TreeState,
+} from '@tawi/domain'
 import { FIXTURE_ACCOUNT, FIXTURE_INSTANT, polygamousFamily } from '@tawi/domain/fixtures'
 import {
   createTreeDocs,
@@ -16,6 +23,7 @@ import { draftOf, editsOf, newPerson } from '../src/data/person-draft'
 import { createTreeRepo, type DocUpdate } from '../src/data/tree-repo'
 import { createTreeSession } from '../src/data/tree-session'
 import type { Vault } from '../src/data/vault'
+import { recentlyRemoved } from '../src/data/recently-removed'
 
 const plain = async (_store: string, _id: string, bytes: Uint8Array) => bytes
 const plaintextVault: Vault = { seal: plain, open: plain }
@@ -45,6 +53,21 @@ test('undo takes back its own change and keeps the later ones', () => {
   expect(names(tree.state)).toEqual(['Anyango'])
   // Marked removed rather than deleted, so a link made elsewhere does not dangle.
   expect(Object.keys(tree.state.persons)).toHaveLength(2)
+})
+
+test('an undone add is not listed in Recently removed, a removal is', () => {
+  const tree = session()
+  const kept = named('Akoth')
+  tree.commit((s) => addPerson(s, kept))
+  const added = tree.commit((s) => addPerson(s, named('Anyango')))
+  if (Result.isSuccess(added)) added.success.undo()
+  expect(recentlyRemoved(tree.state, new Date(FIXTURE_INSTANT))).toEqual([])
+  tree.commit((s) =>
+    removeRecord(s, 'person', kept.id, { by: FIXTURE_ACCOUNT, at: FIXTURE_INSTANT }),
+  )
+  expect(recentlyRemoved(tree.state, new Date(FIXTURE_INSTANT)).map((g) => g.title)).toEqual([
+    'Akoth',
+  ])
 })
 
 test('a refused change writes nothing', () => {
