@@ -1,3 +1,5 @@
+> This describes an earlier build of the app. Open items are tracked in issue #48. Its screenshots were removed from the repo; git history keeps them.
+
 # UX audit, December 2026
 
 A hands-on walk through the built app at `main` (02c71de), on 9 December 2026. I used the app, not
