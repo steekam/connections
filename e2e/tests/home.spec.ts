@@ -127,8 +127,9 @@ test('an unknown address says so and offers the way home', async ({ page }) => {
 
 // The test fixtures fail on any Content Security Policy message, so this covers the real policy.
 test('the pictures draw under the Content Security Policy', async ({ page }) => {
+  await openApp(page, '/welcome')
+  await expect(page.locator('.illustration svg.welcome-thread')).toBeVisible()
   for (const [path, name] of [
-    ['/welcome', 'welcome'],
     ['/search', 'no-results'],
     ['/nowhere', 'error'],
   ]) {
