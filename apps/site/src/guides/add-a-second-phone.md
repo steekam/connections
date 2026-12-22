@@ -1,6 +1,6 @@
 ---
 title: Add a second phone
-summary: Use your family on a new phone, by pointing the old phone's camera at the new phone.
+summary: Use your family tree on a new phone, by pointing the old phone's camera at the new phone.
 order: 8
 ---
 

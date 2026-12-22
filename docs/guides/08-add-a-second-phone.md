@@ -1,6 +1,6 @@
 # 8. Add a second phone
 
-Use your family on a new phone, by pointing the old phone's camera at the new phone.
+Use your family tree on a new phone, by pointing the old phone's camera at the new phone.
 
 If you get a new phone, or want your family on two phones, the old phone can pass it on. You need both phones, and the old phone must be unlocked. A phone camera is needed to scan.
 
@@ -12,7 +12,7 @@ On the new phone, open Tawi and tap **I already have an account**, then **I cann
 
 **Expected result:** A page called **Use your other phone** shows a square code. It says it is waiting for your old phone.
 
-![The Use your other phone page with its square code hidden, and the words Waiting for your old phone.](../../apps/site/public/help/22-new-phone.png)
+![The Use your other phone page with its square code hidden, and the words Waiting for your old phone.](../../apps/site/src/assets/help/22-new-phone.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
@@ -23,7 +23,7 @@ On the old phone, open Tawi and unlock it. Tap **Me**, then **Add a new phone**.
 
 **Expected result:** A page called **Add a new phone**, with an **Open the camera** button.
 
-![The Add a new phone page on the old phone, with the Open the camera button.](../../apps/site/public/help/24-add-phone-old.png)
+![The Add a new phone page on the old phone, with the Open the camera button.](../../apps/site/src/assets/help/24-add-phone-old.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:

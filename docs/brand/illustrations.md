@@ -1,6 +1,6 @@
 # Illustrations
 
-Eleven isometric drawings, one per idea the app has to explain. Each is a real object whose form
+Four isometric drawings for the app's empty and error screens. Each is a real object whose form
 explains the idea. They live in `packages/illustrations` (`@tawi/illustrations`).
 
 - Gallery: [`packages/illustrations/preview.html`](../../packages/illustrations/preview.html) (open it in a browser)
@@ -47,10 +47,10 @@ values if they are missing. It follows `data-theme` on `<html>`, then the operat
 | `paper`, `mist` | `--color-surface`, `--color-surface-sunk` | bases, plates, frames |
 | `saffron` | `--color-frame` | the one part to look at |
 | `leaf` | `--color-success` | plants, "approved" |
-| `red` | `--color-danger` | the recovery page and the kanga tie |
+| `red` | `--color-danger` | the kanga tie |
 | `deep` | indigo shades set in the package | structure |
-| `sand` | wood and sisal shades set in the package (no token) | branches, basket, stool |
-| `print` | white shades, kept light in dark mode | printed pages, envelopes, tags |
+| `sand` | wood and sisal shades set in the package (no token) | branches, stool |
+| `print` | white shades, kept light in dark mode | picture frames |
 
 Outlines carry the shapes: about 15:1 against the light background and 9:1 against the dark one.
 Saffron on the light background has low contrast on its own, so every saffron part is outlined.
@@ -58,11 +58,10 @@ Saffron on the light background has low contrast on its own, so every saffron pa
 ## Using them
 
 ```tsx
-import { EmptyTree, SyncSorter, YouAreRelated } from '@tawi/illustrations'
+import { EmptyTree, NoResults } from '@tawi/illustrations'
 
 <EmptyTree size={280} />
-<SyncSorter state="offline" size={200} />
-<YouAreRelated theme="light" title="You are related" />
+<NoResults theme="light" title="Nobody found" />
 ```
 
 | Prop | Default | Meaning |
@@ -73,24 +72,22 @@ import { EmptyTree, SyncSorter, YouAreRelated } from '@tawi/illustrations'
 | `title` | none | without it the picture is `aria-hidden`; with it, `role="img"` |
 | `framed` | `false` | adds the saffron kanga border |
 | `class` | none | extra class |
-| `state` | first listed | `SyncSorter`: `syncing`, `offline`. `SamePerson`: `approved`, `proposed` |
 
 - **Say it in words too.** The pictures are decoration. The screen's own text must carry the
-  meaning, for example "Any 3 of these 5 people can help you get back in".
-- **Size:** 240 to 320 px on onboarding and empty states. Below about 160 px, small parts (keys,
-  the basket weave, the empty frames) stop reading.
+  meaning.
+- **Size:** 240 to 320 px on onboarding and empty states. Below about 160 px, small parts (the
+  empty frames) stop reading.
 - **Loops:** use `motion="loop"` only while something is really happening, and remove it when it
   ends. A loop that stays on screen needs a way to stop it (WCAG 2.2.2).
 - **Interaction:** none. No picture is a button; put the action in a button below it. To replay an
   entrance, remount the component.
-- **Saffron screens:** on the "You are related!" reveal, pass `theme="light"`.
 - **Plain SVG:** `@tawi/illustrations/svg/<name>.svg` carries its own styles, for the marketing
   site or documents.
 
 ## Size on the wire
 
 Each SVG file is 6 to 16 KB gzipped (the budget is 25 KB, and a test enforces it). Each component
-is 4 to 14 KB gzipped and only imported ones are bundled; all eleven together are about 92 KB.
+is 4 to 14 KB gzipped and only imported ones are bundled; all four together are far under 92 KB.
 The shared stylesheet is about 4 KB gzipped. No raster images and no WebGL.
 
 ## The pieces
@@ -104,72 +101,25 @@ The shared stylesheet is about 4 KB gzipped. No raster images and no WebGL.
   portraits of people who are not yours (DESIGN.md, Illustrations).
 - **Screens:** 1 Welcome.
 
-### 2. `PrivateBasket` (`private`)
-- **Object:** a kiondo basket with its lid padlocked.
-- **Why:** the lock and the key carry the same saffron diamond. Only the matching key opens the
-  basket, as only people you share with can open your tree.
-- **Screens:** onboarding "Your tree is locked"; Manage access (15); marketing privacy section.
-- **Motion:** the key glides up to the lock and stops.
-
-### 3. `RecoveryKit` (`recovery`)
-- **Object:** a small safe holding the printed recovery page in its envelope, beside a rack of five
-  keys, three of them saffron.
-- **Why:** the page is the thing to keep safe; any three of five trusted relatives can let you in.
-- **Screens:** 3 Recovery kit; 21 Account recovery.
-- **Motion:** the page rises out of the envelope, then the keys drop onto their hooks.
-
-### 4. `InviteGate` (`invite`)
-- **Object:** a homestead gate swung open onto its path, with a tagged key in front.
-- **Why:** inviting a relative is opening your own gate and giving them the key.
-- **Screens:** 13 Share and invite; 14 Accept invite.
-- **Motion:** the gate swings open and the key arrives.
-
-### 5. `EmptyTree` (`empty-tree`)
+### `EmptyTree` (`empty-tree`)
 - **Object:** a seedling in a clay pot on a three-legged family stool.
 - **Why:** the tree has not grown yet, but it already has a seat of honour: add the first person.
 - **Screens:** 4 Home with no tree; 5 Tree view empty state.
 - **Motion:** the stem rises and the leaves open.
 
-### 6. `NoSharedTrees` (`no-shared`)
+### `NoSharedTrees` (`no-shared`)
 - **Object:** a transistor radio with its aerial up.
 - **Why:** it is listening. When a relative shares a tree, it will come through.
 - **Screens:** Connections tab "Shared with me"; Groups (16) empty state.
 - **Motion:** the tuning needle sweeps once and the signal rings appear.
 
-### 7. `NoResults` (`no-results`)
+### `NoResults` (`no-results`)
 - **Object:** a magnifying glass over branches whose picture frames are empty.
 - **Why:** you looked, and nobody by that name is hanging there yet.
 - **Screens:** 12 Search with no results; 17 "No connection found".
 - **Motion:** the glass travels across the branches and rests.
 
-### 8. `YouAreRelated` (`related`)
-- **Object:** the Fork mark built as a standing plaque, with a relative at the end of each branch.
-- **Why:** two lines of descent meet at one saffron diamond, the ancestor they share.
-- **Screens:** 17 finder result and the reveal.
-- **Motion:** a bead runs down each branch and the diamond answers.
-
-### 9. `SamePerson` (`same-person`)
-- **Object:** two portraits cut as puzzle pieces, one saffron and one leaf green, with a seal.
-- **Why:** two families' records of one person fit together, and a person has to approve it.
-- **Screens:** 18 Same-person review (`proposed`: apart, no seal); 18a Approve a link
-  (`approved`: joined and sealed).
-- **Motion:** the pieces slide together, then the seal lands.
-
-### 10. `SyncSorter` (`sync`)
-- **Object:** a post office pigeon-hole sorter with a courier cart on rails.
-- **Why:** the cart carries your changes to their places. Offline, a pause board comes up and the
-  cart waits with its letter, so nothing is lost.
-- **Screens:** header cloud explainer ("Saved on this phone" / "Saved everywhere"); offline notice.
-- **Motion:** the cart runs to its stop. Loop it while a sync runs; still when `offline`.
-
-### 11. `PrintBook` (`print-book`)
-- **Object:** a hand screw press and a finished book with a saffron kanga border and a central
-  diamond motif.
-- **Why:** you make the book yourself, on your own device.
-- **Screens:** 19 Print templates and preview; marketing "Keep it on paper".
-- **Motion:** the platen presses once and the book slides out.
-
-### 12. `SomethingWentWrong` (`error`)
+### `SomethingWentWrong` (`error`)
 - **Object:** a branch bound with a strip of kanga, its forked prop going back underneath.
 - **Why:** something slipped, it is being put right, and the tree is fine.
 - **Screens:** save, sync and print errors; broken invite link.
@@ -184,7 +134,6 @@ edit the generated files.
 
 ## Still open
 
-- The cultural review in `identity.md` should include these: the kiondo, stool, gate and kanga tie.
-- Weakest pieces: the invite gate (the busiest at small sizes), the error branch (the crack itself
-  does not show, only the tie and prop) and the search magnifier (its empty frames become dots
-  when small).
+- The cultural review in `identity.md` should include these: the stool and the kanga tie.
+- Weakest pieces: the error branch (the crack itself does not show, only the tie and prop) and the
+  search magnifier (its empty frames become dots when small).

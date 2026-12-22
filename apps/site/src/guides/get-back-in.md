@@ -1,6 +1,6 @@
 ---
 title: Get back in with your recovery page
-summary: Lost or changed your phone and cannot open Tawi? The recovery page opens your family again.
+summary: Lost or changed your phone and cannot open Tawi? The recovery page opens your family tree again.
 order: 10
 ---
 
@@ -24,4 +24,4 @@ If you lose your phone, sign in on a new one and your family comes back. If you 
 - On a locked phone, **Delete this phone’s copy and sign in again** is offered only when our servers have everything the phone holds, and Tawi asks you to confirm.
 - If you have several families, this phone opens one of them. The others stay safe on our servers.
 - We have not yet completed a recovery on a real phone. This guide describes the screens we have seen. Tell us if something is different.
-- If you lose your passkey, your password and this page, nobody can open your family. Not even us. That is the price of keeping it private.
+- If you lose your passkey, your password and this page, and no other phone of yours is signed in, nobody can open your family. Not even us. That is the price of keeping it private.

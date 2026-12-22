@@ -28,7 +28,7 @@
   font-family: var(--font-display);
   font-stretch: var(--stretch-display);
   font-weight: var(--weight-display);
-  font-size: 26px;
+  font-size: 1.625rem;
   letter-spacing: var(--tracking-display);
   line-height: 1;
 }

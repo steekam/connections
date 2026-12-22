@@ -1,6 +1,6 @@
 # 1. Put Tawi on your home screen
 
-Open Tawi from an icon on your phone, like any other app. No app store is needed.
+Open your family tree from an icon on your phone, like any other app. No app store is needed.
 
 Tawi opens in your phone's browser. Adding it to your home screen gives it an icon, so you can open it in one tap. The steps differ a little between an iPhone and an Android phone. These steps use words only, because every phone looks different.
 

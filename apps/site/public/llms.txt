@@ -1,0 +1,34 @@
+# Tawi
+
+> Tawi is a private family tree that shows how any two people in your family are related. It is a free web app for phones and laptops. Tawi is Swahili for "branch".
+
+- You sign in with a passkey or a password, and keep a printable recovery page.
+- A family can hold several wives and their children, adopted and step relations, approximate dates and several forms of a name.
+- "How are we related?" lists every path between two people, including in-law and double relations. A couple check answers the same question before a marriage. It is a family record result, not a DNA test or medical advice.
+- Relatives you invite can share the family, with the owner's approval. A relative can also answer questions from a link without an account, and send a photo.
+- The family is kept on the server, encrypted so that the Tawi team cannot read it. If you lose your passkey, your password and your recovery page, and have no other phone signed in, nobody can open it.
+- Not built: printing a family book, groups, and reading text aloud.
+
+## Links
+
+- [About Tawi](https://tawi.steekam.me/): what Tawi does
+- [Open Tawi](https://app.tawi.steekam.me/): the app
+- [Help](https://tawi.steekam.me/help/): all guides
+
+## Guides
+
+- [Put Tawi on your home screen](https://tawi.steekam.me/help/install-on-home-screen/): Open your family tree from an icon on your phone, like any other app. No app store is needed.
+- [Create your account and save the recovery page](https://tawi.steekam.me/help/create-account/): Lock your family tree with a password, then keep the recovery page that is the way back in.
+- [Add your family, with every wife and child](https://tawi.steekam.me/help/add-your-family/): Build your family tree: start with yourself, then add parents, wives, husbands, children and anyone else, as your family tells it.
+- [Add a photo of someone](https://tawi.steekam.me/help/add-a-photo/): Put a face to a name in your family tree. Take a photo or choose one from your phone.
+- [Find a relative](https://tawi.steekam.me/help/find-a-relative/): Type part of a name and open that person in your family tree.
+- [How are we related, and the couple check](https://tawi.steekam.me/help/how-are-we-related/): Choose two people in your family tree and Tawi names the relationship. The couple check is for two people thinking of marrying.
+- [Invite a relative and let them in](https://tawi.steekam.me/help/invite-a-relative/): Share your family tree with a relative. The first person you invite must be a second keeper.
+- [Add a second phone](https://tawi.steekam.me/help/add-a-second-phone/): Use your family tree on a new phone, by pointing the old phone's camera at the new phone.
+- [Save and restore a backup](https://tawi.steekam.me/help/save-and-restore-a-backup/): Keep a locked copy of your family tree in your own storage, and bring it back if you need to.
+- [Get back in with your recovery page](https://tawi.steekam.me/help/get-back-in/): Lost or changed your phone and cannot open Tawi? The recovery page opens your family tree again.
+- [Send us feedback](https://tawi.steekam.me/help/send-feedback/): Tell us what is wrong, ask a question or share an idea, from inside your family tree in Tawi.
+- [Link the same person across families](https://tawi.steekam.me/help/link-the-same-person-across-families/): When a person is in two family trees you can read, say so. Both families must agree before the link counts for everyone.
+- [Ways back in](https://tawi.steekam.me/help/ways-back-in/): See how you can get back into your family tree if you lose your phone, and what to do next.
+- [Ask a relative about their side of the family](https://tawi.steekam.me/help/ask-a-relative/): Send a relative a link about your family tree. They answer in any browser, with no account, can send photos, and you choose what to add.
+- [Answer a relative's link](https://tawi.steekam.me/help/answer-a-link/): A relative sent you a link about your family tree? Answer in your browser. You need no account.

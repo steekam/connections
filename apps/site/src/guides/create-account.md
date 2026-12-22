@@ -1,6 +1,6 @@
 ---
 title: Create your account and save the recovery page
-summary: Lock your family record with a password, then keep the recovery page that is the way back in.
+summary: Lock your family tree with a password, then keep the recovery page that is the way back in.
 order: 2
 ---
 

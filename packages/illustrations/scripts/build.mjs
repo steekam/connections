@@ -12,19 +12,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const MARGIN = 6
 
 // The order of the brief's set.
-const FILES = [
-  'private',
-  'recovery',
-  'invite',
-  'emptyTree',
-  'noShared',
-  'noResults',
-  'related',
-  'samePerson',
-  'sync',
-  'printBook',
-  'error',
-]
+const FILES = ['emptyTree', 'noShared', 'noResults', 'error']
 
 function boundsOf(body) {
   const box = [Infinity, Infinity, -Infinity, -Infinity]
@@ -97,7 +85,7 @@ async function render(file) {
 }
 
 const standalone = (figure, state) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VIEW.width} ${VIEW.height}" width="${VIEW.width}" height="${VIEW.height}" class="tw-il" data-name="${figure.id}" data-motion="${figure.id === 'sync' && !state ? 'loop' : 'once'}"${state ? ` data-state="${state}"` : ''}>` +
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VIEW.width} ${VIEW.height}" width="${VIEW.width}" height="${VIEW.height}" class="tw-il" data-name="${figure.id}" data-motion="once"${state ? ` data-state="${state}"` : ''}>` +
   `<style>${[BASE_CSS, figure.css, STILL_CSS].join('\n')}</style>${figure.body}</svg>\n`
 
 const HEADER =

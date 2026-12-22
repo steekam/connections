@@ -1,0 +1,62 @@
+---
+/** A picture of the app from src/assets/shots, light or dark as the visitor's device asks. */
+import type { ImageMetadata } from 'astro'
+import { getImage } from 'astro:assets'
+
+interface Props {
+  name: string
+  alt: string
+  /** A narrower crop for phones, where the whole picture would be too small to read. */
+  phone?: string
+  /** On the first screen: load it at once. */
+  first?: boolean
+}
+
+const { name, alt, phone, first } = Astro.props
+
+const files = import.meta.glob<{ default: ImageMetadata }>('../assets/shots/*.png', {
+  eager: true,
+})
+const picture = (file: string) => {
+  const src = files[`../assets/shots/${file}.png`]?.default
+  if (!src) throw new Error(`No picture called ${file}`)
+  return getImage({ src, format: 'webp' })
+}
+
+const small = '(max-width: 699px)'
+const dark = '(prefers-color-scheme: dark)'
+const light = await picture(`${name}-light`)
+const sources = [
+  ...(phone
+    ? [
+        { media: `${small} and ${dark}`, image: await picture(`${phone}-dark`) },
+        { media: small, image: await picture(`${phone}-light`) },
+      ]
+    : []),
+  { media: dark, image: await picture(`${name}-dark`) },
+]
+---
+
+<picture>
+  {
+    sources.map(({ media, image }) => (
+      <source
+        media={media}
+        type="image/webp"
+        srcset={image.src}
+        width={image.attributes.width}
+        height={image.attributes.height}
+      />
+    ))
+  }
+  <img
+    class="shot"
+    src={light.src}
+    alt={alt}
+    width={light.attributes.width}
+    height={light.attributes.height}
+    loading={first ? 'eager' : 'lazy'}
+    fetchpriority={first ? 'high' : undefined}
+    decoding="async"
+  />
+</picture>

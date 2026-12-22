@@ -1,6 +1,6 @@
 ---
 title: Add your family, with every wife and child
-summary: Start with yourself, then add parents, wives, husbands, children and anyone else, in the order your family tells it.
+summary: Build your family tree: start with yourself, then add parents, wives, husbands, children and anyone else, as your family tells it.
 order: 3
 ---
 

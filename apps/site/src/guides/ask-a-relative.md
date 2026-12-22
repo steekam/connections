@@ -1,6 +1,6 @@
 ---
 title: Ask a relative about their side of the family
-summary: Send a link to a relative. They answer in any browser, with no account, can send photos, and you choose what to add.
+summary: Send a relative a link about your family tree. They answer in any browser, with no account, can send photos, and you choose what to add.
 order: 14
 ---
 

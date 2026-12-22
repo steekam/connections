@@ -1,26 +1,21 @@
 ---
+import Head from '../components/Head.astro'
 import '../styles/site.css'
 import '../styles/help.css'
 
 interface Props {
   title: string
   description: string
+  missing?: boolean
 }
 
-const { title, description } = Astro.props
+const { title, description, missing } = Astro.props
 const appUrl = 'https://app.tawi.steekam.me'
 ---
 
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content={description} />
-    <meta name="theme-color" content="#172f2c" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>{title}</title>
-  </head>
+  <Head title={title} description={description} missing={missing} />
   <body>
     <div class="night">
       <header class="wrap bar">
@@ -32,7 +27,7 @@ const appUrl = 'https://app.tawi.steekam.me'
           <span>tawi</span>
         </a>
         <nav class="links" aria-label="Main">
-          <a href="/help/" aria-current="page">Help</a>
+          <a href="/help/" aria-current={missing ? undefined : 'page'}>Help</a>
           <a href={appUrl}>Open Tawi</a>
         </nav>
       </header>

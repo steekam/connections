@@ -1,6 +1,6 @@
 # 12. Link the same person across families
 
-When a person is in two families you can read, say so. Both families must agree before the link counts for everyone.
+When a person is in two family trees you can read, say so. Both families must agree before the link counts for everyone.
 
 Two families you belong to may both have the same person, for example a woman recorded in her birth family and in her husband's. Tawi suggests these matches on your phone only. **Nothing is linked until you say so, and a link counts for everyone only when an owner or editor of each family agrees.**
 
