@@ -123,7 +123,7 @@ A ruled panel, "Did a relative send you a link?", reached from the first screen,
 1px rules between items. Each question is a native `<details>` with a drawn chevron, in two columns from 700px. They come from `src/lib/questions.ts`, which also feeds the FAQ data.
 
 ### Help pages
-A guide list of bordered links, numbered steps with the number in a Madder square, one screenshot per step capped at 320px, a Leaf Soft "what you should see" note with a full Leaf rule, and a Clay "limits" panel. The footer sits on Cotton with a top rule.
+A guide list of bordered links, numbered steps with the number in a Madder circle, one screenshot per step capped at 320px, a Leaf Soft "what you should see" note with a full Leaf rule, and a Clay "limits" panel. The footer sits on Cotton with a top rule.
 
 ## Do's and Don'ts
 
