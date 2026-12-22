@@ -1,7 +1,7 @@
 /**
  * Cloudflare Workers Analytics Engine, one data point per record.
  *
- * Fixed columns (docs/architecture/telemetry-audit.md, "Schema"; extended, never reordered):
+ * Fixed columns (extended, never reordered; see docs/architecture/telemetry.md):
  *
  * | column  | holds                                                                  |
  * |---------|------------------------------------------------------------------------|

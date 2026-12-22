@@ -10,6 +10,7 @@ import {
   saveRecoveryPage,
 } from '../../account/account'
 import { Screen } from '../../shell/screen'
+import { IllustrationSlot } from '../../ui/illustration'
 import { deviceRecord, family, status } from '../../state/family'
 import { TRUSTED_RECOVERY } from '../../config'
 import { pendingHelperLink } from '../../account/helper-pending'
@@ -105,6 +106,7 @@ const RecoveryPage = () => {
         </Show>
       }
     >
+      <IllustrationSlot name="locked" />
       <p>
         If you lose your phone, sign in on a new one and your family comes back. If you also lose
         your passkey, your password and this page, nobody can open it. Not even us.

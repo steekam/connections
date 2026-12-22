@@ -1,5 +1,6 @@
 ---
 import Head from '../components/Head.astro'
+import Kept from '../components/Kept.astro'
 import Shot from '../components/Shot.astro'
 import { questions } from '../lib/questions'
 import '../styles/site.css'
@@ -166,7 +167,13 @@ const faq = {
         <div class="wrap pair flip">
           <div>
             <h2 id="privacy-title">Only the people you choose can open your family</h2>
-            <p>The Tawi team cannot open it.</p>
+            <figure class="locked">
+              <Kept />
+              <figcaption>
+                We keep a locked copy, so a new phone can get your family back. The Tawi team cannot
+                open it.
+              </figcaption>
+            </figure>
             <ul class="facts">
               <li>
                 The first person you invite looks after the family with you. They can change

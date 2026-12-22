@@ -1,19 +1,12 @@
 # Crypto reviews, rounds 1 to 3
 
-`@tawi/crypto` and the protocols around it were reviewed three times on 2026-11-29. Each round
-reviewed the previous round's fixes, and each was independent: the reviewer changed no code, then
-the implementer fixed the findings with tests. The design is `crypto-design.md`, the byte formats
-are `packages/crypto/FORMATS.md`, and the code is `packages/crypto`.
+`@tawi/crypto` and its protocols were reviewed three times on 2026-11-29. Each round also reviewed the fixes of the round before. Code comments cite the finding IDs below (`H1`, `M3`, `F7` …); the full reviews are in git history before 2026-12-01 (`crypto-review-1.md`, `-2.md`, `-3.md`).
 
-This file keeps the verdicts, the finding list that code comments cite (`H1`, `M3`, `F7` …), and
-what is still open. The full reviews — with evidence, reproductions and per-item fix tables — are
-in git history; they were folded together on 2026-12-01 (the commit that removed
-`crypto-review-1.md`, `-2.md` and `-3.md`).
+**Built since round 3, so not covered by it:** trusted-relative recovery at 2 of 3 (checklist in `trusted-recovery.md`), form links, the account vault, and approval of a join by an owner who did not make the invite. Still owed: a short check of the round-3 fixes (H1, M1, M2, M3), which no review has covered.
 
-## Round 1 — `main` at `4e503fb`
+## Round 1
 
-**Verdict: the primitives and byte formats are sound; the protocols around them are not ready for
-WP-08, WP-09 or WP-11.** 6 high, 10 medium, 8 low, 3 notes.
+Verdict: the primitives and byte formats are sound; the protocols around them were not ready.
 
 | ID | Finding |
 | --- | --- |
@@ -42,14 +35,12 @@ WP-08, WP-09 or WP-11.** 6 high, 10 medium, 8 low, 3 notes.
 | L7 | Tamper tests prove less than they seem |
 | L8 | Backups |
 | N1 | Adopt `shamir-secret-sharing` 0.0.4 rather than hand-rolled Shamir |
-| N2 | Argon2id parameters need a low-end phone benchmark |
+| N2 | Argon2id parameters need a low-end phone benchmark (still open) |
 | N3 | What is sound, and what is not built |
 
-## Round 2 — fixes for round 1, commits `204f153` to `82a1755`
+## Round 2
 
-**Verdict: a large improvement, but WP-06 should not build on the fixes yet.** Three findings
-needed design changes and two of them changed byte formats, which was still cheap because nothing
-had shipped.
+Verdict: a large improvement, but three findings needed design changes.
 
 | ID | Finding |
 | --- | --- |
@@ -69,12 +60,9 @@ had shipped.
 | F14 | The new phone accepts a master key from anyone who saw its code |
 | F15 | Rotation recipients are the caller's job |
 
-## Round 3 — fixes for round 2, commits `9a44a5f` to `d43ee31`
+## Round 3
 
-**Verdict: the round-2 fixes are real, and WP-06, WP-08 and WP-09 can build on the byte formats.**
-One high and six medium findings remained, none of which needed a format change. Round 3 also
-confirmed, by reverting each guard, that the round-2 fixes made tests fail; it disputed the claim
-that every one of the 91 new guards was covered (five reverts survived, finding L2).
+Verdict: the round-2 fixes are real and the byte formats can be built on.
 
 | ID | Finding | Status |
 | --- | --- | --- |
@@ -82,32 +70,14 @@ that every one of the 91 new guards was covered (five reverts survived, finding 
 | M1 | Any member can silence another by certifying that member's device | Fixed in client and server rules |
 | M2 | One wrong identity entry locks a member out of a tree for good | Fixed; earlier keys are reported, not fatal |
 | M3 | The server accepts a log entry that makes the whole log unreadable | Fixed; one state machine for readers and the server |
-| M4 | The owner's snapshot behind a pruned range can be thrown away | Moot in the pilot, which prunes nothing |
+| M4 | The owner's snapshot behind a pruned range can be thrown away | **Fix before pruning is switched on** |
 | M5 | A stolen session can destroy an account | Fixed; master-key change needs proof |
-| M6 | Replacing identity keys breaks helper recovery and often cannot be recorded | Deferred; trusted-relative recovery is not routed |
-| L1 | A returning phone meets a gap after pruning | Moot in the pilot |
+| M6 | Replacing identity keys breaks helper recovery and often cannot be recorded | **Open**: the app has no key-replacement flow |
+| L1 | A returning phone meets a gap after pruning | **Fix before pruning is switched on** |
 | L2 | Five guards have no test that fails | Tests added |
-| L3 | Old and new devices can disagree about client ids | Spec'd for WP-06 |
-| L4 | A member being removed can delay the removal | Rule and test in WP-09 |
+| L3 | Old and new devices can disagree about client ids | Specified for the sync engine |
+| L4 | A member being removed can delay the removal | Fixed: the server holds their pushes first |
 | L5 | Invite attestations are loosely tied | Deferred; editor invites stay off |
 | L6 | The threat model promises more than the code gives | Corrected in `threat-model.md` |
 
-## What the reviews changed about scope
-
-Round 3 asked whether the MVP should be simpler, and said yes: the primitives are sound, and the
-risk is the number of states — epochs, cutoffs, chains, snapshots, identity history, share
-generations and two invite paths — all of which WP-06, WP-08, WP-09, WP-11 and WP-14 must get
-right. Three rounds found new faults mostly where those features meet.
-
-Kept for the pilot: two owners per tree, editors, passkey, printed kit, add-a-phone by QR, backup
-file. Deferred until after the pilot: trusted-relative recovery, editor invites, update pruning,
-view links, in-place identity change. The pilot scope those decisions produce is stated at the top
-of `threat-model.md`.
-
-**Pilot gating.** Trusted-relative recovery routes answer 404 (`SocialRecoveryApi` is not part of
-`Api`). A view link is refused as a bad request. Editor invites are owners-only (`mayCreateInvite`)
-and the invite endpoints are stubs. `identity changed` is refused by readers and by
-`checkLogAppend`. Replacing an account's keys stays possible, because removing and inviting
-someone again is only useful with new keys.
-
-A fourth full review was not needed; a short check of the H1, M1, M2 and M3 changes was.
+Three rounds found new faults mostly where features meet: epochs, cutoffs, chains, snapshots, identity history, share generations. Editor invites, update pruning, view links and in-place identity change therefore stay off: the API and the readers refuse them (`mayCreateInvite`, `checkLogAppend`).

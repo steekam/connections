@@ -7,6 +7,7 @@
   "description": "Isometric illustrations as SVG files and SolidJS components",
   "exports": {
     ".": "./src/index.ts",
+    "./kept": "./src/kept.ts",
     "./svg/*": "./src/svg/*"
   },
   "sideEffects": [

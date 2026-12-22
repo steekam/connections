@@ -5,7 +5,7 @@ Each claim on https://tawi.steekam.me and what shows it is true. When the app ch
 | Claim | Evidence |
 |---|---|
 | Choose two people in your family and it shows how they are related | `apps/app/src/screens/relations/finder.tsx`; picture `answer` |
-| It is free and opens in your phone’s browser | No payment code in `apps/app` or `apps/api`; `docs/product/pricing-notes-2026-12.md` ("The app has no payment screen"); PRODUCT.md "Operating Context" |
+| It is free and opens in your phone’s browser | No payment code in `apps/app` or `apps/api`; PRODUCT.md "Operating Context" |
 | Add what an elder tells you as a note about a person | `apps/app/src/screens/note.tsx`; picture `note` |
 | Write "about 1918" when nobody is sure of a year | PRODUCT.md "approximate dates"; pictures `answer` and `tree` |
 | Each wife and her children have their own house; every house is drawn the same way | `apps/app/src/chart/layout.ts` ("every household has one shape"); DESIGN.md "The Equal Houses Rule"; picture `tree` |
@@ -14,8 +14,9 @@ Each claim on https://tawi.steekam.me and what shows it is true. When the app ch
 | A relative answers a link in the browser, without an account, types their name and may skip everything else | `apps/app/src/screens/sharing/their-side.tsx` ("Type your name first."), `ask-their-side.tsx` ("They need no account"); picture `relative` |
 | You choose what from an answer is added | `apps/app/src/screens/sharing/review-suggestions.tsx`; picture `review` |
 | An invited relative makes a free account, then talks to you so you can let them in | `apps/app/src/screens/sharing/join.tsx` ("Make your account first", "When they call, read them these safety numbers"), `share.tsx` ("Call them") |
+| We keep a locked copy, so a new phone can get your family back | PRODUCT.md "Operating Context" (every family is kept on the server as ciphertext); Help guide `get-back-in.md` |
 | The Tawi team cannot open your family | `apps/app/src/screens/privacy.tsx`; PRODUCT.md "Operating Context" |
-| The team can see the account, how big the family is, when it changes and which accounts share it, but no name, date, place or photo | `apps/app/src/screens/privacy.tsx`. That screen also lists how many families, and that a link was made and answered. The sign-in phone number or email is stored only as a keyed hash (`apps/api/src/handlers/accounts.ts`) |
+| The team can see the account, how big the family is, when it changes, which accounts share it and a sign-in email address, but no name, date, place or photo in the family | `apps/app/src/screens/privacy.tsx`. That screen also lists how many families, and that a link was made and answered. A sign-in phone number is stored only as a keyed hash; an email address is also stored readable, in `account_emails` (`apps/api/src/handlers/accounts.ts`) |
 | The first person you invite looks after the family with you and can change everything, including who sees it. After that you choose who can change and who can only look | `apps/app/src/screens/sharing/share.tsx`: while there are fewer than two keepers the invite is always `owner`; `roleWords`; picture `access` |
 | Someone taken out gets nothing new, but keeps what is on their phone | `share.tsx`: "They keep what is already on their phone. They get nothing new" |
 | A lost phone does not lose the family; password, recovery page, or fingerprint or face | `apps/app/src/screens/account/sign-in.tsx`, `ways.tsx`; Help guide `get-back-in.md`. No recovery has been completed on a real phone yet |

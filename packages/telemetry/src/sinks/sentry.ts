@@ -5,7 +5,7 @@
  * first-party Cloudflare infrastructure, so no host lists `sentry` in its sink factories and
  * `TELEMETRY_SINKS=sentry` is ignored. This file exists so the switch is a configuration change,
  * not a rewrite. What turning it on costs in privacy, CSP and the privacy text is listed in
- * docs/architecture/telemetry.md ("Switching on Sentry").
+ * docs/architecture/telemetry.md ("Enable Sentry").
  */
 import type { ErrorRecord, Sink } from '../types'
 

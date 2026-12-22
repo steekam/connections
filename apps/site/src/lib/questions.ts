@@ -3,7 +3,7 @@ export const questions = [
   {
     ask: 'Who can see my family?',
     answer:
-      'Only you and the people you let in can see your family. It is end-to-end encrypted: it is locked on your phone before it is sent. The Tawi team can see that you have an account, how big your family is, when it changes and which accounts share it. We cannot see a name, date, place or photo.',
+      'Only you and the people you let in can see your family. It is end-to-end encrypted: it is locked on your phone before it is sent. The Tawi team can see that you have an account, how big your family is, when it changes and which accounts share it. We cannot see a name, date, place or photo in your family. If you sign in with an email address, we can see that address.',
   },
   {
     ask: 'What happens if I lose my phone?',

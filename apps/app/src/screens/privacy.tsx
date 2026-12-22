@@ -24,7 +24,7 @@ const Privacy = () => (
     <p>
       We can see that your account exists, how many families it holds, how big they are, when they
       change and which accounts a family is shared with. We cannot see a name, a date, a place or a
-      photo.
+      photo in your family. If you sign in with an email address, we can see that address.
     </p>
     <Show when={ASK_THEIR_SIDE}>
       <p>

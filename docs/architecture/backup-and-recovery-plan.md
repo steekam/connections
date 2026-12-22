@@ -1,10 +1,8 @@
-# Backup and recovery plan
+# Backup to the user's own cloud: plan
 
-Status: proposal (2026-12-06). Scopes brief 25 "later" (automatic backup to the user's own cloud) and trusted-relative recovery (brief 20, deferred by 32). Nothing here is built.
+Status: proposal from 2026-12-06 for the "later" part of brief 25. **Nothing here is built.** Every family is already on the server as ciphertext, and a person can save a locked copy by hand. This would keep a second copy outside Tawi automatically.
 
-## A. Automatic backup to the user's own cloud
-
-### Providers
+## Providers
 
 | Provider | Works from a phone PWA? | Auth | Narrowest scope | Review | Cost | Risk |
 |---|---|---|---|---|---|---|
@@ -19,39 +17,21 @@ Status: proposal (2026-12-06). Scopes brief 25 "later" (automatic backup to the 
 - **iCloud stays manual**: the existing share sheet's "Save to Files → iCloud Drive". Safari lacks `showSaveFilePicker`, so the PWA cannot rewrite an iCloud file later.
 - **Token Worker** (`/backup-auth/:provider/token`): exchanges and refreshes, stores nothing, holds the Google and Microsoft secrets. The phone keeps the refresh token sealed in its vault. A malicious server could use a token it saw to delete or roll back backup files; it already holds the same ciphertext, and restore shows the date first (threat model §4.6). Add this to threat model §4.1.
 
-### Adapter interface (`packages/backup-targets`)
+## Adapters
 
-```ts
-export interface BackupTarget {
-  readonly id: 'google-drive' | 'dropbox' | 'onedrive' | 'share-sheet'
-  connect(): Effect<Connection, BackupTargetError>
-  disconnect(c: Connection): Effect<void, BackupTargetError>
-  put(c: Connection, name: string, bytes: Uint8Array): Effect<FileRef, BackupTargetError>
-  get(c: Connection, ref: FileRef): Effect<Uint8Array, BackupTargetError>
-  list(c: Connection): Effect<ReadonlyArray<FileInfo>, BackupTargetError>
-  remove(c: Connection, ref: FileRef): Effect<void, BackupTargetError>
-  quota?(c: Connection): Effect<{ used: number; total: number }, BackupTargetError>
-}
-type BackupTargetError = 'revoked' | 'quota' | 'offline' | 'rate-limited' | 'not-found' | 'provider'
-```
+One package with one small adapter per provider: connect, disconnect, put, get, list, remove, and quota where the provider has one. Errors: `revoked`, `quota`, `offline`, `rate-limited`, `not-found`, `provider`. Adapters use plain `fetch` (no third-party scripts) and handle bytes only; encryption stays in `apps/app/src/account/backup.ts`. Keep the 3 newest files per family.
 
-Adapters use plain `fetch` (no third-party scripts) and handle bytes only; encryption stays in `apps/app/src/account/backup.ts`. Keep the 3 newest files per family.
-
-### Key and recovery words
+## Key and recovery words
 
 Automatic backup uses the **recovery-kit key only**: the phone already keeps the kit (`deviceRecord().kit`), so it encrypts without asking. Password backups stay manual; the app never stores that password. After the kit is replaced, the next run re-encrypts and deletes older files, which the old kit still opens. To restore on a new phone, the person unlocks Tawi, connects the same provider, picks a dated file and opens it with the kit; crypto-design §11 rules apply.
 
-### Scheduling, failure, copy
+## Scheduling, failure, copy
 
 - A PWA gets no guaranteed background run. Back up on open when the last copy is over 24 h old and 2 minutes after the last edit, at most hourly. Me shows "Last copy in Google Drive: today, 14:05", amber after 7 days, with "Back up now".
 - `revoked`: mark disconnected, "Tawi can no longer reach your Google Drive. Connect again." `quota`: "Your Google Drive is full." `offline`: retry next open, silently. Never block editing.
 - Elder copy: "Keep a copy of your family in your Google Drive. It is locked: Google cannot read it. To open it you need your recovery page."
 
-### Telemetry
-
-Events `backup_auto` and `backup_restore` with `target`, `trigger` (`open`, `edit`, `manual`) and the existing `outcome` set; bucketed timing `backup_upload`. Add the names to `packages/telemetry/src/names.ts` and the allow-list in `redact.ts`.
-
-### Phases
+## Phases
 
 | Phase | Work | Effort |
 |---|---|---|
@@ -62,29 +42,15 @@ Events `backup_auto` and `backup_restore` with `target`, `trigger` (`open`, `edi
 | 4 | OneDrive adapter | S–M |
 | — | iCloud through CloudKit JS: only if the owner buys an Apple membership | L |
 
-## B. Trusted-relative recovery
-
-The crypto exists and passed two reviews (`packages/crypto/src/social-recovery.ts`, crypto-design §5); the app and API do not route it (brief 32).
-
-- **Helpers**: 5 relatives with Tawi accounts; any 3 recover, never fewer. Each holds an owner-signed share sealed to their key.
-- **Choosing**: on Me, "Ask my family to help": scan each helper's code in person, or pick from a shared family and type the safety code they read out. Never a server list. Waiting time 3 days unless changed.
-- **Proof**: the helper calls or meets the person and types the six words they hear (no prefill, no "they match" button); then two helpers each pass their eight-word check code outside Tawi.
-- **Helpers see** the name, request time, time left and the words box, never family content.
-- **After any recovery or helper removal**: new master and identity keys, new shares, new recovery page.
-- **An attacker needs** 3 colluding helpers plus the server's ciphertext, or 2 false check codes plus the server; every device and the email can "Stop this" throughout the wait.
-- **Work (L)**: API routes for request, notify, release and cancel; helper inbox and reminders; the screens in workflows §9; a Help guide.
-- **Before shipping**: a crypto review of the server wiring and post-recovery rotation, and an elder test of the words step.
-
 ## Open questions for the owner
 
 1. Under whose name are the Google, Microsoft and Dropbox apps registered? Brand verification needs a cleared domain.
 2. Do you accept that the token Worker sees refresh tokens?
 3. Is iCloud worth $99 a year? We recommend not.
-4. Should trusted-relative recovery wait until enough relatives have Tawi accounts?
 
 ## Recommendation
 
-Build phase 0, then **manual "Save to my Google Drive" on the `BackupTarget` interface with the token Worker**. Most pilot keepers likely use Android with a Google account (unconfirmed), the scope needs no sensitive review, and it reuses the existing encrypted backup. Trusted-relative recovery follows automatic backup.
+Build phase 0, then **manual "Save to my Google Drive" on the `BackupTarget` interface with the token Worker**. Most pilot keepers likely use Android with a Google account (unconfirmed), the scope needs no sensitive review, and it reuses the existing encrypted backup.
 
 ## Sources
 

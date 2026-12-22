@@ -331,6 +331,9 @@ importers:
 
   apps/site:
     dependencies:
+      '@tawi/illustrations':
+        specifier: workspace:*
+        version: link:../../packages/illustrations
       '@tawi/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens
