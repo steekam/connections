@@ -75,7 +75,8 @@ The site is the app's calm front door, in the app's type and colours. It follows
 - One pindo band per page, above the hero's answer.
 - The app's type: Archivo at 640 for the hero and each band's heading, Plex for everything else.
 - Every section but the questions and the closing band shows a real screen, drawn by `mise run screens`.
-- No illustrations, no text columns standing in for a screen.
+- One drawing, `Kept.astro`, in the privacy band, for what no screen can show: the team holds only a locked copy.
+- No other illustrations, and no text columns standing in for a screen.
 
 ## Colors
 

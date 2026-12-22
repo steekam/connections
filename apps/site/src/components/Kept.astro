@@ -1,0 +1,13 @@
+---
+/** The drawing of the family and the locked bundle Tawi keeps. */
+import { KEPT_PATHS, KEPT_VIEW_BOX } from '@tawi/illustrations/kept'
+---
+
+<svg
+  class="kept"
+  viewBox={KEPT_VIEW_BOX}
+  role="img"
+  aria-label="Your family on a thread, joined to what Tawi keeps: a tied cloth bundle."
+>
+  {KEPT_PATHS.map((path) => <path {...path} />)}
+</svg>

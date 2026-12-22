@@ -289,6 +289,17 @@ h2 + p {
   padding-block: var(--space-7);
 }
 
+.locked {
+  margin: var(--space-5) 0;
+}
+
+.kept {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  margin-bottom: var(--space-3);
+}
+
 .houses,
 .asking,
 .compare {
