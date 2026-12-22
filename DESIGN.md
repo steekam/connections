@@ -135,17 +135,15 @@ components:
 
 # Design System: Tawi
 
-This file is the shared base for every Tawi surface and the full record for the app (`apps/app`). The marketing site and Help pages layer their own rules on top in `apps/site/DESIGN.md`. Colour and type tokens come from `packages/tokens/tokens.css` ("Pindo") and the shared font faces from `packages/tokens/fonts.css`, which `apps/app` and `apps/site` both import; app-only tokens live in `apps/app/src/ui/base.css`. Current pictures of every screen are in `docs/design/screens/` (`mise run screens` redraws them). The code is the record where this file and a screen disagree.
+The shared base for every Tawi surface and the full record for the app (`apps/app`). The marketing site and Help pages add their own rules in `apps/site/DESIGN.md`. Colour and type tokens come from `packages/tokens/tokens.css` ("Pindo") and the font faces from `packages/tokens/fonts.css`; app-only tokens live in `apps/app/src/ui/base.css`. Current pictures of every screen are in `docs/design/screens/` (`mise run screens` redraws them). Where this file and a screen disagree, the code is right.
 
 ## Overview
 
 **Creative North Star: "The Kept Cloth"**
 
-A kanga is the printed cloth East African families give at births, weddings and funerals and pass down. It has three parts: a dyed border (*pindo*), a quiet field (*mji*) and one printed line of words (*jina*). Tawi borrows that structure, toned down to suit a record people return to for years: a calm cotton field, ink set in plain adult type, one dyed edge per screen at most, and one line that matters. The record is something a family keeps, not something it plays with.
+A kanga is the printed cloth East African families give at births, weddings and funerals and pass down. It has a dyed border (*pindo*), a quiet field (*mji*) and one printed line of words (*jina*). Tawi borrows that structure for a record people return to for years: a calm cotton field, ink set in plain adult type, one dyed edge per screen at most, and one line that matters.
 
-The look was arrived at by subtraction. The first build used saffron blocks, a zig-zag frame on every screen and heavy condensed headings, and a critique judged it a school app or games menu. Pindo replaced it with muted madder and night green, thin rules and one display line per screen. A second critique found the elder accommodations had become the default for everyone, so the interface read as a kiosk; the default now serves the keeper and Simple mode carries the elder profile.
-
-Rejected looks, confirmed in `docs/design/`: saffron as a block colour; a frame or band on every screen; ultra-heavy condensed or stretched display type; thick outlines around every card; coloured icon tiles; saturated pill toggles; initials discs and placeholder silhouettes for people; percentages set as headlines; the beige "heritage" genealogy look; a records-office coldness.
+**Rejected looks:** saffron as a block colour; a frame or band on every screen; ultra-heavy, condensed or stretched display type; thick outlines around every card; coloured icon tiles; saturated pill toggles; initials discs and placeholder silhouettes for people; percentages set as headlines; the beige "heritage" genealogy look; a records-office coldness; elder accommodations as everyone's default, which read as a kiosk.
 
 **Key Characteristics:**
 - Ink on cotton, with madder as the one dyed accent and night green as the one deep field.
@@ -156,7 +154,7 @@ Rejected looks, confirmed in `docs/design/`: saffron as a block colour; a frame 
 
 ## Colors
 
-A muted, cloth-dyed palette: soot ink on cotton, madder for action and the "you" accent, night green for the few deep fields, ochre kept to a single diamond. Each role token holds its light and dark value in one `light-dark()` pair; browsers without `light-dark()` get the light palette.
+A muted, cloth-dyed palette. Each role token holds its light and dark value in one `light-dark()` pair; browsers without `light-dark()` get the light palette.
 
 ### Primary
 - **Madder** (#6d1f2e): primary buttons, links that act, the selected tab underline, the "you" card on the tree, and every house header. Deepens to **Madder Deep** (#561823) on hover. In dark mode the accent role becomes a pale rose (#edb4ae) while house headers stay madder.
@@ -165,7 +163,7 @@ A muted, cloth-dyed palette: soot ink on cotton, madder for action and the "you"
 - **Night Green** (#172f2c): the deep field. Home's header, toasts, and the relationship answer sit on it, with **Pale** (#f6ece4) text and **Night Muted** (#c9d5d0) secondary text. It is the same in both themes.
 
 ### Tertiary
-- **Ochre** (#d29a3a): ornament only. The diamond at the fork of the mark, and the diamonds of the printed pindo band. Never text, never a fill behind text on a light ground.
+- **Ochre** (#d29a3a): ornament only: the diamond at the fork of the mark, and the diamonds of the printed pindo band.
 
 ### Neutral
 - **Cotton** (#fbf8f5): the page ground.
@@ -186,13 +184,13 @@ A muted, cloth-dyed palette: soot ink on cotton, madder for action and the "you"
 ### Named Rules
 **The Equal Houses Rule.** Every co-wife's house header uses the same colour (`--color-house`, Madder). Colour, size and order never rank wives, children or lines of descent.
 
-**The One Diamond Rule.** Ochre appears as a small diamond and nowhere else in the app. If ochre covers more than a mark's worth of a screen, it is wrong.
+**The One Diamond Rule.** Ochre appears as a small diamond and nowhere else in the app. It is never text and never a block fill.
 
 **The Words Too Rule.** Colour never carries meaning alone; every relationship has a label and a line style, and every state has words.
 
 ## Typography
 
-**Display Font:** Archivo Variable at 100% width (fallback Arial Narrow), for the screen title and the family name only. Calm, engineered and adult.
+**Display Font:** Archivo Variable at 100% width (fallback Arial Narrow), for the screen title and the family name only.
 **Body Font:** IBM Plex Sans Variable, with a 4 kB Noto Sans subset ("Tawi Hooked Letters") for Hausa ɓ ɗ ƙ ƴ and Yoruba ṣ. Plex keeps I, l and 1 apart and has a plain zero, which matters for names and dates.
 **Simple mode font:** Atkinson Hyperlegible Next, with Plex's digits ("Plex Figures", because Atkinson's slashed zero reads as Ø in a date) and Plex as the fallback for Kikuyu Ũ ĩ.
 
@@ -244,7 +242,7 @@ Borders are thin and purposeful: 1px rules between list rows, 1.5px edges on con
 ## Components
 
 ### Buttons
-Plain, square-cornered and confident. 48px tall (56px in Simple mode), 12px by 24px padding, Label type, and a 1px press-down on `:active`.
+48px tall (56px in Simple mode), 12px by 24px padding, Label type, and a 1px press-down on `:active`.
 - **Primary:** Madder with Cotton text; Madder Deep on hover.
 - **Secondary:** transparent with a 1.5px Soot border; a 7% soot wash on hover.
 - **Quiet:** underlined text, the same wash on hover.
@@ -259,7 +257,7 @@ Plain, square-cornered and confident. 48px tall (56px in Simple mode), 12px by 2
 A white field with a 1.5px Control Edge border and 4px corners, 48px tall, with the label in Label type above and a hint in Soot Muted below. Focus darkens the border to Soot and shows the ring. An invalid field turns the border Danger and shows a bold error line beneath. The search field is the strong variant: a 1.5px Soot border, a magnifier, and its own clear button.
 
 ### Lists and rows
-The main way information is laid out. A row is at least 64px, divided by 1px Rule lines, with a title in Label type and a detail line in Soot Muted. Hovering underlines the title; pressing washes the row.
+A row is at least 64px, divided by 1px Rule lines, with a title in Label type and a detail line in Soot Muted. Hovering underlines the title; pressing washes the row.
 
 ### Choices, listboxes and switches
 Radio choices and listbox items are bordered tiles (1.5px Control Edge, 4px corners) that wrap side by side, and stack full-width in Simple mode with larger radios. Selected: Soot border, Clay ground, inset 2px Soot ring. The switch is the one pill: an 80px track that fills Leaf when on.
@@ -277,7 +275,7 @@ White, 8px corners, `--shadow-3`. On a phone they arrive as bottom sheets with s
 A full-width 48px row with a 1.5px Control Edge border and the label in Label type, with a chevron that turns when open. It folds the less-used fields of a form ("Other names", "How they are together", "Adopted, step or foster child?"), closed by default.
 
 ### Notice panel
-A Clay panel with a Madder headline in Headline type, one or two plain sentences and its actions, the main one first. It carries one thing the person should do soon, such as "Save your recovery page" on Home.
+A Clay panel with a Madder headline in Headline type, one or two plain sentences and its actions, the main one first. It carries one thing the person should do soon.
 
 ### Simple-mode Home
 In Simple mode Home is the family list itself (`ListScreen` with `home`): the "Find a relative" field, the "Save your recovery page" notice and answers waiting when they apply, and "How are we related?" and "Share with a relative" rows (the latter for keepers) on top, then one person and their relatives grouped by house, with "See all about" that person below.
@@ -295,25 +293,20 @@ A document, not a diagram of heavy boxes. Each person is a white card with a 1px
 48px bordered chips (1.5px Control Edge, 4px corners) in a scrolling row, one per house. The pressed chip takes a Madder border on the faint madder tint.
 
 ### Illustrations
-Four small isometric drawings from `@tawi/illustrations`, recoloured to Pindo with thin lines and muted two-tone fills. Each is a real object that explains one idea. They appear only on empty screens and capped at 320px wide, never as decoration on working screens and never as people. The one exception is the Welcome thread (`apps/app/src/ui/welcome-thread.tsx`). Welcome is the first screen and is not empty, so it gets one ochre thread through three generations of plain cards: it says "family" without drawing anyone's relatives.
+Four small isometric drawings from `@tawi/illustrations`, recoloured to Pindo with thin lines and muted two-tone fills. Each is a real object that explains one idea. They appear only on empty screens and capped at 320px wide, never as decoration on working screens and never as people. The one exception is the Welcome thread (`apps/app/src/ui/welcome-thread.tsx`): one ochre thread through three generations of plain cards, which says "family" without drawing anyone's relatives.
 
 ## Do's and Don'ts
 
+The named rules above are the main ones. In addition:
+
 ### Do:
-- **Do** keep one display line per screen: the title, in Archivo at weight 640.
-- **Do** give every house header Madder (`--color-house`), whatever the order or number of wives.
-- **Do** keep targets at 48px with 8px gaps by default, and 56px with 12px gaps in Simple mode.
 - **Do** lay out people and choices as ruled lists before reaching for cards.
-- **Do** pair every colour signal with a word or a line style.
 - **Do** lead a result with its sentence and keep percentages in body text.
 - **Do** show a plain "Add a photo" action where a photo would go, never a placeholder picture or initials.
 - **Do** keep reading text at 18px or larger; only tree-card dates go to 16px.
 
 ### Don't:
-- **Don't** use Ochre for text or as a block fill; it is the diamond only.
 - **Don't** put the diamond band or any frame on app screens; the pindo appears once, on the welcome screen.
 - **Don't** stretch Archivo or set it heavier than 640.
-- **Don't** add shadows to in-page cards, rows or sections.
 - **Don't** draw people as initials discs or silhouettes.
-- **Don't** use colour, size or position to rank wives, children or lines of descent.
 - **Don't** use the pill radius anywhere but the switch.

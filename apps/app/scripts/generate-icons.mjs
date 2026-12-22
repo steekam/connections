@@ -8,7 +8,7 @@ const OCHRE = '#d29a3a'
 const COTTON = '#fbf8f5'
 const NIGHT = '#172f2c'
 
-// Construction: docs/brand/identity.md, "Mark options for Tawi".
+// Construction: docs/brand/identity.md, "The Fork mark".
 const mark = (line) => `
   <rect x="5" y="5" width="90" height="90" rx="10" fill="none" stroke="${line}" stroke-width="8"/>
   <path d="M50 84V60M50 60L28 26M50 60L72 26" fill="none" stroke="${line}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>

@@ -6,7 +6,7 @@ Tawi (Swahili for "branch") is a private family-tree app. You build your family 
 
 It is an installable web app (PWA) that works offline. The server runs on Cloudflare Workers and stores only ciphertext.
 
-Status: early development, pilot build. Start at [docs/](docs/README.md): the decisions are in
+Status: live, before public launch. Start at [docs/](docs/README.md): the decisions are in
 [docs/brief.md](docs/brief.md) and the current state is in [docs/handover.md](docs/handover.md).
 
 ## Layout
@@ -22,8 +22,9 @@ Status: early development, pilot build. Start at [docs/](docs/README.md): the de
 | `packages/api-contract` | `@tawi/api-contract` | The HTTP API contract shared by the app and the Worker |
 | `packages/sync` | `@tawi/sync` | Yjs document per tree, encrypted updates, protocol types |
 | `packages/tokens` | `@tawi/tokens` | Colour and type tokens and fonts, shared by the app and the site |
+| `packages/telemetry` | `@tawi/telemetry` | Events and errors with an allow-list, so no family data leaves the phone |
 | `packages/print-templates` | `@tawi/print-templates` | On-device PDF templates (stub; printing is not built yet) |
-| `packages/illustrations` | `@tawi/illustrations` | Isometric illustrations, built at build time |
+| `packages/illustrations` | `@tawi/illustrations` | Drawings for empty and error screens |
 | `e2e` | `e2e` | Flashwright tests (Chromium and WebKit) |
 
 "Connections" is the internal codename, and the packages use the `@tawi` scope.

@@ -120,7 +120,7 @@ describe('no request content reaches the logs', () => {
   })
 })
 
-// The roadmap's "server sees no plaintext" scaffold. Later packages extend
+// The "server sees no plaintext" scaffold. Later packages extend
 // `requests` with their flows; every D1 row and R2 object must stay free of
 // the plaintext markers that the fixtures send.
 describe('the server stores no plaintext', () => {

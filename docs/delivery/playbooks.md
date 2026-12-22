@@ -1,6 +1,6 @@
 # Delivery playbooks
 
-Commands from the [workflow audit](workflow-audit.md). All run with `mise run <task> -- <flags>`.
+How to verify, merge, release, answer an alert and handle a flaky test. Run each command with `mise run <task> -- <flags>`.
 
 | Command | What it does |
 |---|---|
@@ -31,7 +31,7 @@ A scheduled Worker (`apps/api/src/alerts`) reads Analytics Engine and Cloudflare
 
 GraphQL has no account-level dataset for Analytics Engine writes, so the Worker sums `_sample_interval` in our own dataset since 00:00 UTC through the SQL API. It is an estimate when Analytics Engine has sampled, and it counts what the dataset kept.
 
-Not watched: R2 limits are monthly (10 GB, 1 million writes, 10 million reads) and near zero until photos exist; check the R2 page in the dashboard now and then.
+Not watched: R2, whose limits are monthly (10 GB, 1 million writes, 10 million reads). Photos use it, so check the R2 page in the dashboard now and then.
 
 ### Reading the events
 
@@ -50,28 +50,13 @@ If no email ever arrives, check the Worker's logs for `alerts` lines: `not-confi
 1. Create an API token (My Profile → API Tokens → Custom): permission **Account → Account Analytics → Read**, limited to this account. It reads both the Analytics Engine SQL API and the GraphQL API.
 2. `pnpm --filter @tawi/api exec wrangler secret put CF_API_TOKEN --env production`
 3. `pnpm --filter @tawi/api exec wrangler secret put CF_ACCOUNT_ID --env production` (the 32-character account id).
-4. Apply migration `0009_alert_state.sql` to production D1 (`pnpm --filter @tawi/api exec wrangler d1 migrations apply tawi-prod --env production --remote`), then `mise run release`. The cron trigger is in `wrangler.jsonc`.
-5. Check with `wrangler tail --env production` at the next :00 or :30; a quiet system sends no email, so lower a threshold briefly in `config.ts` to see one.
-
-## Worker brief template
-
-```
-Branch: <feat|fix|design|lab>/<name>, rebased on main.
-You own: <files or folders>. Do not edit anything else.
-
-Verify with exactly: mise run verify
-Done = two consecutive runs both ending in `VERIFY PASS …` for the same commit.
-Paste both lines in your final message. If a run fails, paste the `VERIFY FAIL` line and the first failing test.
-
-Forbidden: pkill or killall of any kind (verify cleans up its own servers), git push,
-deploys, leaving stray specs or servers behind, retries added to the config.
-```
+4. Check with `wrangler tail --env production` at the next :00 or :30; a quiet system sends no email, so lower a threshold briefly in `config.ts` to see one.
 
 ## Merge and verify
 
 1. `mise run integrate` (or `-- --only a,b`) to find conflicts and semantic breaks between branches before merging.
 2. Merge the branches into `main`, one at a time. Fix conflicts named in the integrate output.
-3. `mise run verify`. Run it in full (no `--fast`) when sync, the tree or `e2e/` changed. A worker's pasted `VERIFY PASS` for the same SHA can be trusted without a rerun.
+3. `mise run verify`. Run it in full (no `--fast`) when sync, the tree or `e2e/` changed.
 4. Push, then `mise run release`.
 
 ## Deploy and smoke

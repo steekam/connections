@@ -3,7 +3,7 @@ import { displayName, findRelationships, indexTree, type PersonId } from '../src
 import { handBuiltFamilies } from '../src/fixtures'
 
 /**
- * The wording a person who knows such families should check (roadmap WP-04). Each line reads
+ * The wording a person who knows such families should check. Each line reads
  * "B is A's …". After a deliberate wording change run `vitest run -u` and review the diff.
  */
 const PAIRS: Record<keyof typeof handBuiltFamilies, [string, string][]> = {
