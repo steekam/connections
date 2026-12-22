@@ -1,6 +1,6 @@
 # Landing page redesign, December 2026
 
-Branch `design/landing-redesign`. Rubrics: `docs/design/site-rubrics.md`. Claim evidence: `docs/design/site-claims.md`.
+Shipped on 22 December 2026 in #71. Rubrics: `docs/design/site-rubrics.md`. Claim evidence: `docs/design/site-claims.md`.
 
 ## Order of work
 
@@ -61,7 +61,14 @@ Pictures and the shared `<head>` came first, so the page was built once on real 
 
 Text now follows the browser's font size in the app and on the site, because the shared tokens are in rem. At the default 16px nothing changes. Checked at 24px (both) and 32px (site); the tree chart keeps its own sizes and zooms.
 
-## Only a deploy can show
+## Live, 22 December
 
-1. `curl -s https://app.tawi.steekam.me | grep -c cdn-cgi` prints 0.
-2. A link pasted into WhatsApp shows the preview picture.
+| Checked | Result |
+|---|---|
+| Smoke test | 5 of 5. The first run failed because it ran before Cloudflare served the new build ([#72](https://github.com/steekam/connections/issues/72)) |
+| App page | No injected script |
+| Landing page | Compressed. Cloudflare adds its challenge script, and the site's CSP blocks it |
+| Preview tags, `og.png`, sitemap, `llms.txt`, 404 | Served |
+| A link pasted into WhatsApp shows the picture | Not checked: needs a person |
+
+CI failed once on two intermittent tests and passed on rerun (#72).
