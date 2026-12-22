@@ -37,4 +37,4 @@ A respected relative: warm, unhurried, direct, respectful to adults and elders, 
 | "Brian is your half second cousin." | "Consanguinity degree: 6." |
 | "We cannot open your family, so we cannot reset it for you." | "Don't worry, we've got you covered!" |
 
-The app's own screens are the source for its wording. The landing page's copy rules are in `docs/design/site-rubrics.md`.
+The app's screens are the source for its wording. The landing page's copy rules are in `docs/design/site-rubrics.md`.

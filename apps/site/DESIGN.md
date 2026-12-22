@@ -62,25 +62,24 @@ components:
 
 # Design System: Tawi site (landing page and Help)
 
-This file adds the site's few rules to the root `DESIGN.md`. Everything there holds here: tokens and fonts (`packages/tokens/`), type, targets, palette, radii, rules and components. Site styles are in `apps/site/src/styles/site.css` (landing) and `help.css` (Help). Current pictures: `docs/design/screens/site/`.
+The site's own rules, on top of the root `DESIGN.md`, which holds here in full. Site styles are in `apps/site/src/styles/site.css` (landing) and `help.css` (Help). Current pictures: `docs/design/screens/site/`.
 
 ## Overview
 
 **Creative North Star: "The Kept Cloth", at the front door.**
 
-The site is the app's calm front door, in the app's type and colours. It follows one invented family from a question to its answer, and pictures of the real app are the evidence. A keeper deciding whether to trust Tawi, and an elder shown the page on someone's phone, should both recognise the app when they tap "Start your family".
+The site follows one invented family from a question to its answer, and pictures of the real app are the evidence. A keeper deciding whether to trust Tawi, and an elder shown the page on someone's phone, should both recognise the app when they tap "Start your family".
 
 **Key Characteristics:**
 - Night green opens and closes the landing page; Cotton and Clay bands alternate between.
 - One pindo band per page, above the hero's answer.
-- The app's type: Archivo at 640 for the hero and each band's heading, Plex for everything else.
 - Every section but the questions and the closing band shows a real screen, drawn by `mise run screens`.
 - One drawing, `Kept.astro`, in the privacy band, for what no screen can show: the team holds only a locked copy.
 - No other illustrations, and no text columns standing in for a screen.
 
 ## Colors
 
-The root palette. Night Green (#172f2c) fills the hero and the closing band (`.night`) in both themes, with Pale text, Night Muted secondary text and Pale rules at 28%. Clay (#eee2da) fills alternate bands, with a rule at top and bottom. Madder (#6d1f2e) marks the fill button.
+Night Green (#172f2c) fills the hero and the closing band (`.night`) in both themes, with Pale text, Night Muted secondary text and Pale rules at 28%. Clay (#eee2da) fills alternate bands, with a rule at top and bottom. Madder (#6d1f2e) marks the fill button.
 
 ### Named Rules
 **The Real Screen Rule.** A picture of the app is never edited or redrawn in HTML. Landing pictures follow the visitor's light or dark setting; Help pictures are drawn in light only.
@@ -89,14 +88,14 @@ The root palette. Night Green (#172f2c) fills the hero and the closing band (`.n
 
 ## Typography
 
-The app's faces and scale, in rem so the browser's font size applies; px here are at its default of 16px. One site-only size:
+The app's faces and scale, in rem so that the browser's font size applies; px here are at its default of 16px. Site-only sizes:
 - **Hero** (Archivo 640, clamp 44 to 72px) and **Section** (Archivo 640, clamp 28 to 40px): the page's one opening headline and each band's heading. Smaller headings, grid titles and guide-list titles use the body face at 600.
 
 The Help footer's line (**Say**, Plex 600 up to 34px) and the lead paragraph (20px) sit above body text.
 
 ## Layout
 
-One 1160px column (`.wrap`), 20px side padding, 40px from 900px up. Bands have 48px of padding, 96px from 900px up. From 700px words sit beside a picture, the two relative screens beside each other and the two Simple mode pictures side by side; the tree sits above the list until 900px, then beside it. Below 700px everything stacks, and the tree is a shorter crop, the whole width down to the wives, so that no house is cut. Targets are 48px with 8px gaps, as in the app.
+One 1160px column (`.wrap`), 20px side padding, 40px from 900px up. Bands have 48px of padding, 96px from 900px up. From 700px words sit beside a picture, the two relative screens beside each other and the two Simple mode pictures side by side; the tree sits above the list until 900px, then beside it. Below 700px everything stacks, and the tree is a shorter crop, the whole width down to the wives, so that no house is cut.
 
 ## Elevation & Depth
 
@@ -132,7 +131,7 @@ A guide list of bordered links, numbered steps with the number in a Madder circl
 - **Do** say once, near the first picture, that the family is invented.
 - **Do** show the screen before describing it.
 - **Do** check every claim against `docs/design/site-claims.md`.
-- **Do** use the app's tokens and components; add a site rule only for something the app has no use for.
+- **Do** add a site rule only for something the app has no use for.
 
 ### Don't:
 - **Don't** claim anything the root `PRODUCT.md` lists as not built.

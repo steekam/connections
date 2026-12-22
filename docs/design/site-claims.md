@@ -5,7 +5,7 @@ Each claim on https://tawi.steekam.me and what shows it is true. When the app ch
 | Claim | Evidence |
 |---|---|
 | Choose two people in your family and it shows how they are related | `apps/app/src/screens/relations/finder.tsx`; picture `answer` |
-| It is free and opens in your phone’s browser | No payment code in `apps/app` or `apps/api`; `docs/product/pricing-notes-2026-12.md` ("The app has no payment screen"); PRODUCT.md "Operating Context" |
+| It is free and opens in your phone’s browser | No payment code in `apps/app` or `apps/api`; PRODUCT.md "Operating Context" |
 | Add what an elder tells you as a note about a person | `apps/app/src/screens/note.tsx`; picture `note` |
 | Write "about 1918" when nobody is sure of a year | PRODUCT.md "approximate dates"; pictures `answer` and `tree` |
 | Each wife and her children have their own house; every house is drawn the same way | `apps/app/src/chart/layout.ts` ("every household has one shape"); DESIGN.md "The Equal Houses Rule"; picture `tree` |
