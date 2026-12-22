@@ -142,7 +142,7 @@ One append-only chain per tree. Each entry carries the tree id, its number, the 
 **An identity learned from a log is only as trustworthy as that tree's owners** (F6):
 
 - It counts for that tree only. Bringing someone into another family needs their QR, their safety code typed in, or an invite.
-- A log that now records other keys for the reader fails with `mismatch`. An earlier wrong entry that was put right does not lock the reader out (M2): **the app warns, names who recorded it, and never shows that writing as the reader's own.**
+- A log that now records other keys for the reader fails with `mismatch`. An earlier wrong entry that was put right does not lock the reader out (M2): **the app warns.** Open: it does not name who recorded the entry or mark that writing as not the reader's.
 - **Open: the app does not yet tell members when someone's keys change**, including by removal and re-adding, so that they can compare safety codes again. `view.identityChanges` lists the changes and nothing calls it. Nothing in the log proves that an owner scanned a code.
 
 ### 6.1.1 The account vault
@@ -194,7 +194,7 @@ The sync socket requires an exact `Origin`, because a WebSocket cannot send the 
 - **The update that starts a client id owns it.** A reader who started from a snapshot cannot catch a current editor writing under an older id. We accept that.
 - **A device claims the client ids in its own envelopes** when they come back, if nobody owns them. Without this a phone refused its own first upload.
 - Nothing is pruned. If that changes, only an owner's snapshot may let updates go (`data-schema.md` §2.6), and M4 and L1 must be fixed first.
-- **Withholding.** Every envelope carries the log head and state vector its author saw, and streams are numbered and chained. Clients can detect a hidden log entry, a missing envelope and a stale document. **A server that shows one member nothing new at all cannot be detected.**
+- **Withholding.** Every envelope carries the log head and state vector its author saw, and streams are numbered and chained. Clients can detect a hidden log entry, and a missing envelope. **A server that shows one member nothing new at all cannot be detected.**
 
 ### 6.5 Restricted fields of living people (brief 29)
 

@@ -11,7 +11,7 @@ What Tawi protects, from whom, and what it does not protect. The mechanisms are 
 - Nobody can forge edits, members or keys without an owner's signature.
 - A removed member cannot get new content from an honest server, cannot get new writing accepted by devices that have seen the rotation, cannot rewrite closed epochs and cannot delay their removal.
 - A member cannot silence another by certifying their device.
-- One wrong or scammed membership entry does not lock a member out for good; they are told who recorded it.
+- One wrong or scammed membership entry does not lock a member out for good; the app warns. **Open:** it does not name who recorded the entry or mark that writing as not the reader's.
 - The server stores no log entry that would make a tree unreadable.
 - A stolen session alone cannot replace an account's keys.
 - Nothing in a tree's log or envelopes is pruned or deleted, so a rotation that leaves work out loses no ciphertext, and devices that had it say so.
@@ -67,9 +67,9 @@ Editor invites, view links and in-place identity change are not reachable: the A
 |---|---|
 | Login | Password guessing → rate limits, growing waits, Argon2id; passkeys resist phishing. Finding out who has an account → fake salts for unknown logins |
 | Key delivery | Server swaps a public key → no directory: only the verified log, an invite binding or a QR scan, enforced in code, plus 30-digit safety codes. Server substitutes a tree key → commitment in the signed log, older keys included. Server adds itself as a member → needs an owner's signature. Server invents a whole tree → the log is believed only with an anchor (own key, known head, pinned inviter) |
-| Sync | Forged update → device signature and log check on every client. Certifying another's device → refused by the server, and clients pick the signer by the encrypted author. Altered ciphertext → AEAD fails. Reordering → consecutive counters. A rotation that leaves a stream out → refused by an honest server, reported by devices that held it. Withheld updates → **partly** detected by counters, log head and state vector in each signed body. A demoted or removed member writes → refused by the server, and by clients that have seen the change |
+| Sync | Forged update → device signature and log check on every client. Certifying another's device → refused by the server, and clients pick the signer by the encrypted author. Altered ciphertext → AEAD fails. Reordering → consecutive counters. A rotation that leaves a stream out → refused by an honest server, reported by devices that held it. Withheld updates → **partly** detected by counters and log head in each signed body. A demoted or removed member writes → refused by the server, and by clients that have seen the change |
 | Attribution | Signed envelopes tie every batch to a device; client ids belong to one device |
-| Snapshots (only a cache) | A lossy or misattributed snapshot → state-vector check, owners' snapshots preferred, history from one labelled unverified. Nothing in a snapshot can make a reader refuse another member's envelopes |
+| Snapshots (only a cache) | A lossy or misattributed snapshot → owners' snapshots preferred, history from one labelled unverified. Nothing in a snapshot can make a reader refuse another member's envelopes |
 | Inbox | Forged proposer → signatures. An editor alters a suggestion → it is immutable; edits make a new one. Spam from a viewer → an owner can demote or remove them |
 | Photos | Truncation or reordering → secretstream `TAG_FINAL` and AEAD. Swapped file → hash in the tree. Rough count and size visible → padding. Storage abuse → 150 KiB per file, 100 MB per family, 500 uploads a day per account |
 | Invites | Forwarded link → an owner approves. Flooding → only owners create them, rate limit. Role escalation → role and details access never above the inviter's |
@@ -125,10 +125,10 @@ With the password alone the attacker reads everything the user can read. Passkey
 - **Locked:** data at rest is encrypted; the attacker needs the passkey (biometric) or password.
 - **Unlocked:** the attacker has what the user has, master and identity keys included. There is no auto-lock.
 - Removing the phone from another device ends its sessions. That alone does not stop someone who copied the keys: only **new identity keys**, tree by tree as each owner records them, do. Until then they keep what the old keys give in that tree.
-- Backups made with an old recovery page stay readable with that page after it is replaced; the app says so. Whoever controls the cloud account can serve an older backup, so restore shows the date first and never silently overwrites newer data or restores revoked access.
+- Backups made with an old recovery page stay readable with that page after it is replaced; **the app does not say so**. Whoever controls the cloud account can serve an older backup, so restore shows the date first and never silently overwrites newer data or restores revoked access.
 
 ### 4.7 Phishing invite links
-- A fake site harvests passwords: passkeys do not work on a lookalike domain, and the join screen shows the inviter's name and safety code.
+- A fake site harvests passwords: passkeys do not work on a lookalike domain, and the join screen shows the inviter's name.
 - A genuine link forwarded to a stranger: the inviter calls the relative, whose code does not match or who is not waiting, and declines. An owner who did not make the link sees whose invite was used, not by whom. They call that relative on a number they already know and type the code the relative reads out, which a stranger's keys do not give.
 
 ### 4.8 Coercion

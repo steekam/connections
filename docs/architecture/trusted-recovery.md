@@ -4,7 +4,7 @@ A person who lost the phone, the passkey, the password and the recovery page can
 
 **Status: built, hidden in the app** by the `TAWI_TRUSTED_RECOVERY` build flag until an independent crypto review and the owner's answers below. The API routes are live. Code: `packages/crypto/src/{social-recovery,recovery-approval,helper-invite}.ts`, `apps/api/src/handlers/trusted.ts`, `apps/app/src/account/trusted.ts`. Byte layouts: `packages/crypto/FORMATS.md`.
 
-## Decisions (brief 43)
+## Decisions (brief 20)
 
 | Question | Decision |
 |---|---|

@@ -30,6 +30,7 @@ It is small (about 25 KB), widely used, has undo built in, and its updates merge
 
 - **Each person is a nested map**, so two relatives who edit different fields of one person both win. Each name or event is one whole value, so the last writer wins there.
 - **Deleting writes a `removed` tombstone**, never a map delete, so links made elsewhere meanwhile do not dangle.
+- **Not built:** an owner-only purge, needed when a living person asks to be removed.
 - **The details document (brief 29)** is a second Yjs document under the details key. Only members with details access can read or write it. A reader with the key lays it over the main one.
 
 | Restricted (details document) | Stays in the main document |
@@ -118,7 +119,7 @@ Phones encrypt each file, pad it, and upload it to `blob/<treeId>/<blobId>`. The
 - No table holds a name, date, place, tree title or group name.
 - The membership log, wrapped tree keys and keyrings live in the Durable Object. The D1 tables `membership_log`, `tree_key_wraps` and `tree_keyrings` are unused, and so are the group tables. `tree_members` is a copy the object writes for the Worker's access checks.
 - Revoked devices, old certificates and old identities are kept, because old envelopes still need them.
-- `auth_verifier` is an HMAC of the `authKey` a phone sends, keyed with `AUTH_PEPPER`. `login_hash` is an HMAC of the email or phone number.
+- `auth_verifier` is an HMAC of the `authKey` a phone sends, keyed with `AUTH_PEPPER`. `login_hash` is an HMAC of the email or phone number. `recovery_kits.auth_verifier` is a plain SHA-256.
 
 **Form links** (`apps/api/src/handlers/forms.ts`). The server never writes to the tree.
 - Only an owner or editor can make a link. Only the account that made it can collect, delete or cancel, while still an owner or editor.

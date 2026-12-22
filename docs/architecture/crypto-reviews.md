@@ -2,7 +2,7 @@
 
 `@tawi/crypto` and its protocols were reviewed three times on 2026-11-29. Each round also reviewed the fixes of the round before. Code comments cite the finding IDs below (`H1`, `M3`, `F7` …); the full reviews are in git history before 2026-12-01 (`crypto-review-1.md`, `-2.md`, `-3.md`).
 
-**Built since round 3, so not covered by it:** trusted-relative recovery at 2 of 3 (checklist in `trusted-recovery.md`), form links, the account vault, and approval of a join by an owner who did not make the invite.
+**Built since round 3, so not covered by it:** trusted-relative recovery at 2 of 3 (checklist in `trusted-recovery.md`), form links, the account vault, and approval of a join by an owner who did not make the invite. Still owed: a short check of the round-3 fixes (H1, M1, M2, M3), which no review has covered.
 
 ## Round 1
 

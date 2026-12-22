@@ -93,4 +93,4 @@ Largest first, by what the product promised:
 
 ## Kept outside `main`
 
-Local tags hold paused work: `archive/backup-google-drive`, `archive/canvas-v2`, `archive/canvas-editing`.
+Paused work was tagged `archive/backup-google-drive`, `archive/canvas-v2` and `archive/canvas-editing`. **The tags are not in this clone or on GitHub** (checked 2026-12-22).
