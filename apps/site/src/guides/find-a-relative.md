@@ -1,6 +1,6 @@
 ---
 title: Find a relative
-summary: Type part of a name and open the person.
+summary: Type part of a name and open that person in your family tree.
 order: 5
 ---
 

@@ -8,7 +8,7 @@ web
 
 ## Users
 
-**Primary: the keeper.** An adult, roughly 30 to 55, who builds and maintains the family record on a phone. They are comfortable with apps, hold much of the family's knowledge or collect it from elders, and decide who may see the record. When a design decision has to favour one user, it favours the keeper.
+**Primary: the keeper.** An adult, roughly 30 to 55, who builds and maintains the family record on a phone. They are comfortable with apps, hold much of the family's knowledge or collect it from elders, and decide who may see the record. When a design decision has to favour one user, it favours the keeper. The landing page speaks to the keeper first, and still tells a relative who was sent a link what that link is.
 
 **Close second: the elder.** A relative aged 60 or over, often with poor eyesight and little confidence with technology, who holds much of the knowledge and must be able to read the record, check what a keeper entered, and correct it. Elders are usually helped by a keeper, sometimes use it alone.
 
@@ -24,7 +24,13 @@ Success is a family record that is accurate, that elders can read and correct, t
 
 ## Positioning
 
-Know your people. Three promises, in this order: it is private, easy enough for grandparents, and it shows how you are related. Real families are the proof behind them. It is a private family record, built for real households: only the people you share it with can open it, not even the Tawi team; it models large and polygamous families with every house given equal standing; and it names how any two people are related. A neighbouring genealogy product could not truthfully copy all of this: mainstream ones are public or upsell DNA and paid plans, and none combines end-to-end encryption, polygamous households, elder-first use and a couple check.
+Know your people. Lead with what a person gets, then answer their doubts, in this order:
+
+1. **How we are related.** Choose two people and Tawi names the relationship and draws the path.
+2. **Private.** Only the people you share the family with can open it, not even the Tawi team.
+3. **Usable beside an elder.** Simple mode gives bigger writing and buttons. Do not claim it is "easy for grandparents": no older person has tested it.
+
+Two things support all three: elders' knowledge is lost when they die, so start while you can ask them; and large or polygamous families fit, with every house given equal standing. Mainstream genealogy products are public or sell DNA tests and paid plans, and none we found combines end-to-end encryption, polygamous households and a couple check.
 
 ## Operating Context
 

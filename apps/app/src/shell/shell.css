@@ -359,5 +359,5 @@
 }
 
 .screen-fill h1 {
-  font-size: calc(24px * var(--text-scale));
+  font-size: calc(1.5rem * var(--text-scale));
 }

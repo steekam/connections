@@ -1,6 +1,6 @@
 # 4. Add a photo of someone
 
-Put a face to a name. Take a photo or choose one from your phone.
+Put a face to a name in your family tree. Take a photo or choose one from your phone.
 
 Each person in your family can have one photo. It shows on the family tree, in lists, in search and on their own page. **Everyone in your family can see it.** Only keepers, and relatives who may add and change, can add or remove a photo.
 
@@ -21,7 +21,7 @@ Tap **Add a photo**.
 
 **Expected result:** Two buttons, **Take a photo** and **Choose a photo**.
 
-![A person's page with the buttons Take a photo and Choose a photo.](../../apps/site/public/help/25-photo-add.png)
+![A person's page with the buttons Take a photo and Choose a photo.](../../apps/site/src/assets/help/25-photo-add.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
@@ -41,7 +41,7 @@ Drag the photo with your finger until the face is in the middle. To make the fac
 
 **Expected result:** A message **Photo saved. Everyone in this family will see this photo.** with an **Undo** button.
 
-![A photo in a square with a slider called Closer and the buttons Save photo and Cancel.](../../apps/site/public/help/26-photo-frame.png)
+![A photo in a square with a slider called Closer and the buttons Save photo and Cancel.](../../apps/site/src/assets/help/26-photo-frame.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
@@ -52,7 +52,7 @@ To use a different photo, tap **Change photo**, then take or choose the new one.
 
 **Expected result:** The person's page shows the photo you saved.
 
-![A person's photo with the buttons Change photo and Remove photo under it, and a message with an Undo button.](../../apps/site/public/help/27-photo-saved.png)
+![A person's photo with the buttons Change photo and Remove photo under it, and a message with an Undo button.](../../apps/site/src/assets/help/27-photo-saved.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
@@ -72,7 +72,7 @@ Tap **Family** to see the photos on the tree.
 
 **Expected result:** A small photo on each card that has one.
 
-![The whole family tree, with small photos on three of the cards.](../../apps/site/public/help/31-photos-on-tree.png)
+![The whole family tree, with small photos on three of the cards.](../../apps/site/src/assets/help/31-photos-on-tree.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:

@@ -34,12 +34,29 @@ export const securityHeaders: Readonly<Record<string, string>> = {
     'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
 }
 
-/** The `_headers` file for Workers Static Assets. */
+const revalidate = 'public, max-age=0, must-revalidate'
+
+// Scripts, styles and pictures in the app build. Every other path serves index.html.
+const notHtml = [
+  '/assets/*',
+  '/boot.js',
+  '/favicon.svg',
+  '/icons/*',
+  '/manifest.webmanifest',
+  '/sw.js*',
+]
+
+/**
+ * The `_headers` file for Workers Static Assets. `no-transform` stops Cloudflare injecting its
+ * scripts into the page (brief 39). It also stops compression, so it is taken off every other file.
+ */
 export const renderHeadersFile = (): string =>
   [
     '# Copy of apps/api/src/http/security-headers.ts. apps/api/test/node/headers-file.test.ts fails if they differ.',
     '/*',
     ...Object.entries(securityHeaders).map(([name, value]) => `  ${name}: ${value}`),
+    `  Cache-Control: ${revalidate}, no-transform`,
+    ...notHtml.flatMap((path) => [path, '  ! Cache-Control', `  Cache-Control: ${revalidate}`]),
     '',
   ].join('\n')
 

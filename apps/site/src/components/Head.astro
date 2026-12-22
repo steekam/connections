@@ -1,0 +1,50 @@
+---
+interface Props {
+  title: string
+  description: string
+  jsonLd?: object | object[]
+  /** The page for an address that does not exist: it has no URL of its own to name or preview. */
+  missing?: boolean
+}
+
+const { title, description, jsonLd, missing } = Astro.props
+const canonical = new URL(Astro.url.pathname, Astro.site).href
+const image = new URL('/og.png', Astro.site).href
+const imageAlt = 
+  'Know your people. Tawi says “Brian is your half second cousin” and shows the path through Okello Odongo, the ancestor they share.'
+---
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <meta name="theme-color" content="#172f2c" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  {missing && <meta name="robots" content="noindex" />}
+  {!missing && <link rel="canonical" href={canonical} />}
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Tawi" />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:url" content={canonical} />
+  <meta property="og:image" content={image} />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content={imageAlt} />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content={title} />
+  <meta name="twitter:description" content={description} />
+  <meta name="twitter:image" content={image} />
+  <meta name="twitter:image:alt" content={imageAlt} />
+  {
+    [jsonLd ?? []].flat().map((data) => (
+      // A data block, which the CSP does not govern. "<" is escaped so no value can end it.
+      <script
+        is:inline
+        type="application/ld+json"
+        set:html={JSON.stringify(data).replace(/</g, '\\u003c')}
+      />
+    ))
+  }
+</head>

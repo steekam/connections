@@ -13,13 +13,13 @@ colors:
 typography:
   hero:
     fontFamily: "Archivo Variable, Arial Narrow, sans-serif"
-    fontSize: "clamp(34px, 5.4vw, 56px)"
+    fontSize: "clamp(44px, 5.6vw, 72px)"
     fontWeight: 640
     lineHeight: 1.15
     letterSpacing: "-0.01em"
   section:
     fontFamily: "Archivo Variable, Arial Narrow, sans-serif"
-    fontSize: "clamp(28px, 3.6vw, 34px)"
+    fontSize: "clamp(28px, 3.4vw, 40px)"
     fontWeight: 640
     lineHeight: 1.15
     letterSpacing: "-0.01em"
@@ -33,11 +33,6 @@ typography:
     fontSize: "20px"
     fontWeight: 400
     lineHeight: 1.5
-  jina:
-    fontFamily: "IBM Plex Sans Variable, Tawi Hooked Letters, system-ui, sans-serif"
-    fontSize: "18px"
-    fontWeight: 600
-    letterSpacing: "0.09em"
 rounded:
   md: "4px"
 spacing:
@@ -60,19 +55,9 @@ components:
   clay-band:
     backgroundColor: "{colors.clay}"
     textColor: "{colors.soot}"
-  answer-card:
-    backgroundColor: "{colors.cotton}"
-    textColor: "{colors.soot}"
-    padding: "32px 22px"
-  jina-strip:
-    backgroundColor: "{colors.soot}"
-    textColor: "{colors.pale}"
-    typography: "{typography.jina}"
-    padding: "16px 24px"
-  house-head:
-    backgroundColor: "{colors.madder}"
-    textColor: "{colors.pale}"
-    padding: "16px 24px"
+  shot:
+    rounded: "8px"
+    width: "390px"
 ---
 
 # Design System: Tawi site (landing page and Help)
@@ -83,35 +68,34 @@ This file adds the site's few rules to the root `DESIGN.md`. Everything there ho
 
 **Creative North Star: "The Kept Cloth", at the front door.**
 
-The site is the app's calm front door, in the app's type and colours. It shows the cloth once: the hero's night field and a single pindo band over an example answer. Then it proves the product with a real-looking answer and a real household, both marked as invented, rather than with claims. A keeper deciding whether to trust Tawi, and an elder shown the page on someone's phone, should both recognise the app when they tap "Start your family".
+The site is the app's calm front door, in the app's type and colours. It follows one invented family from a question to its answer, and pictures of the real app are the evidence. A keeper deciding whether to trust Tawi, and an elder shown the page on someone's phone, should both recognise the app when they tap "Start your family".
 
 **Key Characteristics:**
-- Night green for the hero only; the rest alternates Cotton and Clay bands with rules.
-- One pindo band per page, above the hero's answer card.
+- Night green opens and closes the landing page; Cotton and Clay bands alternate between.
+- One pindo band per page, above the hero's answer.
 - The app's type: Archivo at 640 for the hero and each band's heading, Plex for everything else.
-- Ruled lists and three-column ruled grids carry facts, steps and the FAQ; no cards.
-- Small isometric illustrations (220px), one per band at most.
+- Every section but the questions and the closing band shows a real screen, drawn by `mise run screens`.
+- No illustrations, no text columns standing in for a screen.
 
 ## Colors
 
-The root palette. Night Green (#172f2c) fills the hero (`.night`) in both themes, with Pale text, Night Muted secondary text and Pale rules at 28%. Clay (#eee2da) fills alternate bands, with a rule at top and bottom. Madder (#6d1f2e) marks house headers, the answer sentence and the fill button.
+The root palette. Night Green (#172f2c) fills the hero and the closing band (`.night`) in both themes, with Pale text, Night Muted secondary text and Pale rules at 28%. Clay (#eee2da) fills alternate bands, with a rule at top and bottom. Madder (#6d1f2e) marks the fill button.
 
 ### Named Rules
-**The Fixed Answer Rule.** The hero answer card keeps light colours (Cotton ground, Soot text, Madder sentence) in both themes, because it stands in for a screen from the app.
+**The Real Screen Rule.** A picture of the app is never edited or redrawn in HTML. Landing pictures follow the visitor's light or dark setting; Help pictures are drawn in light only.
 
-**The One Field Rule.** Night green is the hero's ground and nowhere else on a page.
+**The Bookend Rule.** Night green is the ground of the hero and of the landing page's last band, and nowhere else.
 
 ## Typography
 
-The app's faces and scale. Two site-only roles:
-- **Hero** (Archivo 640, clamp 34 to 56px) and **Section** (Archivo 640, clamp 28 to 34px): the page's one opening headline and each band's heading. Smaller headings, grid titles and guide-list titles use the body face at 600.
-- **Jina** (Plex 600, 18px, 0.09em tracking, uppercase): the line under the answer card, and nowhere else.
+The app's faces and scale, in rem so the browser's font size applies; px here are at its default of 16px. One site-only size:
+- **Hero** (Archivo 640, clamp 44 to 72px) and **Section** (Archivo 640, clamp 28 to 40px): the page's one opening headline and each band's heading. Smaller headings, grid titles and guide-list titles use the body face at 600.
 
-The answer sentence (**Say**, Plex 600 up to 34px) and the lead paragraph (20px) sit one step above body text.
+The Help footer's line (**Say**, Plex 600 up to 34px) and the lead paragraph (20px) sit above body text.
 
 ## Layout
 
-One 1160px column (`.wrap`), 20px side padding, 40px from 900px up. Bands stand 64px apart. From 900px the hero splits 7:5 (headline, answer card), split bands 5:6, and facts, steps and houses sit in three equal columns; below 900px everything stacks. Targets are 48px with 8px gaps, as in the app.
+One 1160px column (`.wrap`), 20px side padding, 40px from 900px up. Bands have 48px of padding, 96px from 900px up. From 700px words sit beside a picture, the two relative screens beside each other and the two Simple mode pictures side by side; the tree sits above the list until 900px, then beside it. Below 700px everything stacks, and the tree is a shorter crop, the whole width down to the wives, so that no house is cut. Targets are 48px with 8px gaps, as in the app.
 
 ## Elevation & Depth
 
@@ -119,35 +103,38 @@ Flat: no shadows. Depth comes from the hero's field and the Clay bands.
 
 ## Shapes
 
-The root radii. The **pindo band** (`.band`, `pindo.svg`) is a 30px madder strip printed with ochre diamonds and pale chevrons. It sits once per page, above the hero's answer card; Help pages have none.
+The root radii. The **pindo band** (`.band`, `pindo.svg`) is a 30px madder strip printed with ochre diamonds and pale chevrons. It sits once per page, above the hero's answer; Help pages have none.
 
 ## Components
 
 ### Buttons
-The fill button is Madder with Cotton text (rose with dark text in dark mode); inside the hero it turns Pale with Night Green text. The outline button is a 1.5px border in the current text colour. Both are 48px tall with 4px corners.
+The fill button is Madder with Cotton text (rose with dark text in dark mode); on night green it turns Pale with Night Green text. The outline button is a 1.5px border in the current text colour. Both are 48px tall with 4px corners.
 
-### Answer card (signature)
-The hero's proof: the pindo band, then a Cotton panel with the question in muted text, the answer in Say type and Madder, one plain sentence explaining the link and the invented-names caption, then the Jina strip in Soot.
+### Picture of the app (signature)
+`Shot.astro`. Flat, 1px rule, 8px corners, no phone frame, never wider than 390px, so its words stay near the size the app draws them. It serves lossless WebP, light or dark, and can take a tighter crop for phones. The tree is the exception: 691px on a wide screen, and on a phone its top, edge to edge. Simple mode is shown as one row and button, without it and with it.
 
-### Household
-The father's name centred over a 1.5px rule, then three equal houses: a Madder header (house name, "first wife", "second wife", "third wife") over a Clay list of children between 1px rules.
+### Hero answer
+The pindo band sits on the app's own answer screen, whose night field joins the hero's, so the page itself seems to answer. The note that the family is invented is its caption, once per page.
 
-### Ruled grids and fact lists
-Three columns, each opened by a 1.5px rule with a body-face heading. Steps number themselves through a CSS counter. Fact lists and the FAQ use 1px rules between items.
+### Relative's panel
+A ruled panel, "Did a relative send you a link?", reached from the first screen, under the review picture from 700px. It is quieter than "Start your family" and links to the guide for each kind of link.
+
+### Fact list and questions
+1px rules between items. Each question is a native `<details>` with a drawn chevron, in two columns from 700px. They come from `src/lib/questions.ts`, which also feeds the FAQ data.
 
 ### Help pages
-A guide list of bordered links, numbered steps with the number in a Madder square, one screenshot per step capped at 320px, a Leaf Soft "what you should see" note, and a Clay "limits" panel. The footer sits on Cotton with a top rule.
+A guide list of bordered links, numbered steps with the number in a Madder square, one screenshot per step capped at 320px, a Leaf Soft "what you should see" note with a full Leaf rule, and a Clay "limits" panel. The footer sits on Cotton with a top rule.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** mark every sample name, household and answer as invented.
-- **Do** show a real answer and a real household before making a claim.
-- **Do** keep the hero answer card in its light colours in both themes.
+- **Do** say once, near the first picture, that the family is invented.
+- **Do** show the screen before describing it.
+- **Do** check every claim against `docs/design/site-claims.md`.
 - **Do** use the app's tokens and components; add a site rule only for something the app has no use for.
 
 ### Don't:
 - **Don't** claim anything the root `PRODUCT.md` lists as not built.
-- **Don't** add a second pindo band or a second night-green band.
-- **Don't** bring back "Mtu ni watu"; the jina carries the tagline.
-- **Don't** use stock photos or drawn people; illustrations are objects, at most one per band.
+- **Don't** add a second pindo band, or night green between the hero and the last band.
+- **Don't** bring back "Mtu ni watu".
+- **Don't** use stock photos or drawn people.

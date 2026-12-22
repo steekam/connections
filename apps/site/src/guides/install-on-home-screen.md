@@ -1,6 +1,6 @@
 ---
 title: Put Tawi on your home screen
-summary: Open Tawi from an icon on your phone, like any other app. No app store is needed.
+summary: Open your family tree from an icon on your phone, like any other app. No app store is needed.
 order: 1
 ---
 

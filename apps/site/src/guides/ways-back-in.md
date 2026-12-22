@@ -1,6 +1,6 @@
 ---
 title: Ways back in
-summary: See how you can get back into your family if you lose your phone, and what to do next.
+summary: See how you can get back into your family tree if you lose your phone, and what to do next.
 order: 13
 ---
 

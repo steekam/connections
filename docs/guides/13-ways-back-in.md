@@ -1,6 +1,6 @@
 # 13. Ways back in
 
-See how you can get back into your family if you lose your phone, and what to do next.
+See how you can get back into your family tree if you lose your phone, and what to do next.
 
 Tawi keeps your family private, so nobody, not even us, can reset your access. Instead you keep your own ways back in. **Me**, then **Ways back in** shows them and the one thing worth doing next.
 

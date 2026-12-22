@@ -16,19 +16,11 @@ function card(figure, number) {
           `<figure class="panel ${theme}">${svg(figure, theme, { state })}<figcaption>${theme}${state ? ` · ${state}` : ''}</figcaption></figure>`,
       )
       .join('')
-  const reveal =
-    figure.id === 'related'
-      ? `<figure class="panel saffron light">${svg(figure, 'light')}<figcaption>on the saffron reveal screen: force theme="light"</figcaption></figure>`
-      : ''
-  const framed =
-    figure.id === 'private'
-      ? `<figure class="panel light">${svg(figure, 'light', { width: 300, framed: true })}<figcaption>the framed prop: a kanga border for cards</figcaption></figure>`
-      : ''
   return `<section class="card" id="${figure.id}">
 <header><h2>${number}. ${escape(figure.title)}</h2><code>&lt;${figure.component} /&gt;</code></header>
 <p>${escape(figure.metaphor)}</p>
 <p class="meta"><b>Screens:</b> ${escape(figure.screens)}<br><b>Motion:</b> ${escape(figure.motion)}</p>
-<div class="panels">${panel('light')}${panel('dark')}${reveal}${framed}</div>
+<div class="panels">${panel('light')}${panel('dark')}</div>
 </section>`
 }
 
@@ -58,7 +50,6 @@ button[aria-pressed=true]{background:#1c1e4a;color:#fbfaf5}
 .sheet figure,.panel{margin:0;text-align:center}
 .sheet.light,.panel.light{background:#fbfaf5;color:#1c1e4a;border:1px solid #c9cbe0}
 .sheet.dark,.panel.dark{background:#11132b;color:#f3f1e8;border:1px solid #34375e}
-.panel.saffron{background:#f4b400}
 .card{margin-bottom:32px;padding:20px;border:1px solid #c9cbe0;border-radius:16px;background:#fff}
 .card header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline}
 .card p{max-width:70ch;margin:8px 0}

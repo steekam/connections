@@ -1,6 +1,6 @@
 ---
 title: Link the same person across families
-summary: When a person is in two families you can read, say so. Both families must agree before the link counts for everyone.
+summary: When a person is in two family trees you can read, say so. Both families must agree before the link counts for everyone.
 order: 12
 ---
 

@@ -61,16 +61,16 @@
   --font-body: 'IBM Plex Sans Variable', 'Tawi Hooked Letters', system-ui, sans-serif;
   --stretch-display: 100%;
 
-  /* Base is 18px. Nothing a person must read goes below --text-sm; --text-xs is for the dates on chart cards. */
+  /* In rem, so the browser's font size scales them; the px below are at its default of 16px. Base is 18px. Nothing a person must read goes below --text-sm; --text-xs is for the dates on chart cards. */
   --text-scale: 1;
-  --text-xs: calc(16px * var(--text-scale));
-  --text-sm: calc(18px * var(--text-scale));
-  --text-md: calc(18px * var(--text-scale)); /* body */
-  --text-lg: calc(20px * var(--text-scale)); /* section headings, in the body face */
-  --text-xl: calc(28px * var(--text-scale)); /* screen titles */
-  --text-2xl: calc(34px * var(--text-scale));
-  --text-3xl: calc(44px * var(--text-scale)); /* relationship reveal */
-  --text-4xl: calc(56px * var(--text-scale)); /* marketing hero */
+  --text-xs: calc(1rem * var(--text-scale));
+  --text-sm: calc(1.125rem * var(--text-scale));
+  --text-md: calc(1.125rem * var(--text-scale)); /* body */
+  --text-lg: calc(1.25rem * var(--text-scale)); /* section headings, in the body face */
+  --text-xl: calc(1.75rem * var(--text-scale)); /* screen titles */
+  --text-2xl: calc(2.125rem * var(--text-scale));
+  --text-3xl: calc(2.75rem * var(--text-scale)); /* relationship reveal */
+  --text-4xl: calc(3.5rem * var(--text-scale)); /* marketing hero */
 
   --leading-tight: 1.15;
   --leading-snug: 1.3;
@@ -143,14 +143,14 @@
   --font-body:
     'Plex Figures', 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible',
     'IBM Plex Sans Variable', 'Tawi Hooked Letters', system-ui, sans-serif;
-  --text-xs: calc(16px * var(--text-scale));
-  --text-sm: calc(18px * var(--text-scale));
-  --text-md: calc(20px * var(--text-scale));
-  --text-lg: calc(25px * var(--text-scale));
-  --text-xl: calc(31px * var(--text-scale));
-  --text-2xl: calc(39px * var(--text-scale));
-  --text-3xl: calc(49px * var(--text-scale));
-  --text-4xl: calc(61px * var(--text-scale));
+  --text-xs: calc(1rem * var(--text-scale));
+  --text-sm: calc(1.125rem * var(--text-scale));
+  --text-md: calc(1.25rem * var(--text-scale));
+  --text-lg: calc(1.5625rem * var(--text-scale));
+  --text-xl: calc(1.9375rem * var(--text-scale));
+  --text-2xl: calc(2.4375rem * var(--text-scale));
+  --text-3xl: calc(3.0625rem * var(--text-scale));
+  --text-4xl: calc(3.8125rem * var(--text-scale));
   --leading-body: 1.55;
   --weight-strong: 700;
   --tap-min: 56px;

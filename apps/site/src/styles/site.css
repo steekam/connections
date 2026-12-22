@@ -59,11 +59,12 @@ h2 {
 }
 
 h1 {
-  font-size: clamp(var(--text-2xl), 5.4vw, var(--text-4xl));
+  font-size: clamp(min(var(--text-3xl), 22vw), 5.6vw, 4.5rem);
 }
 
 h2 {
-  font-size: clamp(var(--text-xl), 3.6vw, var(--text-2xl));
+  max-width: 21em;
+  font-size: clamp(var(--text-xl), 3.4vw, 2.5rem);
 }
 
 h3 {
@@ -75,6 +76,12 @@ h3 {
 p {
   max-width: var(--measure);
   margin: 0;
+}
+
+p,
+li,
+dd,
+figcaption {
   text-wrap: pretty;
 }
 
@@ -112,7 +119,7 @@ ol {
   background: var(--pd-madder) url('./pindo.svg') repeat-x;
 }
 
-/* Night green carries the opening only, in both themes. */
+/* Night green opens the page and, on the landing page, closes it, in both themes. */
 .night {
   --color-text: var(--pd-pale);
   --color-text-muted: #c9d5d0;
@@ -124,9 +131,10 @@ ol {
 
 .bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  min-height: 80px;
+  min-height: 72px;
 }
 
 .brand {
@@ -135,7 +143,7 @@ ol {
   gap: var(--space-3);
   min-height: var(--tap-min);
   font-family: var(--font-display);
-  font-size: 26px;
+  font-size: 1.625rem;
   font-weight: var(--weight-display);
   letter-spacing: var(--tracking-display);
   line-height: 1;
@@ -163,21 +171,18 @@ ol {
   stroke-width: 3;
 }
 
-.open {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--tap-min);
-}
-
 .links {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-5);
+  column-gap: var(--space-5);
 }
 
 .links a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: var(--tap-min);
   min-height: var(--tap-min);
 }
 
@@ -187,12 +192,12 @@ ol {
 
 .hero {
   display: grid;
-  gap: var(--space-7);
-  padding-block: var(--space-6) var(--space-8);
+  gap: var(--space-6);
+  padding-block: var(--space-4) var(--space-7);
 }
 
 .lead {
-  margin-block: var(--space-5) var(--space-6);
+  margin-block: var(--space-4) var(--space-5);
   font-size: var(--text-lg);
 }
 
@@ -226,29 +231,6 @@ ol {
   color: var(--pd-night);
 }
 
-.answer {
-  align-self: center;
-  background: var(--color-bg);
-}
-
-.answer-words {
-  --color-text-muted: inherit;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-6) 22px;
-  background: #fbf8f5;
-  color: #221a1b;
-}
-
-.answer-words .meta {
-  color: #55464a;
-}
-
-.answer .say {
-  color: var(--pd-madder);
-}
-
 .say {
   font-size: clamp(var(--text-xl), 3.2vw, var(--text-2xl));
   font-weight: var(--weight-heading);
@@ -256,91 +238,86 @@ ol {
   text-wrap: balance;
 }
 
-.jina {
-  max-width: none;
-  padding: var(--space-4) var(--space-5);
-  background: var(--pd-soot);
-  color: var(--pd-pale);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-heading);
-  letter-spacing: var(--tracking-caps);
-  text-align: center;
-  text-transform: uppercase;
-}
-
 .section {
-  padding-block: var(--space-8);
+  padding-block: var(--space-7);
 }
 
-.section > h2 + p {
+h2 + p {
   margin-top: var(--space-4);
 }
 
-.household {
-  margin-top: var(--space-6);
+/* A picture of the app, never wider than the phone screen it was drawn on. */
+.shot {
+  display: block;
+  width: 100%;
+  max-width: 390px;
+  height: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
 }
 
-.father {
+.answer {
+  max-width: 390px;
+}
+
+.answer .shot {
+  border: 0;
+  border-radius: 0;
+}
+
+.answer .meta {
+  margin-top: var(--space-3);
+}
+
+.start {
   display: flex;
   flex-direction: column;
-  max-width: none;
-  padding-bottom: var(--space-4);
-  border-bottom: 1.5px solid var(--color-text);
-  text-align: center;
+  align-items: flex-start;
+  gap: var(--tap-gap);
 }
 
-.houses {
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+}
+
+/* Words beside one picture. */
+.pair {
   display: grid;
+  gap: var(--space-5);
+  padding-block: var(--space-7);
+}
+
+.houses,
+.asking,
+.compare {
+  display: grid;
+  gap: var(--space-7);
+  margin-block: var(--space-6);
+}
+
+.compare {
+  gap: var(--space-5);
+  margin-bottom: 0;
+}
+
+figcaption {
+  max-width: var(--measure);
+}
+
+figcaption + picture .shot {
+  margin-top: var(--space-4);
+}
+
+.link {
+  display: grid;
+  align-content: start;
   gap: var(--space-4);
-  padding-block: var(--space-4);
-}
-
-.house {
-  background: var(--color-surface-sunk);
-}
-
-/* One colour for every house, so colour never ranks the wives. */
-.house-head {
-  display: flex;
-  flex-direction: column;
-  max-width: none;
-  padding: var(--space-4) var(--space-5);
-  background: var(--color-house);
-  color: var(--color-on-house);
-}
-
-.house li {
-  margin-inline: var(--space-5);
-  padding-block: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.house li:last-child {
-  border-bottom: 0;
-}
-
-.three {
-  display: grid;
-  gap: var(--space-6);
-  margin-top: var(--space-7);
-}
-
-.three > * {
-  padding-top: var(--space-4);
-  border-top: 1.5px solid var(--color-text);
-}
-
-.three h3 {
-  margin-bottom: var(--space-2);
-}
-
-.steps {
-  counter-reset: step;
-}
-
-.steps h3::before {
-  counter-increment: step;
-  content: counter(step) '. ';
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
 }
 
 .clay {
@@ -349,45 +326,15 @@ ol {
   background: var(--color-surface-sunk);
 }
 
-.split {
-  display: grid;
-  gap: var(--space-6);
-  padding-block: var(--space-8);
-}
-
-.split h2 + p,
-.split p + p {
-  margin-top: var(--space-4);
-}
-
 .facts {
-  margin-bottom: var(--space-5);
+  max-width: var(--measure);
+  margin-top: var(--space-5);
+  border-top: 1px solid var(--rule, var(--color-border));
 }
 
 .facts li {
   padding-block: var(--space-4);
   border-bottom: 1px solid var(--rule, var(--color-border));
-}
-
-.art {
-  max-width: 220px;
-  margin-top: var(--space-5);
-}
-
-.art svg {
-  display: block;
-  width: 100%;
-}
-
-.faq dt {
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--rule);
-  font-weight: var(--weight-strong);
-}
-
-.faq dd {
-  max-width: var(--measure);
-  padding-block: var(--space-2) var(--space-5);
 }
 
 .closing {
@@ -402,27 +349,163 @@ ol {
   padding-block: var(--space-7);
 }
 
+.night .foot {
+  padding-block: var(--space-8);
+}
+
+.foot h2 + p {
+  margin-top: calc(-1 * var(--space-2));
+}
+
+.faq {
+  display: grid;
+  column-gap: var(--space-8);
+  margin-top: var(--space-5);
+}
+
+.faq details {
+  border-bottom: 1px solid var(--rule);
+}
+
+.faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: var(--tap-min);
+  padding-block: var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-heading);
+  line-height: var(--leading-snug);
+  list-style: none;
+  cursor: pointer;
+}
+
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq summary svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.faq [open] summary svg {
+  transform: rotate(180deg);
+}
+
+.faq p {
+  padding-bottom: var(--space-4);
+}
+
+/* The whole tree fits a phone's width, edge to edge. */
+@media (max-width: 699px) {
+  .tree {
+    margin-inline: -20px;
+  }
+
+  .tree .shot {
+    max-width: none;
+    border-inline: 0;
+    border-radius: 0;
+  }
+}
+
+@media (min-width: 700px) {
+  .hero {
+    grid-template-columns: 1fr minmax(0, 370px);
+    column-gap: var(--space-6);
+    padding-block: 0 var(--space-7);
+  }
+
+  .hero > :first-child {
+    align-self: center;
+  }
+
+  .pair {
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--space-6);
+    align-items: center;
+  }
+
+  .flip > :first-child {
+    order: 1;
+  }
+
+  .tree .shot {
+    max-width: 691px;
+  }
+
+  /* The tree and the list stand one above the other, centred, until there is room side by side. */
+  .houses figure {
+    justify-self: center;
+  }
+
+  .asking {
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--space-7);
+    row-gap: var(--space-6);
+    align-items: start;
+  }
+
+  .asked {
+    grid-row: span 2;
+  }
+
+  .compare,
+  .faq {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 @media (min-width: 900px) {
   .wrap {
     padding-inline: 40px;
   }
 
   .hero {
-    grid-template-columns: 7fr 5fr;
-    align-items: center;
-    padding-block: var(--space-7) var(--space-9);
-  }
-
-  .three,
-  .houses {
-    grid-template-columns: repeat(3, 1fr);
-    align-items: start;
-  }
-
-  .split {
-    grid-template-columns: 5fr 6fr;
     column-gap: var(--space-8);
-    align-items: start;
+    padding-bottom: var(--space-8);
+  }
+
+  .start {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-5);
+  }
+
+  .section,
+  .pair {
+    padding-block: var(--space-9);
+  }
+
+  .pair {
+    grid-template-columns: 1fr 390px;
+    column-gap: var(--space-9);
+  }
+
+  .flip {
+    grid-template-columns: 390px 1fr;
+  }
+
+  .houses {
+    grid-template-columns: 691fr 350fr;
+    column-gap: 39px;
+    align-items: end;
+  }
+
+  .houses figure {
+    justify-self: stretch;
+  }
+
+  .link {
+    padding: var(--space-6);
   }
 }
 

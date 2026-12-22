@@ -6,3 +6,10 @@
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+# Link previews and other origins may load the preview picture.
+/og.png
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+# Every file here has a hash of its contents in its name.
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable

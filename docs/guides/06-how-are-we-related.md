@@ -1,6 +1,6 @@
 # 6. How are we related, and the couple check
 
-Choose two people and Tawi names the relationship. The couple check is for two people thinking of marrying.
+Choose two people in your family tree and Tawi names the relationship. The couple check is for two people thinking of marrying.
 
 Tawi reads your family record and tells you how two people are related, and through whom. **This is a family record, not a DNA test and not medical advice.** It only knows what has been written into the tree, so older links may be missing. It does not decide anything for you.
 
@@ -30,7 +30,7 @@ Read the answer.
 
 **Expected result:** A short sentence such as "Mercy is your step-daughter." Below it, a list shows the people on the way between you.
 
-![The page How are we related? answering Mercy is your step-daughter, with the two people named above.](../../apps/site/public/help/10-related.png)
+![The page How are we related? answering Mercy is your step-daughter, with the two people named above.](../../apps/site/src/assets/help/10-related.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
@@ -50,7 +50,7 @@ Choose the second person. To change the first, tap **Change**. When you are both
 
 **Expected result:** First, whether the record connects them. For example, "Not related by blood: step-mother and step-daughter". Lower down, Tawi says how far back each side is recorded.
 
-![The Couple check page answering Not related by blood, step-mother and step-daughter.](../../apps/site/public/help/11-couple-check.png)
+![The Couple check page answering Not related by blood, step-mother and step-daughter.](../../apps/site/src/assets/help/11-couple-check.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:

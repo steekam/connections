@@ -4,14 +4,14 @@ import { expect, test } from 'vitest'
 import { inlineHtml, loadGuides, parseGuide } from '../src/lib/guides'
 
 const guides = loadGuides(fileURLToPath(new URL('../src/guides', import.meta.url)))
-const publicDir = fileURLToPath(new URL('../public/help/', import.meta.url))
+const pictures = fileURLToPath(new URL('../src/assets/help/', import.meta.url))
 
-test('there are fourteen guides in order', () => {
-  expect(guides).toHaveLength(14)
+test('there are fifteen guides in order', () => {
+  expect(guides).toHaveLength(15)
   expect(guides.map((guide) => guide.order)).toEqual([
-    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
   ])
-  expect(new Set(guides.map((guide) => guide.slug)).size).toBe(14)
+  expect(new Set(guides.map((guide) => guide.slug)).size).toBe(15)
 })
 
 test.each(guides.map((guide) => [guide.slug, guide] as const))(
@@ -27,12 +27,12 @@ test.each(guides.map((guide) => [guide.slug, guide] as const))(
   },
 )
 
-test('every referenced screenshot exists in public/help', () => {
+test('every referenced screenshot exists in src/assets/help', () => {
   for (const guide of guides)
     for (const step of guide.steps)
       if (step.image) {
         expect(step.image.alt).not.toBe('')
-        expect(existsSync(publicDir + step.image.file), step.image.file).toBe(true)
+        expect(existsSync(pictures + step.image.file), step.image.file).toBe(true)
       }
 })
 

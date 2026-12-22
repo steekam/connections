@@ -1,6 +1,6 @@
 # 14. Ask a relative about their side of the family
 
-Send a link to a relative. They answer in any browser, with no account, can send photos, and you choose what to add.
+Send a relative a link about your family tree. They answer in any browser, with no account, can send photos, and you choose what to add.
 
 Some of the family is known only to a relative: who a man married, which children belong to which wife, who their parents were. Send a link about one person to that relative. They answer on their own phone, in any browser, with no account. Their answers are locked on their phone before they are sent, so we cannot open them. They can send up to three photos too. Nothing joins your family until you say yes. Only owners and editors can ask for a relative's side and review the answers.
 
@@ -41,7 +41,7 @@ To send a photo, your relative taps **Add a photo of** and the person's name, th
 
 **Expected result:** The photo under that person's name, with a **Remove photo** button.
 
-![The relative's page, with a photo of Peter Chebet under the box with his name and a Remove photo button.](../../apps/site/public/help/28-relative-photo.png)
+![The relative's page, with a photo of Peter Chebet under the box with his name and a Remove photo button.](../../apps/site/src/assets/help/28-relative-photo.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
@@ -52,7 +52,7 @@ Your relative taps **Next**. If their own name is missing, **Type your name firs
 
 **Expected result:** A page headed **Is this right?**, which says who each person is, such as **Grace's father**, and shows the photos.
 
-![The Is this right page, naming Peter Chebet as Grace's father, with his photo and the buttons Send and Change something.](../../apps/site/public/help/29-is-this-right.png)
+![The Is this right page, naming Peter Chebet as Grace's father, with his photo and the buttons Send and Change something.](../../apps/site/src/assets/help/29-is-this-right.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
@@ -72,7 +72,7 @@ On your phone, open Tawi. A box on the first screen says **1 answer waiting from
 
 **Expected result:** The people in the answer, then any photos, each with a tick box.
 
-![The Review suggestions page, with Peter Chebet and his photo ticked, and the buttons Add to the family and Do not add.](../../apps/site/public/help/30-review.png)
+![The Review suggestions page, with Peter Chebet and his photo ticked, and the buttons Add to the family and Do not add.](../../apps/site/src/assets/help/30-review.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
@@ -120,5 +120,7 @@ To stop a link that you no longer want, open the person's page and tap **Cancel 
 - Answers wait for you for 30 days after they are sent. A link lasts 14 days.
 - A link made on one phone cannot yet be seen or cancelled from your second phone.
 - Only a date in **Died** marks someone as having died. Other words, such as "still alive", go in the note and the person stays living.
+
+Next: [Answer a relative's link](15-answer-a-link.md)
 
 Back to [the index](README.md)

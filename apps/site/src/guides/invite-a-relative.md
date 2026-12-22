@@ -1,6 +1,6 @@
 ---
 title: Invite a relative and let them in
-summary: Share your family with a relative. The first person you invite must be a second keeper.
+summary: Share your family tree with a relative. The first person you invite must be a second keeper.
 order: 7
 ---
 

@@ -1,6 +1,6 @@
 ---
 title: Save and restore a backup
-summary: Keep a locked copy of your family in your own storage, and bring it back if you need to.
+summary: Keep a locked copy of your family tree in your own storage, and bring it back if you need to.
 order: 9
 ---
 

@@ -1,6 +1,6 @@
 # 3. Add your family, with every wife and child
 
-Start with yourself, then add parents, wives, husbands, children and anyone else, in the order your family tells it.
+Build your family tree: start with yourself, then add parents, wives, husbands, children and anyone else, as your family tells it.
 
 Tawi records a family the way the family tells it. A man can have several wives, each wife has her own house, and every child sits under the right mother. "About 1946" is a good answer when you are not sure of a year. The example here is an invented family.
 
@@ -14,7 +14,7 @@ You gave your first name, **Female** or **Male**, and the **Simple mode** choice
 
 **Expected result:** The tree opens with your card chosen, and boxes around it such as **+ Add a parent** and **+ Add a child**. One line at the bottom says what to add next, starting with your mother and father. Tap **Not now** to hide it. In Simple mode your own page opens instead.
 
-![The Home screen with the title Start with your own name and an Add my name button.](../../apps/site/public/help/04-first-person.png)
+![The Home screen with the title Start with your own name and an Add my name button.](../../apps/site/src/assets/help/04-first-person.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
@@ -25,7 +25,7 @@ Later, tap **Family** to open the tree, then tap a card.
 
 **Expected result:** Round **+** buttons around the card, named **Parent**, **Partner**, **Sibling** and **Child**. On a phone, a button with no room beside the card is at the bottom instead, with **Open page** and **Edit**, and often **Focus on this branch**. On a computer these are on the right, with the same choices under **Add a relative**.
 
-![The family tree with one card chosen, round plus buttons named Parent, Partner and Child around it, and a Sibling button at the bottom with Open page, Edit and Focus on this branch.](../../apps/site/public/help/08-family-tree-zoomed.png)
+![The family tree with one card chosen, round plus buttons named Parent, Partner and Child around it, and a Sibling button at the bottom with Open page, Edit and Focus on this branch.](../../apps/site/src/assets/help/08-family-tree-zoomed.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
@@ -36,7 +36,7 @@ Tap **Partner** to add a husband, wife or partner. Type their name, and the year
 
 **Expected result:** The new person appears in the tree. A message says who was added. If it was a mistake, tap **Undo** within ten seconds.
 
-![A form that asks Which wife is this?, with First wife and Second wife to choose from, and a Save button.](../../apps/site/public/help/05-second-wife.png)
+![A form that asks Which wife is this?, with First wife and Second wife to choose from, and a Save button.](../../apps/site/src/assets/help/05-second-wife.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:

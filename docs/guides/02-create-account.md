@@ -1,6 +1,6 @@
 # 2. Create your account and save the recovery page
 
-Lock your family record with a password, then keep the recovery page that is the way back in.
+Lock your family tree with a password, then keep the recovery page that is the way back in.
 
 Your family is kept safely on our servers, locked so only you and the relatives you share with can open it. Not even the Tawi team can. We cannot reset your password or open your record for you. If you lose your phone, you sign in on a new one and your family comes back. The recovery page is the way back in if you also forget your password, so please do this guide to the end and keep the page somewhere safe.
 
@@ -12,7 +12,7 @@ On the welcome page, tap **Start my family**.
 
 **Expected result:** A page called **Create your account**.
 
-![The Create your account page, with a box for your first name, Female and Male, switches called Simple mode and Send reports, and a Continue button.](../../apps/site/public/help/01-sign-up.png)
+![The Create your account page, with a box for your first name, Female and Male, switches called Simple mode and Send reports, and a Continue button.](../../apps/site/src/assets/help/01-sign-up.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
@@ -32,7 +32,7 @@ If your phone offers **Use my fingerprint or face**, you can tap that and go to 
 
 **Expected result:** A page called **Your recovery page**.
 
-![The Lock your family page, with boxes for a phone number or email and a password, and a Continue button.](../../apps/site/public/help/02-lock.png)
+![The Lock your family page, with boxes for a phone number or email and a password, and a Continue button.](../../apps/site/src/assets/help/02-lock.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
@@ -43,7 +43,7 @@ Tap **Print the page**, or **Save it as a file**. Keep it somewhere safe and pri
 
 **Expected result:** Your phone offers to print the page or to save a file. The page shows a square code and 24 words.
 
-![The recovery page with its square code hidden. It has the buttons Print the page and Save it as a file, and a Done button.](../../apps/site/public/help/03-recovery-page.png)
+![The recovery page with its square code hidden. It has the buttons Print the page and Save it as a file, and a Done button.](../../apps/site/src/assets/help/03-recovery-page.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:

@@ -1,6 +1,6 @@
 # 11. Send us feedback
 
-Tell us what is wrong, ask a question or share an idea, from inside Tawi.
+Tell us what is wrong, ask a question or share an idea, from inside your family tree in Tawi.
 
 Telling us what went wrong, or what would help, makes Tawi better. We attach no photos, screenshots or family details to your message.
 
@@ -21,7 +21,7 @@ Under **Tell us in your own words**, write what happened. Under **How is Tawi fo
 
 **Expected result:** A box with the app version and details sent with your message, which never include names or family details.
 
-![The feedback form's rating choices, from No answer to 5, very good, and a Send button.](../../apps/site/public/help/12-feedback.png)
+![The feedback form's rating choices, from No answer to 5, very good, and a Send button.](../../apps/site/src/assets/help/12-feedback.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
@@ -32,7 +32,7 @@ Tap **Send**.
 
 **Expected result:** A page that says **Thank you. Your message was sent.**
 
-![The feedback sent page, with the words Thank you. Your message was sent, and a Done button.](../../apps/site/public/help/13-feedback-sent.png)
+![The feedback sent page, with the words Thank you. Your message was sent, and a Done button.](../../apps/site/src/assets/help/13-feedback-sent.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:

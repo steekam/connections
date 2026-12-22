@@ -27,8 +27,8 @@ afterEach(() => {
 })
 
 describe('components', () => {
-  it('exports the eleven figures of the set', () => {
-    expect(figures).toHaveLength(11)
+  it('exports the four figures of the set', () => {
+    expect(figures).toHaveLength(4)
   })
 
   it.each(figures)('%s renders a decorative drawing', (_, Figure) => {
@@ -60,21 +60,13 @@ describe('components', () => {
     expect(svg.getAttribute('data-motion')).toBe('off')
     expect(svg.getAttribute('class')).toBe('tw-il tw-il--framed hero')
   })
-
-  it('switches the sorter and the same-person pieces by state', () => {
-    const { SyncSorter, SamePerson } = illustrations
-    const svg = mount(() => <SyncSorter state="offline" />)
-    expect(svg.getAttribute('data-state')).toBe('offline')
-    dispose!()
-    expect(mount(() => <SamePerson />).getAttribute('data-state')).toBe('approved')
-  })
 })
 
 describe('SVG files', () => {
   const files = readdirSync(svgDir)
 
-  it('has one file per figure plus one per extra state', () => {
-    expect(files).toHaveLength(13)
+  it('has one file per figure', () => {
+    expect(files).toHaveLength(4)
   })
 
   it.each(files)('%s is vector only and within budget', (file) => {

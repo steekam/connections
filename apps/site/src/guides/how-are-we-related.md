@@ -1,6 +1,6 @@
 ---
 title: How are we related, and the couple check
-summary: Choose two people and Tawi names the relationship. The couple check is for two people thinking of marrying.
+summary: Choose two people in your family tree and Tawi names the relationship. The couple check is for two people thinking of marrying.
 order: 6
 ---
 

@@ -1,38 +1,43 @@
 ---
+import Head from '../components/Head.astro'
+import Shot from '../components/Shot.astro'
+import { questions } from '../lib/questions'
 import '../styles/site.css'
-import '../../../../packages/illustrations/src/illustration.css'
-import privateArt from '../../../../packages/illustrations/src/svg/private.svg?raw'
-import recoveryArt from '../../../../packages/illustrations/src/svg/recovery.svg?raw'
 
 const appUrl = 'https://app.tawi.steekam.me'
+const startUrl = `${appUrl}/welcome`
+const description =
+  'Tawi is a private family tree. Choose two people and it says how they are related. It is free and works in your phone’s browser.'
 
-// The CSP allows no <style> element, so the drawing takes its rules from the stylesheet.
-const art = (svg: string) =>
-  svg
-    .replace(/<style>[\s\S]*?<\/style>/, '')
-    .replace('class="tw-il"', 'class="tw-il" aria-hidden="true"')
-    .replace('data-motion="once"', 'data-motion="off"')
+const app = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'Tawi',
+  description,
+  url: appUrl,
+  applicationCategory: 'LifestyleApplication',
+  operatingSystem: 'Web',
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+}
 
-const houses = [
-  { mother: 'Akoth', place: 'first wife', children: ['Otieno', 'Atieno', 'Odhiambo'] },
-  { mother: 'Anyango', place: 'second wife', children: ['Omondi', 'Achieng'] },
-  { mother: 'Awino', place: 'third wife', children: ['Ouma', 'Adongo'] },
-]
+const faq = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: questions.map(({ ask, answer }) => ({
+    '@type': 'Question',
+    name: ask,
+    acceptedAnswer: { '@type': 'Answer', text: answer },
+  })),
+}
 ---
 
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta
-      name="description"
-      content="Know your people. Tawi is a private family tree that shows how you are related. Free, on any phone."
-    />
-    <meta name="theme-color" content="#172f2c" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>Tawi: Know your people.</title>
-  </head>
+  <Head
+    title="Tawi: a private family tree that shows how you are related"
+    description={description}
+    jsonLd={[app, faq]}
+  />
   <body>
     <div class="night">
       <header class="wrap bar">
@@ -48,211 +53,201 @@ const houses = [
           <a class="open" href={appUrl}>Open Tawi</a>
         </nav>
       </header>
-
-      <section class="wrap hero" aria-labelledby="tagline">
-        <div>
-          <h1 id="tagline">Know your people.</h1>
-          <p class="lead">
-            A private family tree that shows how you are related. Free, on any phone.
-          </p>
-          <div class="row">
-            <a class="button fill" href={appUrl}>Start your family</a>
-            <a class="button" href="#faq">Questions</a>
-          </div>
-        </div>
-        <figure class="answer">
-          <div class="band" aria-hidden="true"></div>
-          <div class="answer-words">
-            <p class="meta">Who is Wanjiru to me?</p>
-            <p class="say">Wanjiru is your second cousin.</p>
-            <p>Your grandmother Njeri and her grandfather Mwangi were sister and brother.</p>
-            <figcaption class="meta">Example with invented names.</figcaption>
-          </div>
-          <p class="jina">Know your people</p>
-        </figure>
-      </section>
     </div>
 
     <main>
-      <section class="wrap split" aria-labelledby="privacy-title">
-        <div>
-          <h2 id="privacy-title">Only the people you share with can open it. Not even us.</h2>
-          <p>
-            Inheritance, second households and old quarrels are nobody else’s business. Not even
-            the Tawi team can open your family.
-          </p>
-          <div class="art" set:html={art(privateArt)} />
-        </div>
-        <div>
-          <ul class="facts">
-            <li>
-              Your family is kept safely on our servers, locked so only you and the relatives you
-              share with can open it.
-            </li>
-            <li>
-              If you lose your phone, sign in on a new one and your family comes back. If you also
-              lose your passkey, your password and your recovery page, nobody can open it.
-            </li>
-            <li>You can add a second phone and save a locked backup file as an extra copy.</li>
-            <li>
-              You choose which relatives read it, whether they may add and change or only look,
-              and you can take that away again.
-            </li>
-          </ul>
-          <div class="art" set:html={art(recoveryArt)} />
-        </div>
-      </section>
-
-      <section class="clay" aria-labelledby="easy-title">
-        <div class="wrap section">
-          <h2 id="easy-title">Easy enough for grandparents.</h2>
-          <p>A grandmother can use Tawi on her own, or with a relative sitting beside her.</p>
-          <div class="three">
-            <div>
-              <h3>Bigger writing</h3>
-              <p>Tawi asks first if the writing is easy to read. Make it bigger at any time.</p>
-            </div>
-            <div>
-              <h3>Simple mode</h3>
-              <p>
-                Bigger buttons, a word under every icon and the family as a list. Every feature
-                stays.
-              </p>
-            </div>
-            <div>
-              <h3>Undo</h3>
-              <p>Made a mistake? Tap Undo. Any change can be taken back.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="wrap section" aria-labelledby="how-title">
-        <h2 id="how-title">Find how you are related.</h2>
-        <p>
-          Tawi looks across every family that has shared with you, and names the relationship.
-        </p>
-        <ol class="three steps">
-          <li>
-            <h3>Start with yourself</h3>
-            <p>Your name, your mother, your father. One question at a time, in large type.</p>
-          </li>
-          <li>
-            <h3>Ask your elders</h3>
-            <p>
-              Add each house and each child. “About 1946” is a good answer, and any change can be
-              undone.
-            </p>
-          </li>
-          <li>
-            <h3>Ask who someone is</h3>
-            <p>
-              Choose two people. Tawi names the relationship and shows who they both come from. It
-              works without internet.
-            </p>
-          </li>
-        </ol>
-      </section>
-
-      <section class="clay" aria-labelledby="couple-title">
-        <div class="wrap split">
+      <section class="night" aria-labelledby="tagline">
+        <div class="wrap hero">
           <div>
-            <h2 id="couple-title">Before a marriage, ask the record together.</h2>
-            <p>Both people are present, and both agree to see the answer.</p>
+            <h1 id="tagline">Know your people.</h1>
+            <p class="lead">
+              Tawi is a private family tree. Choose two people in your family and it shows how they
+              are related. It is free and opens in your phone’s browser.
+            </p>
+            <div class="start">
+              <a class="button fill" href={startUrl}>Start your family</a>
+              <a class="quiet" href="#link">Did a relative send you a link?</a>
+            </div>
           </div>
-          <ul class="facts">
-            <li>First it says whether the family record connects you, and through whom.</li>
-            <li>It tells you if you share a clan name.</li>
-            <li>It says how far back each side is recorded, because older links may be missing.</li>
-            <li>It is not a DNA test or medical advice. It does not decide anything for you.</li>
-          </ul>
+          <figure class="answer">
+            <div class="band" aria-hidden="true"></div>
+            <Shot
+              name="answer"
+              first
+              alt="Tawi’s answer: “Brian is your half second cousin. Shared ancestor: Okello Odongo.” Below it, one line runs from Okello through Otieno and Odhiambo to Achieng, who is you. The other runs through Atieno and Apiyo to Brian."
+            />
+            <figcaption class="meta">
+              The pictures on this page come from the app. The family in them is invented.
+            </figcaption>
+          </figure>
         </div>
       </section>
 
-      <section class="wrap section" aria-labelledby="houses-title">
-        <h2 id="houses-title">One father. Three houses. Every child in their place.</h2>
-        <p>
-          Tawi is made for real families. It records a family the way the family tells it, without
-          ranking anyone by how they arrived.
-        </p>
-        <figure class="household">
-          <p class="father"><strong>Ochieng Odhiambo</strong><span class="meta">the father</span></p>
+      <section class="wrap pair" aria-labelledby="now-title">
+        <div>
+          <h2 id="now-title">Write down what your elders know while you can ask them</h2>
+          <p>
+            Add what they tell you as a note, like this one about Okello. If nobody is sure of a
+            year, write “about 1918”.
+          </p>
+        </div>
+        <Shot
+          name="note"
+          alt="Adding a note about Okello: “Awino told me he walked to Kisumu as a young man and found work on the railway. He planted the mango trees by the gate.”"
+        />
+      </section>
+
+      <section class="clay" aria-labelledby="houses-title">
+        <div class="wrap section">
+          <h2 id="houses-title">Each wife and her children have their own house in the tree</h2>
+          <p>
+            Every house is drawn the same way. You can mark a child as adopted, step or foster.
+          </p>
           <div class="houses">
+            <figure class="tree">
+              <Shot
+                name="tree"
+                phone="tree-phone"
+                alt="The family tree in Tawi. Okello is at the top, and lines lead down to three houses side by side, headed by his wives Akoth, Anyango and Awino."
+              />
+            </figure>
+            <figure>
+              <figcaption>The same family as a list</figcaption>
+              <Shot
+                name="houses"
+                alt="Okello’s children in the list: Otieno and Adhiambo under “Children with Akoth, first wife”, Atieno and Omondi under “Children with Anyango, second wife”, and Ouma and Akinyi under “Children with Awino, third wife”."
+              />
+            </figure>
+          </div>
+          <a class="button fill" href={startUrl}>Start your family</a>
+        </div>
+      </section>
+
+      <section class="wrap section" aria-labelledby="ask-title">
+        <h2 id="ask-title">Relatives can fill in the parts you do not know</h2>
+        <div class="asking">
+          <figure class="asked">
+            <figcaption>
+              Send a relative a link about one person. They answer in their browser, without an
+              account.
+            </figcaption>
+            <Shot
+              name="relative"
+              phone="relative-phone"
+              alt="The page a relative sees. It asks Rose “Did Adhiambo marry?”, and she has chosen “A husband”."
+            />
+          </figure>
+          <figure>
+            <figcaption>You choose what to add to your family.</figcaption>
+            <Shot
+              name="review"
+              alt="The “Review suggestions” screen. Rose has suggested Adhiambo’s partner, Joseph Ouko. The name has a tick box, above the buttons “Add to the family” and “Do not add”."
+            />
+          </figure>
+
+          <section class="link" id="link" aria-labelledby="link-title">
+            <h3 id="link-title">Did a relative send you a link?</h3>
+            <p>
+              <strong>If the page says “Tell us about your family”</strong>, you do not need an
+              account. Type your name, answer what you know and skip the rest.
+            </p>
+            <a class="quiet" href="/help/answer-a-link/">Read the guide to answering a link</a>
+            <p>
+              <strong>If the page says “You are invited”</strong>, a relative wants to share their
+              family with you. Make a free account, then call them so they can let you in.
+            </p>
+            <a class="quiet" href="/help/invite-a-relative/">Read the guide to invitations</a>
+            <p>Not sure the link is real? Call the relative who sent it before you answer.</p>
+          </section>
+        </div>
+      </section>
+
+      <section class="clay" aria-labelledby="privacy-title">
+        <div class="wrap pair flip">
+          <div>
+            <h2 id="privacy-title">Only the people you choose can open your family</h2>
+            <p>The Tawi team cannot open it.</p>
+            <ul class="facts">
+              <li>
+                The first person you invite looks after the family with you. They can change
+                everything, including who sees it, so choose someone you trust fully. For everyone
+                after that, you choose who can make changes and who can only look.
+              </li>
+              <li>
+                You can take someone out later. They get nothing new, but they keep what is already
+                on their phone.
+              </li>
+              <li>
+                If you lose your phone, sign in on a new one and your family comes back. Keep your
+                recovery page safe, because we cannot reset a lost password.
+              </li>
+            </ul>
+          </div>
+          <Shot
+            name="access"
+            alt="Part of the list of who can see the family. Odhiambo can change the family and who sees it. Akinyi can add and change. Brian can only look, and does not see living relatives’ dates and places."
+          />
+        </div>
+      </section>
+
+      <section class="wrap section" aria-labelledby="simple-title">
+        <h2 id="simple-title">Simple mode has bigger writing and bigger buttons</h2>
+        <p>
+          Turn it on for someone who finds a phone hard to read. There are two bigger writing sizes
+          after that.
+        </p>
+        <div class="compare">
+          <figure>
+            <figcaption>Without Simple mode</figcaption>
+            <Shot
+              name="usual"
+              alt="The row “Add a child” and the button “Add a relative of Achieng”, at the usual size."
+            />
+          </figure>
+          <figure>
+            <figcaption>With Simple mode</figcaption>
+            <Shot
+              name="simple"
+              alt="The same row and button in Simple mode, with bigger writing and a taller button."
+            />
+          </figure>
+        </div>
+      </section>
+
+      <section class="clay" id="questions" aria-labelledby="questions-title">
+        <div class="wrap section">
+          <h2 id="questions-title">Questions</h2>
+          <div class="faq">
             {
-              houses.map((house) => (
-                <div class="house">
-                  <p class="house-head">
-                    <strong>House of {house.mother}</strong>
-                    <span>{house.place}</span>
-                  </p>
-                  <ul>
-                    {house.children.map((child) => (
-                      <li>{child}</li>
-                    ))}
-                  </ul>
-                </div>
+              questions.map(({ ask, answer }) => (
+                <details>
+                  <summary>
+                    <span>{ask}</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M6 9l6 6 6-6" />
+                    </svg>
+                  </summary>
+                  <p>{answer}</p>
+                </details>
               ))
             }
           </div>
-          <figcaption class="meta">Example with invented names.</figcaption>
-        </figure>
-        <div class="three">
-          <div>
-            <h3>Wives side by side</h3>
-            <p>Each house is headed by its mother’s name. Every house is drawn the same way.</p>
-          </div>
-          <div>
-            <h3>Every kind of child</h3>
-            <p>
-              Born to, adopted, step or foster. Where no marriage is recorded, Tawi says just that.
-            </p>
-          </div>
-          <div>
-            <h3>Those who have gone</h3>
-            <p>Their years, even when only roughly known, and what the family remembers of them.</p>
-          </div>
-        </div>
-      </section>
-
-      <section class="clay" id="faq" aria-labelledby="faq-title">
-        <div class="wrap split">
-          <div>
-            <h2 id="faq-title">Your family, kept simple</h2>
-            <p>
-              Record your family, search it, see it as a list or a tree, ask how two people are
-              related, run the couple check, and invite relatives to share it.
-            </p>
-          </div>
-          <dl class="faq">
-            <dt>Who can see my family?</dt>
-            <dd>
-              Only you and the relatives you invite. They see it on their own phone after they
-              unlock it, and you decide whether they may add and change or only look. You can take
-              their access away at any time.
-            </dd>
-            <dt>What happens if I lose my phone?</dt>
-            <dd>
-              Sign in on a new phone with your passkey, your password or your recovery
-              page, and your family comes back. If you lose all three, nobody can open it. Not
-              even us.
-            </dd>
-            <dt>What does it cost?</dt>
-            <dd>Nothing. Tawi is free.</dd>
-            <dt>Do I need an app store?</dt>
-            <dd>No. Open Tawi in your phone’s browser and add it to your home screen.</dd>
-          </dl>
         </div>
       </section>
     </main>
 
-    <footer class="closing">
+    <footer class="night">
       <div class="wrap foot">
-        <p class="say">Know your people.</p>
+        <h2>Start with your own name</h2>
+        <p>
+          Then choose how to lock your family: fingerprint, face or a password. Save the recovery
+          page, and add your mother and father.
+        </p>
         <div class="row">
-          <a class="button fill" href={appUrl}>Start your family</a>
+          <a class="button fill" href={startUrl}>Start your family</a>
           <a class="button" href="/help/">Help and guides</a>
         </div>
-        <p class="meta">Tawi means branch. A private family record.</p>
+        <p class="meta">Tawi is Swahili for “branch”.</p>
       </div>
     </footer>
   </body>

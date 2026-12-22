@@ -1,6 +1,6 @@
 # 7. Invite a relative and let them in
 
-Share your family with a relative. The first person you invite must be a second keeper.
+Share your family tree with a relative. The first person you invite must be a second keeper.
 
 You choose who can see your family. A relative opens it on their own phone, with their own account. Two people must be able to look after a shared family, so that it is never stuck if one phone is lost. That is why **the first person you invite must be a second keeper**, usually a brother, sister or grown child you trust with everything.
 
@@ -41,7 +41,7 @@ On their phone, your relative opens the link and taps **Create my account**. Aft
 
 **Expected result:** Their phone says **You are invited** and **Waiting for them to let you in**, and shows safety numbers.
 
-![The You are invited page on the relative's phone, with Waiting for them to let you in and a set of safety numbers.](../../apps/site/public/help/15-join-waiting.png)
+![The You are invited page on the relative's phone, with Waiting for them to let you in and a set of safety numbers.](../../apps/site/src/assets/help/15-join-waiting.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:
@@ -61,7 +61,7 @@ Your relative keeps Tawi open, or opens the link again. At **Which one is you?**
 
 **Expected result:** They see the family tree. Anything either of you adds shows on the other phone after a moment.
 
-![The shared family tree on the relative's phone, showing each wife and her children.](../../apps/site/public/help/17-shared-tree.png)
+![The shared family tree on the relative's phone, showing each wife and her children.](../../apps/site/src/assets/help/17-shared-tree.png)
 
 - [ ] Pass
 - [ ] Fail. What I saw instead:

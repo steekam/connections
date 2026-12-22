@@ -1,5 +1,7 @@
 ---
 import { join } from 'node:path'
+import type { ImageMetadata } from 'astro'
+import { Image } from 'astro:assets'
 import Help from '../../layouts/Help.astro'
 import { inlineHtml, loadGuides } from '../../lib/guides'
 
@@ -12,11 +14,16 @@ export function getStaticPaths() {
 }
 
 const { guide, number, next } = Astro.props
+
+const files = import.meta.glob<{ default: ImageMetadata }>('../../assets/help/*.png', {
+  eager: true,
+})
+const picture = (file: string) => files[`../../assets/help/${file}`]!.default
 ---
 
-<Help title={`${guide.title}: Tawi Help`} description={guide.summary}>
+<Help title={`${guide.title} | Family tree`} description={guide.summary}>
   <article class="wrap help">
-    <p class="meta"><a href="/help/">Help</a> · Guide {number}</p>
+    <p class="meta crumb"><a href="/help/">Help</a> · Guide {number}</p>
     <h1>{guide.title}</h1>
     <p class="lead">{guide.summary}</p>
     {guide.intro.map((paragraph) => <p set:html={inlineHtml(paragraph)} />)}
@@ -39,12 +46,12 @@ const { guide, number, next } = Astro.props
             </div>
             {step.image && (
               <figure>
-                <img
-                  src={`/help/${step.image.file}`}
+                <Image
+                  src={picture(step.image.file)}
                   alt={step.image.alt}
-                  width="390"
-                  height="844"
-                 
+                  width={390}
+                  densities={[2]}
+                  loading="lazy"
                 />
                 <figcaption class="meta">Example with an invented family.</figcaption>
               </figure>

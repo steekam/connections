@@ -1,6 +1,6 @@
 import type { Guide } from './guides.ts'
 
-const imagePath = (file: string) => `../../apps/site/public/help/${file}`
+const imagePath = (file: string) => `../../apps/site/src/assets/help/${file}`
 const pad = (n: number) => String(n).padStart(2, '0')
 
 export const testerFileName = (guide: Guide, index: number) => `${pad(index + 1)}-${guide.slug}.md`

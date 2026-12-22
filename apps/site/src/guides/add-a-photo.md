@@ -1,6 +1,6 @@
 ---
 title: Add a photo of someone
-summary: Put a face to a name. Take a photo or choose one from your phone.
+summary: Put a face to a name in your family tree. Take a photo or choose one from your phone.
 order: 4
 ---
 
